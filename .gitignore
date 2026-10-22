@@ -1,0 +1,31 @@
+# Private planning, assistant instructions, and development tools
+/docs/
+/tools/
+AGENTS.md
+CLAUDE.md
+/CHANGELOG-DEV.md
+
+# Local assistant state
+.claude/
+.codex/
+.agents/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Rust and frontend build output
+target/
+node_modules/
+/dist/
+
+# Local editor and operating system files
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
