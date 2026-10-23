@@ -4,7 +4,11 @@ This project is in early development as a free, open-source tool for QA engineer
 
 ## Project status
 
-Rust and Tauri have been selected for the engine, CLI, and desktop application. The first implementation is an internal Rust library that models the order of scan lifecycle stages. It returns typed actions for future adapters and performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
+Rust and Tauri have been selected for the engine, CLI, and desktop application. The current implementation is an internal Rust library with a scan lifecycle model and a borrowed header input model. It performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
+
+The [header module](src/headers.rs) validates already separated fields against explicit count and byte limits. It preserves repeated fields and distinguishes confirmed absence from incomplete capture. Reading raw values requires handling a complete, partial, or unavailable lookup result. The evidence projection contains only known identifiers, observed counts, and capture completeness. Raw input, lookup results, and value iterators cannot be formatted with `Debug`. Each fully consumed lookup scans the bounded field list, and borrowed views can retain their owner's backing buffer. See [the header contract tests](tests/header_contract.rs).
+
+This is not an HTTP parser, a security rule, or a complete redaction system. The header limits do not protect earlier allocations in a collector or browser library. Evidence still requires observation context before it can support an audit finding.
 
 There is no runnable scanner, GUI, CLI, or CI pipeline yet. The product name and detailed first release scope remain open.
 
@@ -18,8 +22,10 @@ Use the toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml), with the
 
 ```sh
 cargo test --offline --test lifecycle_contract
+cargo test --offline --test header_contract
+cargo test --offline --doc headers
 cargo check --offline --lib
-cargo clippy --offline --lib --test lifecycle_contract -- -D warnings
+cargo clippy --offline --lib --test lifecycle_contract --test header_contract -- -D warnings
 cargo fmt --all -- --check
 ```
 

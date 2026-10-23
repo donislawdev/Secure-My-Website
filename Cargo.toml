@@ -3,7 +3,7 @@ name = "audit-core"
 edition = "2024"
 publish = false
 license-file = "LICENSE"
-description = "Internal lifecycle model for the website audit application"
+description = "Internal domain models for the website audit application"
 
 [lints.rust]
 unused_must_use = "deny"
