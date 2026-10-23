@@ -6,12 +6,6 @@
 //! Borrowed views can keep their owner's larger backing buffer alive.
 
 /// Untrusted borrowed bytes, deliberately excluded from debug output.
-///
-/// ```compile_fail
-/// use audit_core::headers::RawHeaderField;
-/// let field = RawHeaderField::new(b"Cookie", b"synthetic=value");
-/// let _ = format!("{field:?}");
-/// ```
 pub struct RawHeaderField<'a> {
     name: &'a [u8],
     value: &'a [u8],
@@ -167,28 +161,6 @@ pub enum HeaderValidationError {
 ///     _ => panic!("capture status must be preserved"),
 /// }
 /// ```
-///
-/// ```compile_fail
-/// use audit_core::headers::*;
-/// let limits = HeaderLimits {
-///     max_fields: 0, max_name_bytes: 0,
-///     max_value_bytes: 0, max_total_bytes: 0,
-/// };
-/// let block = HeaderBlock::try_from_fields(&[], HeaderCoverage::Complete, limits).unwrap();
-/// let mut lookup = block.lookup(KnownHeader::Cookie);
-/// let _ = lookup.next();
-/// ```
-///
-/// ```compile_fail
-/// use audit_core::headers::*;
-/// let limits = HeaderLimits {
-///     max_fields: 0, max_name_bytes: 0,
-///     max_value_bytes: 0, max_total_bytes: 0,
-/// };
-/// let block = HeaderBlock::try_from_fields(&[], HeaderCoverage::Complete, limits).unwrap();
-/// let lookup = block.lookup(KnownHeader::Cookie);
-/// let _ = format!("{lookup:?}");
-/// ```
 pub enum HeaderLookup<'a> {
     Complete(HeaderValues<'a>),
     Partial {
@@ -201,18 +173,6 @@ pub enum HeaderLookup<'a> {
 /// Raw observed values for evaluation, not a safe report representation.
 ///
 /// Partial capture may omit additional values from the source response.
-///
-/// ```compile_fail
-/// use audit_core::headers::*;
-/// let limits = HeaderLimits {
-///     max_fields: 0, max_name_bytes: 0,
-///     max_value_bytes: 0, max_total_bytes: 0,
-/// };
-/// let block = HeaderBlock::try_from_fields(&[], HeaderCoverage::Complete, limits).unwrap();
-/// if let HeaderLookup::Complete(values) = block.lookup(KnownHeader::Cookie) {
-///     let _ = format!("{values:?}");
-/// }
-/// ```
 pub struct HeaderValues<'a> {
     fields: core::slice::Iter<'a, RawHeaderField<'a>>,
     header: KnownHeader,
@@ -245,16 +205,6 @@ impl<'a> Iterator for HeaderValues<'a> {
 impl core::iter::FusedIterator for HeaderValues<'_> {}
 
 /// Validated input borrowed for evaluation, deliberately without debug output.
-///
-/// ```compile_fail
-/// use audit_core::headers::*;
-/// let limits = HeaderLimits {
-///     max_fields: 0, max_name_bytes: 0,
-///     max_value_bytes: 0, max_total_bytes: 0,
-/// };
-/// let block = HeaderBlock::try_from_fields(&[], HeaderCoverage::Complete, limits).unwrap();
-/// let _ = format!("{block:?}");
-/// ```
 pub struct HeaderBlock<'a> {
     fields: &'a [RawHeaderField<'a>],
     coverage: HeaderCoverage,

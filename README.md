@@ -8,6 +8,8 @@ Rust and Tauri have been selected for the engine, CLI, and desktop application. 
 
 The [header module](src/headers.rs) validates already separated fields against explicit count and byte limits. It preserves repeated fields and distinguishes confirmed absence from incomplete capture. Reading raw values requires handling a complete, partial, or unavailable lookup result. The evidence projection contains only known identifiers, observed counts, and capture completeness. Raw input, lookup results, and value iterators cannot be formatted with `Debug`. Each fully consumed lookup scans the bounded field list, and borrowed views can retain their owner's backing buffer. See [the header contract tests](tests/header_contract.rs).
 
+The [compile-time type contract](tests/header_type_contract.rs) checks the absence of `Debug` on raw header types and `Iterator` on lookup results without calling their constructors. This target intentionally contains no runtime tests.
+
 This is not an HTTP parser, a security rule, or a complete redaction system. The header limits do not protect earlier allocations in a collector or browser library. Evidence still requires observation context before it can support an audit finding.
 
 There is no runnable scanner, GUI, CLI, or CI pipeline yet. The product name and detailed first release scope remain open.
@@ -23,9 +25,10 @@ Use the toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml), with the
 ```sh
 cargo test --offline --test lifecycle_contract
 cargo test --offline --test header_contract
+cargo test --offline --test header_type_contract
 cargo test --offline --doc headers
 cargo check --offline --lib
-cargo clippy --offline --lib --test lifecycle_contract --test header_contract -- -D warnings
+cargo clippy --offline --lib --test lifecycle_contract --test header_contract --test header_type_contract -- -D warnings
 cargo fmt --all -- --check
 ```
 
