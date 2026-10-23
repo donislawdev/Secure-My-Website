@@ -6,6 +6,8 @@ This project is in early development as a free, open-source tool for QA engineer
 
 Rust and Tauri have been selected for the engine, CLI, and desktop application. The current implementation is an internal Rust library with a scan lifecycle model and a borrowed header input model. It performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
 
+The lifecycle preserves the first stopping reason and accumulates execution issues while finishing. Final write actions carry immutable snapshots. If newer issues arrive during a write, acknowledging that snapshot requests an updated write instead of completing the run. The executor must still correlate acknowledgements with their run and confirm actual storage operations.
+
 The [header module](src/headers.rs) validates already separated fields against explicit count and byte limits. It preserves repeated fields and distinguishes confirmed absence from incomplete capture. Reading raw values requires handling a complete, partial, or unavailable lookup result. The evidence projection contains only known identifiers, observed counts, and capture completeness. Raw input, lookup results, and value iterators cannot be formatted with `Debug`. Each fully consumed lookup scans the bounded field list, and borrowed views can retain their owner's backing buffer. See [the header contract tests](tests/header_contract.rs).
 
 The [compile-time type contract](tests/header_type_contract.rs) checks the absence of `Debug` on raw header types and `Iterator` on lookup results without calling their constructors. This target intentionally contains no runtime tests.

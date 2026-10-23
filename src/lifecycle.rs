@@ -17,25 +17,92 @@ pub enum CleanupStatus {
     Unconfirmed,
 }
 
+/// Observed execution conditions, including the condition that initiated stopping.
+///
+/// These flags are not security findings or an event history.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct TerminationIssues {
+    pub runtime_failed: bool,
+    pub access_unavailable: bool,
+    pub limit_reached: bool,
+}
+
+impl TerminationIssues {
+    const fn observe(self, reason: StopReason) -> Self {
+        Self {
+            runtime_failed: self.runtime_failed || matches!(reason, StopReason::RuntimeFailed),
+            access_unavailable: self.access_unavailable
+                || matches!(reason, StopReason::AccessUnavailable),
+            limit_reached: self.limit_reached || matches!(reason, StopReason::LimitReached),
+        }
+    }
+}
+
+/// The first stopping condition together with all observed execution issues.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TerminationFacts {
+    pub reason: StopReason,
+    pub issues: TerminationIssues,
+}
+
+impl TerminationFacts {
+    fn new(reason: StopReason) -> Self {
+        Self {
+            reason,
+            issues: TerminationIssues::default().observe(reason),
+        }
+    }
+
+    const fn observe(self, reason: StopReason) -> Self {
+        Self {
+            reason: self.reason,
+            issues: self.issues.observe(reason),
+        }
+    }
+}
+
 /// Completion facts, independent of findings and audit coverage.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunCompletion {
     pub reason: StopReason,
     pub cleanup: CleanupStatus,
+    pub issues: TerminationIssues,
+}
+
+/// An immutable payload for a final write and its corresponding acknowledgement.
+///
+/// Equality distinguishes writes within one lifecycle because issues only grow.
+/// The executor must still verify the run and operation that own an acknowledgement.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FinalRecordSnapshot {
+    completion: RunCompletion,
+}
+
+impl FinalRecordSnapshot {
+    pub const fn completion(self) -> RunCompletion {
+        self.completion
+    }
 }
 
 /// A snapshot of one execution's lifecycle, not a persistence schema.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RunState {
     Ready,
-    RecordingStart { pending_stop: Option<StopReason> },
+    RecordingStart {
+        pending_stop: Option<TerminationFacts>,
+    },
     EstablishingAccess,
     Discovering,
-    Stopping(StopReason),
-    RecordingEnd(RunCompletion),
+    Stopping(TerminationFacts),
+    RecordingEnd {
+        current: RunCompletion,
+        pending: FinalRecordSnapshot,
+    },
     Finished(RunCompletion),
     CancelledBeforeStart,
-    InitialRecordFailed { pending_stop: Option<StopReason> },
+    InitialRecordFailed {
+        pending_stop: Option<TerminationFacts>,
+    },
     FinalRecordFailed(RunCompletion),
 }
 
@@ -53,11 +120,11 @@ pub enum LifecycleEvent {
     StopRequested,
     WorkStopped,
     WorkStopFailed,
-    FinalRecordStored,
-    FinalRecordFailed,
+    FinalRecordStored(FinalRecordSnapshot),
+    FinalRecordFailed(FinalRecordSnapshot),
 }
 
-/// The next effect to schedule; returning it does not execute it.
+/// The next effect to schedule. Returning it does not execute it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[must_use]
 pub enum LifecycleAction {
@@ -66,7 +133,7 @@ pub enum LifecycleAction {
     EstablishAccess,
     Discover,
     StopWork,
-    PersistFinalRecord,
+    PersistFinalRecord(FinalRecordSnapshot),
 }
 
 /// A rejected event. It carries no external error text or sensitive payload.
@@ -156,16 +223,36 @@ fn termination_transition(
             // Resolve the in-flight write before scheduling any other effect.
             Some((
                 RunState::RecordingStart {
-                    pending_stop: pending_stop.or(Some(reason)),
+                    pending_stop: Some(match pending_stop {
+                        Some(facts) => facts.observe(reason),
+                        None => TerminationFacts::new(reason),
+                    }),
                 },
                 LifecycleAction::None,
             ))
         }
-        RunState::EstablishingAccess if reason != StopReason::DiscoveryCompleted => {
-            Some((RunState::Stopping(reason), LifecycleAction::StopWork))
-        }
-        RunState::Discovering => Some((RunState::Stopping(reason), LifecycleAction::StopWork)),
-        RunState::Stopping(_) | RunState::RecordingEnd(_) => Some((state, LifecycleAction::None)),
+        RunState::EstablishingAccess if reason != StopReason::DiscoveryCompleted => Some((
+            RunState::Stopping(TerminationFacts::new(reason)),
+            LifecycleAction::StopWork,
+        )),
+        RunState::Discovering => Some((
+            RunState::Stopping(TerminationFacts::new(reason)),
+            LifecycleAction::StopWork,
+        )),
+        RunState::Stopping(facts) => Some((
+            RunState::Stopping(facts.observe(reason)),
+            LifecycleAction::None,
+        )),
+        RunState::RecordingEnd { current, pending } => Some((
+            RunState::RecordingEnd {
+                current: RunCompletion {
+                    issues: current.issues.observe(reason),
+                    ..current
+                },
+                pending,
+            },
+            LifecycleAction::None,
+        )),
         RunState::Finished(_)
         | RunState::CancelledBeforeStart
         | RunState::InitialRecordFailed { .. }
@@ -178,14 +265,14 @@ fn termination_transition(
     }
 }
 
-const fn confirmation_transition(
+fn confirmation_transition(
     state: RunState,
     event: LifecycleEvent,
 ) -> Option<(RunState, LifecycleAction)> {
     match (state, event) {
         (RunState::RecordingStart { pending_stop }, LifecycleEvent::InitialRecordStored) => {
             Some(match pending_stop {
-                Some(reason) => (RunState::Stopping(reason), LifecycleAction::StopWork),
+                Some(facts) => (RunState::Stopping(facts), LifecycleAction::StopWork),
                 None => (
                     RunState::EstablishingAccess,
                     LifecycleAction::EstablishAccess,
@@ -200,25 +287,45 @@ const fn confirmation_transition(
             Some((RunState::Discovering, LifecycleAction::Discover))
         }
         (
-            RunState::Stopping(reason),
+            RunState::Stopping(facts),
             LifecycleEvent::WorkStopped | LifecycleEvent::WorkStopFailed,
         ) => {
             let cleanup = match event {
                 LifecycleEvent::WorkStopped => CleanupStatus::Confirmed,
                 _ => CleanupStatus::Unconfirmed,
             };
-            Some((
-                RunState::RecordingEnd(RunCompletion { reason, cleanup }),
-                LifecycleAction::PersistFinalRecord,
-            ))
+            Some(record_completion(RunCompletion {
+                reason: facts.reason,
+                cleanup,
+                issues: facts.issues,
+            }))
         }
-        (RunState::RecordingEnd(completion), LifecycleEvent::FinalRecordStored) => {
-            Some((RunState::Finished(completion), LifecycleAction::None))
+        (
+            RunState::RecordingEnd { current, pending },
+            LifecycleEvent::FinalRecordStored(snapshot),
+        ) if snapshot == pending => {
+            if current == snapshot.completion() {
+                Some((RunState::Finished(current), LifecycleAction::None))
+            } else {
+                Some(record_completion(current))
+            }
         }
-        (RunState::RecordingEnd(completion), LifecycleEvent::FinalRecordFailed) => Some((
-            RunState::FinalRecordFailed(completion),
-            LifecycleAction::None,
-        )),
+        (
+            RunState::RecordingEnd { current, pending },
+            LifecycleEvent::FinalRecordFailed(snapshot),
+        ) if snapshot == pending => {
+            Some((RunState::FinalRecordFailed(current), LifecycleAction::None))
+        }
         _ => None,
     }
+}
+
+fn record_completion(current: RunCompletion) -> (RunState, LifecycleAction) {
+    let pending = FinalRecordSnapshot {
+        completion: current,
+    };
+    (
+        RunState::RecordingEnd { current, pending },
+        LifecycleAction::PersistFinalRecord(pending),
+    )
 }
