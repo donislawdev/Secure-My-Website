@@ -4,15 +4,17 @@ This project is in early development as a free, open-source tool for QA engineer
 
 ## Project status
 
-Rust and Tauri have been selected for the engine, CLI, and desktop application. The current implementation is an internal Rust library with a scan lifecycle model and a borrowed header input model. It performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
+Rust and Tauri have been selected for the engine, CLI, and desktop application. The current implementation is an internal Rust library with a scan lifecycle model, bounded header input, and response qualification for a future HSTS parser. It performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
 
 The lifecycle preserves the first stopping reason and accumulates execution issues while finishing. Final write actions carry immutable snapshots. If newer issues arrive during a write, acknowledging that snapshot requests an updated write instead of completing the run. The executor must still correlate acknowledgements with their run and confirm actual storage operations.
 
 The [header module](src/headers.rs) validates already separated fields against explicit count and byte limits. It preserves repeated fields and distinguishes confirmed absence from incomplete capture. Reading raw values requires handling a complete, partial, or unavailable lookup result. The evidence projection contains only known identifiers, observed counts, and capture completeness. Raw input, lookup results, and value iterators cannot be formatted with `Debug`. Each fully consumed lookup scans the bounded field list, and borrowed views can retain their owner's backing buffer. See [the header contract tests](tests/header_contract.rs).
 
-The [compile-time type contract](tests/header_type_contract.rs) checks the absence of `Debug` on raw header types and `Iterator` on lookup results without calling their constructors. This target intentionally contains no runtime tests.
+The [response module](src/response.rs) binds a header block to a copied context and rejects contradictory status and section metadata. The [HSTS input module](src/hsts.rs) distinguishes confirmed absence, insufficient evidence, scope exclusions, and a first field ready for parsing. Incomplete capture, unknown representation, or unconfirmed order among repeated fields cannot release a parser input. All recognized qualification reasons remain in value-free evidence. The [response contract tests](tests/response_hsts_contract.rs) use synthetic data.
 
-This is not an HTTP parser, a security rule, or a complete redaction system. The header limits do not protect earlier allocations in a collector or browser library. Evidence still requires observation context before it can support an audit finding.
+The [compile-time type contract](tests/header_type_contract.rs) checks the absence of `Debug` and `Display` on raw header, response, and HSTS input types, and of `Iterator` on lookup results, without calling their constructors. This target intentionally contains no runtime tests.
+
+These models do not parse HTTP framing or HSTS directives and do not implement a complete redaction system. A field ready for parsing is not a valid or active security policy. Header limits do not protect earlier allocations in a collector or browser library. Response context is supplied by a trusted producer and does not itself verify TLS or correlate events. Evidence still needs the full observation identity and version before it can support an audit finding.
 
 There is no runnable scanner, GUI, CLI, or CI pipeline yet. The product name and detailed first release scope remain open.
 
@@ -28,9 +30,10 @@ Use the toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml), with the
 cargo test --offline --test lifecycle_contract
 cargo test --offline --test header_contract
 cargo test --offline --test header_type_contract
+cargo test --offline --test response_hsts_contract
 cargo test --offline --doc headers
 cargo check --offline --lib
-cargo clippy --offline --lib --test lifecycle_contract --test header_contract --test header_type_contract -- -D warnings
+cargo clippy --offline --lib --test response_hsts_contract --test header_type_contract -- -D warnings
 cargo fmt --all -- --check
 ```
 

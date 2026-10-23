@@ -4,4 +4,6 @@
 #![forbid(unsafe_code)]
 
 pub mod headers;
+pub mod hsts;
 pub mod lifecycle;
+pub mod response;
