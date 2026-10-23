@@ -1,4 +1,4 @@
-//! Qualification of bounded response headers for a future HSTS parser.
+//! Qualification and bounded parsing of response HSTS fields.
 //!
 //! Ready means that the first field can be parsed. It does not mean valid
 //! syntax, an active browser policy, or a secure host.
@@ -8,6 +8,86 @@ use crate::response::{
     AuditScope, ContextAgreement, HeaderOrder, HeaderRepresentation, HostKind, ResponseContext,
     ResponseHeaderObservation, ResponseOrigin, ResponseSection, ResponseView, TransportSecurity,
 };
+
+mod parser;
+
+pub use parser::parse_hsts;
+
+/// Explicit per-field budgets, independent of collector allocation limits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HstsParseLimits {
+    /// Original bytes, including whitespace, quotes, and quoting pairs.
+    pub max_value_bytes: usize,
+    pub max_directives: usize,
+    /// One unit per prior name and one per compared equal-length byte pair.
+    pub max_duplicate_work: usize,
+}
+
+/// Caller-owned scratch offsets, deliberately without formatting or raw bytes.
+#[derive(Clone, Copy)]
+pub struct HstsDirectiveSlot {
+    start: usize,
+    end: usize,
+}
+
+impl HstsDirectiveSlot {
+    pub const EMPTY: Self = Self { start: 0, end: 0 };
+}
+
+/// A decimal duration, without saturation, a clock, or expiry calculation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HstsMaxAge {
+    Seconds(u64),
+    ExceedsU64,
+}
+
+/// Owned scalar facts from a fully validated field, not browser policy state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HstsDirectives {
+    max_age: HstsMaxAge,
+    include_subdomains: bool,
+    unknown_directives: usize,
+}
+
+impl HstsDirectives {
+    pub const fn max_age(self) -> HstsMaxAge {
+        self.max_age
+    }
+
+    pub const fn include_subdomains(self) -> bool {
+        self.include_subdomains
+    }
+
+    pub const fn unknown_directives(self) -> usize {
+        self.unknown_directives
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HstsSyntaxError {
+    MalformedDirective,
+    DuplicateDirective,
+    MissingMaxAge,
+    InvalidMaxAge,
+    InvalidIncludeSubDomains,
+}
+
+/// Resource exhaustion is not evidence of invalid server syntax.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HstsParseLimit {
+    ValueBytes,
+    DirectiveCapacity,
+    DuplicateWork,
+}
+
+/// A complete scalar projection, or a bounded reason without partial facts.
+#[must_use]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HstsParseResult {
+    Valid(HstsDirectives),
+    Invalid(HstsSyntaxError),
+    Limited(HstsParseLimit),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HstsDisposition {

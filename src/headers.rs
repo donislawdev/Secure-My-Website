@@ -282,7 +282,7 @@ impl<'a> HeaderBlock<'a> {
     }
 }
 
-fn is_token_byte(byte: u8) -> bool {
+pub(crate) fn is_token_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric()
         || matches!(
             byte,

@@ -1,7 +1,7 @@
 //! Compile-time trait exclusions, independent of header constructors.
 
 use audit_core::headers::{HeaderBlock, HeaderLookup, HeaderValues, RawHeaderField};
-use audit_core::hsts::{HstsInput, HstsValue};
+use audit_core::hsts::{HstsDirectiveSlot, HstsInput, HstsValue};
 use audit_core::response::ResponseHeaderObservation;
 
 // A forbidden implementation makes the marker parameter ambiguous.
@@ -36,3 +36,5 @@ assert_not_impl!(HstsInput<'static>, core::fmt::Debug);
 assert_not_impl!(HstsInput<'static>, core::fmt::Display);
 assert_not_impl!(HstsValue<'static>, core::fmt::Debug);
 assert_not_impl!(HstsValue<'static>, core::fmt::Display);
+assert_not_impl!(HstsDirectiveSlot, core::fmt::Debug);
+assert_not_impl!(HstsDirectiveSlot, core::fmt::Display);

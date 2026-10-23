@@ -4,7 +4,7 @@ This project is in early development as a free, open-source tool for QA engineer
 
 ## Project status
 
-Rust and Tauri have been selected for the engine, CLI, and desktop application. The current implementation is an internal Rust library with a scan lifecycle model, bounded header input, and response qualification for a future HSTS parser. It performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
+Rust and Tauri have been selected for the engine, CLI, and desktop application. The current implementation is an internal Rust library with a scan lifecycle model, bounded header input, response qualification, and an HSTS directive parser. It performs no network, storage, or authentication operations. See [the lifecycle module](src/lifecycle.rs) and [its contract tests](tests/lifecycle_contract.rs).
 
 The lifecycle preserves the first stopping reason and accumulates execution issues while finishing. Final write actions carry immutable snapshots. If newer issues arrive during a write, acknowledging that snapshot requests an updated write instead of completing the run. The executor must still correlate acknowledgements with their run and confirm actual storage operations.
 
@@ -12,9 +12,11 @@ The [header module](src/headers.rs) validates already separated fields against e
 
 The [response module](src/response.rs) binds a header block to a copied context and rejects contradictory status and section metadata. The [HSTS input module](src/hsts.rs) distinguishes confirmed absence, insufficient evidence, scope exclusions, and a first field ready for parsing. Incomplete capture, unknown representation, or unconfirmed order among repeated fields cannot release a parser input. All recognized qualification reasons remain in value-free evidence. The [response contract tests](tests/response_hsts_contract.rs) use synthetic data.
 
-The [compile-time type contract](tests/header_type_contract.rs) checks the absence of `Debug` and `Display` on raw header, response, and HSTS input types, and of `Iterator` on lookup results, without calling their constructors. This target intentionally contains no runtime tests.
+The [HSTS parser](src/hsts/parser.rs) accepts the qualified first field and caller-owned scratch storage. Explicit budgets bound original input bytes, directive count, and duplicate comparison work. It handles quoted values and rejects repeated names, including unknown extensions. Decimal durations above `u64` have a distinct representation. Results distinguish valid directives, invalid syntax under the documented parser profile, and resource limits. They retain no raw extension text or input references. See [the parser contract tests](tests/hsts_parser_contract.rs).
 
-These models do not parse HTTP framing or HSTS directives and do not implement a complete redaction system. A field ready for parsing is not a valid or active security policy. Header limits do not protect earlier allocations in a collector or browser library. Response context is supplied by a trusted producer and does not itself verify TLS or correlate events. Evidence still needs the full observation identity and version before it can support an audit finding.
+The [compile-time type contract](tests/header_type_contract.rs) checks the absence of `Debug` and `Display` on raw header, response, HSTS input, and scratch slot types, and of `Iterator` on lookup results, without calling their constructors. This target intentionally contains no runtime tests.
+
+These models do not parse HTTP framing or implement a complete redaction system. A field ready for parsing has not passed syntax validation. Valid syntax under the parser profile does not prove an active browser policy or secure host. Header and parser limits do not protect earlier allocations in a collector or browser library. Response context is supplied by a trusted producer and does not itself verify TLS or correlate events. Evidence still needs the full observation identity and version before it can support an audit finding.
 
 There is no runnable scanner, GUI, CLI, or CI pipeline yet. The product name and detailed first release scope remain open.
 
@@ -31,9 +33,10 @@ cargo test --offline --test lifecycle_contract
 cargo test --offline --test header_contract
 cargo test --offline --test header_type_contract
 cargo test --offline --test response_hsts_contract
+cargo test --offline --test hsts_parser_contract
 cargo test --offline --doc headers
 cargo check --offline --lib
-cargo clippy --offline --lib --test response_hsts_contract --test header_type_contract -- -D warnings
+cargo clippy --offline --lib --test hsts_parser_contract --test response_hsts_contract --test header_type_contract -- -D warnings
 cargo fmt --all -- --check
 ```
 
