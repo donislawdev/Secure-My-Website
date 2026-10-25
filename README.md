@@ -51,7 +51,7 @@ These checks cover the current libraries. They do not verify a complete scan, pl
 
 ## License
 
-The project adopts GNU GPL version 3 as its licensing baseline. The full text is included in [LICENSE](LICENSE). The exact licensing designation will be recorded before publishing source code or a release. Dependency notices for the current lockfile are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+This project is licensed under the GNU General Public License version 3 only (SPDX: GPL-3.0-only). The full license text is included in [LICENSE](LICENSE). Dependency notices for the current lockfile are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Availability
 

@@ -2,7 +2,7 @@
 name = "process-supervisor"
 edition = "2024"
 publish = false
-license-file = "../../LICENSE"
+license = "GPL-3.0-only"
 description = "Bounded supervision of one explicitly owned child process"
 
 [features]
