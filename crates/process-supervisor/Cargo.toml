@@ -1,0 +1,21 @@
+[package]
+name = "process-supervisor"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+description = "Bounded supervision of one explicitly owned child process"
+
+[features]
+test-support = []
+
+[dependencies]
+tokio = { version = "=1.54.1", default-features = false, features = ["process", "rt", "time"] }
+
+[lints.rust]
+unused_must_use = "deny"
+
+[[bin]]
+name = "supervision-fixture"
+path = "tests/fixtures/child.rs"
+required-features = ["test-support"]
+test = false

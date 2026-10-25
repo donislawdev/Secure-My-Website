@@ -1,3 +1,8 @@
+[workspace]
+members = ["crates/process-supervisor"]
+default-members = ["."]
+resolver = "3"
+
 [package]
 name = "audit-core"
 edition = "2024"
