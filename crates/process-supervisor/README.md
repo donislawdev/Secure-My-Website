@@ -14,7 +14,19 @@ An optional diagnostic witness requires exact stderr bytes followed by EOF. `spa
 
 `DriveResult::Settled` means all owned operations have reached terminal observations. Later drive or stop calls preserve that result, even after the original deadline. Only `ProcessReport::is_success()` checks successful exit, exact output, input completion, flush and both EOFs. A local close at a channel limit is distinct from EOF. Neither accepted input bytes nor a flush confirms that the child performed the requested operation.
 
-`DriveResult::Unconfirmed` leaves unfinished ownership in the same object. Keep both the owner and its runtime alive, stop admission of replacement processes, and collect late observations through that owner. Another drive does not extend deadlines. Dropping the owner requests emergency termination through Tokio's `kill_on_drop`, which does not prove exit or reaping. There is no higher-level quarantine coordinator yet.
+`DriveResult::Unconfirmed` leaves unfinished ownership in the same object. Keep both the owner and its runtime alive, stop admission of replacement processes, and collect late observations through that owner. Another drive does not extend deadlines. Dropping the owner requests emergency termination through Tokio's `kill_on_drop`, which does not prove exit or reaping. The managed runtime below provides one ownership slot for this procedure.
+
+## Managed runtime and one process slot
+
+`runtime::ProcessRuntime` owns a dedicated thread and a Tokio current-thread runtime. `try_start` reserves its only slot before copying bounded exchange data. Additional work is rejected rather than queued. Initialization is asynchronous, so admission reports `NotReady` until the runtime is open. The process slot is released only after the owned process settles and its owner is dropped. A subsequent explicit start receives a new generation. Old `RunTicket` stop capabilities cannot cancel it.
+
+Stop and shutdown use separate coalesced signals, independently of data flow. Short metadata locks never cover process creation, I/O, buffer copying or join. `RuntimeMonitor` exposes only a copied observation and lifecycle state. A running observation, settled process, closed runtime and joined thread remain distinct facts.
+
+Unconfirmed cleanup permanently closes admission in that runtime instance. The worker retains the process and runtime, waiting for actual I/O or control wakes. It does not repeatedly poll the expired deadline. Late settlement preserves the quarantine flag and permits runtime shutdown, without reopening admission. Dropping the client requests shutdown without joining on a UI thread. The monitor can still observe cleanup and retrieve the thread outcome. The host process must remain alive to finish this procedure. This does not protect against host exit or abort.
+
+The one-slot quota is per instance. An application host must own that instance and must not create replacement runtimes to bypass quarantine. This layer does not implement global quotas or process-tree containment. OS process creation remains synchronous. Startup failure closes admission and produces a failure observation, not confirmed cleanup. Runtime closure is published after its destructor returns. Neither native destruction nor join has a hard latency guarantee. Use join outside the UI event loop.
+
+The first implementation makes a bounded request copy followed by the existing process owner's bounded copy, with temporary overlap. Snapshots contain no protocol bytes. These bounds do not describe total runtime, thread-stack, child or kernel memory.
 
 On Windows Tokio uses blocking tasks for child pipes. In particular, write acceptance can precede the native write. This adapter waits for flush instead of treating acceptance or shutdown as completion. It does not guarantee cancellation of an unresponsive OS operation, bounded runtime destruction or termination of descendants. One limited chunk per port is handled on each poll to let deadlines progress during floods. Caller code must continue driving the runtime, independently of the child and UI.
 
@@ -27,6 +39,7 @@ Prepare dependencies once with `cargo fetch --locked`, then run from the workspa
 ```sh
 cargo test --offline --locked -p process-supervisor --features test-support --test supervision_contract
 cargo test --offline --locked -p process-supervisor --features test-support --test diagnostic_contract
+cargo test --offline --locked -p process-supervisor --features test-support --test runtime_contract
 ```
 
 Expected result: all selected contract tests pass. They launch only the controlled Rust fixture, exercise real pipes, detect missing and incorrect responses, stop a blocked peer, and enforce output limits. The fixture is built only with the `test-support` feature. Public tests require no private tools or Node cache.
@@ -38,3 +51,9 @@ cargo test --offline --locked -p process-supervisor --lib stop_retains_pending_w
 ```
 
 This test controls the port response, rather than claiming that every OS will produce native pipe backpressure for the same small input. Actual unkillable processes, startup failure compensation, a persistent Node exchange, other operating systems and resource benchmarks have not been qualified.
+
+Controlled runtime tests exercise unconfirmed cleanup and late wakeup without leaving an actual unkillable child:
+
+```sh
+cargo test --offline --locked -p process-supervisor --lib runtime::tests::
+```

@@ -10,6 +10,7 @@ mod exact;
 mod launch;
 mod ports;
 mod report;
+pub mod runtime;
 
 pub use launch::{ProcessLaunch, ProcessStartError};
 pub use report::{
@@ -57,6 +58,31 @@ impl ProcessLimits {
             && self.stdout_bytes <= 1_048_576
             && self.stderr_bytes <= 1_048_576
     }
+}
+
+fn validate_exchange(
+    limits: ProcessLimits,
+    exchange: &ProcessExchange<'_>,
+) -> Result<(), ProcessStartError> {
+    if !limits.valid() {
+        return Err(ProcessStartError::InvalidLimits);
+    }
+    if exchange.input.len() > 8192
+        || exchange.expected_stdout.len() > 8192
+        || exchange
+            .diagnostic_witness
+            .is_some_and(|bytes| bytes.len() > 8192)
+    {
+        return Err(ProcessStartError::ExchangeTooLarge);
+    }
+    if exchange.expected_stdout.len() > limits.stdout_bytes
+        || exchange
+            .diagnostic_witness
+            .is_some_and(|bytes| bytes.len() > limits.stderr_bytes)
+    {
+        return Err(ProcessStartError::InvalidLimits);
+    }
+    Ok(())
 }
 
 /// Owns the child, all ports and unfinished operations across cancelled drives.
@@ -130,26 +156,13 @@ impl SupervisedProcess {
         limits: ProcessLimits,
         exchange: ProcessExchange<'_>,
     ) -> Result<Self, ProcessStartError> {
+        validate_exchange(limits, &exchange)?;
         let ProcessExchange {
             input,
             expected_stdout,
             diagnostic_witness: witness,
             input_start,
         } = exchange;
-        if !limits.valid() {
-            return Err(ProcessStartError::InvalidLimits);
-        }
-        if input.len() > 8192
-            || expected_stdout.len() > 8192
-            || witness.is_some_and(|bytes| bytes.len() > 8192)
-        {
-            return Err(ProcessStartError::ExchangeTooLarge);
-        }
-        if expected_stdout.len() > limits.stdout_bytes
-            || witness.is_some_and(|bytes| bytes.len() > limits.stderr_bytes)
-        {
-            return Err(ProcessStartError::InvalidLimits);
-        }
         if tokio::runtime::Handle::try_current().is_err() {
             return Err(ProcessStartError::RuntimeMissing);
         }
