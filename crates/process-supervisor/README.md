@@ -8,6 +8,10 @@ An internal adapter for one trusted process and one bounded byte exchange. It ha
 
 The owner retains its process, input, expected output and ports. `drive(&mut self)` can be cancelled and resumed without resending accepted bytes or restarting deadlines. `request_stop` preserves the first reason and stops further input submission. Cleanup still polls an outstanding input flush, reads bounded output and waits for the actual process exit. Later I/O failures remain visible in the report.
 
+`spawn_exchange` accepts one bounded `ProcessExchange`. With `InputStart::AfterExpectedStdout`, the owner waits for the entire exact stdout prefix before submitting input. It does not wait for stdout EOF before replying. Later extra output still rejects the exchange. The report distinguishes a waiting gate from an opened gate. STOP before opening it closes input without submitting the command. This is a finite exchange, not a persistent protocol session.
+
+An optional diagnostic witness requires exact stderr bytes followed by EOF. `spawn_with_diagnostic_witness` provides this with immediate input. Missing, changed, truncated or extra diagnostics reject the witness even when the process exits successfully. The report distinguishes `NotRequested`, `Pending`, `Matched` and `Rejected`. No diagnostic bytes are logged, parsed or returned. The trusted caller provides the bounded expectation before spawning. This checks the transcript of the owned peer and does not authenticate an arbitrary program or prove an audit finding. Default `spawn` keeps its discard policy.
+
 `DriveResult::Settled` means all owned operations have reached terminal observations. Later drive or stop calls preserve that result, even after the original deadline. Only `ProcessReport::is_success()` checks successful exit, exact output, input completion, flush and both EOFs. A local close at a channel limit is distinct from EOF. Neither accepted input bytes nor a flush confirms that the child performed the requested operation.
 
 `DriveResult::Unconfirmed` leaves unfinished ownership in the same object. Keep both the owner and its runtime alive, stop admission of replacement processes, and collect late observations through that owner. Another drive does not extend deadlines. Dropping the owner requests emergency termination through Tokio's `kill_on_drop`, which does not prove exit or reaping. There is no higher-level quarantine coordinator yet.
@@ -22,6 +26,7 @@ Prepare dependencies once with `cargo fetch --locked`, then run from the workspa
 
 ```sh
 cargo test --offline --locked -p process-supervisor --features test-support --test supervision_contract
+cargo test --offline --locked -p process-supervisor --features test-support --test diagnostic_contract
 ```
 
 Expected result: all selected contract tests pass. They launch only the controlled Rust fixture, exercise real pipes, detect missing and incorrect responses, stop a blocked peer, and enforce output limits. The fixture is built only with the `test-support` feature. Public tests require no private tools or Node cache.

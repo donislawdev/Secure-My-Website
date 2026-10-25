@@ -11,8 +11,25 @@ pub enum ProcessStop {
     StdoutLimit,
     StderrLimit,
     StdoutMismatch,
+    StderrMismatch,
     ExitUnsuccessful,
     WaitFailed,
+}
+
+/// Whether the caller required and received its whole diagnostic witness.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DiagnosticWitnessState {
+    NotRequested,
+    Pending,
+    Matched,
+    Rejected,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InputGateState {
+    Immediate,
+    Waiting,
+    Opened,
 }
 
 /// EOF, terminal I/O failure, and deliberate local close remain distinct facts.
@@ -65,6 +82,7 @@ pub struct ProcessReport {
     pub wait_failed: bool,
     pub exit: Option<ProcessExit>,
     pub write_invoked: bool,
+    pub input_gate: InputGateState,
     pub accepted_input_bytes: usize,
     pub flush_confirmed: bool,
     pub input_complete: bool,
@@ -74,6 +92,7 @@ pub struct ProcessReport {
     pub stdout: ChannelReport,
     pub stderr: ChannelReport,
     pub stdout_matches: bool,
+    pub diagnostic_witness: DiagnosticWitnessState,
 }
 
 impl ProcessReport {
@@ -85,6 +104,7 @@ impl ProcessReport {
             wait_failed: false,
             exit: None,
             write_invoked: false,
+            input_gate: InputGateState::Immediate,
             accepted_input_bytes: 0,
             flush_confirmed: false,
             input_complete: false,
@@ -94,6 +114,7 @@ impl ProcessReport {
             stdout: ChannelReport::initial(),
             stderr: ChannelReport::initial(),
             stdout_matches: false,
+            diagnostic_witness: DiagnosticWitnessState::NotRequested,
         }
     }
 
@@ -114,10 +135,15 @@ impl ProcessReport {
             && !self.input_flush_failed
             && self.exit == Some(ProcessExit::Success)
             && self.input_complete
+            && self.input_gate != InputGateState::Waiting
             && self.flush_confirmed
             && self.stdout.end == ChannelEnd::Eof
             && self.stderr.end == ChannelEnd::Eof
             && self.stdout_matches
+            && matches!(
+                self.diagnostic_witness,
+                DiagnosticWitnessState::NotRequested | DiagnosticWitnessState::Matched
+            )
     }
 }
 

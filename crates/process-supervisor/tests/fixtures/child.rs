@@ -12,7 +12,9 @@ fn main() {
 fn run() -> io::Result<()> {
     let mode = std::env::args().nth(1).unwrap_or_default();
     match mode.as_str() {
-        "reply" | "split" | "wrong" | "short" | "extra" | "large" => {
+        "reply" | "split" | "wrong" | "short" | "extra" | "large" | "diagnostic-ok"
+        | "diagnostic-wrong" | "diagnostic-missing" | "diagnostic-prefix" | "diagnostic-extra"
+        | "diagnostic-large" => {
             let mut command = [0; 5];
             io::stdin().read_exact(&mut command)?;
             let mut rest = [0; 1];
@@ -37,6 +39,30 @@ fn run() -> io::Result<()> {
                 io::stdout().write_all(output)?;
                 io::stdout().flush()?;
             }
+            let diagnostic: &[u8] = match mode.as_str() {
+                "diagnostic-ok" => b"OK 1\n",
+                "diagnostic-wrong" => b"NO 1\n",
+                "diagnostic-prefix" => b"OK 1",
+                "diagnostic-extra" => b"OK 1\n!",
+                "diagnostic-large" => &[b'z'; 2049],
+                _ => b"",
+            };
+            io::stderr().write_all(diagnostic)?;
+        }
+        "request-first" | "request-wrong" => {
+            io::stdout().write_all(if mode == "request-first" {
+                b"ready\n"
+            } else {
+                b"wrong\n"
+            })?;
+            io::stdout().flush()?;
+            let mut command = [0; 5];
+            io::stdin().read_exact(&mut command)?;
+            let mut rest = [0];
+            if command != *b"ping\0" || io::stdin().read(&mut rest)? != 0 {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            io::stderr().write_all(b"OK 1\n")?;
         }
         "empty" => {
             let mut byte = [0];

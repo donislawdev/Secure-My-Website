@@ -18,7 +18,7 @@ The [compile-time type contract](tests/header_type_contract.rs) checks the absen
 
 These models do not parse HTTP framing or implement a complete redaction system. A field ready for parsing has not passed syntax validation. Valid syntax under the parser profile does not prove an active browser policy or secure host. Header and parser limits do not protect earlier allocations in a collector or browser library. Response context is supplied by a trusted producer and does not itself verify TLS or correlate events. Evidence still needs the full observation identity and version before it can support an audit finding.
 
-The separate [process supervisor](crates/process-supervisor/README.md) implements one bounded exchange with an explicitly owned child. It checks output incrementally, discards diagnostic text, enforces deadlines outside the child, and reports process exit, channel endings, and input flush separately. Its contract tests use a controlled Rust peer. This is not yet the Node or browser adapter, a process tree supervisor, or an operating system sandbox.
+The separate [process supervisor](crates/process-supervisor/README.md) implements one bounded exchange with an explicitly owned child. It can wait for an exact output prefix before sending input and require a bounded diagnostic witness. It checks bytes incrementally, discards diagnostic text, enforces deadlines outside the child, and reports process exit, channel endings, and input flush separately. Its public contract tests use a controlled Rust peer. This is not yet a production Node or browser adapter, a process tree supervisor, or an operating system sandbox.
 
 There is no runnable scanner, GUI, CLI, or CI pipeline yet. The product name and detailed first release scope remain open.
 
@@ -39,6 +39,7 @@ cargo test --offline --test hsts_parser_contract
 cargo test --offline --doc headers
 cargo check --offline --lib
 cargo test --offline --locked -p process-supervisor --features test-support --test supervision_contract
+cargo test --offline --locked -p process-supervisor --features test-support --test diagnostic_contract
 cargo test --offline --locked -p process-supervisor --lib stop_retains_pending_write_until_flush_resolves
 cargo clippy --offline --lib --test hsts_parser_contract --test response_hsts_contract --test header_type_contract -- -D warnings
 cargo fmt --all -- --check
