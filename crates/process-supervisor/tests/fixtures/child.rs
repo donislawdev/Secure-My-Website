@@ -12,6 +12,28 @@ fn main() {
 fn run() -> io::Result<()> {
     let mode = std::env::args().nth(1).unwrap_or_default();
     match mode.as_str() {
+        "environment" => {
+            let valid = if cfg!(windows) {
+                let root = std::env::var_os("SystemRoot");
+                std::env::vars_os().count() == 2
+                    && root.as_ref().is_some_and(|root| !root.is_empty())
+                    && std::env::var_os("WINDIR") == root
+                    && std::env::vars_os().all(|(name, _)| {
+                        name.eq_ignore_ascii_case("SystemRoot")
+                            || name.eq_ignore_ascii_case("WINDIR")
+                    })
+            } else {
+                std::env::vars_os().next().is_none()
+            };
+            if !valid {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            let mut rest = [0];
+            if io::stdin().read(&mut rest)? != 0 {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            io::stdout().write_all(b"environment-ok\0")?;
+        }
         "reply" | "split" | "wrong" | "short" | "extra" | "large" | "diagnostic-ok"
         | "diagnostic-wrong" | "diagnostic-missing" | "diagnostic-prefix" | "diagnostic-extra"
         | "diagnostic-large" => {

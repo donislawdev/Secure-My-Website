@@ -2,7 +2,9 @@
 
 An internal adapter for one trusted process and one bounded byte exchange. It has no dependency on `audit-core` and performs no audit or browser operations.
 
-`ProcessLaunch` requires an absolute executable and working directory. It clears inherited environment variables, uses structured arguments and creates three private pipes. Windows launches require an `.exe` and use `CREATE_NO_WINDOW`. These checks do not verify binary provenance, filesystem locality, permissions or sandboxing. Only a trusted caller may construct a launch plan. Launching a shell through an executable is outside this contract.
+`ProcessLaunch` requires an absolute executable and working directory. It disables environment inheritance, uses structured arguments and creates three private pipes. Windows launches require an `.exe` and use `CREATE_NO_WINDOW`. These checks do not verify binary provenance, filesystem locality, permissions or sandboxing. Only a trusted caller may construct a launch plan. Launching a shell through an executable is outside this contract.
+
+On Windows the child receives only `SystemRoot` and `WINDIR`, both set from the trusted host's `SystemRoot`. The value must be a nonempty local absolute drive path, at most 4096 encoded bytes, without NUL. A missing, relative, UNC or oversized value returns `InvalidEnvironment` before spawning. This validates syntax, not the Windows installation. `PATH`, `NODE_OPTIONS`, debug settings, proxies and credentials are not inherited. Other platforms receive an empty environment. A real child contract checks the exact platform allowlist without printing environment names or values.
 
 `SupervisedProcess::spawn` requires a driven Tokio runtime with I/O and time enabled. The synchronous OS spawn operation is outside the interruptible deadline guarantee. A startup error does not establish that every possible OS startup failure was free of side effects. Do not automatically retry it.
 

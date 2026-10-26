@@ -69,6 +69,16 @@ async fn run(mode: &str, input: &[u8], expected: &[u8], limits: ProcessLimits) -
 }
 
 #[test]
+fn supervised_child_has_only_required_platform_environment() {
+    runtime().block_on(async {
+        let report = run("environment", b"", b"environment-ok\0", limits())
+            .await
+            .report();
+        assert!(report.is_success(), "{report:?}");
+    });
+}
+
+#[test]
 fn round_trip_confirms_write_exit_and_both_channels() {
     runtime().block_on(async {
         let report = run("reply", b"ping\0", b"pong\0", limits()).await.report();
