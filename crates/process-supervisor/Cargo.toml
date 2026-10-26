@@ -19,3 +19,9 @@ name = "supervision-fixture"
 path = "tests/fixtures/child.rs"
 required-features = ["test-support"]
 test = false
+
+[[bin]]
+name = "transcript-fixture"
+path = "tests/fixtures/transcript_child.rs"
+required-features = ["test-support"]
+test = false

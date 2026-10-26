@@ -30,6 +30,9 @@ pub enum InputGateState {
     Immediate,
     Waiting,
     Opened,
+    FirstOpened,
+    WaitingSecond,
+    SecondOpened,
 }
 
 /// EOF, terminal I/O failure, and deliberate local close remain distinct facts.
@@ -135,7 +138,10 @@ impl ProcessReport {
             && !self.input_flush_failed
             && self.exit == Some(ProcessExit::Success)
             && self.input_complete
-            && self.input_gate != InputGateState::Waiting
+            && matches!(
+                self.input_gate,
+                InputGateState::Immediate | InputGateState::Opened | InputGateState::SecondOpened
+            )
             && self.flush_confirmed
             && self.stdout.end == ChannelEnd::Eof
             && self.stderr.end == ChannelEnd::Eof

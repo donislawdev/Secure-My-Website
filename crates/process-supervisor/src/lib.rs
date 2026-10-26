@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod exact;
+mod gate;
 mod launch;
 mod ports;
 mod report;
@@ -31,6 +32,11 @@ use tokio::time::{Instant, Sleep, sleep_until};
 pub enum InputStart {
     Immediate,
     AfterExpectedStdout,
+    /// Two bounded exchanges sharing the same process and input ownership.
+    AfterStdoutSteps {
+        first_stdout_bytes: usize,
+        first_input_bytes: usize,
+    },
 }
 
 /// Bounded bytes copied before spawning, with an explicit input admission point.
@@ -82,6 +88,17 @@ fn validate_exchange(
     {
         return Err(ProcessStartError::InvalidLimits);
     }
+    if let InputStart::AfterStdoutSteps {
+        first_stdout_bytes,
+        first_input_bytes,
+    } = exchange.input_start
+        && (first_stdout_bytes == 0
+            || first_stdout_bytes >= exchange.expected_stdout.len()
+            || first_input_bytes == 0
+            || first_input_bytes >= exchange.input.len())
+    {
+        return Err(ProcessStartError::InvalidLimits);
+    }
     Ok(())
 }
 
@@ -99,6 +116,7 @@ pub struct SupervisedProcess {
     report: ProcessReport,
     timer: Pin<Box<Sleep>>,
     cleanup_timeout: Duration,
+    input_start: InputStart,
 }
 
 impl SupervisedProcess {
@@ -181,11 +199,7 @@ impl SupervisedProcess {
         let stdout = child.stdout.take().expect("launch must create stdout");
         let stderr = child.stderr.take().expect("launch must create stderr");
         let mut report = ProcessReport::initial();
-        report.input_gate = match input_start {
-            InputStart::Immediate => InputGateState::Immediate,
-            InputStart::AfterExpectedStdout if expected_stdout.is_empty() => InputGateState::Opened,
-            InputStart::AfterExpectedStdout => InputGateState::Waiting,
-        };
+        report.input_gate = gate::input_gate(input_start, 0, expected_stdout.is_empty(), false);
         Ok(Self {
             child,
             input: InputPort::new(stdin, bytes),
@@ -196,6 +210,7 @@ impl SupervisedProcess {
             report,
             timer,
             cleanup_timeout: limits.cleanup_timeout,
+            input_start,
         })
     }
 
@@ -256,23 +271,40 @@ impl SupervisedProcess {
         if self.report.first_stop.is_none() && self.timer.as_mut().poll(cx).is_ready() {
             self.stop(ProcessStop::Deadline);
         }
-        let deferred =
-            self.report.input_gate == InputGateState::Waiting && self.report.first_stop.is_none();
-        if !deferred && let Some(reason) = self.input.poll(cx, self.report.first_stop.is_some()) {
+        self.advance_input_gate();
+        let admitted = match (self.report.input_gate, self.input_start) {
+            (InputGateState::Waiting | InputGateState::WaitingSecond, _) => None,
+            (
+                InputGateState::FirstOpened,
+                InputStart::AfterStdoutSteps {
+                    first_input_bytes, ..
+                },
+            ) => Some(first_input_bytes),
+            _ => Some(self.input.planned_len()),
+        };
+        let deferred = admitted.is_none();
+        if let Some(end) = admitted
+            && let Some(reason) = self
+                .input
+                .poll_until(cx, self.report.first_stop.is_some(), end)
+        {
             self.stop(reason);
         }
+        self.advance_input_gate();
 
         match self.stdout.poll(cx) {
             ReadStep::Data => {
                 let start = self.stdout.chunk_start();
                 let bytes = self.stdout.chunk();
-                if !self.stdout_match.observe(start, bytes) {
+                let premature = !gate::stdout_admitted(
+                    self.input_start,
+                    start + bytes.len(),
+                    self.input.accepted_len(),
+                );
+                if !self.stdout_match.observe(start, bytes) || premature {
                     self.stop(ProcessStop::StdoutMismatch);
-                } else if self.report.first_stop.is_none()
-                    && self.report.input_gate == InputGateState::Waiting
-                    && self.stdout_match.prefix_complete(self.stdout.report())
-                {
-                    self.report.input_gate = InputGateState::Opened;
+                } else {
+                    self.advance_input_gate();
                 }
             }
             ReadStep::Eof => {
@@ -342,5 +374,23 @@ impl SupervisedProcess {
             return Poll::Ready(DriveResult::Unconfirmed(report));
         }
         Poll::Pending
+    }
+
+    fn advance_input_gate(&mut self) {
+        if self.report.first_stop.is_some() {
+            return;
+        }
+        let first_flushed = match self.input_start {
+            InputStart::AfterStdoutSteps {
+                first_input_bytes, ..
+            } => self.input.flushed_through(first_input_bytes),
+            _ => false,
+        };
+        self.report.input_gate = gate::input_gate(
+            self.input_start,
+            self.stdout.report().observed_bytes,
+            self.stdout_match.prefix_complete(self.stdout.report()),
+            first_flushed,
+        );
     }
 }

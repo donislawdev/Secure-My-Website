@@ -26,6 +26,8 @@ The first release is being designed around mapping SPA routes and application st
 
 The first GUI release is intended to support Windows, Linux, and macOS. This is a requirement, not a claim of completed platform testing.
 
+The supervisor also supports a [bounded two-step transcript](crates/process-supervisor/TRANSCRIPT.md) in the same child, with separate prefix admission and flush confirmation for each step.
+
 ## Developer checks
 
 Use the toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml), with the native build tools required by your platform. `audit-core` has no external crate dependencies and remains the default workspace member. The separate supervisor uses the dependency versions in [Cargo.lock](Cargo.lock). Run `cargo fetch --locked` once to prepare those dependencies before offline checks. The following checks have been run on Windows:
