@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/process-supervisor"]
+members = ["crates/process-supervisor", "crates/header-audit", "apps/cli", "apps/desktop/src-tauri"]
 default-members = ["."]
 resolver = "3"
 

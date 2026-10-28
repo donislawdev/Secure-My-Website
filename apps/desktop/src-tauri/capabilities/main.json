@@ -1,0 +1,6 @@
+{
+  "identifier": "main-window",
+  "description": "Local desktop window without filesystem, shell or HTTP plugins",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

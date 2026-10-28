@@ -1,0 +1,29 @@
+{
+  "name": "secure-my-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "format:check": "prettier --check apps/desktop/src apps/desktop/index.html apps/desktop/vite.config.ts apps/desktop/tsconfig.json apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/capabilities/main.json resources package.json",
+    "dev": "vite --config apps/desktop/vite.config.ts",
+    "check:ui": "tsc --noEmit -p apps/desktop/tsconfig.json",
+    "build:ui": "npm run check:ui && vite build --config apps/desktop/vite.config.ts",
+    "desktop": "cd apps/desktop && tauri dev",
+    "desktop:build": "cd apps/desktop && tauri build --debug --no-bundle"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "prettier": "3.9.10",
+    "typescript": "7.0.2",
+    "vite": "8.3.5"
+  }
+}

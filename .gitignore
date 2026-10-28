@@ -19,6 +19,7 @@ CLAUDE.md
 target/
 node_modules/
 /dist/
+/apps/desktop/src-tauri/gen/
 
 # Local editor and operating system files
 /.idea/
