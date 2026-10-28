@@ -4,7 +4,7 @@ A free, open-source desktop app and CLI for a focused audit of HTTP response hea
 
 ## What works today
 
-Enter an HTTP or HTTPS address and inspect eight checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy and CORS signals. The desktop interface has a dark theme, English/Polish translations, a finding distribution and expandable explanations. The CLI shares the same Rust engine and supports JSON output.
+Enter an HTTP or HTTPS address and inspect eight checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy and CORS signals. The desktop interface has a dark theme, English/Polish translations, a finding distribution and expandable explanations. Desktop and CLI share the Rust engine and can export JSON or readable Markdown reports.
 
 This is a **developer preview**. It observes one response, does not execute JavaScript or authenticate, and does not crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review; missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
@@ -30,10 +30,22 @@ On Windows the executable is `target/debug/secure-my-website-desktop.exe`. It re
 ```sh
 cargo run --locked -p secure-my-website-cli -- https://your-website.com
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --json
+cargo run --locked -p secure-my-website-cli -- https://your-website.com --markdown --output report.md
+cargo run --locked -p secure-my-website-cli -- https://your-website.com --json --output report.json --dry-run
 cargo run --locked -p secure-my-website-cli -- --help
 ```
 
-Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Successful JSON goes to stdout; errors go to stderr. CLI messages use the central English resources regardless of the GUI language.
+Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and Markdown reports use the central English resources regardless of the GUI language.
+
+## Save a report
+
+After a desktop audit, select **Save JSON** or **Save Markdown** and choose a new filename in the system dialog. Export uses the last completed result without another network request. Markdown uses the current interface language. Cancelling the dialog keeps your results. Starting another audit clears the previous result, including when the new audit fails.
+
+In the CLI, combine `--output PATH` with `--json` or `--markdown`. The parent directory must exist. Omit `--output` or use `--output -` to write to stdout. `--dry-run` requires `--output` and prints a text plan without sending requests or creating files. It exits with `0` for a valid plan and does not test network access, permissions or disk space.
+
+Existing files, directories and links are never replaced. A report is prepared in memory within a 64 KiB output limit, written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
+
+JSON keeps schema version `1`, including the original findings and message keys. Markdown is a readable view, not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They include the response origin, which can identify a private host, but omit paths, queries, fragments, raw headers and cookie values. Different paths can produce reports with the same origin. Review exports before sharing them.
 
 For a local target without contacting a third-party website:
 
@@ -59,7 +71,7 @@ Localhost and LAN targets are supported when explicitly entered. Inspect only ta
 | Component | Responsibility |
 | --- | --- |
 | `src/` (`audit-core`) | Dependency-free `no_std` lifecycle, bounded header/response models and HSTS parser |
-| `crates/header-audit/` | Shared HTTP collection, rules, report schema and English resource access |
+| `crates/header-audit/` | Shared HTTP collection, rules, report schema, JSON/Markdown exports and text resources |
 | `apps/cli/` | CLI arguments, text/JSON output and exit codes |
 | `apps/desktop/` | Tauri backend and typed React interface; no target-site rendering |
 | `resources/` | Shared English keys and Polish GUI translations |

@@ -5,6 +5,7 @@ import en from "../../../resources/en.json";
 import pl from "../../../resources/pl.json";
 import { isReport, statuses } from "./model";
 import type { FindingStatus, Report } from "./model";
+import { ReportExport } from "./ReportExport";
 
 function Shield({ large = false }: { large?: boolean }) {
   return (
@@ -35,6 +36,7 @@ export function App() {
   const [page, setPage] = useState<"audit" | "about">("audit");
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const dictionary: Record<string, string> = language === "en" ? en : pl;
@@ -47,7 +49,7 @@ export function App() {
 
   async function scan(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || exporting) return;
     setError(null);
     setReport(null);
     if (!isTauri()) {
@@ -79,6 +81,7 @@ export function App() {
         <nav aria-label={t("app.name")}>
           <button
             className={page === "audit" ? "nav-item active" : "nav-item"}
+            disabled={exporting}
             onClick={() => setPage("audit")}
           >
             <span aria-hidden="true">◎</span>
@@ -86,6 +89,7 @@ export function App() {
           </button>
           <button
             className={page === "about" ? "nav-item active" : "nav-item"}
+            disabled={exporting}
             onClick={() => setPage("about")}
           >
             <span aria-hidden="true">ⓘ</span>
@@ -104,6 +108,7 @@ export function App() {
           <select
             aria-label={t("app.language")}
             value={language}
+            disabled={exporting}
             onChange={(e) => setLanguage(e.target.value === "pl" ? "pl" : "en")}
           >
             <option value="en">{t("language.en")}</option>
@@ -145,11 +150,15 @@ export function App() {
                       value={url}
                       maxLength={4096}
                       onChange={(e) => setUrl(e.target.value)}
-                      disabled={busy}
+                      disabled={busy || exporting}
                       required
                     />
                   </div>
-                  <button className="primary" type="submit" disabled={busy || !url.trim()}>
+                  <button
+                    className="primary"
+                    type="submit"
+                    disabled={busy || exporting || !url.trim()}
+                  >
                     {busy ? (
                       <span className="spinner" aria-hidden="true" />
                     ) : (
@@ -191,6 +200,7 @@ export function App() {
                       {report.elapsedMs} {t("app.duration")}
                     </span>
                   </div>
+                  <ReportExport language={language} t={t} onBusyChange={setExporting} />
                   {report.redirectStopped && <p className="notice">{t("app.redirectNotice")}</p>}
                   {!report.redirectStopped &&
                     (report.httpStatus < 200 || report.httpStatus >= 300) && (

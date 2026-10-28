@@ -11,4 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 header-audit = { path = "../../crates/header-audit" }
+
+[dev-dependencies]
 serde_json = "1.0"
+tempfile = "=3.27.0"

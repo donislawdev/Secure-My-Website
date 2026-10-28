@@ -1,6 +1,7 @@
 //! One bounded HTTP observation shared by the desktop application and CLI.
 //! The target document is never executed, and response bodies are not consumed.
 
+pub mod export;
 mod rules;
 pub mod text;
 
@@ -26,7 +27,7 @@ pub enum Status {
     NotApplicable,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
     pub id: &'static str,
@@ -35,7 +36,7 @@ pub struct Finding {
     pub detail_key: &'static str,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub schema_version: u8,

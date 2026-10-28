@@ -1,45 +1,64 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-use tauri::State;
+mod state;
 
-struct ScanGate(Arc<AtomicBool>);
-struct BusyGuard(Arc<AtomicBool>);
-impl Drop for BusyGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
-    }
-}
+use header_audit::{
+    export::{ReportFormat, save_report},
+    text::Language,
+};
+use state::ApplicationState;
+use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 async fn audit_url(
     url: String,
-    state: State<'_, ScanGate>,
-) -> Result<header_audit::Report, String> {
-    if state
-        .inner()
-        .0
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return Err("error.busy".into());
-    }
-    let guard = BusyGuard(Arc::clone(&state.inner().0));
+    state: State<'_, ApplicationState>,
+) -> Result<header_audit::Report, &'static str> {
+    let guard = state.begin_audit()?;
+    let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        header_audit::audit(&url).map_err(|e| e.key().to_owned())
+        let report = header_audit::audit(&url).map_err(|e| e.key())?;
+        state.complete_audit(&report)?;
+        Ok(report)
     })
     .await
-    .map_err(|_| "error.worker".to_owned())?
+    .map_err(|_| "error.worker")?
+}
+
+#[tauri::command]
+async fn export_report(
+    window: tauri::WebviewWindow,
+    state: State<'_, ApplicationState>,
+    format: ReportFormat,
+    language: Language,
+) -> Result<bool, &'static str> {
+    let (guard, report) = state.begin_export()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let path = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(language.text("export.dialogTitle"))
+            .add_filter(language.text(format.label_key()), &[format.extension()])
+            .set_file_name(format!("header-audit.{}", format.extension()))
+            .blocking_save_file();
+        let Some(path) = path else { return Ok(false) };
+        let path = path.into_path().map_err(|_| "error.exportPath")?;
+        save_report(&report, format, language, &path).map_err(|e| e.key())?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "error.worker")?
 }
 
 fn main() {
     let result = tauri::Builder::default()
-        .manage(ScanGate(Arc::new(AtomicBool::new(false))))
-        .invoke_handler(tauri::generate_handler![audit_url])
+        .plugin(tauri_plugin_dialog::init())
+        .manage(ApplicationState::default())
+        .invoke_handler(tauri::generate_handler![audit_url, export_report])
         .run(tauri::generate_context!());
     if result.is_err() {
         eprintln!("{}", header_audit::text::english("error.desktopStartup"));

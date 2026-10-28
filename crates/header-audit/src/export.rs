@@ -1,0 +1,243 @@
+//! Offline report rendering and publication without replacing existing files.
+
+use crate::{Report, Status, text::Language};
+use serde::Deserialize;
+use std::{
+    fs::File,
+    io::{self, Write},
+    path::Path,
+};
+
+const MAX_EXPORT_BYTES: usize = 65_536;
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReportFormat {
+    Json,
+    Markdown,
+}
+
+impl ReportFormat {
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Json => "json",
+            Self::Markdown => "md",
+        }
+    }
+
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::Json => "export.json",
+            Self::Markdown => "export.markdown",
+        }
+    }
+}
+
+impl Status {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Pass => "status.pass",
+            Self::Warning => "status.warning",
+            Self::Review => "status.review",
+            Self::Info => "status.info",
+            Self::NotApplicable => "status.notApplicable",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExportError {
+    Render,
+    InvalidPath,
+    Exists,
+    Write,
+}
+
+impl ExportError {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Render => "error.exportRender",
+            Self::InvalidPath => "error.exportPath",
+            Self::Exists => "error.exportExists",
+            Self::Write => "error.exportWrite",
+        }
+    }
+}
+
+#[derive(Default)]
+struct ReportBuffer(Vec<u8>);
+
+impl Write for ReportBuffer {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > MAX_EXPORT_BYTES - self.0.len() {
+            return Err(io::Error::other("report size limit exceeded"));
+        }
+        self.0.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Renders an existing observation without fetching or reassessing the target.
+/// JSON preserves schema 1. Markdown is a human-readable view, not an import format.
+pub fn render_report(
+    report: &Report,
+    format: ReportFormat,
+    language: Language,
+) -> Result<Vec<u8>, ExportError> {
+    let mut buffer = ReportBuffer::default();
+    match format {
+        ReportFormat::Json => {
+            serde_json::to_writer_pretty(&mut buffer, report).map_err(|_| ExportError::Render)?;
+            writeln!(buffer).map_err(|_| ExportError::Render)?;
+        }
+        ReportFormat::Markdown => {
+            markdown(report, language, &mut buffer).map_err(|_| ExportError::Render)?;
+        }
+    }
+    Ok(buffer.0)
+}
+
+fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Result<()> {
+    let t = |key| language.text(key);
+    write!(out, "# ")?;
+    markdown_text(out, t("report.title"))?;
+    writeln!(out, "\n")?;
+    markdown_text(out, t("app.scope"))?;
+    writeln!(out, "\n")?;
+    markdown_text(out, t("report.privacy"))?;
+    writeln!(out, "\n")?;
+    for (key, value) in [
+        ("report.origin", report.origin.clone()),
+        ("app.http", report.http_status.to_string()),
+        ("app.headers", report.header_count.to_string()),
+        ("app.redirects", report.redirects_followed.to_string()),
+        ("app.duration", report.elapsed_ms.to_string()),
+        ("report.schema", report.schema_version.to_string()),
+    ] {
+        write!(out, "- ")?;
+        markdown_text(out, t(key))?;
+        write!(out, ": ")?;
+        markdown_text(out, &value)?;
+        writeln!(out)?;
+    }
+    if report.redirect_stopped {
+        writeln!(out)?;
+        markdown_text(out, t("app.redirectNotice"))?;
+        writeln!(out)?;
+    }
+    if !(200..300).contains(&report.http_status) {
+        writeln!(out)?;
+        markdown_text(out, t("app.statusNotice"))?;
+        writeln!(out)?;
+    }
+    for finding in &report.findings {
+        write!(out, "\n## ")?;
+        markdown_text(out, t(finding.title_key))?;
+        write!(out, " - ")?;
+        markdown_text(out, t(finding.status.key()))?;
+        writeln!(out, "\n")?;
+        markdown_text(out, t(finding.detail_key))?;
+        writeln!(out)?;
+    }
+    Ok(())
+}
+
+fn markdown_text(out: &mut impl Write, text: &str) -> io::Result<()> {
+    for ch in text.chars() {
+        match ch {
+            '&' => write!(out, "&amp;")?,
+            '<' => write!(out, "&lt;")?,
+            '>' => write!(out, "&gt;")?,
+            '\n' | '\r' => write!(out, " ")?,
+            ch if ch.is_ascii_punctuation() => write!(out, "\\{ch}")?,
+            ch => write!(out, "{ch}")?,
+        }
+    }
+    Ok(())
+}
+
+/// Publishes a fully written report at a new path. Existing targets are never replaced.
+/// A crash may leave a temporary file in the destination directory. Filesystem-level
+/// durability and protection against a hostile writer of that directory are not promised.
+pub fn save_report(
+    report: &Report,
+    format: ReportFormat,
+    language: Language,
+    path: &Path,
+) -> Result<(), ExportError> {
+    let bytes = render_report(report, format, language)?;
+    publish_new(path, |file| file.write_all(&bytes))
+}
+
+fn publish_new(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> Result<(), ExportError> {
+    let name = path.file_name().ok_or(ExportError::InvalidPath)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        // Alternate data streams are not independent report files.
+        if name.encode_wide().any(|ch| ch == u16::from(b':')) {
+            return Err(ExportError::InvalidPath);
+        }
+    }
+    let _ = name;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut temp = tempfile::Builder::new()
+        .prefix(".smw-report-")
+        .tempfile_in(parent)
+        .map_err(|_| ExportError::Write)?;
+    write(temp.as_file_mut()).map_err(|_| ExportError::Write)?;
+    temp.as_file_mut().flush().map_err(|_| ExportError::Write)?;
+    temp.as_file().sync_all().map_err(|_| ExportError::Write)?;
+    temp.persist_noclobber(path).map_err(|error| {
+        if error.error.kind() == io::ErrorKind::AlreadyExists || path.symlink_metadata().is_ok() {
+            ExportError::Exists
+        } else {
+            ExportError::Write
+        }
+    })?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_writer_never_publishes_partial_contents() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("report.json");
+        let result = publish_new(&target, |file| {
+            file.write_all(b"partial report")?;
+            Err(io::Error::other("simulated write failure"))
+        });
+        assert_eq!(result, Err(ExportError::Write));
+        assert!(!target.exists());
+        assert_eq!(directory.path().read_dir().unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_target_created_during_the_write_is_never_replaced() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("report.json");
+        let result = publish_new(&target, |file| {
+            file.write_all(b"complete report")?;
+            std::fs::write(&target, b"created by another writer")
+        });
+        assert_eq!(result, Err(ExportError::Exists));
+        assert_eq!(
+            std::fs::read(&target).unwrap(),
+            b"created by another writer"
+        );
+        assert_eq!(directory.path().read_dir().unwrap().count(), 1);
+    }
+}

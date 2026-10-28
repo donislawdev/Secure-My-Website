@@ -1,6 +1,6 @@
 {
   "identifier": "main-window",
-  "description": "Local desktop window without filesystem, shell or HTTP plugins",
+  "description": "Local window with backend-controlled report saving and no frontend filesystem, shell or HTTP permissions",
   "windows": ["main"],
   "permissions": ["core:default"]
 }
