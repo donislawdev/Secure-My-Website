@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inspect enforcing CSP frame-ancestors before X-Frame-Options, including multiple policies, duplicate directives and bounded parsing. Unrelated CSP no longer hides missing frame protection, and X-Frame-Options no longer produces a positive result when an overriding CSP source list needs review.
 - Add explicit Bearer authentication in the desktop form and CLI `--bearer-stdin`, with HTTPS required, no redirects and bounded token input.
 - Use JSON schema version 2 with the request authentication mode. Explain HTTP 401/403 without treating a successful status as proof of authentication.
 - Keep tokens out of reports and settings, clear the desktop token field at submission, and test the credential boundary against local HTTPS fixtures.

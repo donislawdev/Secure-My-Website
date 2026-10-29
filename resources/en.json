@@ -68,9 +68,9 @@
   "detail.referrer": "A recognized privacy-conscious referrer policy was observed. Confirm that its behavior fits your site's navigation and integrations.",
   "detail.referrerReview": "Review the Referrer-Policy value and its browser interpretation, particularly URL information shared across origins.",
   "detail.referrerMissing": "No single Referrer-Policy field was observed. Browser defaults still apply; an explicit policy can make the intended behavior clear.",
-  "detail.framing": "A single DENY or SAMEORIGIN X-Frame-Options value was observed. Check intended embedding behavior and any CSP frame-ancestors policy.",
+  "detail.framing": "No enforcing frame-ancestors directive was observed, and a single DENY or SAMEORIGIN X-Frame-Options value was found. Confirm that its restriction fits the intended embedding behavior.",
   "detail.framingCsp": "CSP may control embedding through frame-ancestors. Review that directive before treating the missing or invalid X-Frame-Options field as a gap.",
-  "detail.framingMissing": "No recognized X-Frame-Options value or enforcing CSP field was observed. Review whether this HTML document should restrict embedding.",
+  "detail.framingMissing": "No enforcing frame-ancestors directive or single recognized X-Frame-Options value was observed. Review whether this HTML document should restrict embedding. Other CSP directives and report-only policies do not supply this protection.",
   "detail.permissionsPresent": "A Permissions-Policy field is present. Review its feature allowlists; this preview does not validate the full policy.",
   "detail.permissionsMissing": "No Permissions-Policy field was observed. Browser feature defaults still apply. Consider explicit restrictions for features this page does not need.",
   "detail.corsMissing": "No Access-Control-Allow-Origin field was observed for this request. This is not a vulnerability and does not describe behavior for every possible Origin.",
@@ -128,5 +128,10 @@
   "error.invalidToken": "Enter a raw Bearer token of 1-8192 ASCII bytes, without spaces, line breaks or the Bearer prefix. Only letters, digits, -._~+/ and trailing = padding are supported.",
   "error.tokenInput": "The token could not be read from standard input. No request was sent.",
   "error.bearerHttps": "Bearer tokens require an HTTPS address with a verified certificate. No request was sent.",
-  "error.tokenTerminal": "--bearer-stdin requires redirected input. Pipe a token from a trusted secret source. Interactive terminal input is not supported."
+  "error.tokenTerminal": "--bearer-stdin requires redirected input. Pipe a token from a trusted secret source. Interactive terminal input is not supported.",
+  "detail.framingCspDeny": "At least one enforcing CSP policy has an empty frame-ancestors source list or only 'none'. Under CSP matching rules this blocks embedding. Confirm the intended behavior and test it in supported browsers.",
+  "detail.framingCspSelf": "At least one enforcing CSP policy limits frame-ancestors to 'self'. Embedding is restricted by CSP's self-origin matching rules, and other policies can restrict it further. Confirm the intended behavior in supported browsers.",
+  "detail.framingCspSources": "An enforcing frame-ancestors directive takes precedence over X-Frame-Options. Its source list needs contextual review. This audit does not determine whether the allowed origins are appropriate or demonstrate a clickjacking vulnerability.",
+  "detail.framingCspUncertain": "The CSP representation could not be safely inspected for frame-ancestors. Frame protection remains unassessed, even if X-Frame-Options is present.",
+  "detail.framingCspLimited": "CSP inspection reached its policy or directive limit. Frame protection remains unassessed, even if a restriction or X-Frame-Options was already observed."
 }

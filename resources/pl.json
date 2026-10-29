@@ -68,9 +68,9 @@
   "detail.referrer": "Zaobserwowano rozpoznaną politykę ograniczającą przekazywanie informacji o adresie. Sprawdź, czy odpowiada nawigacji i integracjom strony.",
   "detail.referrerReview": "Oceń wartość Referrer-Policy i jej interpretację w przeglądarce, szczególnie dane adresu przekazywane między originami.",
   "detail.referrerMissing": "Nie zaobserwowano pojedynczego pola Referrer-Policy. Nadal obowiązują ustawienia domyślne przeglądarki; jawna polityka może doprecyzować zamiar.",
-  "detail.framing": "Zaobserwowano pojedyncze DENY lub SAMEORIGIN w X-Frame-Options. Sprawdź zamierzony sposób osadzania i ewentualną CSP frame-ancestors.",
+  "detail.framing": "Nie zaobserwowano egzekwowanej dyrektywy frame-ancestors, a pojedynczy X-Frame-Options zawiera DENY lub SAMEORIGIN. Sprawdź, czy to ograniczenie pasuje do zamierzonego osadzania strony.",
   "detail.framingCsp": "CSP może sterować osadzaniem przez frame-ancestors. Oceń tę dyrektywę, zanim uznasz brak lub błędną wartość X-Frame-Options za lukę.",
-  "detail.framingMissing": "Nie zaobserwowano rozpoznanego X-Frame-Options ani egzekwowanej CSP. Oceń, czy ten dokument HTML powinien ograniczać osadzanie.",
+  "detail.framingMissing": "Nie zaobserwowano egzekwowanej dyrektywy frame-ancestors ani pojedynczej rozpoznanej wartości X-Frame-Options. Sprawdź, czy ten dokument HTML powinien ograniczać osadzanie. Inne dyrektywy CSP i polityki report-only nie zapewniają tej ochrony.",
   "detail.permissionsPresent": "Istnieje pole Permissions-Policy. Oceń listy dozwolonych funkcji; ta wersja nie waliduje pełnej polityki.",
   "detail.permissionsMissing": "Nie zaobserwowano Permissions-Policy. Nadal obowiązują domyślne zasady funkcji w przeglądarce. Rozważ jawne ograniczenia niepotrzebnych funkcji.",
   "detail.corsMissing": "Nie zaobserwowano Access-Control-Allow-Origin dla tego żądania. To nie jest podatność i nie opisuje zachowania dla każdego Origin.",
@@ -128,5 +128,10 @@
   "error.invalidToken": "Wprowadź sam token Bearer: 1-8192 bajtów ASCII, bez spacji, znaków nowego wiersza i prefiksu Bearer. Dozwolone są litery, cyfry, -._~+/ i końcowe dopełnienie =.",
   "error.tokenInput": "Nie udało się odczytać tokenu ze standardowego wejścia. Nie wysłano żądania.",
   "error.bearerHttps": "Token Bearer wymaga adresu HTTPS z poprawnie zweryfikowanym certyfikatem. Nie wysłano żądania.",
-  "error.tokenTerminal": "--bearer-stdin requires redirected input. Pipe a token from a trusted secret source. Interactive terminal input is not supported."
+  "error.tokenTerminal": "--bearer-stdin requires redirected input. Pipe a token from a trusted secret source. Interactive terminal input is not supported.",
+  "detail.framingCspDeny": "Co najmniej jedna egzekwowana polityka CSP zawiera pustą listę frame-ancestors albo samo 'none'. Według zasad dopasowania CSP blokuje to osadzanie. Potwierdź zamierzony efekt i sprawdź go w obsługiwanych przeglądarkach.",
+  "detail.framingCspSelf": "Co najmniej jedna egzekwowana polityka CSP ogranicza frame-ancestors do 'self'. Osadzanie podlega zasadom dopasowania własnego origin w CSP, a inne polityki mogą je dodatkowo ograniczać. Potwierdź zamierzony efekt w obsługiwanych przeglądarkach.",
+  "detail.framingCspSources": "Egzekwowana dyrektywa frame-ancestors ma pierwszeństwo przed X-Frame-Options. Jej lista źródeł wymaga oceny w kontekście aplikacji. Ten audyt nie rozstrzyga, czy dozwolone originy są właściwe, ani nie dowodzi podatności na clickjacking.",
+  "detail.framingCspUncertain": "Nie udało się bezpiecznie przeanalizować reprezentacji CSP pod kątem frame-ancestors. Ochrona ramek pozostaje nieoceniona, nawet jeśli występuje X-Frame-Options.",
+  "detail.framingCspLimited": "Analiza CSP osiągnęła limit polityk lub dyrektyw. Ochrona ramek pozostaje nieoceniona, nawet jeśli wcześniej zaobserwowano ograniczenie lub X-Frame-Options."
 }

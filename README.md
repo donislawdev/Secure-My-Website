@@ -88,7 +88,15 @@ Copy the printed loopback address into the desktop app or CLI. Stop the fixture 
 - A 15-second request-chain budget, five-second connection timeout, 128 header fields, 64 KiB total header names/values and 16 KiB per value. Application header limits do not claim to bound earlier allocations inside the HTTP library or total process RAM.
 - Reports contain the origin, HTTP status, counters and finding identifiers/message keys. They omit paths, queries, fragments, raw headers and cookie values. No scan history is saved.
 
-Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. CSP and Permissions-Policy presence is reported for review. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
+Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. The general CSP and Permissions-Policy checks report presence for review. The frame protection check additionally inspects CSP as described below. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
+
+### Frame protection
+
+For HTML responses, the audit inspects enforcing `frame-ancestors` before considering `X-Frame-Options`. `default-src`, `frame-src` and report-only policies do not replace it. Repeated CSP fields and comma-separated policies restrict together, while the first `frame-ancestors` within each policy takes precedence over later duplicates. These distinctions follow the [CSP processing model](https://www.w3.org/TR/CSP3/#directive-frame-ancestors).
+
+An empty source list, a single `'none'`, or a single `'self'` is recognized as a restriction. Other source lists need contextual review, even alongside `X-Frame-Options: DENY`. If no enforcing `frame-ancestors` is found, the existing single-value X-Frame-Options check applies. This is a bounded header assessment, not a browser embedding test or proof that clickjacking is impossible.
+
+Inspection uses no copied policy strings and is limited to 32 policy segments and 128 directive segments across enforcing CSP headers, counting empty segments too. Unsupported bytes, double-quoted input, invalid directive names or a reached limit produce an unassessed review result rather than a positive fallback. Policy values, nonce values and reporting URLs are never included in the result. The report still contains eight checks and uses JSON schema version 2.
 
 ## Code layout
 

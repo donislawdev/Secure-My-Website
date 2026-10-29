@@ -217,10 +217,13 @@ fn oversized_values_fail_closed_and_resources_cover_all_rule_messages() {
         en.as_object().unwrap().keys().collect::<Vec<_>>(),
         pl.as_object().unwrap().keys().collect::<Vec<_>>()
     );
-    let source = include_str!("../src/rules.rs");
-    for part in source
-        .split('"')
-        .filter(|s| s.starts_with("detail.") || s.starts_with("check."))
+    for part in [
+        include_str!("../src/rules.rs"),
+        include_str!("../src/rules/framing.rs"),
+    ]
+    .into_iter()
+    .flat_map(|source| source.split('"'))
+    .filter(|s| s.starts_with("detail.") || s.starts_with("check."))
     {
         assert!(
             en.get(part).and_then(|v| v.as_str()).is_some(),

@@ -126,6 +126,18 @@ fn help_and_invalid_arguments_work_without_a_network_request() {
 }
 
 fn audited_output(arguments: &[&str], path: Option<&std::path::Path>) -> std::process::Output {
+    audited_response(
+        arguments,
+        path,
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n",
+    )
+}
+
+fn audited_response(
+    arguments: &[&str],
+    path: Option<&std::path::Path>,
+    response: &'static str,
+) -> std::process::Output {
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -145,9 +157,7 @@ fn audited_output(arguments: &[&str], path: Option<&std::path::Path>) -> std::pr
             request.push(byte[0]);
             assert!(request.len() < 8192);
         }
-        stream
-            .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n")
-            .unwrap();
+        stream.write_all(response.as_bytes()).unwrap();
     });
     let mut command = Command::new(env!("CARGO_BIN_EXE_secure-my-website"));
     command
@@ -161,6 +171,31 @@ fn audited_output(arguments: &[&str], path: Option<&std::path::Path>) -> std::pr
     let output = command.output().unwrap();
     worker.join().unwrap();
     output
+}
+
+#[test]
+fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
+    let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: frame-ancestors *; report-uri https://private-canary.test/report; script-src 'nonce-private-canary'\r\n\r\n";
+    for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+        let result = audited_response(&args, None, response);
+        // The fixture intentionally uses HTTP, so transport warnings still give exit 1.
+        assert_eq!(result.status.code(), Some(1));
+        assert!(result.stderr.is_empty());
+        let text = String::from_utf8(result.stdout).unwrap();
+        assert!(!text.contains("private-canary"));
+        assert!(!text.contains("report-uri"));
+        if args.contains(&"--json") {
+            let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(report["schemaVersion"], 2);
+            let findings = report["findings"].as_array().unwrap();
+            assert_eq!(findings.len(), 8);
+            let finding = findings.iter().find(|f| f["id"] == "framing").unwrap();
+            assert_eq!(finding["status"], "review");
+            assert_eq!(finding["detailKey"], "detail.framingCspSources");
+        } else {
+            assert!(text.contains("takes precedence"));
+        }
+    }
 }
 
 #[test]

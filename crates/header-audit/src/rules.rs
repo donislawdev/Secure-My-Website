@@ -2,6 +2,8 @@ use crate::{AuditError, Finding, Status, validate_headers};
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
+mod framing;
+
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
     let title_key = match id {
         "https" => "check.https",
@@ -97,14 +99,8 @@ pub fn evaluate(
     });
     results.push(if !html {
         finding("framing", Status::NotApplicable, "detail.documentOnly")
-    } else if single(headers, "x-frame-options")
-        .is_some_and(|v| v.eq_ignore_ascii_case("deny") || v.eq_ignore_ascii_case("sameorigin"))
-    {
-        finding("framing", Status::Pass, "detail.framing")
-    } else if headers.contains_key("content-security-policy") {
-        finding("framing", Status::Review, "detail.framingCsp")
     } else {
-        finding("framing", Status::Warning, "detail.framingMissing")
+        framing::evaluate(headers)
     });
     results.push(if !html {
         finding("permissions", Status::NotApplicable, "detail.documentOnly")
