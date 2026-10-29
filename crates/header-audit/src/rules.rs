@@ -2,6 +2,7 @@ use crate::{AuditError, Finding, Status, validate_headers};
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
+mod content_type;
 mod framing;
 mod referrer;
 
@@ -43,10 +44,6 @@ pub fn evaluate(
 ) -> Result<Vec<Finding>, AuditError> {
     validate_headers(headers)?;
     let tls = url.scheme() == "https";
-    let html = single(headers, "content-type").is_some_and(|v| {
-        let mime = v.split(';').next().unwrap_or_default().trim();
-        mime.eq_ignore_ascii_case("text/html") || mime.eq_ignore_ascii_case("application/xhtml+xml")
-    });
     let mut results = vec![finding(
         "https",
         if tls { Status::Pass } else { Status::Warning },
@@ -71,39 +68,32 @@ pub fn evaluate(
         );
         return Ok(results);
     }
+    let document = content_type::DocumentType::from_headers(headers);
     results.push(hsts(url, status, headers)?);
-    results.push(if !html {
-        finding("csp", Status::NotApplicable, "detail.documentOnly")
-    } else if headers.contains_key("content-security-policy") {
-        finding("csp", Status::Review, "detail.cspPresent")
-    } else if headers.contains_key("content-security-policy-report-only") {
-        finding("csp", Status::Warning, "detail.cspReportOnly")
-    } else {
-        finding("csp", Status::Warning, "detail.cspMissing")
-    });
+    results.push(document.check("csp", || {
+        if headers.contains_key("content-security-policy") {
+            finding("csp", Status::Review, "detail.cspPresent")
+        } else if headers.contains_key("content-security-policy-report-only") {
+            finding("csp", Status::Warning, "detail.cspReportOnly")
+        } else {
+            finding("csp", Status::Warning, "detail.cspMissing")
+        }
+    }));
     results.push(match single(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => {
             finding("nosniff", Status::Pass, "detail.nosniff")
         }
         _ => finding("nosniff", Status::Warning, "detail.nosniffMissing"),
     });
-    results.push(if !html {
-        finding("referrer", Status::NotApplicable, "detail.documentOnly")
-    } else {
-        referrer::evaluate(headers)
-    });
-    results.push(if !html {
-        finding("framing", Status::NotApplicable, "detail.documentOnly")
-    } else {
-        framing::evaluate(headers)
-    });
-    results.push(if !html {
-        finding("permissions", Status::NotApplicable, "detail.documentOnly")
-    } else if headers.contains_key("permissions-policy") {
-        finding("permissions", Status::Review, "detail.permissionsPresent")
-    } else {
-        finding("permissions", Status::Info, "detail.permissionsMissing")
-    });
+    results.push(document.check("referrer", || referrer::evaluate(headers)));
+    results.push(document.check("framing", || framing::evaluate(headers)));
+    results.push(document.check("permissions", || {
+        if headers.contains_key("permissions-policy") {
+            finding("permissions", Status::Review, "detail.permissionsPresent")
+        } else {
+            finding("permissions", Status::Info, "detail.permissionsMissing")
+        }
+    }));
     results.push(if !headers.contains_key("access-control-allow-origin") {
         finding("cors", Status::Info, "detail.corsMissing")
     } else if single(headers, "access-control-allow-origin") == Some("*")

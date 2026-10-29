@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Report missing, repeated or unsupported Content-Type declarations as unassessed review findings for HTML checks, instead of treating missing evidence as not applicable. Preserve checks for declared HTML and skip HTML-only checks for other supported media types.
 - Interpret Referrer-Policy fallback lists and explain all eight standard policies. Warn about policies that permit cross-origin path/query disclosure, and distinguish repeated, unrecognized or unsupported fields from an absent header.
 - Inspect enforcing CSP frame-ancestors before X-Frame-Options, including multiple policies, duplicate directives and bounded parsing. Unrelated CSP no longer hides missing frame protection, and X-Frame-Options no longer produces a positive result when an overriding CSP source list needs review.
 - Add explicit Bearer authentication in the desktop form and CLI `--bearer-stdin`, with HTTPS required, no redirects and bounded token input.

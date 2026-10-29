@@ -90,6 +90,12 @@ Copy the printed loopback address into the desktop app or CLI. Stop the fixture 
 
 Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. The general CSP and Permissions-Policy checks report presence for review. The frame protection check additionally inspects CSP as described below. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
 
+### HTML check applicability
+
+CSP, Referrer-Policy, frame protection and Permissions-Policy checks apply to declared `text/html` and `application/xhtml+xml` responses. A single other supported media type, such as `application/json`, keeps these HTML checks not applicable. Missing, empty, repeated (even identical), combined or unsupported Content-Type declarations produce review findings instead. Wildcards and the unspecified `unknown/unknown` and `application/unknown` types also require review. HTTPS, HSTS, nosniff and CORS remain independent of this qualification. Stopped redirects still leave response-header checks unassessed.
+
+The qualifier accepts ASCII media types with token or quoted parameters, using the [HTTP media-type syntax](https://httpwg.org/specs/rfc9110.html#media.type) within the existing header limits. It checks the entire value so a second declaration after a parameter is not hidden. It does not reproduce browser error recovery or MIME sniffing. A declaration does not establish the actual body format or browser behavior, and review does not mean the browser rejects the response. No body reads, requests or raw header values are added.
+
 ### Frame protection
 
 For HTML responses, the audit inspects enforcing `frame-ancestors` before considering `X-Frame-Options`. `default-src`, `frame-src` and report-only policies do not replace it. Repeated CSP fields and comma-separated policies restrict together, while the first `frame-ancestors` within each policy takes precedence over later duplicates. These distinctions follow the [CSP processing model](https://www.w3.org/TR/CSP3/#directive-frame-ancestors).

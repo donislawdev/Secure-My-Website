@@ -241,6 +241,58 @@ fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
 }
 
 #[test]
+fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
+    for (response, status, detail, explanation) in [
+        (
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Private-Value: private-canary\r\n\r\n",
+            "review",
+            "detail.contentTypeUncertain",
+            "Check the response type manually",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json\r\nContent-Type: text/html\r\n\r\n",
+            "review",
+            "detail.contentTypeUncertain",
+            "Check the response type manually",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json; x=private-canary, text/html\r\n\r\n",
+            "review",
+            "detail.contentTypeUncertain",
+            "Check the response type manually",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json; x=\"private-canary, text/html\"\r\n\r\n",
+            "notApplicable",
+            "detail.documentOnly",
+            "The response declares a different media type",
+        ),
+    ] {
+        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+            let result = audited_response(&args, None, response);
+            // The local HTTP fixture has a transport warning independently of type.
+            assert_eq!(result.status.code(), Some(1));
+            assert!(result.stderr.is_empty());
+            let text = String::from_utf8(result.stdout).unwrap();
+            assert!(!text.contains("canary"));
+            if args.contains(&"--json") {
+                let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(report["schemaVersion"], 2);
+                let findings = report["findings"].as_array().unwrap();
+                assert_eq!(findings.len(), 8);
+                for id in ["csp", "referrer", "framing", "permissions"] {
+                    let finding = findings.iter().find(|f| f["id"] == id).unwrap();
+                    assert_eq!(finding["status"], status, "{id}");
+                    assert_eq!(finding["detailKey"], detail, "{id}");
+                }
+            } else {
+                assert_eq!(text.matches(explanation).count(), 4, "{args:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() {
     let stdout = audited_output(&["--markdown", "--output", "-"], None);
     assert_eq!(stdout.status.code(), Some(1));
