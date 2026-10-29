@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
 import pl from "../../../resources/pl.json";
-import { isReport, statuses } from "./model";
-import type { FindingStatus, Report } from "./model";
+import { authenticationContextKey, statuses } from "./model";
+import type { FindingStatus } from "./model";
 import { ReportExport } from "./ReportExport";
+import { AuditForm } from "./AuditForm";
+import { useAudit } from "./useAudit";
 
 function Shield({ large = false }: { large?: boolean }) {
   return (
@@ -34,11 +34,9 @@ function Shield({ large = false }: { large?: boolean }) {
 export function App() {
   const [language, setLanguage] = useState<"en" | "pl">("en");
   const [page, setPage] = useState<"audit" | "about">("audit");
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [report, setReport] = useState<Report | null>(null);
+  const audit = useAudit(exporting);
+  const { busy, error, report } = audit;
   const dictionary: Record<string, string> = language === "en" ? en : pl;
   const t = (key: string) => dictionary[key] ?? en["error.response"];
   useEffect(() => {
@@ -46,27 +44,6 @@ export function App() {
   }, [language]);
   const counts = (status: FindingStatus) =>
     report?.findings.filter((f) => f.status === status).length ?? 0;
-
-  async function scan(event: FormEvent) {
-    event.preventDefault();
-    if (busy || exporting) return;
-    setError(null);
-    setReport(null);
-    if (!isTauri()) {
-      setError("error.desktopOnly");
-      return;
-    }
-    setBusy(true);
-    try {
-      const result: unknown = await invoke("audit_url", { url });
-      if (!isReport(result)) throw "error.response";
-      setReport(result);
-    } catch (e: unknown) {
-      setError(typeof e === "string" && e.startsWith("error.") && e in en ? e : "error.worker");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="app-shell">
@@ -134,41 +111,7 @@ export function App() {
                 <h1>{t("app.title")}</h1>
                 <p className="subtitle">{t("app.subtitle")}</p>
               </section>
-              <form className="scan-form panel" onSubmit={scan} aria-busy={busy}>
-                <label htmlFor="target-url">{t("app.inputLabel")}</label>
-                <div className="input-row">
-                  <div className="url-field">
-                    <span aria-hidden="true">↗</span>
-                    <input
-                      id="target-url"
-                      type="text"
-                      inputMode="url"
-                      autoComplete="url"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder={t("app.placeholder")}
-                      value={url}
-                      maxLength={4096}
-                      onChange={(e) => setUrl(e.target.value)}
-                      disabled={busy || exporting}
-                      required
-                    />
-                  </div>
-                  <button
-                    className="primary"
-                    type="submit"
-                    disabled={busy || exporting || !url.trim()}
-                  >
-                    {busy ? (
-                      <span className="spinner" aria-hidden="true" />
-                    ) : (
-                      <span aria-hidden="true">↗</span>
-                    )}
-                    {t(busy ? "app.scanning" : "app.start")}
-                  </button>
-                </div>
-                <p className="request-note">{t("app.requestNote")}</p>
-              </form>
+              <AuditForm audit={audit} exporting={exporting} t={t} />
               <div aria-live="polite" aria-atomic="true">
                 {busy && <p className="busy-message">{t("app.scanning")}</p>}
                 {error && (
@@ -200,8 +143,17 @@ export function App() {
                       {report.elapsedMs} {t("app.duration")}
                     </span>
                   </div>
+                  <p className="notice">{t(authenticationContextKey(report))}</p>
                   <ReportExport language={language} t={t} onBusyChange={setExporting} />
-                  {report.redirectStopped && <p className="notice">{t("app.redirectNotice")}</p>}
+                  {report.redirectStopped && (
+                    <p className="notice">
+                      {t(
+                        report.authentication === "bearer"
+                          ? "auth.redirectNotice"
+                          : "app.redirectNotice",
+                      )}
+                    </p>
+                  )}
                   {!report.redirectStopped &&
                     (report.httpStatus < 200 || report.httpStatus >= 300) && (
                       <p className="notice">{t("app.statusNotice")}</p>

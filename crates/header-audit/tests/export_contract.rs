@@ -18,7 +18,8 @@ fn report() -> Report {
     );
     let url = Url::parse("https://example.test/private-path?token=private-canary").unwrap();
     Report {
-        schema_version: 1,
+        schema_version: 2,
+        authentication: header_audit::auth::RequestAuthentication::None,
         origin: url.origin().ascii_serialization(),
         http_status: 200,
         redirects_followed: 0,

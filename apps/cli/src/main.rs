@@ -1,10 +1,11 @@
 use header_audit::{
     Status, audit,
+    auth::BearerToken,
     export::{ReportFormat, render_report, save_report},
     text::{Language, english as t},
 };
 use std::{
-    io::{self, Write},
+    io::{self, IsTerminal, Write},
     path::PathBuf,
     process::ExitCode,
 };
@@ -18,6 +19,7 @@ fn run() -> Result<u8, &'static str> {
     let mut format = None;
     let mut output_path = None;
     let mut dry_run = false;
+    let mut bearer_stdin = false;
     let mut target = None;
     let mut arguments = args.iter();
     while let Some(arg) = arguments.next() {
@@ -30,6 +32,8 @@ fn run() -> Result<u8, &'static str> {
             });
         } else if arg == "--dry-run" && !dry_run {
             dry_run = true;
+        } else if arg == "--bearer-stdin" && !bearer_stdin {
+            bearer_stdin = true;
         } else if arg == "--output" && output_path.is_none() {
             let path = arguments.next().ok_or("error.arguments")?;
             if path.is_empty()
@@ -48,21 +52,40 @@ fn run() -> Result<u8, &'static str> {
         return Err("error.arguments");
     }
     let target = target.ok_or("error.arguments")?;
+    let parsed_target = header_audit::parse_target(target).map_err(|e| e.key())?;
+    if bearer_stdin && parsed_target.scheme() != "https" {
+        return Err("error.bearerHttps");
+    }
     if dry_run {
         let path = output_path.as_ref().ok_or("error.arguments")?;
         let format = format.ok_or("error.arguments")?;
-        let origin = header_audit::parse_target(target)
-            .map_err(|e| e.key())?
-            .origin()
-            .ascii_serialization();
+        let origin = parsed_target.origin().ascii_serialization();
         let plan = t("cli.dryRun")
             .replace("{origin}", &origin)
             .replace("{format}", format.extension())
+            .replace(
+                "{authentication}",
+                t(if bearer_stdin {
+                    "auth.bearer"
+                } else {
+                    "auth.none"
+                }),
+            )
             .replace("{destination}", &format!("{:?}", path.as_os_str()));
         writeln!(io::stdout().lock(), "{plan}").map_err(|_| "error.output")?;
         return Ok(0);
     }
-    let report = audit(target).map_err(|e| e.key())?;
+    let report = if bearer_stdin {
+        let stdin = io::stdin();
+        if stdin.is_terminal() {
+            return Err("error.tokenTerminal");
+        }
+        let token = BearerToken::read_from(&mut stdin.lock()).map_err(|e| e.key())?;
+        header_audit::audit_with_bearer(target, token)
+    } else {
+        audit(target)
+    }
+    .map_err(|e| e.key())?;
     let code = u8::from(report.findings.iter().any(|f| f.status == Status::Warning));
     if let Some(path) = output_path.filter(|p| p.as_os_str() != "-") {
         save_report(
@@ -84,6 +107,19 @@ fn run() -> Result<u8, &'static str> {
             .replace("{origin}", &report.origin)
             .replace("{status}", &report.http_status.to_string());
         writeln!(out, "{summary}\n{}", t("app.scope")).map_err(|_| "error.output")?;
+        writeln!(
+            out,
+            "{}",
+            t(report.authentication.context_key(report.http_status))
+        )
+        .map_err(|_| "error.output")?;
+        if report.redirect_stopped {
+            let key = match report.authentication {
+                header_audit::auth::RequestAuthentication::None => "app.redirectNotice",
+                header_audit::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
+            };
+            writeln!(out, "{}", t(key)).map_err(|_| "error.output")?;
+        }
         for f in &report.findings {
             let line = t("cli.finding")
                 .replace("{status}", t(f.status.key()))

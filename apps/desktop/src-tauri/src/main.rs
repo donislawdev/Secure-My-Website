@@ -13,13 +13,23 @@ use tauri_plugin_dialog::DialogExt;
 #[tauri::command]
 async fn audit_url(
     url: String,
+    bearer_token: Option<String>,
     state: State<'_, ApplicationState>,
 ) -> Result<header_audit::Report, &'static str> {
+    let token = bearer_token
+        .map(header_audit::auth::BearerToken::new)
+        .transpose()
+        .map_err(|e| e.key());
     let guard = state.begin_audit()?;
+    let token = token?;
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let report = header_audit::audit(&url).map_err(|e| e.key())?;
+        let report = match token {
+            Some(token) => header_audit::audit_with_bearer(&url, token),
+            None => header_audit::audit(&url),
+        }
+        .map_err(|e| e.key())?;
         state.complete_audit(&report)?;
         Ok(report)
     })

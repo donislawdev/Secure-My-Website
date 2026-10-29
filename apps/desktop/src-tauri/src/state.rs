@@ -60,7 +60,8 @@ mod tests {
 
     fn report() -> Report {
         Report {
-            schema_version: 1,
+            schema_version: 2,
+            authentication: header_audit::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
             redirects_followed: 0,

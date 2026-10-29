@@ -1,10 +1,15 @@
 //! One bounded HTTP observation shared by the desktop application and CLI.
 //! The target document is never executed, and response bodies are not consumed.
 
+pub mod auth;
 pub mod export;
 mod rules;
 pub mod text;
 
+#[cfg(test)]
+mod auth_transport_tests;
+
+use auth::{BearerToken, RequestAuthentication};
 use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry};
 use serde::Serialize;
 use std::time::{Duration, Instant};
@@ -40,6 +45,8 @@ pub struct Finding {
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub schema_version: u8,
+    /// Credential mode of the request, not proof of identity or authorization.
+    pub authentication: RequestAuthentication,
     /// Origin only. Paths, queries, fragments and raw header values are omitted.
     pub origin: String,
     pub http_status: u16,
@@ -59,6 +66,9 @@ pub enum AuditError {
     HeadersLimit,
     RedirectLimit,
     RedirectInvalid,
+    InvalidToken,
+    TokenInput,
+    BearerRequiresHttps,
 }
 
 impl AuditError {
@@ -71,6 +81,9 @@ impl AuditError {
             Self::HeadersLimit => "error.headersLimit",
             Self::RedirectLimit => "error.redirectLimit",
             Self::RedirectInvalid => "error.redirectInvalid",
+            Self::InvalidToken => "error.invalidToken",
+            Self::TokenInput => "error.tokenInput",
+            Self::BearerRequiresHttps => "error.bearerHttps",
         }
     }
 }
@@ -139,9 +152,30 @@ pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
 /// Performs GETs only for the supplied origin and permitted same-host upgrade.
 /// Limits here do not claim to bound allocations made inside the HTTP parser.
 pub fn audit(input: &str) -> Result<Report, AuditError> {
-    let mut target = parse_target(input)?;
+    audit_request(input, None)
+}
+
+/// Sends the token only to the exact supplied HTTPS URL. No redirects are followed.
+pub fn audit_with_bearer(input: &str, token: BearerToken) -> Result<Report, AuditError> {
+    audit_request(input, Some(token))
+}
+
+fn audit_request(input: &str, token: Option<BearerToken>) -> Result<Report, AuditError> {
+    let target = parse_target(input)?;
+    if token.is_some() && target.scheme() != "https" {
+        return Err(AuditError::BearerRequiresHttps);
+    }
     let start = Instant::now();
-    let client = Client::builder()
+    collect(
+        target,
+        token,
+        client_builder().build().map_err(transport_error)?,
+        start,
+    )
+}
+
+fn client_builder() -> reqwest::blocking::ClientBuilder {
+    Client::builder()
         .redirect(Policy::none())
         .retry(retry::never())
         .no_proxy()
@@ -152,49 +186,71 @@ pub fn audit(input: &str) -> Result<Report, AuditError> {
         .connect_timeout(Duration::from_secs(5))
         .timeout(DEADLINE)
         .user_agent("SecureMyWebsite/0.1.0-preview")
-        .build()
-        .map_err(transport_error)?;
+}
+
+fn collect(
+    mut target: Url,
+    token: Option<BearerToken>,
+    client: Client,
+    start: Instant,
+) -> Result<Report, AuditError> {
+    let authentication = if token.is_some() {
+        RequestAuthentication::Bearer
+    } else {
+        RequestAuthentication::None
+    };
+    if token.is_some() && target.scheme() != "https" {
+        return Err(AuditError::BearerRequiresHttps);
+    }
     let mut followed = 0;
     loop {
         let remaining = DEADLINE
             .checked_sub(start.elapsed())
             .filter(|d| !d.is_zero())
             .ok_or(AuditError::Timeout)?;
-        let response = client
+        let mut request = client
             .get(target.clone())
             .timeout(remaining)
             .header("accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5")
-            .header("connection", "close")
-            .send()
-            .map_err(transport_error)?;
+            .header("connection", "close");
+        if let Some(token) = &token {
+            request = request.header(reqwest::header::AUTHORIZATION, token.header());
+        }
+        let response = request.send().map_err(transport_error)?;
         validate_headers(response.headers())?;
         let status = response.status().as_u16();
         let redirects = matches!(status, 301 | 302 | 303 | 307 | 308);
         let mut stopped = false;
         if redirects {
-            if let Some(location) = response.headers().get("location") {
-                if response.headers().get_all("location").iter().count() != 1 {
-                    return Err(AuditError::RedirectInvalid);
-                }
-                let next = target
-                    .join(location.to_str().map_err(|_| AuditError::RedirectInvalid)?)
-                    .map_err(|_| AuditError::RedirectInvalid)?;
-                let next = parse_target(next.as_str()).map_err(|_| AuditError::RedirectInvalid)?;
-                if redirect_allowed(&target, &next) {
-                    if followed == MAX_REDIRECTS {
-                        return Err(AuditError::RedirectLimit);
+            if token.is_some() {
+                stopped = true;
+            } else {
+                if let Some(location) = response.headers().get("location") {
+                    if response.headers().get_all("location").iter().count() != 1 {
+                        return Err(AuditError::RedirectInvalid);
                     }
-                    followed += 1;
-                    target = next;
-                    drop(response);
-                    continue;
+                    let next = target
+                        .join(location.to_str().map_err(|_| AuditError::RedirectInvalid)?)
+                        .map_err(|_| AuditError::RedirectInvalid)?;
+                    let next =
+                        parse_target(next.as_str()).map_err(|_| AuditError::RedirectInvalid)?;
+                    if redirect_allowed(&target, &next) {
+                        if followed == MAX_REDIRECTS {
+                            return Err(AuditError::RedirectLimit);
+                        }
+                        followed += 1;
+                        target = next;
+                        drop(response);
+                        continue;
+                    }
                 }
+                stopped = true;
             }
-            stopped = true;
         }
         let findings = evaluate(&target, status, response.headers(), stopped)?;
         return Ok(Report {
-            schema_version: 1,
+            schema_version: 2,
+            authentication,
             origin: target.origin().ascii_serialization(),
             http_status: status,
             redirects_followed: followed,

@@ -14,7 +14,8 @@ export interface Finding {
   detailKey: string;
 }
 export interface Report {
-  schemaVersion: 1;
+  schemaVersion: 2;
+  authentication: "none" | "bearer";
   origin: string;
   httpStatus: number;
   redirectsFollowed: number;
@@ -27,7 +28,8 @@ export function isReport(value: unknown): value is Report {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;
   return (
-    r.schemaVersion === 1 &&
+    r.schemaVersion === 2 &&
+    (r.authentication === "none" || r.authentication === "bearer") &&
     typeof r.origin === "string" &&
     r.origin.length <= 4096 &&
     typeof r.httpStatus === "number" &&
@@ -59,4 +61,11 @@ export function isReport(value: unknown): value is Report {
       );
     })
   );
+}
+
+export function authenticationContextKey(report: Report): string {
+  if (report.authentication === "none") return "auth.anonymousContext";
+  if (report.httpStatus === 401) return "auth.unauthorized";
+  if (report.httpStatus === 403) return "auth.forbidden";
+  return "auth.bearerContext";
 }

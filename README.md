@@ -6,7 +6,7 @@ A free, open-source desktop app and CLI for a focused audit of HTTP response hea
 
 Enter an HTTP or HTTPS address and inspect eight checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy and CORS signals. The desktop interface has a dark theme, English/Polish translations, a finding distribution and expandable explanations. Desktop and CLI share the Rust engine and can export JSON or readable Markdown reports.
 
-This is a **developer preview**. It observes one response, does not execute JavaScript or authenticate, and does not crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review; missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
+This is a **developer preview**. It observes one response and optionally sends a manually supplied Bearer token. It does not execute JavaScript, perform browser login or crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review. Missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
 ## Run the desktop app
 
@@ -51,7 +51,25 @@ In the CLI, combine `--output PATH` with `--json` or `--markdown`. The parent di
 
 Existing files, directories and links are never replaced. A report is prepared in memory within a 64 KiB output limit, written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
 
-JSON keeps schema version `1`, including the original findings and message keys. Markdown is a readable view, not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They include the response origin, which can identify a private host, but omit paths, queries, fragments, raw headers and cookie values. Different paths can produce reports with the same origin. Review exports before sharing them.
+New JSON reports use schema version `2`, adding `authentication: "none" | "bearer"` to the existing findings and message keys. This field describes how the request was sent, not whether the token was accepted. Consumers of schema version `1` need to account for the new version. Markdown is a readable view, not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They include the response origin, which can identify a private host, but omit paths, queries, fragments, raw headers, tokens and cookie values. Different paths can produce reports with the same origin. Review exports before sharing them.
+
+## Audit with a Bearer token
+
+In the desktop form, select **Bearer token** and paste the raw token into **Access token**, without the `Bearer ` prefix. Enter the exact HTTPS endpoint that should receive it. Starting the audit clears the field. The token is not kept in React state or saved as a setting, and must be supplied again for another audit. Changing back to **No token** also clears the field.
+
+The CLI accepts `--bearer-stdin`. Redirect a trusted secret source into stdin. It reads one line (LF or CRLF), or up to EOF, and rejects interactive terminal input. For example, in a POSIX shell with an existing access-controlled token file:
+
+```sh
+secure-my-website https://your-website.com/api/account --bearer-stdin --json < /path/to/token
+```
+
+Do not put the token itself in command arguments or shell history. There is no token argument or environment-variable option. Input is bounded to an 8192-byte raw token. The producer must finish the line or close its output. The network deadline starts after token input. `--dry-run` does not read stdin or validate the token.
+
+Bearer requests use exactly one GET over verified HTTPS and **never follow redirects**, even to the same origin. There is no HTTP fallback. A redirect is reported so you can review the destination before explicitly auditing it. A JWT is treated as an opaque token, without decoding, signature validation, acquisition or refresh. Input follows the [RFC 6750 token grammar](https://www.rfc-editor.org/rfc/rfc6750#section-2.1).
+
+HTTP 401 and 403 remain response reports with explicit explanations. They do not automatically cause exit code `2`. A 2xx response does not prove that the server accepted the token, and this feature does not test role or tenant authorization.
+
+The Rust token type cannot be serialized, redacts debug output and marks its HTTP header sensitive. Owned input/build buffers are cleared on drop. This does not guarantee erasure of every copy in the webview, IPC, HTTP/TLS libraries, allocator, crash dump or swap. No token is deliberately persisted by the application or included in reports.
 
 For a local target without contacting a third-party website:
 
@@ -64,13 +82,13 @@ Copy the printed loopback address into the desktop app or CLI. Stop the fixture 
 ## Request and data boundaries
 
 - GET requests only; response bodies are dropped without being consumed or rendered.
-- No credentials, cookies, environment/system proxy, automatic retries, JavaScript, third-party assets or telemetry.
+- No credentials unless an explicit Bearer token is provided. No cookies, environment/system proxy, automatic retries, JavaScript, third-party assets or telemetry.
 - TLS certificate verification stays enabled. There is no option to disable it.
-- Up to five redirects within the same origin, plus the same-host default HTTP-to-HTTPS upgrade. Other hosts/ports and HTTPS downgrades are not followed.
+- Without a token: up to five redirects within the same origin, plus the same-host default HTTP-to-HTTPS upgrade. Other hosts/ports and HTTPS downgrades are not followed. With Bearer: no redirects at all.
 - A 15-second request-chain budget, five-second connection timeout, 128 header fields, 64 KiB total header names/values and 16 KiB per value. Application header limits do not claim to bound earlier allocations inside the HTTP library or total process RAM.
 - Reports contain the origin, HTTP status, counters and finding identifiers/message keys. They omit paths, queries, fragments, raw headers and cookie values. No scan history is saved.
 
-Localhost and LAN targets are supported when explicitly entered. Inspect only targets you are authorized to assess. CSP and Permissions-Policy presence is reported for review; CORS is not validated through credentialed or Origin probes. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
+Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. CSP and Permissions-Policy presence is reported for review. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
 
 ## Code layout
 
@@ -83,7 +101,7 @@ Localhost and LAN targets are supported when explicitly entered. Inspect only ta
 | `resources/` | Shared English keys and Polish GUI translations |
 | `crates/process-supervisor/` | Existing process supervision library for future browser integration |
 
-SPA mapping, login sessions, Bearer authentication, a browser adapter and broader security rules remain later work. They do not block this response-header milestone.
+SPA mapping, browser login sessions, token acquisition/refresh, a browser adapter and broader security rules remain later work. They do not block this response-header milestone.
 
 ## Development checks
 
@@ -95,7 +113,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 npm run desktop:build
 ```
 
-The integration tests use local HTTP fixtures. They check real requests, redirect refusal/budgets, completion without body reads, rule semantics, secret-free JSON, CLI exit codes, translation keys and basic UI design conventions. Public checks do not require private development tools or caches. CI runs the build/test workflow on Windows, Linux and macOS.
+The integration tests use local HTTP and HTTPS fixtures. Ephemeral test certificates are trusted only by the test client, without changing system trust. Tests check real Bearer requests, refusal of redirects and untrusted TLS, bounded token input, token-free reports, HTTP 401/403 context, anonymous redirect budgets, completion without body reads, rule semantics, CLI exit codes, translation keys and basic UI design conventions. Public checks do not require private development tools or caches. CI runs the build/test workflow on Windows, Linux and macOS.
 
 ## License
 

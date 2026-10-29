@@ -82,7 +82,7 @@ impl Write for ReportBuffer {
 }
 
 /// Renders an existing observation without fetching or reassessing the target.
-/// JSON preserves schema 1. Markdown is a human-readable view, not an import format.
+/// JSON preserves the report schema. Markdown is a human-readable view, not an import format.
 pub fn render_report(
     report: &Report,
     format: ReportFormat,
@@ -112,6 +112,7 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
     writeln!(out, "\n")?;
     for (key, value) in [
         ("report.origin", report.origin.clone()),
+        ("auth.mode", t(report.authentication.key()).to_owned()),
         ("app.http", report.http_status.to_string()),
         ("app.headers", report.header_count.to_string()),
         ("app.redirects", report.redirects_followed.to_string()),
@@ -124,9 +125,21 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
         markdown_text(out, &value)?;
         writeln!(out)?;
     }
+    writeln!(out)?;
+    markdown_text(
+        out,
+        t(report.authentication.context_key(report.http_status)),
+    )?;
+    writeln!(out)?;
     if report.redirect_stopped {
         writeln!(out)?;
-        markdown_text(out, t("app.redirectNotice"))?;
+        markdown_text(
+            out,
+            t(match report.authentication {
+                crate::auth::RequestAuthentication::None => "app.redirectNotice",
+                crate::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
+            }),
+        )?;
         writeln!(out)?;
     }
     if !(200..300).contains(&report.http_status) {

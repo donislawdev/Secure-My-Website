@@ -1,0 +1,96 @@
+//! Explicit, single-request Bearer credentials. No token inspection or persistence.
+
+use crate::AuditError;
+use reqwest::header::HeaderValue;
+use serde::Serialize;
+use std::{
+    fmt,
+    io::{BufRead, Read},
+};
+use zeroize::Zeroizing;
+
+pub const MAX_TOKEN_BYTES: usize = 8192;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RequestAuthentication {
+    None,
+    Bearer,
+}
+
+impl RequestAuthentication {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::None => "auth.none",
+            Self::Bearer => "auth.bearer",
+        }
+    }
+
+    pub const fn context_key(self, http_status: u16) -> &'static str {
+        match (self, http_status) {
+            (Self::None, _) => "auth.anonymousContext",
+            (Self::Bearer, 401) => "auth.unauthorized",
+            (Self::Bearer, 403) => "auth.forbidden",
+            (Self::Bearer, _) => "auth.bearerContext",
+        }
+    }
+}
+
+/// Cannot be serialized or cloned. Debug never reveals the token.
+/// Owned input buffers are cleared, but HTTP/TLS and IPC copies are not guaranteed erased.
+pub struct BearerToken(HeaderValue);
+
+impl fmt::Debug for BearerToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("BearerToken([REDACTED])")
+    }
+}
+
+impl BearerToken {
+    pub fn new(input: String) -> Result<Self, AuditError> {
+        let input = Zeroizing::new(input);
+        Self::from_bytes(input.as_bytes())
+    }
+
+    /// Reads one line or EOF, without consuming further lines. The producer must
+    /// finish that line or close the stream. No interactive prompt is provided.
+    pub fn read_from(reader: &mut impl BufRead) -> Result<Self, AuditError> {
+        // Avoid reallocation leaving earlier input buffers behind.
+        let mut input = Zeroizing::new(Vec::with_capacity(MAX_TOKEN_BYTES + 3));
+        reader
+            .take((MAX_TOKEN_BYTES + 3) as u64)
+            .read_until(b'\n', &mut input)
+            .map_err(|_| AuditError::TokenInput)?;
+        if input.last() == Some(&b'\n') {
+            input.pop();
+            if input.last() == Some(&b'\r') {
+                input.pop();
+            }
+        }
+        Self::from_bytes(&input)
+    }
+
+    fn from_bytes(input: &[u8]) -> Result<Self, AuditError> {
+        if input.is_empty() || input.len() > MAX_TOKEN_BYTES {
+            return Err(AuditError::InvalidToken);
+        }
+        let mut padding = false;
+        for (index, &byte) in input.iter().enumerate() {
+            if byte == b'=' && index != 0 {
+                padding = true;
+            } else if padding || !(byte.is_ascii_alphanumeric() || b"-._~+/".contains(&byte)) {
+                return Err(AuditError::InvalidToken);
+            }
+        }
+        let mut value = Zeroizing::new(Vec::with_capacity(7 + input.len()));
+        value.extend_from_slice(b"Bearer ");
+        value.extend_from_slice(input);
+        let mut header = HeaderValue::from_bytes(&value).map_err(|_| AuditError::InvalidToken)?;
+        header.set_sensitive(true);
+        Ok(Self(header))
+    }
+
+    pub(crate) fn header(&self) -> HeaderValue {
+        self.0.clone()
+    }
+}

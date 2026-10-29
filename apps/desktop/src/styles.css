@@ -488,6 +488,11 @@ progress::-moz-progress-bar {
   padding: var(--space-0) var(--space-4) var(--space-4);
   margin: var(--space-0) var(--space-0) var(--space-0) var(--space-5);
 }
+.auth-fields {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
 .export-actions {
   display: flex;
   flex-wrap: wrap;
