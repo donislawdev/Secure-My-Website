@@ -98,6 +98,12 @@ An empty source list, a single `'none'`, or a single `'self'` is recognized as a
 
 Inspection uses no copied policy strings and is limited to 32 policy segments and 128 directive segments across enforcing CSP headers, counting empty segments too. Unsupported bytes, double-quoted input, invalid directive names or a reached limit produce an unassessed review result rather than a positive fallback. Policy values, nonce values and reporting URLs are never included in the result. The report still contains eight checks and uses JSON schema version 2.
 
+### Referrer policy
+
+For a single HTML response header, the audit selects the last recognized Referrer-Policy value in a comma-separated fallback list. Unknown canonical tokens and empty segments do not replace a recognized value. This follows the selection rule in the [Referrer Policy draft](https://w3c.github.io/webappsec-referrer-policy/#parse-referrer-policy-from-header). Each of the eight recognized policies has its own explanation. Policies that permit the page path and query to reach other origins (`unsafe-url` and `no-referrer-when-downgrade`) produce a warning about potential disclosure, not a claim of an observed leak. Such warnings can produce the existing CLI exit code `1`.
+
+Missing headers remain informational. Repeated fields require review because the collector does not confirm their wire order. A present field without a recognized value, noncanonical casing, unsupported syntax or more than 32 segments (including empty segments) also requires review. This bounded inspector supports lowercase, unquoted policy tokens and does not inspect document overrides, browser preferences or outgoing Referer headers. It retains no raw policy values and adds no requests or dependencies.
+
 ## Code layout
 
 | Component | Responsibility |

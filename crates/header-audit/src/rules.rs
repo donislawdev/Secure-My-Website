@@ -3,6 +3,7 @@ use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
 mod framing;
+mod referrer;
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
     let title_key = match id {
@@ -89,13 +90,7 @@ pub fn evaluate(
     results.push(if !html {
         finding("referrer", Status::NotApplicable, "detail.documentOnly")
     } else {
-        match single(headers, "referrer-policy") {
-            Some(
-                "no-referrer" | "same-origin" | "strict-origin" | "strict-origin-when-cross-origin",
-            ) => finding("referrer", Status::Pass, "detail.referrer"),
-            Some(_) => finding("referrer", Status::Review, "detail.referrerReview"),
-            None => finding("referrer", Status::Info, "detail.referrerMissing"),
-        }
+        referrer::evaluate(headers)
     });
     results.push(if !html {
         finding("framing", Status::NotApplicable, "detail.documentOnly")

@@ -199,6 +199,48 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
 }
 
 #[test]
+fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
+    for (response, status, detail, explanation) in [
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nReferrer-Policy: no-referrer, unsafe-url, private-canary\r\n\r\n",
+            "warning",
+            "detail.referrerUnsafeUrl",
+            "not an observed leak",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nReferrer-Policy: no-referrer\r\nReferrer-Policy: unsafe-url\r\n\r\n",
+            "review",
+            "detail.referrerRepeated",
+            "wire order is not confirmed",
+        ),
+    ] {
+        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+            let result = audited_response(&args, None, response);
+            // HTTP and missing document headers also contribute warnings to this fixture.
+            assert_eq!(result.status.code(), Some(1));
+            assert!(result.stderr.is_empty());
+            let text = String::from_utf8(result.stdout).unwrap();
+            assert!(!text.contains("canary"));
+            assert!(!text.contains("no-referrer, unsafe-url"));
+            if args.contains(&"--json") {
+                let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(report["schemaVersion"], 2);
+                let findings = report["findings"].as_array().unwrap();
+                assert_eq!(findings.len(), 8);
+                let finding = findings.iter().find(|f| f["id"] == "referrer").unwrap();
+                assert_eq!(finding["status"], status);
+                assert_eq!(finding["detailKey"], detail);
+            } else {
+                assert!(
+                    text.contains(explanation),
+                    "missing explanation for {detail} in {args:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() {
     let stdout = audited_output(&["--markdown", "--output", "-"], None);
     assert_eq!(stdout.status.code(), Some(1));
