@@ -154,6 +154,10 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
         markdown_text(out, t(finding.status.key()))?;
         writeln!(out, "\n")?;
         markdown_text(out, t(finding.detail_key))?;
+        writeln!(out, "\n")?;
+        markdown_text(out, t("finding.nextStep"))?;
+        write!(out, ": ")?;
+        markdown_text(out, t(finding.guidance_key))?;
         writeln!(out)?;
     }
     Ok(())

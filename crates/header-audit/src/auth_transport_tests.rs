@@ -135,7 +135,7 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
         assert_eq!(headers.len(), 1);
         assert_eq!(headers[0].1.trim(), format!("Bearer {TOKEN}"));
         let report = report.unwrap();
-        assert_eq!(report.schema_version, 2);
+        assert_eq!(report.schema_version, 3);
         assert_eq!(report.authentication, RequestAuthentication::Bearer);
         assert_eq!(report.http_status, status);
         assert_eq!(report.redirects_followed, 0);

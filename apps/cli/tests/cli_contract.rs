@@ -174,6 +174,50 @@ fn audited_response(
 }
 
 #[test]
+fn guidance_is_available_in_every_cli_format_without_exposing_response_values() {
+    for (response, expected_key, expected_text) in [
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nSet-Cookie: private-canary\r\n\r\n",
+            "guidance.csp",
+            "List the scripts and resources this page needs",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Private: private-canary\r\n\r\n",
+            "guidance.contentType",
+            "Confirm the actual response format",
+        ),
+        (
+            "HTTP/1.1 302 Found\r\nLocation: https://example.test/private-canary\r\nContent-Length: 0\r\n\r\n",
+            "guidance.redirect",
+            "Review the redirect destination",
+        ),
+    ] {
+        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+            let output = audited_response(&args, None, response);
+            // All fixtures use HTTP, whose warning still determines exit code 1.
+            assert_eq!(output.status.code(), Some(1));
+            assert!(output.stderr.is_empty());
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert!(!text.contains("private-canary"));
+            assert!(!text.contains("private-path"));
+            if args.contains(&"--json") {
+                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(json["schemaVersion"], 3);
+                let findings = json["findings"].as_array().unwrap();
+                assert_eq!(findings.len(), 8);
+                assert!(findings.iter().all(|f| f["guidanceKey"].is_string()));
+                let csp = findings.iter().find(|f| f["id"] == "csp").unwrap();
+                assert_eq!(csp["guidanceKey"], expected_key);
+            } else {
+                assert_eq!(text.matches("Next step").count(), 8);
+                assert!(text.contains(expected_text));
+                assert!(!text.contains("guidance."));
+            }
+        }
+    }
+}
+
+#[test]
 fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
     let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nX-Frame-Options: DENY\r\nContent-Security-Policy: frame-ancestors *; report-uri https://private-canary.test/report; script-src 'nonce-private-canary'\r\n\r\n";
     for args in [vec![], vec!["--json"], vec!["--markdown"]] {
@@ -186,7 +230,7 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
         assert!(!text.contains("report-uri"));
         if args.contains(&"--json") {
             let report: serde_json::Value = serde_json::from_str(&text).unwrap();
-            assert_eq!(report["schemaVersion"], 2);
+            assert_eq!(report["schemaVersion"], 3);
             let findings = report["findings"].as_array().unwrap();
             assert_eq!(findings.len(), 8);
             let finding = findings.iter().find(|f| f["id"] == "framing").unwrap();
@@ -224,7 +268,7 @@ fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
             assert!(!text.contains("no-referrer, unsafe-url"));
             if args.contains(&"--json") {
                 let report: serde_json::Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(report["schemaVersion"], 2);
+                assert_eq!(report["schemaVersion"], 3);
                 let findings = report["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), 8);
                 let finding = findings.iter().find(|f| f["id"] == "referrer").unwrap();
@@ -277,7 +321,7 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
             assert!(!text.contains("canary"));
             if args.contains(&"--json") {
                 let report: serde_json::Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(report["schemaVersion"], 2);
+                assert_eq!(report["schemaVersion"], 3);
                 let findings = report["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), 8);
                 for id in ["csp", "referrer", "framing", "permissions"] {
@@ -314,7 +358,7 @@ fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() 
         let contents = std::fs::read(&path).unwrap();
         if format == "--json" {
             let json: serde_json::Value = serde_json::from_slice(&contents).unwrap();
-            assert_eq!(json["schemaVersion"], 2);
+            assert_eq!(json["schemaVersion"], 3);
             assert_eq!(json["authentication"], "none");
             assert_eq!(json["findings"].as_array().unwrap().len(), 8);
         }
@@ -405,7 +449,7 @@ fn json_audit_uses_stdout_and_reports_warnings_with_exit_one() {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(json["schemaVersion"], 2);
+    assert_eq!(json["schemaVersion"], 3);
     assert_eq!(json["authentication"], "none");
     assert_eq!(json["findings"].as_array().unwrap().len(), 8);
     assert!(

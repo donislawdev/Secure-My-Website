@@ -28,6 +28,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run format:check
       - run: npm run build:ui
+      - run: npm run test:ui
       - run: cargo fmt --all --check
       - run: cargo test --locked --workspace --exclude secure-my-website-desktop
       - run: cargo test --locked -p secure-my-website-desktop

@@ -18,7 +18,7 @@ fn report() -> Report {
     );
     let url = Url::parse("https://example.test/private-path?token=private-canary").unwrap();
     Report {
-        schema_version: 2,
+        schema_version: 3,
         authentication: header_audit::auth::RequestAuthentication::None,
         origin: url.origin().ascii_serialization(),
         http_status: 200,
@@ -38,6 +38,14 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
     assert_eq!(en, pl);
     let value: serde_json::Value = serde_json::from_slice(&en).unwrap();
     assert_eq!(value, serde_json::to_value(&report).unwrap());
+    assert_eq!(value["schemaVersion"], 3);
+    for (finding, encoded) in report
+        .findings
+        .iter()
+        .zip(value["findings"].as_array().unwrap())
+    {
+        assert_eq!(encoded["guidanceKey"], finding.guidance_key);
+    }
     assert!(en.ends_with(b"\n"));
 }
 
@@ -68,7 +76,11 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
             "app.statusNotice",
             "app.scope",
             "report.privacy",
-        ] {
+            "finding.nextStep",
+        ]
+        .into_iter()
+        .chain(report.findings.iter().map(|f| f.guidance_key))
+        {
             // Compare words without punctuation, since Markdown safely escapes punctuation.
             let words = |s: &str| {
                 s.split(|ch: char| !ch.is_alphanumeric())

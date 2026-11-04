@@ -126,6 +126,10 @@ fn run() -> Result<u8, &'static str> {
                 .replace("{title}", t(f.title_key))
                 .replace("{detail}", t(f.detail_key));
             writeln!(out, "{line}").map_err(|_| "error.output")?;
+            let guidance = t("cli.guidance")
+                .replace("{label}", t("finding.nextStep"))
+                .replace("{guidance}", t(f.guidance_key));
+            writeln!(out, "{guidance}").map_err(|_| "error.output")?;
         }
     }
     Ok(code)

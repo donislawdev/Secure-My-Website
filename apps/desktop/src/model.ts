@@ -1,4 +1,4 @@
-import en from "../../../resources/en.json";
+import en from "../../../resources/en.json" with { type: "json" };
 export type FindingStatus = "pass" | "warning" | "review" | "info" | "notApplicable";
 export const statuses: readonly FindingStatus[] = [
   "pass",
@@ -12,9 +12,10 @@ export interface Finding {
   status: FindingStatus;
   titleKey: string;
   detailKey: string;
+  guidanceKey: string;
 }
 export interface Report {
-  schemaVersion: 2;
+  schemaVersion: 3;
   authentication: "none" | "bearer";
   origin: string;
   httpStatus: number;
@@ -28,7 +29,7 @@ export function isReport(value: unknown): value is Report {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;
   return (
-    r.schemaVersion === 2 &&
+    r.schemaVersion === 3 &&
     (r.authentication === "none" || r.authentication === "bearer") &&
     typeof r.origin === "string" &&
     r.origin.length <= 4096 &&
@@ -57,7 +58,10 @@ export function isReport(value: unknown): value is Report {
         typeof a.titleKey === "string" &&
         a.titleKey in en &&
         typeof a.detailKey === "string" &&
-        a.detailKey in en
+        a.detailKey in en &&
+        typeof a.guidanceKey === "string" &&
+        a.guidanceKey.startsWith("guidance.") &&
+        Object.hasOwn(en, a.guidanceKey)
       );
     })
   );

@@ -201,6 +201,11 @@ export function App() {
                           </span>
                         </summary>
                         <p>{t(f.detailKey)}</p>
+                        <p>
+                          <strong>{t("finding.nextStep")}</strong>
+                          <br />
+                          {t(f.guidanceKey)}
+                        </p>
                       </details>
                     ))}
                   </div>

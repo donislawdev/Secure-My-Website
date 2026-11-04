@@ -5,9 +5,10 @@
   "type": "module",
   "license": "GPL-3.0-only",
   "scripts": {
-    "format:check": "prettier --check apps/desktop/src apps/desktop/index.html apps/desktop/vite.config.ts apps/desktop/tsconfig.json apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/capabilities/main.json resources package.json",
+    "format:check": "prettier --check apps/desktop/src apps/desktop/index.html apps/desktop/vite.config.ts apps/desktop/tsconfig.json apps/desktop/tsconfig.test.json apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/capabilities/main.json resources package.json",
     "dev": "vite --config apps/desktop/vite.config.ts",
     "check:ui": "tsc --noEmit -p apps/desktop/tsconfig.json",
+    "test:ui": "tsc --noEmit -p apps/desktop/tsconfig.test.json && node --test apps/desktop/src/model.test.ts",
     "build:ui": "npm run check:ui && vite build --config apps/desktop/vite.config.ts",
     "desktop": "cd apps/desktop && tauri dev",
     "desktop:build": "cd apps/desktop && tauri build --debug --no-bundle"

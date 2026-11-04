@@ -39,6 +39,8 @@ pub struct Finding {
     pub status: Status,
     pub title_key: &'static str,
     pub detail_key: &'static str,
+    /// A manual next step, not an observed fact or an automatic repair.
+    pub guidance_key: &'static str,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -249,7 +251,7 @@ fn collect(
         }
         let findings = evaluate(&target, status, response.headers(), stopped)?;
         return Ok(Report {
-            schema_version: 2,
+            schema_version: 3,
             authentication,
             origin: target.origin().ascii_serialization(),
             http_status: status,

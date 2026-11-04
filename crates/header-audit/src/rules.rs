@@ -4,6 +4,7 @@ use reqwest::{Url, header::HeaderMap};
 
 mod content_type;
 mod framing;
+mod guidance;
 mod referrer;
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
@@ -22,6 +23,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         status,
         title_key,
         detail_key,
+        guidance_key: guidance::key(id, detail_key),
     }
 }
 

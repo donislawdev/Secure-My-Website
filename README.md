@@ -8,6 +8,12 @@ Enter an HTTP or HTTPS address and inspect eight checks: HTTPS transport, HSTS, 
 
 This is a **developer preview**. It observes one response and optionally sends a manually supplied Bearer token. It does not execute JavaScript, perform browser login or crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review. Missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
+### Turn a finding into a next step
+
+Expand a finding in the desktop app to see **Next step**. The CLI text output and Markdown reports include the same guidance. It explains what to inspect, configure or test manually, including after a passed check. Missing evidence, stopped redirects and checks outside the HTML scope have their own guidance. These instructions do not change a server, launch a browser test or confirm a vulnerability or repair.
+
+Guidance is available offline in English and Polish from the shared resources. CLI output stays English. The recommendations draw on the [OWASP HTTP Headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html), [MDN HSTS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) and [MDN CSP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP). Adapt configuration to your application and verify the actual browser behavior.
+
 ## Run the desktop app
 
 Install the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), Rust through rustup, and Node.js 26.12.1 or a compatible current Node release. Rust is pinned in `rust-toolchain.toml`; dependency versions are locked.
@@ -51,7 +57,7 @@ In the CLI, combine `--output PATH` with `--json` or `--markdown`. The parent di
 
 Existing files, directories and links are never replaced. A report is prepared in memory within a 64 KiB output limit, written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
 
-New JSON reports use schema version `2`, adding `authentication: "none" | "bearer"` to the existing findings and message keys. This field describes how the request was sent, not whether the token was accepted. Consumers of schema version `1` need to account for the new version. Markdown is a readable view, not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They include the response origin, which can identify a private host, but omit paths, queries, fragments, raw headers, tokens and cookie values. Different paths can produce reports with the same origin. Review exports before sharing them.
+New JSON reports use schema version `3`, adding a `guidanceKey` resource key to every finding. All version 2 fields remain, including `authentication: "none" | "bearer"`, which describes how the request was sent, not whether the token was accepted. Consumers of versions 1 or 2 need to support version 3 explicitly. Within a supported version, ignore unrecognized fields. The app does not import or migrate older reports. JSON contains message keys, while Markdown includes readable guidance without requiring the application's resources. Markdown is not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They include the response origin, which can identify a private host, but omit paths, queries, fragments, raw headers, tokens and cookie values. Different paths can produce reports with the same origin. Review exports before sharing them.
 
 ## Audit with a Bearer token
 
@@ -102,7 +108,7 @@ For HTML responses, the audit inspects enforcing `frame-ancestors` before consid
 
 An empty source list, a single `'none'`, or a single `'self'` is recognized as a restriction. Other source lists need contextual review, even alongside `X-Frame-Options: DENY`. If no enforcing `frame-ancestors` is found, the existing single-value X-Frame-Options check applies. This is a bounded header assessment, not a browser embedding test or proof that clickjacking is impossible.
 
-Inspection uses no copied policy strings and is limited to 32 policy segments and 128 directive segments across enforcing CSP headers, counting empty segments too. Unsupported bytes, double-quoted input, invalid directive names or a reached limit produce an unassessed review result rather than a positive fallback. Policy values, nonce values and reporting URLs are never included in the result. The report still contains eight checks and uses JSON schema version 2.
+Inspection uses no copied policy strings and is limited to 32 policy segments and 128 directive segments across enforcing CSP headers, counting empty segments too. Unsupported bytes, double-quoted input, invalid directive names or a reached limit produce an unassessed review result rather than a positive fallback. Policy values, nonce values and reporting URLs are never included in the result. The report still contains eight checks.
 
 ### Referrer policy
 
@@ -127,6 +133,7 @@ SPA mapping, browser login sessions, token acquisition/refresh, a browser adapte
 
 ```sh
 npm run build:ui
+npm run test:ui
 cargo fmt --all --check
 cargo test --locked --workspace --exclude secure-my-website-desktop
 cargo clippy --locked --workspace --all-targets -- -D warnings
