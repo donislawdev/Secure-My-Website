@@ -220,6 +220,7 @@ fn oversized_values_fail_closed_and_resources_cover_all_rule_messages() {
     for part in [
         include_str!("../src/rules.rs"),
         include_str!("../src/rules/content_type.rs"),
+        include_str!("../src/rules/cors.rs"),
         include_str!("../src/rules/framing.rs"),
         include_str!("../src/rules/referrer.rs"),
     ]

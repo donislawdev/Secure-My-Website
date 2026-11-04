@@ -3,6 +3,7 @@ use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
 mod content_type;
+mod cors;
 mod framing;
 mod guidance;
 mod referrer;
@@ -96,15 +97,7 @@ pub fn evaluate(
             finding("permissions", Status::Info, "detail.permissionsMissing")
         }
     }));
-    results.push(if !headers.contains_key("access-control-allow-origin") {
-        finding("cors", Status::Info, "detail.corsMissing")
-    } else if single(headers, "access-control-allow-origin") == Some("*")
-        && single(headers, "access-control-allow-credentials") == Some("true")
-    {
-        finding("cors", Status::Review, "detail.corsWildcardCredentials")
-    } else {
-        finding("cors", Status::Review, "detail.corsPresent")
-    });
+    results.push(cors::evaluate(headers));
     Ok(results)
 }
 

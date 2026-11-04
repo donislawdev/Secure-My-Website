@@ -8,6 +8,7 @@
 
 ### Changes
 
+- Explain observed CORS origin and credentials declarations, including wildcard, null, explicit origins and ambiguous fields, with targeted next steps in GUI, CLI and reports. No Origin probes or browser access tests are performed. The report shape remains schema 3, with additional resource keys that older readers may not recognize.
 - Open saved schema 3 JSON reports in the desktop app or with CLI `--report PATH`, without HTTP requests or token input. Validate files within 64 KiB, mark results as saved and read only, and preserve the previous desktop result when opening fails or is cancelled. Loaded reports cannot be exported.
 - Add a manual next step to every finding in the desktop app, CLI and Markdown reports. Explain how to resolve missing evidence before giving configuration advice. Guidance uses the shared English/Polish resources and does not perform automatic repairs or additional requests.
 - Report missing, repeated or unsupported Content-Type declarations as unassessed review findings for HTML checks, instead of treating missing evidence as not applicable. Preserve checks for declared HTML and skip HTML-only checks for other supported media types.

@@ -231,6 +231,10 @@ fn audited_response(
             request.push(byte[0]);
             assert!(request.len() < 8192);
         }
+        let request = String::from_utf8(request).unwrap().to_ascii_lowercase();
+        assert!(request.starts_with("get "));
+        assert!(!request.contains("\r\norigin:"));
+        assert!(!request.contains("\r\naccess-control-request-"));
         stream.write_all(response.as_bytes()).unwrap();
     });
     let mut command = Command::new(env!("CARGO_BIN_EXE_secure-my-website"));
@@ -245,6 +249,52 @@ fn audited_response(
     let output = command.output().unwrap();
     worker.join().unwrap();
     output
+}
+
+#[test]
+fn cors_details_survive_http_and_all_cli_output_formats() {
+    for (response, detail, guidance, expected_text) in [
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: null\r\nAccess-Control-Allow-Credentials: true\r\nContent-Length: 0\r\n\r\n",
+            "detail.corsNullCredentials",
+            "guidance.corsNull",
+            "does not establish that protected data is accessible",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: https://private-canary.example\r\nAccess-Control-Allow-Credentials: True\r\nContent-Length: 0\r\n\r\n",
+            "detail.corsCredentialsInvalid",
+            "guidance.corsCredentials",
+            "not the exact lowercase token true",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n",
+            "detail.corsUncertain",
+            "guidance.corsInspect",
+            "repeated or contains unsupported bytes",
+        ),
+    ] {
+        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+            let output = audited_response(&args, None, response);
+            assert_eq!(output.status.code(), Some(1));
+            assert!(output.stderr.is_empty());
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert!(!text.contains("private-canary"));
+            assert!(!text.contains("private-path"));
+            if args.contains(&"--json") {
+                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(json["schemaVersion"], 3);
+                let findings = json["findings"].as_array().unwrap();
+                assert_eq!(findings.len(), 8);
+                let finding = findings.iter().find(|f| f["id"] == "cors").unwrap();
+                assert_eq!(finding["status"], "review");
+                assert_eq!(finding["detailKey"], detail);
+                assert_eq!(finding["guidanceKey"], guidance);
+            } else {
+                assert!(text.contains(expected_text));
+                assert_eq!(text.matches("Next step").count(), 8);
+            }
+        }
+    }
 }
 
 #[test]

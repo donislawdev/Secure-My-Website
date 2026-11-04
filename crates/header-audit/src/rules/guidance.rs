@@ -8,6 +8,12 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.hstsIp" => "guidance.hstsIp",
         "detail.hstsUncertain" | "detail.hstsLimited" => "guidance.hstsInspect",
         "detail.framingCspUncertain" | "detail.framingCspLimited" => "guidance.framingInspect",
+        "detail.corsUncertain" | "detail.corsOriginUnassessed" => "guidance.corsInspect",
+        "detail.corsCredentialsInvalid" | "detail.corsCredentialsWithoutOrigin" => {
+            "guidance.corsCredentials"
+        }
+        "detail.corsWildcardCredentials" => "guidance.corsWildcardCredentials",
+        "detail.corsNull" | "detail.corsNullCredentials" => "guidance.corsNull",
         _ => match id {
             "https" => "guidance.https",
             "hsts" => "guidance.hsts",

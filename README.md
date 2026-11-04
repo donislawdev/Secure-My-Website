@@ -127,6 +127,14 @@ For a single HTML response header, the audit selects the last recognized Referre
 
 Missing headers remain informational. Repeated fields require review because the collector does not confirm their wire order. A present field without a recognized value, noncanonical casing, unsupported syntax or more than 32 segments (including empty segments) also requires review. This bounded inspector supports lowercase, unquoted policy tokens and does not inspect document overrides, browser preferences or outgoing Referer headers. It retains no raw policy values and adds no requests or dependencies.
 
+### CORS declarations
+
+The audit distinguishes wildcard, literal `null` and a single canonical HTTP(S) origin, with or without `Access-Control-Allow-Credentials: true`. Repeated fields, unsupported origins and invalid credentials values receive specific review explanations and next steps. Missing origin and credentials fields remain informational. These checks use the existing response and send no Origin probes or preflights. They do not establish trusted callers, origin reflection, cache behavior, authorization or successful browser access.
+
+Interpretation follows the [Fetch CORS rules](https://fetch.spec.whatwg.org/#cors-check). In particular, wildcard plus credentials is not evidence of data exposure. The literal `null` can represent distinct [opaque origins](https://html.spec.whatwg.org/multipage/browsers.html#concept-origin-opaque), so it does not identify one trusted site. Present configurations stay review findings, not a security pass.
+
+Origin parsing supports canonical HTTP(S) origins up to 4096 bytes, with no wildcard host patterns. Other representations remain unassessed. No raw CORS values are included in reports. The JSON shape stays at schema 3 and the current reader retains earlier resource keys. Older readers may reject reports containing the new keys. Opening a saved report preserves its assessment instead of running the new rules.
+
 ## Code layout
 
 | Component | Responsibility |

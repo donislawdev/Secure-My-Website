@@ -47,6 +47,21 @@ test("the desktop does not reinterpret old or future report schemas", () => {
   }
 });
 
+test("the desktop accepts detailed CORS findings and keeps legacy reports readable", () => {
+  for (const [detailKey, guidanceKey] of [
+    ["detail.corsPresent", "guidance.cors"],
+    ["detail.corsExplicitCredentials", "guidance.cors"],
+    ["detail.corsUncertain", "guidance.corsInspect"],
+    ["detail.corsNullCredentials", "guidance.corsNull"],
+    ["detail.corsCredentialsInvalid", "guidance.corsCredentials"],
+    ["detail.corsWildcardCredentials", "guidance.corsWildcardCredentials"],
+  ] as const) {
+    const value = report();
+    Object.assign(value.findings[7]!, { detailKey, guidanceKey });
+    assert.equal(isReport(value), true, detailKey);
+  }
+});
+
 test("imported reports cannot carry duplicate findings, arbitrary text or unsafe numbers", () => {
   const duplicate = report();
   duplicate.findings[1] = duplicate.findings[0]!;
