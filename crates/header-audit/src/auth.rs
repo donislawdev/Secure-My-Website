@@ -2,7 +2,7 @@
 
 use crate::AuditError;
 use reqwest::header::HeaderValue;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fmt,
     io::{BufRead, Read},
@@ -11,7 +11,7 @@ use zeroize::Zeroizing;
 
 pub const MAX_TOKEN_BYTES: usize = 8192;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RequestAuthentication {
     None,

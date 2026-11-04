@@ -10,7 +10,12 @@ pub struct ApplicationState(Arc<Inner>);
 #[derive(Default)]
 struct Inner {
     busy: AtomicBool,
-    report: Mutex<Option<Report>>,
+    report: Mutex<Option<StoredReport>>,
+}
+
+struct StoredReport {
+    report: Report,
+    read_only: bool,
 }
 
 pub struct OperationGuard(Arc<Inner>);
@@ -37,20 +42,34 @@ impl ApplicationState {
     }
 
     pub fn complete_audit(&self, report: &Report) -> Result<(), &'static str> {
-        *self.0.report.lock().map_err(|_| "error.worker")? = Some(report.clone());
+        self.complete(report, false)
+    }
+
+    pub fn begin_import(&self) -> Result<OperationGuard, &'static str> {
+        // Preserve the current snapshot until the selected file has been validated.
+        self.begin()
+    }
+
+    pub fn complete_import(&self, report: &Report) -> Result<(), &'static str> {
+        self.complete(report, true)
+    }
+
+    fn complete(&self, report: &Report, read_only: bool) -> Result<(), &'static str> {
+        *self.0.report.lock().map_err(|_| "error.worker")? = Some(StoredReport {
+            report: report.clone(),
+            read_only,
+        });
         Ok(())
     }
 
     pub fn begin_export(&self) -> Result<(OperationGuard, Report), &'static str> {
         let guard = self.begin()?;
-        let report = self
-            .0
-            .report
-            .lock()
-            .map_err(|_| "error.worker")?
-            .clone()
-            .ok_or("error.noReport")?;
-        Ok((guard, report))
+        let stored = self.0.report.lock().map_err(|_| "error.worker")?;
+        let stored = stored.as_ref().ok_or("error.noReport")?;
+        if stored.read_only {
+            return Err("error.importReadOnly");
+        }
+        Ok((guard, stored.report.clone()))
     }
 }
 
@@ -70,6 +89,31 @@ mod tests {
             elapsed_ms: 1,
             findings: vec![],
         }
+    }
+
+    #[test]
+    fn imported_reports_are_read_only_and_cancelled_imports_preserve_the_snapshot() {
+        let state = ApplicationState::default();
+        let audit = state.begin_audit().unwrap();
+        state.complete_audit(&report()).unwrap();
+        assert!(matches!(state.begin_import(), Err("error.busy")));
+        drop(audit);
+        let open = state.begin_import().unwrap();
+        assert!(matches!(state.begin_audit(), Err("error.busy")));
+        assert!(matches!(state.begin_export(), Err("error.busy")));
+        assert!(matches!(state.begin_import(), Err("error.busy")));
+        drop(open); // Cancelled dialog or rejected file, without a replacement.
+        assert!(state.begin_export().is_ok());
+        let open = state.begin_import().unwrap();
+        state.complete_import(&report()).unwrap();
+        drop(open);
+        assert!(matches!(state.begin_export(), Err("error.importReadOnly")));
+        drop(state.begin_import().unwrap());
+        assert!(matches!(state.begin_export(), Err("error.importReadOnly")));
+        let audit = state.begin_audit().unwrap();
+        state.complete_audit(&report()).unwrap();
+        drop(audit);
+        assert!(state.begin_export().is_ok());
     }
 
     #[test]

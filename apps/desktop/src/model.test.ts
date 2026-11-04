@@ -46,3 +46,38 @@ test("the desktop does not reinterpret old or future report schemas", () => {
     assert.equal(isReport({ ...report(), schemaVersion }), false);
   }
 });
+
+test("imported reports cannot carry duplicate findings, arbitrary text or unsafe numbers", () => {
+  const duplicate = report();
+  duplicate.findings[1] = duplicate.findings[0]!;
+  assert.equal(isReport(duplicate), false);
+  for (const [key, value] of [
+    ["httpStatus", 200.5],
+    ["headerCount", 1.5],
+    ["redirectsFollowed", 0.5],
+    ["elapsedMs", Number.MAX_SAFE_INTEGER + 1],
+    ["elapsedMs", Infinity],
+    ["origin", "https://example.test/private"],
+    ["origin", "https://user:secret@example.test"],
+    ["origin", "https://example.test/"],
+    ["origin", "https://example.test\n"],
+  ] as const) {
+    assert.equal(isReport({ ...report(), [key]: value }), false, key);
+  }
+  for (const [key, value] of [
+    ["id", "unknown"],
+    ["titleKey", "check.cors"],
+    ["detailKey", "__proto__"],
+    ["detailKey", "error.response"],
+    ["titleKey", "constructor"],
+  ] as const) {
+    const input = report();
+    Object.assign(input.findings[0]!, { [key]: value });
+    assert.equal(isReport(input), false, key);
+  }
+  assert.equal(isReport({ ...report(), authentication: "bearer", redirectsFollowed: 1 }), false);
+  assert.equal(
+    isReport({ ...report(), authentication: "bearer", origin: "http://example.test" }),
+    false,
+  );
+});

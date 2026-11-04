@@ -7,6 +7,26 @@ export const statuses: readonly FindingStatus[] = [
   "info",
   "notApplicable",
 ];
+const findingIds = [
+  "https",
+  "hsts",
+  "csp",
+  "nosniff",
+  "referrer",
+  "framing",
+  "permissions",
+  "cors",
+];
+
+function isOrigin(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 4096) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.origin === value;
+  } catch {
+    return false;
+  }
+}
 export interface Finding {
   id: string;
   status: FindingStatus;
@@ -31,34 +51,42 @@ export function isReport(value: unknown): value is Report {
   return (
     r.schemaVersion === 3 &&
     (r.authentication === "none" || r.authentication === "bearer") &&
-    typeof r.origin === "string" &&
-    r.origin.length <= 4096 &&
+    isOrigin(r.origin) &&
     typeof r.httpStatus === "number" &&
+    Number.isInteger(r.httpStatus) &&
     r.httpStatus >= 100 &&
     r.httpStatus <= 599 &&
     typeof r.redirectStopped === "boolean" &&
     typeof r.redirectsFollowed === "number" &&
+    Number.isInteger(r.redirectsFollowed) &&
     r.redirectsFollowed >= 0 &&
     r.redirectsFollowed <= 5 &&
     typeof r.headerCount === "number" &&
+    Number.isInteger(r.headerCount) &&
     r.headerCount >= 0 &&
     r.headerCount <= 128 &&
     typeof r.elapsedMs === "number" &&
-    Number.isFinite(r.elapsedMs) &&
+    Number.isSafeInteger(r.elapsedMs) &&
     r.elapsedMs >= 0 &&
     Array.isArray(r.findings) &&
     r.findings.length === 8 &&
+    (r.authentication !== "bearer" ||
+      (r.origin.startsWith("https:") && r.redirectsFollowed === 0)) &&
+    new Set(r.findings.map((f: unknown) => (f as Finding | null)?.id)).size === 8 &&
     r.findings.every((f: unknown) => {
       if (typeof f !== "object" || f === null) return false;
       const a = f as Record<string, unknown>;
       return (
         typeof a.id === "string" &&
+        findingIds.includes(a.id) &&
         typeof a.status === "string" &&
         (statuses as readonly string[]).includes(a.status) &&
         typeof a.titleKey === "string" &&
-        a.titleKey in en &&
+        a.titleKey === `check.${a.id}` &&
+        Object.hasOwn(en, a.titleKey) &&
         typeof a.detailKey === "string" &&
-        a.detailKey in en &&
+        a.detailKey.startsWith("detail.") &&
+        Object.hasOwn(en, a.detailKey) &&
         typeof a.guidanceKey === "string" &&
         a.guidanceKey.startsWith("guidance.") &&
         Object.hasOwn(en, a.guidanceKey)

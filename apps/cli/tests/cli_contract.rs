@@ -1,5 +1,79 @@
 use std::process::Command;
 
+#[test]
+fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
+    let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    trap.set_nonblocking(true).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("private-path-canary.json");
+    let findings = ["https", "hsts", "csp", "nosniff", "referrer", "framing", "permissions", "cors"]
+        .map(|id| serde_json::json!({"id":id, "titleKey":format!("check.{id}"),
+            "status":"review", "detailKey":"detail.redirectStopped", "guidanceKey":"guidance.redirect"}));
+    let mut value = serde_json::json!({
+        "schemaVersion": 3, "authentication": "bearer",
+        "origin": format!("https://{}", trap.local_addr().unwrap()),
+        "httpStatus": 200, "redirectsFollowed": 0, "redirectStopped": false,
+        "headerCount": 0, "elapsedMs": 0, "unknownToken": "private-token-canary",
+        "findings": findings
+    });
+    for expected_code in [0, 1] {
+        if expected_code == 1 {
+            value["findings"][0]["status"] = serde_json::json!("warning");
+        }
+        let original = serde_json::to_vec(&value).unwrap();
+        std::fs::write(&path, &original).unwrap();
+        let output = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+        assert_eq!(output.status.code(), Some(expected_code));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.starts_with("Saved report - read only."));
+        assert!(text.contains("No website request was made"));
+        assert_eq!(text.matches("Next step").count(), 8);
+        assert!(!text.contains("private-token-canary"));
+        assert!(!text.contains("private-path-canary"));
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+    }
+    for flags in [
+        vec!["--json"],
+        vec!["--markdown"],
+        vec!["--bearer-stdin"],
+        vec!["--dry-run"],
+        vec!["--output", "new.json"],
+        vec!["https://example.test"],
+        vec!["--report", "other.json"],
+    ] {
+        let mut args = vec!["--report", path.to_str().unwrap()];
+        args.extend(flags);
+        let output = complete_with_open_stdin(&args, b"");
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        assert!(String::from_utf8(output.stderr).unwrap().contains("usage"));
+    }
+    assert_eq!(
+        trap.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn saved_report_errors_do_not_echo_paths_or_file_content() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("private-path-canary.json");
+    for bytes in [b"private-content-canary".to_vec(), vec![b' '; 65_537]] {
+        std::fs::write(&path, bytes).unwrap();
+        let output = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(!error.contains("canary"));
+        assert!(error.contains("report"));
+    }
+    let output = complete_with_open_stdin(&["--report", directory.path().to_str().unwrap()], b"");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+}
+
 fn complete_with_open_stdin(args: &[&str], input: &[u8]) -> std::process::Output {
     use std::{
         io::Write,

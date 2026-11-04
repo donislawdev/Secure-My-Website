@@ -8,6 +8,7 @@
 
 ### Changes
 
+- Open saved schema 3 JSON reports in the desktop app or with CLI `--report PATH`, without HTTP requests or token input. Validate files within 64 KiB, mark results as saved and read only, and preserve the previous desktop result when opening fails or is cancelled. Loaded reports cannot be exported.
 - Add a manual next step to every finding in the desktop app, CLI and Markdown reports. Explain how to resolve missing evidence before giving configuration advice. Guidance uses the shared English/Polish resources and does not perform automatic repairs or additional requests.
 - Report missing, repeated or unsupported Content-Type declarations as unassessed review findings for HTML checks, instead of treating missing evidence as not applicable. Preserve checks for declared HTML and skip HTML-only checks for other supported media types.
 - Interpret Referrer-Policy fallback lists and explain all eight standard policies. Warn about policies that permit cross-origin path/query disclosure, and distinguish repeated, unrecognized or unsupported fields from an absent header.

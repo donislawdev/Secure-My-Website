@@ -36,7 +36,7 @@ export function App() {
   const [page, setPage] = useState<"audit" | "about">("audit");
   const [exporting, setExporting] = useState(false);
   const audit = useAudit(exporting);
-  const { busy, error, report } = audit;
+  const { busy, opening, imported, error, report } = audit;
   const dictionary: Record<string, string> = language === "en" ? en : pl;
   const t = (key: string) => dictionary[key] ?? en["error.response"];
   useEffect(() => {
@@ -58,7 +58,7 @@ export function App() {
         <nav aria-label={t("app.name")}>
           <button
             className={page === "audit" ? "nav-item active" : "nav-item"}
-            disabled={exporting}
+            disabled={exporting || busy}
             onClick={() => setPage("audit")}
           >
             <span aria-hidden="true">◎</span>
@@ -66,7 +66,7 @@ export function App() {
           </button>
           <button
             className={page === "about" ? "nav-item active" : "nav-item"}
-            disabled={exporting}
+            disabled={exporting || busy}
             onClick={() => setPage("about")}
           >
             <span aria-hidden="true">ⓘ</span>
@@ -85,7 +85,7 @@ export function App() {
           <select
             aria-label={t("app.language")}
             value={language}
-            disabled={exporting}
+            disabled={exporting || busy}
             onChange={(e) => setLanguage(e.target.value === "pl" ? "pl" : "en")}
           >
             <option value="en">{t("language.en")}</option>
@@ -112,8 +112,20 @@ export function App() {
                 <p className="subtitle">{t("app.subtitle")}</p>
               </section>
               <AuditForm audit={audit} exporting={exporting} t={t} />
+              <div className="export-actions">
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={busy || exporting}
+                  onClick={() => void audit.openReport(language)}
+                >
+                  {t("import.title")}
+                </button>
+              </div>
               <div aria-live="polite" aria-atomic="true">
-                {busy && <p className="busy-message">{t("app.scanning")}</p>}
+                {busy && (
+                  <p className="busy-message">{t(opening ? "import.opening" : "app.scanning")}</p>
+                )}
                 {error && (
                   <section className="error-message" role="alert">
                     <strong>{t("app.errorTitle")}</strong>
@@ -144,7 +156,18 @@ export function App() {
                     </span>
                   </div>
                   <p className="notice">{t(authenticationContextKey(report))}</p>
-                  <ReportExport language={language} t={t} onBusyChange={setExporting} />
+                  {imported ? (
+                    <p className="notice" role="status">
+                      {t("import.notice")}
+                    </p>
+                  ) : (
+                    <ReportExport
+                      language={language}
+                      t={t}
+                      onBusyChange={setExporting}
+                      disabled={busy}
+                    />
+                  )}
                   {report.redirectStopped && (
                     <p className="notice">
                       {t(

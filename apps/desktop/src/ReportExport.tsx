@@ -5,10 +5,12 @@ export function ReportExport({
   language,
   t,
   onBusyChange,
+  disabled,
 }: {
   language: Language;
   t: (key: string) => string;
   onBusyChange: (busy: boolean) => void;
+  disabled: boolean;
 }) {
   const { busy, message, error, save } = useReportExport(language, onBusyChange);
   return (
@@ -20,7 +22,7 @@ export function ReportExport({
           <button
             className="secondary"
             type="button"
-            disabled={busy}
+            disabled={busy || disabled}
             key={format}
             onClick={() => void save(format)}
           >

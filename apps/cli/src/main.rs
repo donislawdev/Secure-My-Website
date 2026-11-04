@@ -16,6 +16,17 @@ fn run() -> Result<u8, &'static str> {
         writeln!(io::stdout().lock(), "{}", t("cli.help")).map_err(|_| "error.output")?;
         return Ok(0);
     }
+    if args[0] == "--report" {
+        if args.len() != 2 || args[1].is_empty() || args[1].to_string_lossy().starts_with('-') {
+            return Err("error.arguments");
+        }
+        let report =
+            header_audit::import::load_report(&PathBuf::from(&args[1])).map_err(|e| e.key())?;
+        print_report(&report, true)?;
+        return Ok(u8::from(
+            report.findings.iter().any(|f| f.status == Status::Warning),
+        ));
+    }
     let mut format = None;
     let mut output_path = None;
     let mut dry_run = false;
@@ -98,41 +109,52 @@ fn run() -> Result<u8, &'static str> {
         writeln!(io::stderr().lock(), "{}", t("export.saved")).map_err(|_| "error.output")?;
         return Ok(code);
     }
-    let mut out = io::stdout().lock();
     if let Some(format) = format {
         let bytes = render_report(&report, format, Language::En).map_err(|e| e.key())?;
-        out.write_all(&bytes).map_err(|_| "error.output")?;
+        io::stdout()
+            .lock()
+            .write_all(&bytes)
+            .map_err(|_| "error.output")?;
     } else {
-        let summary = t("cli.summary")
-            .replace("{origin}", &report.origin)
-            .replace("{status}", &report.http_status.to_string());
-        writeln!(out, "{summary}\n{}", t("app.scope")).map_err(|_| "error.output")?;
-        writeln!(
-            out,
-            "{}",
-            t(report.authentication.context_key(report.http_status))
-        )
-        .map_err(|_| "error.output")?;
-        if report.redirect_stopped {
-            let key = match report.authentication {
-                header_audit::auth::RequestAuthentication::None => "app.redirectNotice",
-                header_audit::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
-            };
-            writeln!(out, "{}", t(key)).map_err(|_| "error.output")?;
-        }
-        for f in &report.findings {
-            let line = t("cli.finding")
-                .replace("{status}", t(f.status.key()))
-                .replace("{title}", t(f.title_key))
-                .replace("{detail}", t(f.detail_key));
-            writeln!(out, "{line}").map_err(|_| "error.output")?;
-            let guidance = t("cli.guidance")
-                .replace("{label}", t("finding.nextStep"))
-                .replace("{guidance}", t(f.guidance_key));
-            writeln!(out, "{guidance}").map_err(|_| "error.output")?;
-        }
+        print_report(&report, false)?;
     }
     Ok(code)
+}
+
+fn print_report(report: &header_audit::Report, saved: bool) -> Result<(), &'static str> {
+    let mut out = io::stdout().lock();
+    if saved {
+        writeln!(out, "{}\n", t("import.notice")).map_err(|_| "error.output")?;
+    }
+    let summary = t("cli.summary")
+        .replace("{origin}", &report.origin)
+        .replace("{status}", &report.http_status.to_string());
+    writeln!(out, "{summary}\n{}", t("app.scope")).map_err(|_| "error.output")?;
+    writeln!(
+        out,
+        "{}",
+        t(report.authentication.context_key(report.http_status))
+    )
+    .map_err(|_| "error.output")?;
+    if report.redirect_stopped {
+        let key = match report.authentication {
+            header_audit::auth::RequestAuthentication::None => "app.redirectNotice",
+            header_audit::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
+        };
+        writeln!(out, "{}", t(key)).map_err(|_| "error.output")?;
+    }
+    for f in &report.findings {
+        let line = t("cli.finding")
+            .replace("{status}", t(f.status.key()))
+            .replace("{title}", t(f.title_key))
+            .replace("{detail}", t(f.detail_key));
+        writeln!(out, "{line}").map_err(|_| "error.output")?;
+        let guidance = t("cli.guidance")
+            .replace("{label}", t("finding.nextStep"))
+            .replace("{guidance}", t(f.guidance_key));
+        writeln!(out, "{guidance}").map_err(|_| "error.output")?;
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {

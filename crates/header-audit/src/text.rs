@@ -10,21 +10,32 @@ pub enum Language {
 }
 
 impl Language {
-    pub fn text(self, key: &str) -> &str {
+    fn dictionary(self) -> &'static BTreeMap<String, String> {
         static EN: OnceLock<BTreeMap<String, String>> = OnceLock::new();
         static PL: OnceLock<BTreeMap<String, String>> = OnceLock::new();
         let (cache, source) = match self {
             Self::En => (&EN, include_str!("../../../resources/en.json")),
             Self::Pl => (&PL, include_str!("../../../resources/pl.json")),
         };
-        cache
-            .get_or_init(|| {
-                serde_json::from_str(source).expect("bundled translation resources must be valid")
-            })
+        cache.get_or_init(|| {
+            serde_json::from_str(source).expect("bundled translation resources must be valid")
+        })
+    }
+
+    pub fn text(self, key: &str) -> &str {
+        self.dictionary()
             .get(key)
             .map(String::as_str)
             .unwrap_or(key)
     }
+}
+
+/// Resolves only bundled keys. Untrusted input is never interned or retained.
+pub(crate) fn resource_key(key: &str, prefix: &str) -> Option<&'static str> {
+    key.starts_with(prefix)
+        .then(|| Language::En.dictionary().get_key_value(key))
+        .flatten()
+        .map(|(key, _)| key.as_str())
 }
 
 pub fn english(key: &str) -> &str {

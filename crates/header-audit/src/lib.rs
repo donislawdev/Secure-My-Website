@@ -3,6 +3,7 @@
 
 pub mod auth;
 pub mod export;
+pub mod import;
 mod rules;
 pub mod text;
 
@@ -11,7 +12,7 @@ mod auth_transport_tests;
 
 use auth::{BearerToken, RequestAuthentication};
 use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
 pub use rules::evaluate;
@@ -22,7 +23,7 @@ pub const MAX_VALUE_BYTES: usize = 16_384;
 const MAX_REDIRECTS: usize = 5;
 const DEADLINE: Duration = Duration::from_secs(15);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Status {
     Pass,

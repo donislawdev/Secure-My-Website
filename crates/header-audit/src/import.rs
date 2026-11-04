@@ -1,0 +1,132 @@
+//! Bounded, read-only viewing of saved schema 3 reports.
+//! Validation establishes a supported representation, not an authentic audit.
+
+use crate::{Finding, Report, Status, auth::RequestAuthentication, text::resource_key};
+use reqwest::Url;
+use serde::Deserialize;
+use std::{fs::File, io::Read, path::Path};
+
+pub const MAX_IMPORT_BYTES: usize = 65_536;
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportError {
+    Read,
+    TooLarge,
+    Invalid,
+}
+
+impl ImportError {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Read => "error.importRead",
+            Self::TooLarge => "error.importLimit",
+            Self::Invalid => "error.importInvalid",
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InputReport {
+    schema_version: u8,
+    authentication: RequestAuthentication,
+    origin: String,
+    http_status: u16,
+    redirects_followed: u8,
+    redirect_stopped: bool,
+    header_count: u16,
+    elapsed_ms: u64,
+    findings: [InputFinding; 8],
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InputFinding {
+    id: String,
+    status: Status,
+    title_key: String,
+    detail_key: String,
+    guidance_key: String,
+}
+
+/// Reads at most the limit plus one byte, even if the file grows after metadata.
+/// Use regular files in a directory you control. Filesystem calls have no deadline.
+pub fn load_report(path: &Path) -> Result<Report, ImportError> {
+    check_metadata(&std::fs::metadata(path).map_err(|_| ImportError::Read)?)?;
+    let file = File::open(path).map_err(|_| ImportError::Read)?;
+    check_metadata(&file.metadata().map_err(|_| ImportError::Read)?)?;
+    let mut bytes = Vec::with_capacity(MAX_IMPORT_BYTES + 1);
+    file.take((MAX_IMPORT_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| ImportError::Read)?;
+    parse_report(&bytes)
+}
+
+fn check_metadata(metadata: &std::fs::Metadata) -> Result<(), ImportError> {
+    if !metadata.is_file() {
+        return Err(ImportError::Read);
+    }
+    if metadata.len() > MAX_IMPORT_BYTES as u64 {
+        return Err(ImportError::TooLarge);
+    }
+    Ok(())
+}
+
+/// Unknown fields are ignored for viewing. Callers must not export this projection
+/// as a new audit or rewrite the source file, which may contain unsupported fields.
+pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
+    if bytes.len() > MAX_IMPORT_BYTES {
+        return Err(ImportError::TooLarge);
+    }
+    // Validate even strings inside ignored fields. Accept an optional UTF-8 BOM.
+    let text = std::str::from_utf8(bytes).map_err(|_| ImportError::Invalid)?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let input: InputReport = serde_json::from_str(text).map_err(|_| ImportError::Invalid)?;
+    if input.schema_version != 3
+        || !(100..=599).contains(&input.http_status)
+        || input.redirects_followed > 5
+        || input.header_count as usize > crate::MAX_FIELDS
+        || input.elapsed_ms > MAX_SAFE_INTEGER
+        || input.origin.len() > 4096
+    {
+        return Err(ImportError::Invalid);
+    }
+    let origin = Url::parse(&input.origin).map_err(|_| ImportError::Invalid)?;
+    if !matches!(origin.scheme(), "http" | "https")
+        || origin.origin().ascii_serialization() != input.origin
+        || (input.authentication == RequestAuthentication::Bearer
+            && (origin.scheme() != "https" || input.redirects_followed != 0))
+    {
+        return Err(ImportError::Invalid);
+    }
+    let mut findings: Vec<Finding> = Vec::with_capacity(8);
+    for item in input.findings {
+        let title_key = resource_key(&item.title_key, "check.").ok_or(ImportError::Invalid)?;
+        let id = title_key
+            .strip_prefix("check.")
+            .ok_or(ImportError::Invalid)?;
+        if id != item.id || findings.iter().any(|finding| finding.id == id) {
+            return Err(ImportError::Invalid);
+        }
+        findings.push(Finding {
+            id,
+            status: item.status,
+            title_key,
+            detail_key: resource_key(&item.detail_key, "detail.").ok_or(ImportError::Invalid)?,
+            guidance_key: resource_key(&item.guidance_key, "guidance.")
+                .ok_or(ImportError::Invalid)?,
+        });
+    }
+    Ok(Report {
+        schema_version: input.schema_version,
+        authentication: input.authentication,
+        origin: input.origin,
+        http_status: input.http_status,
+        redirects_followed: input.redirects_followed.into(),
+        redirect_stopped: input.redirect_stopped,
+        header_count: input.header_count.into(),
+        elapsed_ms: input.elapsed_ms.into(),
+        findings,
+    })
+}

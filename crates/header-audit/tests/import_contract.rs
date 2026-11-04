@@ -1,0 +1,205 @@
+use header_audit::{
+    Report,
+    auth::RequestAuthentication,
+    export::{ReportFormat, render_report},
+    import::{ImportError, MAX_IMPORT_BYTES, load_report, parse_report},
+    text::Language,
+};
+use reqwest::{Url, header::HeaderMap};
+use serde_json::{Value, json};
+
+fn report() -> Report {
+    let url = Url::parse("https://example.test").unwrap();
+    Report {
+        schema_version: 3,
+        authentication: RequestAuthentication::None,
+        origin: url.origin().ascii_serialization(),
+        http_status: 200,
+        redirects_followed: 0,
+        redirect_stopped: false,
+        header_count: 0,
+        elapsed_ms: 0,
+        findings: header_audit::evaluate(&url, 200, &HeaderMap::new(), false).unwrap(),
+    }
+}
+
+fn value() -> Value {
+    serde_json::to_value(report()).unwrap()
+}
+
+fn parse(value: &Value) -> Result<Report, ImportError> {
+    parse_report(&serde_json::to_vec(value).unwrap())
+}
+
+#[test]
+fn exported_reports_open_without_reassessing_or_reordering_findings() {
+    let expected = value();
+    let bytes = render_report(&report(), ReportFormat::Json, Language::En).unwrap();
+    assert_eq!(
+        serde_json::to_value(parse_report(&bytes).unwrap()).unwrap(),
+        expected
+    );
+    let mut extended = expected.clone();
+    extended["unrecognized"] = json!({"token": "private-canary", "script": "<script>"});
+    extended["findings"][0]["unrecognized"] = json!("private-canary");
+    extended["findings"].as_array_mut().unwrap().reverse();
+    let parsed = parse(&extended).unwrap();
+    assert_eq!(parsed.findings[0].id, "cors");
+    assert!(
+        !serde_json::to_string(&parsed)
+            .unwrap()
+            .contains("private-canary")
+    );
+    let mut bom = vec![0xef, 0xbb, 0xbf];
+    bom.extend_from_slice(&bytes);
+    assert!(parse_report(&bom).is_ok());
+}
+
+#[test]
+fn only_supported_complete_reports_and_unique_known_findings_are_accepted() {
+    for (field, invalid) in [
+        ("schemaVersion", json!(1)),
+        ("schemaVersion", json!(2)),
+        ("schemaVersion", json!(4)),
+        ("schemaVersion", json!("3")),
+        ("authentication", json!("cookie")),
+        ("httpStatus", json!(99)),
+        ("httpStatus", json!(600)),
+        ("httpStatus", json!(200.5)),
+        ("redirectsFollowed", json!(6)),
+        ("headerCount", json!(129)),
+        ("headerCount", json!(-1)),
+        ("elapsedMs", json!(0.5)),
+        ("elapsedMs", json!(9_007_199_254_740_992_u64)),
+        ("redirectStopped", json!(0)),
+        ("findings", json!([])),
+    ] {
+        let mut input = value();
+        input[field] = invalid;
+        assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid, "{field}");
+    }
+    for field in value().as_object().unwrap().keys() {
+        let mut input = value();
+        input.as_object_mut().unwrap().remove(field);
+        assert_eq!(
+            parse(&input).unwrap_err(),
+            ImportError::Invalid,
+            "missing {field}"
+        );
+    }
+    let mut duplicate = value();
+    duplicate["findings"][1] = duplicate["findings"][0].clone();
+    assert_eq!(parse(&duplicate).unwrap_err(), ImportError::Invalid);
+    for (field, invalid) in [
+        ("id", "unknown"),
+        ("titleKey", "check.cors"),
+        ("titleKey", "error.response"),
+        ("detailKey", "__proto__"),
+        ("detailKey", "detail.unknown"),
+        ("detailKey", "check.https"),
+        ("guidanceKey", "guidance.unknown"),
+        ("guidanceKey", "error.response"),
+        ("status", "success"),
+    ] {
+        let mut input = value();
+        input["findings"][0][field] = json!(invalid);
+        assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid, "{field}");
+    }
+}
+
+#[test]
+fn origins_cannot_smuggle_paths_credentials_or_terminal_controls() {
+    for origin in [
+        "https://example.test/",
+        "https://example.test/private-canary",
+        "https://user:private-canary@example.test",
+        "https://example.test?private-canary",
+        "https://example.test#private-canary",
+        "file:///private-canary",
+        "null",
+        "https://example.test\n",
+        "https://example.test\u{1b}[2J",
+        "https://EXAMPLE.test",
+        "https://example.test:443",
+        " https://example.test",
+    ] {
+        let mut input = value();
+        input["origin"] = json!(origin);
+        assert_eq!(
+            parse(&input).unwrap_err(),
+            ImportError::Invalid,
+            "{origin:?}"
+        );
+    }
+    for origin in [
+        "http://127.0.0.1:8080",
+        "https://[::1]:8443",
+        "https://xn--bcher-kva.test",
+    ] {
+        let mut input = value();
+        input["origin"] = json!(origin);
+        assert!(parse(&input).is_ok());
+    }
+    let mut bearer = value();
+    bearer["authentication"] = json!("bearer");
+    assert!(parse(&bearer).is_ok());
+    bearer["redirectsFollowed"] = json!(1);
+    assert_eq!(parse(&bearer).unwrap_err(), ImportError::Invalid);
+    bearer["redirectsFollowed"] = json!(0);
+    bearer["origin"] = json!("http://example.test");
+    assert_eq!(parse(&bearer).unwrap_err(), ImportError::Invalid);
+}
+
+#[test]
+fn file_byte_limit_includes_whitespace_and_rejects_non_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("report.json");
+    let mut bytes = serde_json::to_vec(&value()).unwrap();
+    bytes.resize(MAX_IMPORT_BYTES, b' ');
+    assert!(parse_report(&bytes).is_ok());
+    std::fs::write(&path, &bytes).unwrap();
+    assert!(load_report(&path).is_ok());
+    bytes.push(b' ');
+    assert_eq!(parse_report(&bytes).unwrap_err(), ImportError::TooLarge);
+    std::fs::write(&path, &bytes).unwrap();
+    assert_eq!(load_report(&path).unwrap_err(), ImportError::TooLarge);
+    assert_eq!(
+        load_report(directory.path()).unwrap_err(),
+        ImportError::Read
+    );
+    assert_eq!(
+        load_report(&directory.path().join("missing")).unwrap_err(),
+        ImportError::Read
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+}
+
+#[test]
+fn malformed_or_ambiguous_json_is_rejected_without_raw_error_details() {
+    let text = serde_json::to_string(&value()).unwrap();
+    for input in [
+        String::new(),
+        " ".into(),
+        "null".into(),
+        format!("{text}{text}"),
+        text.replacen('{', "{\"schemaVersion\":3,", 1),
+        text.replacen("\"origin\":", "\"origin\":null,\"origin\":", 1),
+        text.replacen("\"origin\":", "\"origin\":[[[[[", 1),
+    ] {
+        let error = parse_report(input.as_bytes()).unwrap_err();
+        assert_eq!(error, ImportError::Invalid);
+        assert_eq!(error.key(), "error.importInvalid");
+    }
+    let mut bad_utf8 = text.into_bytes();
+    bad_utf8.pop();
+    bad_utf8.extend_from_slice(b",\"unknown\":\"\xff\"}");
+    assert_eq!(parse_report(&bad_utf8).unwrap_err(), ImportError::Invalid);
+    let mut nested = value();
+    nested["unknown"] = json!("private-canary");
+    let text = serde_json::to_string(&nested).unwrap().replace(
+        "\"private-canary\"",
+        &format!("{}0{}", "[".repeat(200), "]".repeat(200)),
+    );
+    // Unknown metadata is not materialized into a recursive Value tree.
+    assert!(parse_report(text.as_bytes()).is_ok());
+}

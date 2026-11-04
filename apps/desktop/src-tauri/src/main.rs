@@ -38,6 +38,33 @@ async fn audit_url(
 }
 
 #[tauri::command]
+async fn open_report(
+    window: tauri::WebviewWindow,
+    state: State<'_, ApplicationState>,
+    language: Language,
+) -> Result<Option<header_audit::Report>, &'static str> {
+    let guard = state.begin_import()?;
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let path = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(language.text("import.title"))
+            .add_filter(language.text("import.fileType"), &["json"])
+            .blocking_pick_file();
+        let Some(path) = path else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "error.importRead")?;
+        let report = header_audit::import::load_report(&path).map_err(|e| e.key())?;
+        state.complete_import(&report)?;
+        Ok(Some(report))
+    })
+    .await
+    .map_err(|_| "error.worker")?
+}
+
+#[tauri::command]
 async fn export_report(
     window: tauri::WebviewWindow,
     state: State<'_, ApplicationState>,
@@ -68,7 +95,11 @@ fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(ApplicationState::default())
-        .invoke_handler(tauri::generate_handler![audit_url, export_report])
+        .invoke_handler(tauri::generate_handler![
+            audit_url,
+            export_report,
+            open_report
+        ])
         .run(tauri::generate_context!());
     if result.is_err() {
         eprintln!("{}", header_audit::text::english("error.desktopStartup"));

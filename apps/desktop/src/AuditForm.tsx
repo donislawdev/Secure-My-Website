@@ -40,7 +40,7 @@ export function AuditForm({
           ) : (
             <span aria-hidden="true">↗</span>
           )}
-          {t(audit.busy ? "app.scanning" : "app.start")}
+          {t(audit.busy && !audit.opening ? "app.scanning" : "app.start")}
         </button>
       </div>
       <div className="auth-fields">

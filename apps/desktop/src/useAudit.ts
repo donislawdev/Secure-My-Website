@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
 import { isReport } from "./model";
 import type { Report } from "./model";
+import type { Language } from "./useReportExport";
 
 export type Authentication = "none" | "bearer";
 
@@ -13,6 +14,8 @@ export function useAudit(exporting: boolean) {
   const tokenInput = useRef<HTMLInputElement>(null);
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [imported, setImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
 
@@ -27,6 +30,7 @@ export function useAudit(exporting: boolean) {
     active.current = true;
     setError(null);
     setReport(null);
+    setImported(false);
     setBusy(true);
     // Keep the secret out of React state and clear the input before invoking IPC.
     let bearerToken = authentication === "bearer" ? (tokenInput.current?.value ?? "") : null;
@@ -51,6 +55,34 @@ export function useAudit(exporting: boolean) {
     }
   }
 
+  async function openReport(language: Language) {
+    if (active.current || exporting) return;
+    active.current = true;
+    setOpening(true);
+    setBusy(true);
+    setError(null);
+    // Opening a file must never transfer a token or fill a network target.
+    if (tokenInput.current) tokenInput.current.value = "";
+    try {
+      if (!isTauri()) throw "error.desktopOnly";
+      const result = await invoke<unknown>("open_report", { language });
+      if (result === null) return;
+      if (!isReport(result)) throw "error.importInvalid";
+      setReport(result);
+      setImported(true);
+    } catch (e: unknown) {
+      setError(
+        typeof e === "string" && e.startsWith("error.") && Object.hasOwn(en, e)
+          ? e
+          : "error.importRead",
+      );
+    } finally {
+      active.current = false;
+      setOpening(false);
+      setBusy(false);
+    }
+  }
+
   return {
     url,
     setUrl,
@@ -58,6 +90,9 @@ export function useAudit(exporting: boolean) {
     changeAuthentication,
     tokenInput,
     busy,
+    opening,
+    imported,
+    openReport,
     error,
     report,
     scan,

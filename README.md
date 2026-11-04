@@ -44,10 +44,21 @@ cargo run --locked -p secure-my-website-cli -- https://your-website.com
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --json
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --markdown --output report.md
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --json --output report.json --dry-run
+cargo run --locked -p secure-my-website-cli -- --report report.json
 cargo run --locked -p secure-my-website-cli -- --help
 ```
 
-Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and Markdown reports use the central English resources regardless of the GUI language.
+Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/file/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and Markdown reports use the central English resources regardless of the GUI language.
+
+## Open a saved report
+
+Select **Open JSON report** in the desktop app, or run `secure-my-website --report report.json`. This displays a saved schema 3 report without sending HTTP requests, reading a token, reassessing findings or filling in the audit form. Cancelling the file dialog or opening an invalid file keeps the previous result. Opening a file clears any token waiting in the desktop form.
+
+Saved reports are explicitly marked as read only. File validation does **not** verify the author, authenticity or truth of the recorded results. The CLI exit code reflects the recorded warnings, not a new audit. `--report` must be used alone with a file path, without a URL or other flags. It produces English text on stdout and errors on stderr. It does not accept stdin.
+
+The reader accepts ordinary UTF-8 JSON files up to 64 KiB, with an optional UTF-8 BOM. It checks the supported schema, eight unique known findings, resource keys, integer ranges and a canonical HTTP(S) origin without credentials, paths, queries or fragments. Missing fields, duplicate known fields, unsupported versions and invalid values are rejected. Unknown fields are ignored for display. Loaded reports cannot be exported by the app, so unsupported fields are not silently discarded during a rewrite. Keep the original file. No report history is stored automatically, and versions 1 or 2 are not migrated.
+
+Use files in a directory you control. Reads are bounded even if a file grows, but filesystem operations have no deadline and are not isolated from another process changing the file during opening. A network-mounted file may involve filesystem traffic even though the app makes no HTTP request.
 
 ## Save a report
 
@@ -121,7 +132,7 @@ Missing headers remain informational. Repeated fields require review because the
 | Component | Responsibility |
 | --- | --- |
 | `src/` (`audit-core`) | Dependency-free `no_std` lifecycle, bounded header/response models and HSTS parser |
-| `crates/header-audit/` | Shared HTTP collection, rules, report schema, JSON/Markdown exports and text resources |
+| `crates/header-audit/` | Shared HTTP collection, rules, report schema, bounded JSON viewing, JSON/Markdown exports and text resources |
 | `apps/cli/` | CLI arguments, text/JSON output and exit codes |
 | `apps/desktop/` | Tauri backend and typed React interface; no target-site rendering |
 | `resources/` | Shared English keys and Polish GUI translations |
