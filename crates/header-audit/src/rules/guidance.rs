@@ -1,6 +1,7 @@
 // Missing evidence takes precedence over configuration advice for a check.
 pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
     match detail_key {
+        "detail.httpsAfterHttp" => "guidance.httpsAfterHttp",
         "detail.redirectStopped" => "guidance.redirect",
         "detail.contentTypeUncertain" => "guidance.contentType",
         "detail.documentOnly" => "guidance.outsideHtml",

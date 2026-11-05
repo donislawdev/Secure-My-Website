@@ -90,6 +90,9 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
     worker.join().unwrap();
     assert!(report.redirect_stopped);
     assert_eq!(report.redirects_followed, 0);
+    let transport = report.findings.iter().find(|f| f.id == "https").unwrap();
+    assert_eq!(transport.status, Status::Warning);
+    assert_eq!(transport.detail_key, "detail.cleartext");
     assert!(
         report
             .findings

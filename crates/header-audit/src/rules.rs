@@ -46,17 +46,24 @@ pub fn evaluate(
     headers: &HeaderMap,
     redirect_stopped: bool,
 ) -> Result<Vec<Finding>, AuditError> {
+    evaluate_chain(url, url, status, headers, redirect_stopped)
+}
+
+pub(super) fn evaluate_chain(
+    entry: &Url,
+    response_url: &Url,
+    status: u16,
+    headers: &HeaderMap,
+    redirect_stopped: bool,
+) -> Result<Vec<Finding>, AuditError> {
     validate_headers(headers)?;
-    let tls = url.scheme() == "https";
-    let mut results = vec![finding(
-        "https",
-        if tls { Status::Pass } else { Status::Warning },
-        if tls {
-            "detail.https"
-        } else {
-            "detail.cleartext"
-        },
-    )];
+    // The collector permits HTTP-to-HTTPS upgrades and refuses downgrades.
+    let (transport, detail) = match (entry.scheme(), response_url.scheme()) {
+        ("http", "https") => (Status::Warning, "detail.httpsAfterHttp"),
+        (_, "https") => (Status::Pass, "detail.https"),
+        _ => (Status::Warning, "detail.cleartext"),
+    };
+    let mut results = vec![finding("https", transport, detail)];
     if redirect_stopped {
         results.extend(
             [
@@ -77,7 +84,7 @@ pub fn evaluate(
         content_type::DocumentType::Html => csp::inspect(headers),
         _ => Ok(csp::Inspection::EMPTY),
     };
-    results.push(hsts(url, status, headers)?);
+    results.push(hsts(response_url, status, headers)?);
     results.push(document.check("csp", || csp::evaluate(headers, policies)));
     results.push(match single(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => {

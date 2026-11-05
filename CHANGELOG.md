@@ -8,6 +8,7 @@
 
 ### Changes
 
+- Warn when the first request used HTTP even if a later redirect reached verified HTTPS. The transport finding and its next step appear in the desktop app, CLI and reports. Older readers may not recognize the new schema 3 message keys.
 - Stop before repeating a GET in an anonymous redirect chain and explain the repeated address separately from the five-redirect limit. Redirect destinations must resolve to HTTP or HTTPS without credentials.
 - Filter live and saved findings by status in the desktop app and CLI text output. The filtered list shows how many checks match and how many warnings the full report contains. Exports and CLI exit codes use the complete report.
 - Explain CSP script declarations in GUI, CLI and reports, including empty policies, directive fallbacks, unsafe keywords, multiple policies and unassessed input. Share bounded CSP parsing with frame protection without changing its results. Present policies still require review, and raw policy values remain excluded. JSON stays at schema 3 with additional resource keys that older readers may not recognize.

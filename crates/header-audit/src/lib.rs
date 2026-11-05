@@ -270,7 +270,9 @@ fn collect(
             continue;
         }
         // A redirect reaching the report was not followed.
-        let findings = evaluate(&target, status, response.headers(), redirects)?;
+        let entry = previous_targets.first().unwrap_or(&target);
+        let findings =
+            rules::evaluate_chain(entry, &target, status, response.headers(), redirects)?;
         return Ok(Report {
             schema_version: 3,
             authentication,
