@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
-import { isReport } from "./model";
-import type { Report, StatusFilter } from "./model";
+import { isReport, isReportComparison } from "./model";
+import type { Report, ReportComparison, StatusFilter } from "./model";
 import type { Language } from "./useReportExport";
 
 export type Authentication = "none" | "bearer";
@@ -18,6 +18,7 @@ export function useAudit(exporting: boolean) {
   const [imported, setImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
+  const [comparison, setComparison] = useState<ReportComparison | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   function changeAuthentication(value: Authentication) {
@@ -31,6 +32,7 @@ export function useAudit(exporting: boolean) {
     active.current = true;
     setError(null);
     setReport(null);
+    setComparison(null);
     setImported(false);
     setBusy(true);
     // Keep the secret out of React state and clear the input before invoking IPC.
@@ -57,7 +59,7 @@ export function useAudit(exporting: boolean) {
     }
   }
 
-  async function openReport(language: Language) {
+  async function openReport(language: Language, mode: "open" | "compare" = "open") {
     if (active.current || exporting) return;
     active.current = true;
     setOpening(true);
@@ -67,10 +69,18 @@ export function useAudit(exporting: boolean) {
     if (tokenInput.current) tokenInput.current.value = "";
     try {
       if (!isTauri()) throw "error.desktopOnly";
-      const result = await invoke<unknown>("open_report", { language });
+      const result = await invoke<unknown>(mode === "compare" ? "compare_report" : "open_report", {
+        language,
+      });
       if (result === null) return;
+      if (mode === "compare") {
+        if (!isReportComparison(result)) throw "error.importInvalid";
+        setComparison(result);
+        return;
+      }
       if (!isReport(result)) throw "error.importInvalid";
       setReport(result);
+      setComparison(null);
       setStatusFilter("all");
       setImported(true);
     } catch (e: unknown) {
@@ -98,6 +108,8 @@ export function useAudit(exporting: boolean) {
     openReport,
     error,
     report,
+    comparison,
+    closeComparison: () => setComparison(null),
     statusFilter,
     setStatusFilter,
     scan,

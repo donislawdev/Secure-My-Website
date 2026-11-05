@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countFindingsByStatus, isReport } from "./model.ts";
+import { countFindingsByStatus, isReport, isReportComparison } from "./model.ts";
+
+test("comparison accepts matched check IDs and rejects invalid response contexts and pairs", () => {
+  const first = report();
+  const pair = { first: first.findings[0], second: first.findings[0] };
+  const result = { first, second: first, changes: [pair], contextDiffers: false };
+  assert.ok(isReportComparison(result));
+  assert.ok(isReportComparison({ ...result, changes: [] }));
+  assert.equal(isReportComparison({ ...result, changes: [pair, pair] }), false);
+  assert.equal(
+    isReportComparison({ ...result, changes: [{ ...pair, second: first.findings[1] }] }),
+    false,
+  );
+  assert.equal(
+    isReportComparison({ ...result, second: { ...first, origin: "https://example.test/private" } }),
+    false,
+  );
+  assert.equal(
+    isReportComparison({
+      ...result,
+      changes: [{ ...pair, first: { ...pair.first, detailKey: "private-canary" } }],
+    }),
+    false,
+  );
+});
 
 function report() {
   return {

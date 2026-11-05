@@ -47,18 +47,50 @@ async fn open_report(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let path = window
-            .dialog()
-            .file()
-            .set_parent(&window)
-            .set_title(language.text("import.title"))
-            .add_filter(language.text("import.fileType"), &["json"])
-            .blocking_pick_file();
-        let Some(path) = path else { return Ok(None) };
-        let path = path.into_path().map_err(|_| "error.importRead")?;
-        let report = header_audit::import::load_report(&path).map_err(|e| e.key())?;
+        let Some(report) = pick_report(&window, language, "import.title")? else {
+            return Ok(None);
+        };
         state.complete_import(&report)?;
         Ok(Some(report))
+    })
+    .await
+    .map_err(|_| "error.worker")?
+}
+
+fn pick_report(
+    window: &tauri::WebviewWindow,
+    language: Language,
+    title: &str,
+) -> Result<Option<header_audit::Report>, &'static str> {
+    let path = window
+        .dialog()
+        .file()
+        .set_parent(window)
+        .set_title(language.text(title))
+        .add_filter(language.text("import.fileType"), &["json"])
+        .blocking_pick_file();
+    let Some(path) = path else { return Ok(None) };
+    let path = path.into_path().map_err(|_| "error.importRead")?;
+    header_audit::import::load_report(&path)
+        .map(Some)
+        .map_err(|e| e.key())
+}
+
+#[tauri::command]
+async fn compare_report(
+    window: tauri::WebviewWindow,
+    state: State<'_, ApplicationState>,
+    language: Language,
+) -> Result<Option<header_audit::comparison::ReportComparison>, &'static str> {
+    let (guard, first) = state.begin_comparison()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let Some(second) = pick_report(&window, language, "compare.action")? else {
+            return Ok(None);
+        };
+        header_audit::comparison::compare(&first, &second)
+            .map(Some)
+            .map_err(|e| e.key())
     })
     .await
     .map_err(|_| "error.worker")?
@@ -98,7 +130,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             audit_url,
             export_report,
-            open_report
+            open_report,
+            compare_report
         ])
         .run(tauri::generate_context!());
     if result.is_err() {

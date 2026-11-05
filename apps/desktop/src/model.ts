@@ -29,13 +29,15 @@ export interface Finding {
   detailKey: string;
   guidanceKey: string;
 }
-export interface Report {
-  schemaVersion: 3;
+export interface ResponseContext {
   authentication: "none" | "bearer";
   origin: string;
   httpStatus: number;
   redirectsFollowed: number;
   redirectStopped: boolean;
+}
+export interface Report extends ResponseContext {
+  schemaVersion: 3;
   headerCount: number;
   elapsedMs: number;
   findings: Finding[];
@@ -47,11 +49,13 @@ export function countFindingsByStatus(findings: readonly Finding[]): Record<Find
   return counts;
 }
 
-export function isReport(value: unknown): value is Report {
-  if (typeof value !== "object" || value === null) return false;
-  const r = value as Record<string, unknown>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isResponseContext(r: unknown): r is ResponseContext {
+  if (!isRecord(r)) return false;
   return (
-    r.schemaVersion === 3 &&
     (r.authentication === "none" || r.authentication === "bearer") &&
     isOrigin(r.origin) &&
     typeof r.httpStatus === "number" &&
@@ -63,6 +67,33 @@ export function isReport(value: unknown): value is Report {
     Number.isInteger(r.redirectsFollowed) &&
     r.redirectsFollowed >= 0 &&
     r.redirectsFollowed <= 5 &&
+    (r.authentication !== "bearer" || (r.origin.startsWith("https:") && r.redirectsFollowed === 0))
+  );
+}
+
+function isFinding(a: unknown): a is Finding {
+  return (
+    isRecord(a) &&
+    typeof a.id === "string" &&
+    findingIds.includes(a.id) &&
+    typeof a.status === "string" &&
+    (statuses as readonly string[]).includes(a.status) &&
+    typeof a.titleKey === "string" &&
+    a.titleKey === `check.${a.id}` &&
+    Object.hasOwn(en, a.titleKey) &&
+    typeof a.detailKey === "string" &&
+    a.detailKey.startsWith("detail.") &&
+    Object.hasOwn(en, a.detailKey) &&
+    typeof a.guidanceKey === "string" &&
+    a.guidanceKey.startsWith("guidance.") &&
+    Object.hasOwn(en, a.guidanceKey)
+  );
+}
+
+export function isReport(r: unknown): r is Report {
+  if (!isRecord(r) || !isResponseContext(r)) return false;
+  return (
+    r.schemaVersion === 3 &&
     typeof r.headerCount === "number" &&
     Number.isInteger(r.headerCount) &&
     r.headerCount >= 0 &&
@@ -72,28 +103,31 @@ export function isReport(value: unknown): value is Report {
     r.elapsedMs >= 0 &&
     Array.isArray(r.findings) &&
     r.findings.length === 8 &&
-    (r.authentication !== "bearer" ||
-      (r.origin.startsWith("https:") && r.redirectsFollowed === 0)) &&
-    new Set(r.findings.map((f: unknown) => (f as Finding | null)?.id)).size === 8 &&
-    r.findings.every((f: unknown) => {
-      if (typeof f !== "object" || f === null) return false;
-      const a = f as Record<string, unknown>;
-      return (
-        typeof a.id === "string" &&
-        findingIds.includes(a.id) &&
-        typeof a.status === "string" &&
-        (statuses as readonly string[]).includes(a.status) &&
-        typeof a.titleKey === "string" &&
-        a.titleKey === `check.${a.id}` &&
-        Object.hasOwn(en, a.titleKey) &&
-        typeof a.detailKey === "string" &&
-        a.detailKey.startsWith("detail.") &&
-        Object.hasOwn(en, a.detailKey) &&
-        typeof a.guidanceKey === "string" &&
-        a.guidanceKey.startsWith("guidance.") &&
-        Object.hasOwn(en, a.guidanceKey)
-      );
-    })
+    r.findings.every(isFinding) &&
+    new Set(r.findings.map((f) => f.id)).size === 8
+  );
+}
+
+export interface ReportComparison {
+  first: ResponseContext;
+  second: ResponseContext;
+  contextDiffers: boolean;
+  changes: { first: Finding; second: Finding }[];
+}
+
+export function isReportComparison(r: unknown): r is ReportComparison {
+  return (
+    isRecord(r) &&
+    isResponseContext(r.first) &&
+    isResponseContext(r.second) &&
+    typeof r.contextDiffers === "boolean" &&
+    Array.isArray(r.changes) &&
+    r.changes.length <= findingIds.length &&
+    r.changes.every(
+      (c: unknown) =>
+        isRecord(c) && isFinding(c.first) && isFinding(c.second) && c.first.id === c.second.id,
+    ) &&
+    new Set(r.changes.map((c) => c.first.id)).size === r.changes.length
   );
 }
 

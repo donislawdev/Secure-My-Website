@@ -1,6 +1,118 @@
 use std::process::Command;
 
 #[test]
+fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings() {
+    let directory = tempfile::tempdir().unwrap();
+    let a = directory.path().join("private-first.json");
+    let b = directory.path().join("private-second.json");
+    let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    trap.set_nonblocking(true).unwrap();
+    let original = audited_output(&["--json"], None);
+    let mut first: serde_json::Value = serde_json::from_slice(&original.stdout).unwrap();
+    first["origin"] = format!("https://{}", trap.local_addr().unwrap()).into();
+    first["unknown"] = "private-canary".into();
+    let bytes = serde_json::to_vec(&first).unwrap();
+    std::fs::write(&a, &bytes).unwrap();
+    let args = [
+        "--report",
+        a.to_str().unwrap(),
+        "--compare",
+        b.to_str().unwrap(),
+    ];
+    let check = |second: &serde_json::Value| {
+        let input = serde_json::to_vec(second).unwrap();
+        std::fs::write(&b, &input).unwrap();
+        let output = complete_with_open_stdin(&args, b"");
+        assert_eq!(output.status.code(), Some(0));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(!text.contains("private-"));
+        assert_eq!(std::fs::read(&b).unwrap(), input);
+        text
+    };
+    let mut second = first.clone();
+    second["findings"].as_array_mut().unwrap().reverse();
+    second["elapsedMs"] = 999.into();
+    second["headerCount"] = 22.into();
+    let same = check(&second);
+    assert!(same.contains("All eight checks have the same recorded status"));
+    assert!(!same.contains("response contexts differ"));
+    second["httpStatus"] = 403.into();
+    second["authentication"] = "bearer".into();
+    let changed_context = check(&second);
+    assert!(changed_context.contains("response contexts differ"));
+    assert!(changed_context.contains("HTTP 403 | Bearer token"));
+    assert!(changed_context.contains("All eight checks have the same recorded status"));
+    for finding in second["findings"].as_array_mut().unwrap() {
+        match finding["id"].as_str().unwrap() {
+            "hsts" => finding["detailKey"] = "detail.hstsMissing".into(),
+            "csp" => finding["guidanceKey"] = "guidance.cspInspect".into(),
+            "https" => finding["status"] = "review".into(),
+            _ => {}
+        }
+    }
+    let changed = check(&second);
+    assert!(changed.contains("Checks with differences: 3 of 8"));
+    assert_eq!(changed.matches("Next step:").count(), 6);
+    let titles: Vec<_> = ["check.https", "check.hsts", "check.csp"]
+        .map(|key| {
+            changed
+                .lines()
+                .position(|line| line == header_audit::text::english(key))
+                .unwrap()
+        })
+        .into();
+    assert!(titles.is_sorted());
+    assert!(changed.contains(header_audit::text::english("detail.hstsMissing")));
+    assert!(changed.contains(header_audit::text::english("guidance.cspInspect")));
+    assert_eq!(std::fs::read(&a).unwrap(), bytes);
+    assert_eq!(
+        trap.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
+#[test]
+fn compare_rejects_invalid_files_and_incompatible_modes_without_partial_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let a = directory.path().join("private-first.json");
+    let b = directory.path().join("private-second.json");
+    let valid = audited_output(&["--json"], None).stdout;
+    std::fs::write(&a, &valid).unwrap();
+    let (a, b) = (a.to_str().unwrap(), b.to_str().unwrap());
+    for contents in [b"private-invalid".to_vec(), vec![b' '; 65_537]] {
+        std::fs::write(b, &contents).unwrap();
+        for (first, second) in [(a, b), (b, a)] {
+            let output = complete_with_open_stdin(&["--report", first, "--compare", second], b"");
+            assert_eq!(output.status.code(), Some(2));
+            assert!(output.stdout.is_empty());
+            assert!(
+                !String::from_utf8(output.stderr)
+                    .unwrap()
+                    .contains("private-")
+            );
+        }
+        assert_eq!(std::fs::read(b).unwrap(), contents);
+    }
+    for args in [
+        vec!["--compare", a],
+        vec!["--report", a, "--compare"],
+        vec!["--compare", a, "--compare", a, "--report", a],
+        vec!["--report", a, "--compare", a, "--status", "review"],
+        vec!["--report", a, "--compare", a, "--json"],
+        vec!["--report", a, "--compare", a, "--bearer-stdin"],
+        vec!["https://example.test", "--compare", a],
+    ] {
+        let output = complete_with_open_stdin(&args, b"");
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        assert!(String::from_utf8(output.stderr).unwrap().contains("usage"));
+    }
+    assert_eq!(std::fs::read(a).unwrap(), valid);
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
+}
+
+#[test]
 fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
     let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     trap.set_nonblocking(true).unwrap();

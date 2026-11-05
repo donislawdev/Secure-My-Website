@@ -3,6 +3,7 @@ import en from "../../../resources/en.json";
 import pl from "../../../resources/pl.json";
 import { authenticationContextKey, countFindingsByStatus, statuses } from "./model";
 import { FindingList } from "./FindingList";
+import { ComparisonResults } from "./ComparisonResults";
 import { ReportExport } from "./ReportExport";
 import { AuditForm } from "./AuditForm";
 import { useAudit } from "./useAudit";
@@ -120,6 +121,26 @@ export function App() {
                 >
                   {t("import.title")}
                 </button>
+                {imported && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={busy || exporting}
+                    onClick={() => void audit.openReport(language, "compare")}
+                  >
+                    {t("compare.action")}
+                  </button>
+                )}
+                {audit.comparison && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={busy || exporting}
+                    onClick={audit.closeComparison}
+                  >
+                    {t("compare.back")}
+                  </button>
+                )}
               </div>
               <div aria-live="polite" aria-atomic="true">
                 {busy && (
@@ -132,7 +153,9 @@ export function App() {
                   </section>
                 )}
               </div>
-              {report ? (
+              {audit.comparison ? (
+                <ComparisonResults result={audit.comparison} t={t} />
+              ) : report ? (
                 <section className="results" aria-label={t("app.results")}>
                   <div className="result-heading">
                     <div>

@@ -61,7 +61,19 @@ For CLI text output, add `--status warning` to a URL or to `--report PATH`. Othe
 
 Select **Open JSON report** in the desktop app, or run `secure-my-website --report report.json`. This displays a saved schema 3 report without sending HTTP requests, reading a token, reassessing findings or filling in the audit form. Cancelling the file dialog or opening an invalid file keeps the previous result. Opening a file clears any token waiting in the desktop form.
 
-Saved reports are explicitly marked as read only. File validation does **not** verify the author, authenticity or truth of the recorded results. The CLI exit code reflects the recorded warnings, not a new audit. `--report` takes a file path and accepts the optional `--status` filter. It produces English text on stdout and errors on stderr. It does not accept stdin.
+Saved reports are marked as read only. Their source and authenticity are unverified. When viewing a single file, the CLI exit code reflects its recorded warnings. Use `--status` to filter a single report or `--compare` to review a second report.
+
+### Compare two saved reports
+
+Open the first file in the desktop app, then select **Compare with another report**. Expand a changed check to see the status, explanation and next step from each file. **Back to first report** returns to your original view. In the CLI, run:
+
+```sh
+secure-my-website --report first.json --compare second.json
+```
+
+The comparison works offline. It matches checks by ID and shows changes in the order of the first file. A change in the explanation or next step appears even when the status stays the same. Each file's response origin, HTTP status, authentication mode and redirects are shown separately. Timings, header counts and unrecognized fields are excluded from the comparison.
+
+Before interpreting a difference, check which page, account and rule version each audit used. The files omit those details. For example, a 403 response after a deployment can have different headers from the page that previously returned 200. In comparison mode, exit code `0` means both files were compared successfully, including when differences or warnings are present. Exit code `2` means the comparison failed. Comparison writes text to stdout and errors to stderr.
 
 The reader accepts ordinary UTF-8 JSON files up to 64 KiB, with an optional UTF-8 BOM. It checks the supported schema, eight unique known findings, resource keys, integer ranges and a canonical HTTP(S) origin without credentials, paths, queries or fragments. Missing fields, duplicate known fields, unsupported versions and invalid values are rejected. Unknown fields are ignored for display. Loaded reports cannot be exported by the app, so unsupported fields are not silently discarded during a rewrite. Keep the original file. No report history is stored automatically, and versions 1 or 2 are not migrated.
 

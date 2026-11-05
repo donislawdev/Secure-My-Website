@@ -2,6 +2,7 @@
 //! The target document is never executed, and response bodies are not consumed.
 
 pub mod auth;
+pub mod comparison;
 pub mod export;
 pub mod import;
 mod rules;
@@ -34,7 +35,7 @@ pub enum Status {
     NotApplicable,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
     pub id: &'static str,

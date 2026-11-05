@@ -71,6 +71,16 @@ impl ApplicationState {
         }
         Ok((guard, stored.report.clone()))
     }
+
+    pub fn begin_comparison(&self) -> Result<(OperationGuard, Report), &'static str> {
+        let guard = self.begin()?;
+        let stored = self.0.report.lock().map_err(|_| "error.worker")?;
+        let first = stored
+            .as_ref()
+            .filter(|value| value.read_only)
+            .ok_or("error.compareSource")?;
+        Ok((guard, first.report.clone()))
+    }
 }
 
 #[cfg(test)]
@@ -94,6 +104,10 @@ mod tests {
     #[test]
     fn imported_reports_are_read_only_and_cancelled_imports_preserve_the_snapshot() {
         let state = ApplicationState::default();
+        assert!(matches!(
+            state.begin_comparison(),
+            Err("error.compareSource")
+        ));
         let audit = state.begin_audit().unwrap();
         state.complete_audit(&report()).unwrap();
         assert!(matches!(state.begin_import(), Err("error.busy")));
@@ -104,9 +118,18 @@ mod tests {
         assert!(matches!(state.begin_import(), Err("error.busy")));
         drop(open); // Cancelled dialog or rejected file, without a replacement.
         assert!(state.begin_export().is_ok());
+        assert!(matches!(
+            state.begin_comparison(),
+            Err("error.compareSource")
+        ));
         let open = state.begin_import().unwrap();
         state.complete_import(&report()).unwrap();
         drop(open);
+        let (comparison, first) = state.begin_comparison().unwrap();
+        assert_eq!(first.origin, "https://example.test");
+        assert!(matches!(state.begin_import(), Err("error.busy")));
+        assert!(matches!(state.begin_audit(), Err("error.busy")));
+        drop(comparison);
         assert!(matches!(state.begin_export(), Err("error.importReadOnly")));
         drop(state.begin_import().unwrap());
         assert!(matches!(state.begin_export(), Err("error.importReadOnly")));

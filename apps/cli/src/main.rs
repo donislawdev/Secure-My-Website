@@ -1,3 +1,5 @@
+mod comparison;
+
 use header_audit::{
     Status, audit,
     auth::BearerToken,
@@ -19,6 +21,7 @@ fn run() -> Result<u8, &'static str> {
     let mut format = None;
     let mut output_path = None;
     let mut report_path = None;
+    let mut comparison_path = None;
     let mut status_filter = None;
     let mut dry_run = false;
     let mut bearer_stdin = false;
@@ -55,12 +58,17 @@ fn run() -> Result<u8, &'static str> {
                 return Err("error.arguments");
             }
             output_path = Some(PathBuf::from(path));
-        } else if arg == "--report" && report_path.is_none() {
+        } else if matches!(arg, "--report" | "--compare") {
+            let slot = if arg == "--report" {
+                &mut report_path
+            } else {
+                &mut comparison_path
+            };
             let path = arguments.next().ok_or("error.arguments")?;
-            if path.is_empty() || path.as_encoded_bytes().starts_with(b"-") {
+            if slot.is_some() || path.is_empty() || path.as_encoded_bytes().starts_with(b"-") {
                 return Err("error.arguments");
             }
-            report_path = Some(PathBuf::from(path));
+            *slot = Some(PathBuf::from(path));
         } else if arg.starts_with('-') || target.replace(arg).is_some() {
             return Err("error.arguments");
         }
@@ -69,11 +77,21 @@ fn run() -> Result<u8, &'static str> {
     {
         return Err("error.arguments");
     }
+    if comparison_path.is_some() && (report_path.is_none() || status_filter.is_some()) {
+        return Err("error.arguments");
+    }
     if let Some(path) = report_path {
         if target.is_some() || bearer_stdin || format.is_some() || dry_run {
             return Err("error.arguments");
         }
         let report = header_audit::import::load_report(&path).map_err(|e| e.key())?;
+        if let Some(second_path) = comparison_path {
+            let second = header_audit::import::load_report(&second_path).map_err(|e| e.key())?;
+            let result =
+                header_audit::comparison::compare(&report, &second).map_err(|e| e.key())?;
+            comparison::print(&mut io::stdout().lock(), &result).map_err(|_| "error.output")?;
+            return Ok(0);
+        }
         return print_report(&report, true, status_filter);
     }
     let target = target.ok_or("error.arguments")?;
