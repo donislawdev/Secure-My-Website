@@ -209,6 +209,23 @@ fn help_and_invalid_arguments_work_without_a_network_request() {
 }
 
 #[test]
+fn redirect_loops_report_a_safe_error_and_do_not_publish_partial_results() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("audit.json");
+    let output = audited_response(
+        &["--json"],
+        Some(&path),
+        "HTTP/1.1 302 Found\r\nLocation: #private-fragment\r\nContent-Length: 0\r\n\r\n",
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert!(message.contains("already requested in this audit"));
+    assert!(!message.contains("private-"));
+    assert!(!path.exists());
+}
+
+#[test]
 fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
     let output = audited_output(&["--status", "pass"], None);
     assert_eq!(output.status.code(), Some(1));

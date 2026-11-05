@@ -8,6 +8,7 @@
 
 ### Changes
 
+- Stop before repeating a GET in an anonymous redirect chain and explain the repeated address separately from the five-redirect limit. Redirect destinations must resolve to HTTP or HTTPS without credentials.
 - Filter live and saved findings by status in the desktop app and CLI text output. The filtered list shows how many checks match and how many warnings the full report contains. Exports and CLI exit codes use the complete report.
 - Explain CSP script declarations in GUI, CLI and reports, including empty policies, directive fallbacks, unsafe keywords, multiple policies and unassessed input. Share bounded CSP parsing with frame protection without changing its results. Present policies still require review, and raw policy values remain excluded. JSON stays at schema 3 with additional resource keys that older readers may not recognize.
 - Explain observed CORS origin and credentials declarations, including wildcard, null, explicit origins and ambiguous fields, with targeted next steps in GUI, CLI and reports. No Origin probes or browser access tests are performed. The report shape remains schema 3, with additional resource keys that older readers may not recognize.

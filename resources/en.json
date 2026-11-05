@@ -121,6 +121,7 @@
   "error.response": "A valid HTTP response could not be read. No security result was produced.",
   "error.headersLimit": "The response headers exceeded a supported limit or could not be safely represented. No partial success was reported.",
   "error.redirectLimit": "The response exceeded the limit of five followed redirects.",
+  "error.redirectLoop": "A redirect points back to an address already requested in this audit. Check the redirect rules for this route.",
   "error.redirectInvalid": "The server returned an ambiguous or invalid redirect destination.",
   "error.busy": "An operation is in progress. Wait for it to finish.",
   "error.worker": "Could not finish the operation. Try again.",

@@ -21,6 +21,7 @@ pub const MAX_FIELDS: usize = 128;
 pub const MAX_HEADER_BYTES: usize = 65_536;
 pub const MAX_VALUE_BYTES: usize = 16_384;
 const MAX_REDIRECTS: usize = 5;
+const MAX_TARGET_BYTES: usize = 4096;
 const DEADLINE: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +69,7 @@ pub enum AuditError {
     Response,
     HeadersLimit,
     RedirectLimit,
+    RedirectLoop,
     RedirectInvalid,
     InvalidToken,
     TokenInput,
@@ -83,6 +85,7 @@ impl AuditError {
             Self::Response => "error.response",
             Self::HeadersLimit => "error.headersLimit",
             Self::RedirectLimit => "error.redirectLimit",
+            Self::RedirectLoop => "error.redirectLoop",
             Self::RedirectInvalid => "error.redirectInvalid",
             Self::InvalidToken => "error.invalidToken",
             Self::TokenInput => "error.tokenInput",
@@ -92,11 +95,11 @@ impl AuditError {
 }
 
 pub fn parse_target(input: &str) -> Result<Url, AuditError> {
-    if input.len() > 4096 || input.chars().any(char::is_control) {
+    if input.len() > MAX_TARGET_BYTES || input.chars().any(char::is_control) {
         return Err(AuditError::InvalidUrl);
     }
     let input = input.trim();
-    if input.is_empty() || input.len() > 4096 || input.chars().any(char::is_control) {
+    if input.is_empty() {
         return Err(AuditError::InvalidUrl);
     }
     let candidate = if input.contains("://") {
@@ -104,7 +107,10 @@ pub fn parse_target(input: &str) -> Result<Url, AuditError> {
     } else {
         format!("https://{input}")
     };
-    let mut url = Url::parse(&candidate).map_err(|_| AuditError::InvalidUrl)?;
+    validate_http_target(Url::parse(&candidate).map_err(|_| AuditError::InvalidUrl)?)
+}
+
+fn validate_http_target(mut url: Url) -> Result<Url, AuditError> {
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()
         || !url.username().is_empty()
@@ -114,6 +120,30 @@ pub fn parse_target(input: &str) -> Result<Url, AuditError> {
     }
     url.set_fragment(None);
     Ok(url)
+}
+
+fn redirect_destination(from: &Url, headers: &HeaderMap) -> Result<Option<Url>, AuditError> {
+    let mut locations = headers.get_all("location").iter();
+    let Some(location) = locations.next() else {
+        return Ok(None);
+    };
+    if locations.next().is_some() {
+        return Err(AuditError::RedirectInvalid);
+    }
+    let value = location
+        .to_str()
+        .map_err(|_| AuditError::RedirectInvalid)?
+        .trim_matches([' ', '\t']);
+    if value.bytes().any(|b| b.is_ascii_control()) {
+        return Err(AuditError::RedirectInvalid);
+    }
+    let next = from.join(value).map_err(|_| AuditError::RedirectInvalid)?;
+    if next.as_str().len() > MAX_TARGET_BYTES {
+        return Err(AuditError::RedirectInvalid);
+    }
+    validate_http_target(next)
+        .map(Some)
+        .map_err(|_| AuditError::RedirectInvalid)
 }
 
 fn redirect_allowed(from: &Url, to: &Url) -> bool {
@@ -205,7 +235,8 @@ fn collect(
     if token.is_some() && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
     }
-    let mut followed = 0;
+    // At most MAX_REDIRECTS previous request targets, local to this audit.
+    let mut previous_targets = Vec::new();
     loop {
         let remaining = DEADLINE
             .checked_sub(start.elapsed())
@@ -223,41 +254,30 @@ fn collect(
         validate_headers(response.headers())?;
         let status = response.status().as_u16();
         let redirects = matches!(status, 301 | 302 | 303 | 307 | 308);
-        let mut stopped = false;
-        if redirects {
-            if token.is_some() {
-                stopped = true;
-            } else {
-                if let Some(location) = response.headers().get("location") {
-                    if response.headers().get_all("location").iter().count() != 1 {
-                        return Err(AuditError::RedirectInvalid);
-                    }
-                    let next = target
-                        .join(location.to_str().map_err(|_| AuditError::RedirectInvalid)?)
-                        .map_err(|_| AuditError::RedirectInvalid)?;
-                    let next =
-                        parse_target(next.as_str()).map_err(|_| AuditError::RedirectInvalid)?;
-                    if redirect_allowed(&target, &next) {
-                        if followed == MAX_REDIRECTS {
-                            return Err(AuditError::RedirectLimit);
-                        }
-                        followed += 1;
-                        target = next;
-                        drop(response);
-                        continue;
-                    }
-                }
-                stopped = true;
+        if redirects
+            && token.is_none()
+            && let Some(next) = redirect_destination(&target, response.headers())?
+            && redirect_allowed(&target, &next)
+        {
+            if next == target || previous_targets.contains(&next) {
+                return Err(AuditError::RedirectLoop);
             }
+            if previous_targets.len() == MAX_REDIRECTS {
+                return Err(AuditError::RedirectLimit);
+            }
+            previous_targets.push(target);
+            target = next;
+            continue;
         }
-        let findings = evaluate(&target, status, response.headers(), stopped)?;
+        // A redirect reaching the report was not followed.
+        let findings = evaluate(&target, status, response.headers(), redirects)?;
         return Ok(Report {
             schema_version: 3,
             authentication,
             origin: target.origin().ascii_serialization(),
             http_status: status,
-            redirects_followed: followed,
-            redirect_stopped: stopped,
+            redirects_followed: previous_targets.len(),
+            redirect_stopped: redirects,
             header_count: response.headers().len(),
             elapsed_ms: start.elapsed().as_millis(),
             findings,

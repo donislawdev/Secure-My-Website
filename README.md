@@ -101,14 +101,15 @@ For a local target without contacting a third-party website:
 cargo run --locked -p header-audit --example local_fixture
 ```
 
-Copy the printed loopback address into the desktop app or CLI. Stop the fixture with Ctrl+C. It intentionally uses HTTP, so a transport warning is expected.
+Copy the printed loopback address into the desktop app or CLI. It intentionally uses HTTP, so a transport warning is expected. To try a redirect loop, append `/redirect-loop` to the address. The audit stops with a message about a previously requested address. Stop the fixture with Ctrl+C.
 
 ## Request and data boundaries
 
 - GET requests only; response bodies are dropped without being consumed or rendered.
 - No credentials unless an explicit Bearer token is provided. No cookies, environment/system proxy, automatic retries, JavaScript, third-party assets or telemetry.
 - TLS certificate verification stays enabled. There is no option to disable it.
-- Without a token: up to five redirects within the same origin, plus the same-host default HTTP-to-HTTPS upgrade. Other hosts/ports and HTTPS downgrades are not followed. With Bearer: no redirects at all.
+- An anonymous audit follows at most five redirects in total, within the same origin or from default HTTP to default HTTPS on the same host. Other hosts/ports and HTTPS downgrades are not followed. Bearer requests follow no redirects.
+- A redirect back to a URL already requested in the same audit stops the chain before another GET. The comparison includes the path and query and ignores the fragment. The desktop and CLI distinguish a repeated address from a chain that exceeds the redirect limit.
 - A 15-second request-chain budget, five-second connection timeout, 128 header fields, 64 KiB total header names/values and 16 KiB per value. Application header limits do not claim to bound earlier allocations inside the HTTP library or total process RAM.
 - Reports contain the origin, HTTP status, counters and finding identifiers/message keys. They omit paths, queries, fragments, raw headers and cookie values. No scan history is saved.
 

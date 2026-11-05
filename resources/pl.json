@@ -121,6 +121,7 @@
   "error.response": "Nie udało się odczytać poprawnej odpowiedzi HTTP. Nie utworzono wyniku oceny bezpieczeństwa.",
   "error.headersLimit": "Nagłówki przekroczyły obsługiwany limit lub nie mogły być bezpiecznie przedstawione. Nie zgłoszono częściowego sukcesu.",
   "error.redirectLimit": "Przekroczono limit pięciu wykonanych przekierowań.",
+  "error.redirectLoop": "Przekierowanie prowadzi z powrotem do adresu odwiedzonego już podczas tego audytu. Sprawdź reguły przekierowań dla tej trasy.",
   "error.redirectInvalid": "Serwer zwrócił niejednoznaczny lub niepoprawny cel przekierowania.",
   "error.busy": "Operacja jest w toku. Poczekaj na jej zakończenie.",
   "error.worker": "Nie udało się ukończyć operacji. Spróbuj ponownie.",

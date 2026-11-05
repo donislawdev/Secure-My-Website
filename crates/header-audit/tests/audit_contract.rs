@@ -7,10 +7,10 @@ use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-fn request(stream: &mut TcpStream) {
+fn request(stream: &mut TcpStream) -> Vec<u8> {
     stream
         .set_read_timeout(Some(Duration::from_secs(3)))
         .unwrap();
@@ -20,7 +20,7 @@ fn request(stream: &mut TcpStream) {
         assert_eq!(stream.read(&mut b).unwrap(), 1);
         bytes.push(b[0]);
         if bytes.ends_with(b"\r\n\r\n") {
-            return;
+            return bytes;
         }
     }
     panic!("fixture request exceeded its limit");
@@ -103,23 +103,107 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
     );
 }
 
-#[test]
-fn same_origin_redirects_follow_and_loops_stop_at_the_budget() {
+// Serve scripted redirects and then a final 200. Record every actual GET,
+// including any unexpected extra request after the last redirect.
+fn audit_chain(
+    start: &str,
+    locations: &[&str],
+) -> (Result<header_audit::Report, AuditError>, Vec<String>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = server.local_addr().unwrap();
-    let worker = thread::spawn(move || {
-        for _ in 0..6 {
-            let (mut s, _) = server.accept().unwrap();
-            request(&mut s);
-            s.write_all(b"HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 0\r\n\r\n")
-                .unwrap();
+    server.set_nonblocking(true).unwrap();
+    let url = format!("http://{}{start}", server.local_addr().unwrap());
+    let worker = thread::spawn(move || audit(&url));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut paths = Vec::new();
+    while !worker.is_finished() {
+        assert!(Instant::now() < deadline, "local redirect audit timed out");
+        match server.accept() {
+            Ok((mut stream, _)) => {
+                stream.set_nonblocking(false).unwrap();
+                let bytes = request(&mut stream);
+                let line = std::str::from_utf8(&bytes).unwrap().lines().next().unwrap();
+                let path = line
+                    .strip_prefix("GET ")
+                    .unwrap()
+                    .strip_suffix(" HTTP/1.1")
+                    .unwrap();
+                if let Some(location) = locations.get(paths.len()) {
+                    write!(
+                        stream,
+                        "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n"
+                    )
+                    .unwrap();
+                } else {
+                    stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n").unwrap();
+                }
+                paths.push(path.to_owned());
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                thread::sleep(Duration::from_millis(3))
+            }
+            Err(e) => panic!("fixture accept failed: {e}"),
         }
-    });
+    }
+    (worker.join().unwrap(), paths)
+}
+
+#[test]
+fn redirect_to_a_requested_target_stops_before_another_get() {
+    for location in ["", "#private-fragment", "/a/../start?token=canary#other"] {
+        let (result, paths) = audit_chain("/start?token=canary#opening", &[location]);
+        assert_eq!(paths, ["/start?token=canary"]);
+        assert_eq!(result.unwrap_err().key(), "error.redirectLoop");
+    }
+    let (result, paths) = audit_chain("/start", &["/login", "/account", "./login#other"]);
+    assert_eq!(paths, ["/start", "/login", "/account"]);
+    assert_eq!(result.unwrap_err().key(), "error.redirectLoop");
+}
+
+#[test]
+fn distinct_query_strings_can_reach_the_final_response_on_the_fifth_redirect() {
+    let locations = ["?a=1&b=2", "?b=2&a=1", "?a=2", "/next", "/final"];
+    let (report, paths) = audit_chain("/page", &locations);
     assert_eq!(
-        audit(&format!("http://{address}/")).unwrap_err(),
-        AuditError::RedirectLimit
+        paths,
+        [
+            "/page",
+            "/page?a=1&b=2",
+            "/page?b=2&a=1",
+            "/page?a=2",
+            "/next",
+            "/final"
+        ]
     );
-    worker.join().unwrap();
+    let report = report.unwrap();
+    assert_eq!(report.redirects_followed, 5);
+    assert_eq!(report.http_status, 200);
+    assert!(!report.redirect_stopped);
+}
+
+#[test]
+fn the_redirect_budget_and_repeated_targets_have_distinct_errors() {
+    let (result, paths) = audit_chain("/0", &["/1", "/2", "/3", "/4", "/5", "/6"]);
+    assert_eq!(paths, ["/0", "/1", "/2", "/3", "/4", "/5"]);
+    assert_eq!(result.unwrap_err(), AuditError::RedirectLimit);
+    let (result, paths) = audit_chain("/0", &["/1", "/2", "/3", "/4", "/5", "/3"]);
+    assert_eq!(paths.len(), 6);
+    assert_eq!(result.unwrap_err().key(), "error.redirectLoop");
+}
+
+#[test]
+fn invalid_redirect_locations_do_not_make_another_request() {
+    let long_path = format!("/{}", "a".repeat(4096));
+    for location in [
+        "example.test:443",
+        "/a\tb",
+        "https://user:secret@example.test/",
+        "/one\r\nLocation: /two",
+        &long_path,
+    ] {
+        let (result, paths) = audit_chain("/start", &[location]);
+        assert_eq!(paths, ["/start"]);
+        assert_eq!(result.unwrap_err(), AuditError::RedirectInvalid);
+    }
 }
 
 #[test]
