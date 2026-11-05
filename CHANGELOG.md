@@ -8,6 +8,7 @@
 
 ### Changes
 
+- Explain CSP script declarations in GUI, CLI and reports, including empty policies, directive fallbacks, unsafe keywords, multiple policies and unassessed input. Share bounded CSP parsing with frame protection without changing its results. Present policies still require review, and raw policy values remain excluded. JSON stays at schema 3 with additional resource keys that older readers may not recognize.
 - Explain observed CORS origin and credentials declarations, including wildcard, null, explicit origins and ambiguous fields, with targeted next steps in GUI, CLI and reports. No Origin probes or browser access tests are performed. The report shape remains schema 3, with additional resource keys that older readers may not recognize.
 - Open saved schema 3 JSON reports in the desktop app or with CLI `--report PATH`, without HTTP requests or token input. Validate files within 64 KiB, mark results as saved and read only, and preserve the previous desktop result when opening fails or is cancelled. Loaded reports cannot be exported.
 - Add a manual next step to every finding in the desktop app, CLI and Markdown reports. Explain how to resolve missing evidence before giving configuration advice. Guidance uses the shared English/Polish resources and does not perform automatic repairs or additional requests.

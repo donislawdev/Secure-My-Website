@@ -4,6 +4,7 @@ use reqwest::{Url, header::HeaderMap};
 
 mod content_type;
 mod cors;
+mod csp;
 mod framing;
 mod guidance;
 mod referrer;
@@ -72,16 +73,12 @@ pub fn evaluate(
         return Ok(results);
     }
     let document = content_type::DocumentType::from_headers(headers);
+    let policies = match document {
+        content_type::DocumentType::Html => csp::inspect(headers),
+        _ => Ok(csp::Inspection::EMPTY),
+    };
     results.push(hsts(url, status, headers)?);
-    results.push(document.check("csp", || {
-        if headers.contains_key("content-security-policy") {
-            finding("csp", Status::Review, "detail.cspPresent")
-        } else if headers.contains_key("content-security-policy-report-only") {
-            finding("csp", Status::Warning, "detail.cspReportOnly")
-        } else {
-            finding("csp", Status::Warning, "detail.cspMissing")
-        }
-    }));
+    results.push(document.check("csp", || csp::evaluate(headers, policies)));
     results.push(match single(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => {
             finding("nosniff", Status::Pass, "detail.nosniff")
@@ -89,7 +86,7 @@ pub fn evaluate(
         _ => finding("nosniff", Status::Warning, "detail.nosniffMissing"),
     });
     results.push(document.check("referrer", || referrer::evaluate(headers)));
-    results.push(document.check("framing", || framing::evaluate(headers)));
+    results.push(document.check("framing", || framing::evaluate(headers, policies)));
     results.push(document.check("permissions", || {
         if headers.contains_key("permissions-policy") {
             finding("permissions", Status::Review, "detail.permissionsPresent")

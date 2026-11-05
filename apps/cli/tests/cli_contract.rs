@@ -252,6 +252,45 @@ fn audited_response(
 }
 
 #[test]
+fn csp_script_details_survive_http_and_all_cli_output_formats() {
+    for (response, detail, guidance, expected_text) in [
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-inline' 'unsafe-eval' 'nonce-private-canary'\r\nContent-Length: 0\r\n\r\n",
+            "detail.cspInlineEval",
+            "guidance.cspScriptKeywords",
+            "not confirmation of script execution or XSS",
+        ),
+        (
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-eval'\r\nContent-Security-Policy: script-src 'none'\r\nContent-Length: 0\r\n\r\n",
+            "detail.cspMultiple",
+            "guidance.cspMultiple",
+            "Multiple nonempty enforcing policies",
+        ),
+    ] {
+        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+            let output = audited_response(&args, None, response);
+            assert_eq!(output.status.code(), Some(1));
+            assert!(output.stderr.is_empty());
+            let text = String::from_utf8(output.stdout).unwrap();
+            assert!(!text.contains("private-canary"));
+            if args.contains(&"--json") {
+                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(json["schemaVersion"], 3);
+                let findings = json["findings"].as_array().unwrap();
+                assert_eq!(findings.len(), 8);
+                let csp = findings.iter().find(|f| f["id"] == "csp").unwrap();
+                assert_eq!(csp["status"], "review");
+                assert_eq!(csp["detailKey"], detail);
+                assert_eq!(csp["guidanceKey"], guidance);
+            } else {
+                assert!(text.contains(expected_text));
+                assert_eq!(text.matches("Next step").count(), 8);
+            }
+        }
+    }
+}
+
+#[test]
 fn cors_details_survive_http_and_all_cli_output_formats() {
     for (response, detail, guidance, expected_text) in [
         (

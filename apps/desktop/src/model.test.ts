@@ -62,6 +62,26 @@ test("the desktop accepts detailed CORS findings and keeps legacy reports readab
   }
 });
 
+test("the desktop accepts detailed CSP findings and preserves legacy report keys", () => {
+  for (const [detailKey, guidanceKey] of [
+    ["detail.cspPresent", "guidance.csp"],
+    ["detail.cspScriptSources", "guidance.csp"],
+    ["detail.cspScriptPartial", "guidance.csp"],
+    ["detail.cspNoScriptPolicy", "guidance.csp"],
+    ["detail.cspEmpty", "guidance.csp"],
+    ["detail.cspInline", "guidance.cspScriptKeywords"],
+    ["detail.cspEval", "guidance.cspScriptKeywords"],
+    ["detail.cspInlineEval", "guidance.cspScriptKeywords"],
+    ["detail.cspMultiple", "guidance.cspMultiple"],
+    ["detail.cspUncertain", "guidance.cspInspect"],
+    ["detail.cspLimited", "guidance.cspInspect"],
+  ] as const) {
+    const value = report();
+    Object.assign(value.findings[2]!, { detailKey, guidanceKey });
+    assert.equal(isReport(value), true, detailKey);
+  }
+});
+
 test("imported reports cannot carry duplicate findings, arbitrary text or unsafe numbers", () => {
   const duplicate = report();
   duplicate.findings[1] = duplicate.findings[0]!;

@@ -7,6 +7,11 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.hstsHttp" => "guidance.hstsHttp",
         "detail.hstsIp" => "guidance.hstsIp",
         "detail.hstsUncertain" | "detail.hstsLimited" => "guidance.hstsInspect",
+        "detail.cspUncertain" | "detail.cspLimited" => "guidance.cspInspect",
+        "detail.cspMultiple" => "guidance.cspMultiple",
+        "detail.cspInline" | "detail.cspEval" | "detail.cspInlineEval" => {
+            "guidance.cspScriptKeywords"
+        }
         "detail.framingCspUncertain" | "detail.framingCspLimited" => "guidance.framingInspect",
         "detail.corsUncertain" | "detail.corsOriginUnassessed" => "guidance.corsInspect",
         "detail.corsCredentialsInvalid" | "detail.corsCredentialsWithoutOrigin" => {
