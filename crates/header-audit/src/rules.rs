@@ -64,27 +64,33 @@ pub(super) fn evaluate_chain(
         _ => (Status::Warning, "detail.cleartext"),
     };
     let mut results = vec![finding("https", transport, detail)];
+    let policy_checks = [
+        "csp",
+        "nosniff",
+        "referrer",
+        "framing",
+        "permissions",
+        "cors",
+    ];
     if redirect_stopped {
         results.extend(
-            [
-                "hsts",
-                "csp",
-                "nosniff",
-                "referrer",
-                "framing",
-                "permissions",
-                "cors",
-            ]
-            .map(|id| finding(id, Status::Review, "detail.redirectStopped")),
+            std::iter::once("hsts")
+                .chain(policy_checks)
+                .map(|id| finding(id, Status::Review, "detail.redirectStopped")),
         );
         return Ok(results);
     }
-    let document = content_type::DocumentType::from_headers(headers);
+    results.push(hsts(response_url, status, headers)?);
+    if status == 304 {
+        // A cache would combine this metadata with a stored response.
+        results.extend(policy_checks.map(|id| finding(id, Status::Review, "detail.notModified")));
+        return Ok(results);
+    }
+    let document = content_type::DocumentType::from_response(status, headers);
     let policies = match document {
         content_type::DocumentType::Html => csp::inspect(headers),
         _ => Ok(csp::Inspection::EMPTY),
     };
-    results.push(hsts(response_url, status, headers)?);
     results.push(document.check("csp", || csp::evaluate(headers, policies)));
     results.push(match single(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => {

@@ -192,16 +192,14 @@ fn shared_limits_apply_before_type_qualification_without_truncation() {
         "detail.contentTypeUncertain",
     );
     let too_large = format!("{at_limit} ");
-    assert_eq!(
-        evaluate(
-            &Url::parse("https://example.test/").unwrap(),
-            200,
-            &headers(&[&too_large]),
-            false
-        )
-        .unwrap_err(),
-        AuditError::HeadersLimit
-    );
+    let url = Url::parse("https://example.test/").unwrap();
+    let fields = headers(&[&too_large]);
+    for code in [200, 204, 205, 304] {
+        assert_eq!(
+            evaluate(&url, code, &fields, false).unwrap_err(),
+            AuditError::HeadersLimit
+        );
+    }
 }
 
 #[test]
@@ -225,4 +223,90 @@ fn a_stopped_redirect_stays_unassessed_regardless_of_content_type() {
             assert_eq!(finding.detail_key, "detail.redirectStopped");
         }
     }
+}
+
+#[test]
+fn no_content_and_reset_content_skip_only_document_checks() {
+    let url = Url::parse("https://example.test/").unwrap();
+    for code in [204, 205] {
+        for values in [
+            vec![],
+            vec!["text/html"],
+            vec!["application/json", "text/html"],
+        ] {
+            let mut fields = headers(&values);
+            fields.insert("x-frame-options", HeaderValue::from_static("DENY"));
+            fields.insert("access-control-allow-origin", HeaderValue::from_static("*"));
+            let result = evaluate(&url, code, &fields, false).unwrap();
+            let ordinary = evaluate(&url, 200, &fields, false).unwrap();
+            assert_eq!(result.len(), 8);
+            for (f, control) in result.iter().zip(&ordinary) {
+                assert_eq!(f.id, control.id);
+                if DOCUMENT_CHECKS.contains(&f.id) {
+                    assert_eq!(
+                        (f.status, f.detail_key, f.guidance_key),
+                        (
+                            Status::NotApplicable,
+                            "detail.noDocument",
+                            "guidance.noDocument"
+                        ),
+                        "{code} {}",
+                        f.id
+                    );
+                } else {
+                    assert_eq!(
+                        (f.status, f.detail_key),
+                        (control.status, control.detail_key),
+                        "{code} {}",
+                        f.id
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields() {
+    let url = Url::parse("https://example.test/").unwrap();
+    let mut populated = headers(&["text/html"]);
+    for (name, value) in [
+        ("strict-transport-security", "max-age=600"),
+        ("content-security-policy", "frame-ancestors 'none'"),
+        ("referrer-policy", "unsafe-url"),
+        ("permissions-policy", "camera=()"),
+        ("access-control-allow-origin", "*"),
+    ] {
+        populated.insert(name, HeaderValue::from_static(value));
+    }
+    for (fields, hsts) in [
+        (&HeaderMap::new(), Status::Warning),
+        (&populated, Status::Pass),
+    ] {
+        let result = evaluate(&url, 304, fields, false).unwrap();
+        assert_eq!(result.len(), 8);
+        for f in &result {
+            match f.id {
+                "https" => assert_eq!(f.status, Status::Pass),
+                "hsts" => assert_eq!(f.status, hsts),
+                _ => assert_eq!(
+                    (f.status, f.detail_key, f.guidance_key),
+                    (Status::Review, "detail.notModified", "guidance.notModified"),
+                    "{}",
+                    f.id
+                ),
+            }
+        }
+    }
+    // Content-Length alone does not put an HTML error page outside the audit.
+    populated.insert("content-length", HeaderValue::from_static("0"));
+    assert_eq!(
+        evaluate(&url, 404, &populated, false)
+            .unwrap()
+            .iter()
+            .find(|f| f.id == "referrer")
+            .unwrap()
+            .status,
+        Status::Warning
+    );
 }

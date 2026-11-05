@@ -103,6 +103,8 @@ cargo run --locked -p header-audit --example local_fixture
 
 Copy the printed loopback address into the desktop app or CLI. It intentionally uses HTTP, so a transport warning is expected. To try a redirect loop, append `/redirect-loop` to the address. The audit stops with a message about a previously requested address. Stop the fixture with Ctrl+C.
 
+Append `/no-content` to see the four HTML checks marked as not applicable on a 204 response, or `/not-modified` to see which policies need a full response after a 304.
+
 ## Request and data boundaries
 
 - GET requests only; response bodies are dropped without being consumed or rendered.
@@ -119,6 +121,8 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 ### HTML check applicability
 
 CSP, Referrer-Policy, frame protection and Permissions-Policy checks apply to declared `text/html` and `application/xhtml+xml` responses. A single other supported media type, such as `application/json`, keeps these HTML checks not applicable. Missing, empty, repeated (even identical), combined or unsupported Content-Type declarations produce review findings instead. Wildcards and the unspecified `unknown/unknown` and `application/unknown` types also require review. HTTPS, HSTS, nosniff and CORS remain independent of this qualification. Stopped redirects still leave response-header checks unassessed.
+
+HTTP 204 and 205 have no document to assess, even if the server declares HTML. The four HTML checks are marked as not applicable. For HTTP 304, the audit lacks the stored response needed to interpret policy updates. All six policy checks, including nosniff and CORS, require review. Transport and HSTS use the observed connection and response. A zero Content-Length alone does not skip any checks.
 
 The qualifier accepts ASCII media types with token or quoted parameters, using the [HTTP media-type syntax](https://httpwg.org/specs/rfc9110.html#media.type) within the existing header limits. It checks the entire value so a second declaration after a parameter is not hidden. It does not reproduce browser error recovery or MIME sniffing. A declaration does not establish the actual body format or browser behavior, and review does not mean the browser rejects the response. No body reads, requests or raw header values are added.
 

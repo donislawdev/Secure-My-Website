@@ -5,6 +5,8 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.redirectStopped" => "guidance.redirect",
         "detail.contentTypeUncertain" => "guidance.contentType",
         "detail.documentOnly" => "guidance.outsideHtml",
+        "detail.noDocument" => "guidance.noDocument",
+        "detail.notModified" => "guidance.notModified",
         "detail.hstsHttp" => "guidance.hstsHttp",
         "detail.hstsIp" => "guidance.hstsIp",
         "detail.hstsUncertain" | "detail.hstsLimited" => "guidance.hstsInspect",

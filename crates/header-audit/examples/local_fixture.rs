@@ -28,6 +28,12 @@ fn main() -> std::io::Result<()> {
         }
         if request.starts_with(b"GET /redirect-loop ") {
             stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: /redirect-loop#again\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+        } else if request.starts_with(b"GET /no-content ") {
+            stream.write_all(
+                b"HTTP/1.1 204 No Content\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n",
+            )?;
+        } else if request.starts_with(b"GET /not-modified ") {
+            stream.write_all(b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n")?;
         } else {
             stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nPermissions-Policy: camera=(), microphone=()\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
         }

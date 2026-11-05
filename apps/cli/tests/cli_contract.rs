@@ -380,6 +380,66 @@ fn audited_response(
 }
 
 #[test]
+fn responses_without_a_document_keep_their_scope_in_saved_and_live_output() {
+    let directory = tempfile::tempdir().unwrap();
+    for (response, code, status, detail, count) in [
+        (
+            "HTTP/1.1 204 No Content\r\nContent-Type: text/html\r\n\r\n",
+            204,
+            "notApplicable",
+            "detail.noDocument",
+            4,
+        ),
+        (
+            "HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n",
+            205,
+            "notApplicable",
+            "detail.noDocument",
+            4,
+        ),
+        (
+            "HTTP/1.1 304 Not Modified\r\nContent-Type: text/html\r\nX-Content-Type-Options: nosniff\r\n\r\n",
+            304,
+            "review",
+            "detail.notModified",
+            6,
+        ),
+    ] {
+        let path = directory.path().join(format!("report-{code}.json"));
+        let live = audited_response(&["--json"], Some(&path), response);
+        assert_eq!(live.status.code(), Some(1)); // The loopback fixture uses HTTP.
+        assert!(live.stdout.is_empty());
+        let bytes = std::fs::read(&path).unwrap();
+        let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(report["httpStatus"], code);
+        assert_eq!(report["redirectsFollowed"], 0);
+        assert_eq!(report["redirectStopped"], false);
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 8);
+        assert_eq!(
+            findings
+                .iter()
+                .filter(|f| f["detailKey"] == detail && f["status"] == status)
+                .count(),
+            count
+        );
+        let saved = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
+            .arg("--report")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(saved.status.code(), Some(1));
+        assert!(saved.stderr.is_empty());
+        let text = String::from_utf8(saved.stdout).unwrap();
+        assert_eq!(
+            text.matches(header_audit::text::english(detail)).count(),
+            count
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
+}
+
+#[test]
 fn csp_script_details_survive_http_and_all_cli_output_formats() {
     for (response, detail, guidance, expected_text) in [
         (

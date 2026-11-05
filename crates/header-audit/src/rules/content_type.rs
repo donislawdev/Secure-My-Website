@@ -1,16 +1,20 @@
 use super::{Finding, Status, finding};
 use reqwest::header::HeaderMap;
 
-/// Declared type within the HTML check scope, not a browser's computed MIME type.
+/// Whether this response supplies a document within the HTML check scope.
 #[derive(Clone, Copy)]
 pub(super) enum DocumentType {
     Html,
     Other,
     Unknown,
+    NoDocument,
 }
 
 impl DocumentType {
-    pub(super) fn from_headers(headers: &HeaderMap) -> Self {
+    pub(super) fn from_response(status: u16, headers: &HeaderMap) -> Self {
+        if matches!(status, 204 | 205) {
+            return Self::NoDocument;
+        }
         let mut values = headers.get_all("content-type").iter();
         let Some(value) = values.next() else {
             return Self::Unknown;
@@ -39,6 +43,7 @@ impl DocumentType {
         match self {
             Self::Html => evaluate(),
             Self::Other => finding(id, Status::NotApplicable, "detail.documentOnly"),
+            Self::NoDocument => finding(id, Status::NotApplicable, "detail.noDocument"),
             Self::Unknown => finding(id, Status::Review, "detail.contentTypeUncertain"),
         }
     }
