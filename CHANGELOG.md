@@ -8,6 +8,7 @@
 
 ### Changes
 
+- CLI text reports now explain when the server returned a non-success status and its headers may differ from the intended page. The notice is also visible with a status filter and when opening a saved report.
 - Skip the four HTML checks on HTTP 204 and 205. On HTTP 304, mark document policies, nosniff and CORS for review because the audit lacks the stored response. Older schema 3 readers may not recognize the new finding messages.
 - Warn when the first request used HTTP even if a later redirect reached verified HTTPS. The transport finding and its next step appear in the desktop app, CLI and reports. Older readers may not recognize the new schema 3 message keys.
 - Stop before repeating a GET in an anonymous redirect chain and explain the repeated address separately from the five-redirect limit. Redirect destinations must resolve to HTTP or HTTPS without credentials.

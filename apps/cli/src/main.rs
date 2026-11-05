@@ -161,6 +161,8 @@ fn print_report(
             header_audit::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
         };
         writeln!(out, "{}", t(key)).map_err(|_| "error.output")?;
+    } else if !(200..300).contains(&report.http_status) {
+        writeln!(out, "{}", t("app.statusNotice")).map_err(|_| "error.output")?;
     }
     let warnings = warning_count(report);
     let visible = report

@@ -380,6 +380,38 @@ fn audited_response(
 }
 
 #[test]
+fn non_success_context_survives_filtering_and_offline_viewing() {
+    let notice = header_audit::text::english("app.statusNotice");
+    let directory = tempfile::tempdir().unwrap();
+    let saved_path = directory.path().join("unavailable.json");
+    let unavailable =
+        "HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n";
+    for (response, expected) in [
+        (unavailable, true),
+        ("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", true),
+        ("HTTP/1.1 204 No Content\r\n\r\n", false),
+        ("HTTP/1.1 302 Found\r\nContent-Length: 0\r\n\r\n", false),
+    ] {
+        let live = audited_response(&["--status", "pass"], None, response);
+        assert_eq!(live.status.code(), Some(1));
+        assert!(live.stderr.is_empty());
+        assert_eq!(
+            String::from_utf8(live.stdout).unwrap().contains(notice),
+            expected
+        );
+    }
+    let export = audited_response(&["--json"], Some(&saved_path), unavailable);
+    assert_eq!(export.status.code(), Some(1));
+    let saved = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
+        .arg("--report")
+        .arg(saved_path)
+        .output()
+        .unwrap();
+    assert_eq!(saved.status.code(), Some(1));
+    assert!(String::from_utf8(saved.stdout).unwrap().contains(notice));
+}
+
+#[test]
 fn responses_without_a_document_keep_their_scope_in_saved_and_live_output() {
     let directory = tempfile::tempdir().unwrap();
     for (response, code, status, detail, count) in [
