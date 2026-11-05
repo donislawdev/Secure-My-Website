@@ -1,12 +1,7 @@
 import en from "../../../resources/en.json" with { type: "json" };
-export type FindingStatus = "pass" | "warning" | "review" | "info" | "notApplicable";
-export const statuses: readonly FindingStatus[] = [
-  "pass",
-  "warning",
-  "review",
-  "info",
-  "notApplicable",
-];
+export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
+export type FindingStatus = (typeof statuses)[number];
+export type StatusFilter = "all" | FindingStatus;
 const findingIds = [
   "https",
   "hsts",
@@ -45,6 +40,13 @@ export interface Report {
   elapsedMs: number;
   findings: Finding[];
 }
+
+export function countFindingsByStatus(findings: readonly Finding[]): Record<FindingStatus, number> {
+  const counts = { pass: 0, warning: 0, review: 0, info: 0, notApplicable: 0 };
+  for (const finding of findings) counts[finding.status]++;
+  return counts;
+}
+
 export function isReport(value: unknown): value is Report {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;

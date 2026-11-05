@@ -171,6 +171,15 @@ fn bearer_validation_does_not_echo_secrets_or_connect() {
                 .contains("private-canary")
         );
     }
+    let invalid_filter =
+        complete_with_open_stdin(&[&url, "--bearer-stdin", "--status", "private-canary"], b"");
+    assert_eq!(invalid_filter.status.code(), Some(2));
+    assert!(invalid_filter.stdout.is_empty());
+    assert!(
+        !String::from_utf8(invalid_filter.stderr)
+            .unwrap()
+            .contains("private-canary")
+    );
     assert_eq!(
         trap.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
@@ -199,6 +208,94 @@ fn help_and_invalid_arguments_work_without_a_network_request() {
     );
 }
 
+#[test]
+fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
+    let output = audited_output(&["--status", "pass"], None);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stderr.is_empty());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("Passed - showing 0 of 8 checks."));
+    assert!(!text.contains("Warnings in the full report: 0."));
+    assert!(text.contains("Warnings in the full report:"));
+    assert!(!text.contains("Next step"));
+    assert!(!text.contains("private-canary"));
+}
+
+#[test]
+fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("audit.json");
+    let original = audited_output(&["--json"], None);
+    assert_eq!(original.status.code(), Some(1));
+    let mut report: serde_json::Value = serde_json::from_slice(&original.stdout).unwrap();
+    let findings = report["findings"].as_array_mut().unwrap();
+    findings.reverse();
+    for (finding, status) in findings.iter_mut().zip([
+        "pass",
+        "review",
+        "info",
+        "warning",
+        "pass",
+        "notApplicable",
+        "warning",
+        "info",
+    ]) {
+        finding["status"] = status.into();
+    }
+    let bytes = serde_json::to_vec(&report).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    for (argument, recorded, label) in [
+        ("pass", "pass", "Passed"),
+        ("warning", "warning", "Attention needed"),
+        ("review", "review", "Review"),
+        ("info", "info", "Information"),
+        ("not-applicable", "notApplicable", "Not applicable"),
+    ] {
+        let result = complete_with_open_stdin(
+            &["--status", argument, "--report", path.to_str().unwrap()],
+            b"",
+        );
+        assert_eq!(result.status.code(), Some(1));
+        assert!(result.stderr.is_empty());
+        let text = String::from_utf8(result.stdout).unwrap();
+        let expected: Vec<_> = report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["status"] == recorded)
+            .map(|f| {
+                format!(
+                    "[{label}] {}",
+                    header_audit::text::english(f["titleKey"].as_str().unwrap())
+                )
+            })
+            .collect();
+        let rows: Vec<_> = text.lines().filter(|line| line.starts_with('[')).collect();
+        assert_eq!(rows, expected);
+        assert!(text.starts_with("Saved report - read only."));
+        assert!(text.contains(&format!(
+            "showing {} of 8 checks. Warnings in the full report: 2.",
+            rows.len()
+        )));
+        assert_eq!(text.matches("Next step").count(), rows.len());
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    for finding in report["findings"].as_array_mut().unwrap() {
+        finding["status"] = "pass".into();
+    }
+    std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+    let empty = complete_with_open_stdin(
+        &["--report", path.to_str().unwrap(), "--status", "warning"],
+        b"",
+    );
+    assert_eq!(empty.status.code(), Some(0));
+    assert!(
+        String::from_utf8(empty.stdout)
+            .unwrap()
+            .contains("showing 0 of 8 checks. Warnings in the full report: 0.")
+    );
+}
+
 fn audited_output(arguments: &[&str], path: Option<&std::path::Path>) -> std::process::Output {
     audited_response(
         arguments,
@@ -216,11 +313,25 @@ fn audited_response(
         io::{Read, Write},
         net::TcpListener,
         thread,
+        time::{Duration, Instant},
     };
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = server.local_addr().unwrap();
+    server.set_nonblocking(true).unwrap();
     let worker = thread::spawn(move || {
-        let (mut stream, _) = server.accept().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut stream = loop {
+            match server.accept() {
+                Ok((stream, _)) => break stream,
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => panic!("The fixture did not receive a request: {e}"),
+            }
+        };
+        stream.set_nonblocking(false).unwrap();
         stream
             .set_read_timeout(Some(std::time::Duration::from_secs(3)))
             .unwrap();
@@ -553,6 +664,12 @@ fn invalid_export_options_and_dry_run_do_not_make_requests_or_create_files() {
         vec!["--json", "--output", "--markdown"],
         vec!["--dry-run"],
         vec!["--json", "--output", "a", "--output", "b"],
+        vec!["--status"],
+        vec!["--status", "private-canary"],
+        vec!["--status", "review", "--status", "review"],
+        vec!["--status", "warning", "--markdown"],
+        vec!["--json", "--status", "info", "--output", "-"],
+        vec!["--status", "pass", "--dry-run"],
     ] {
         let result = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
             .arg(&url)

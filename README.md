@@ -45,16 +45,23 @@ cargo run --locked -p secure-my-website-cli -- https://your-website.com --json
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --markdown --output report.md
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --json --output report.json --dry-run
 cargo run --locked -p secure-my-website-cli -- --report report.json
+cargo run --locked -p secure-my-website-cli -- --report report.json --status warning
 cargo run --locked -p secure-my-website-cli -- --help
 ```
 
 Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/file/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and Markdown reports use the central English resources regardless of the GUI language.
 
+### Filter findings by status
+
+In the desktop results, use **Show findings** to select a status. Choose **All statuses** to return to the full list. A new report starts with all findings visible. The chart and file exports always cover all eight checks.
+
+For CLI text output, add `--status warning` to a URL or to `--report PATH`. Other choices are `pass`, `review`, `info` and `not-applicable`. The filtered view shows the number of matches and the warning count for the full report. Even with zero matches, exit code 1 means the report contains warnings. JSON, Markdown and dry runs do not accept a status filter.
+
 ## Open a saved report
 
 Select **Open JSON report** in the desktop app, or run `secure-my-website --report report.json`. This displays a saved schema 3 report without sending HTTP requests, reading a token, reassessing findings or filling in the audit form. Cancelling the file dialog or opening an invalid file keeps the previous result. Opening a file clears any token waiting in the desktop form.
 
-Saved reports are explicitly marked as read only. File validation does **not** verify the author, authenticity or truth of the recorded results. The CLI exit code reflects the recorded warnings, not a new audit. `--report` must be used alone with a file path, without a URL or other flags. It produces English text on stdout and errors on stderr. It does not accept stdin.
+Saved reports are explicitly marked as read only. File validation does **not** verify the author, authenticity or truth of the recorded results. The CLI exit code reflects the recorded warnings, not a new audit. `--report` takes a file path and accepts the optional `--status` filter. It produces English text on stdout and errors on stderr. It does not accept stdin.
 
 The reader accepts ordinary UTF-8 JSON files up to 64 KiB, with an optional UTF-8 BOM. It checks the supported schema, eight unique known findings, resource keys, integer ranges and a canonical HTTP(S) origin without credentials, paths, queries or fragments. Missing fields, duplicate known fields, unsupported versions and invalid values are rejected. Unknown fields are ignored for display. Loaded reports cannot be exported by the app, so unsupported fields are not silently discarded during a rewrite. Keep the original file. No report history is stored automatically, and versions 1 or 2 are not migrated.
 

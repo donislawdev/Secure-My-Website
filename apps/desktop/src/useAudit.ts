@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
 import { isReport } from "./model";
-import type { Report } from "./model";
+import type { Report, StatusFilter } from "./model";
 import type { Language } from "./useReportExport";
 
 export type Authentication = "none" | "bearer";
@@ -18,6 +18,7 @@ export function useAudit(exporting: boolean) {
   const [imported, setImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   function changeAuthentication(value: Authentication) {
     if (tokenInput.current) tokenInput.current.value = "";
@@ -42,6 +43,7 @@ export function useAudit(exporting: boolean) {
       const result = await pending;
       if (!isReport(result)) throw "error.response";
       setReport(result);
+      setStatusFilter("all");
     } catch (e: unknown) {
       setError(
         typeof e === "string" && e.startsWith("error.") && Object.hasOwn(en, e)
@@ -69,6 +71,7 @@ export function useAudit(exporting: boolean) {
       if (result === null) return;
       if (!isReport(result)) throw "error.importInvalid";
       setReport(result);
+      setStatusFilter("all");
       setImported(true);
     } catch (e: unknown) {
       setError(
@@ -95,6 +98,8 @@ export function useAudit(exporting: boolean) {
     openReport,
     error,
     report,
+    statusFilter,
+    setStatusFilter,
     scan,
   };
 }

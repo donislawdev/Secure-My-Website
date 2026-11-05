@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import en from "../../../resources/en.json";
 import pl from "../../../resources/pl.json";
-import { authenticationContextKey, statuses } from "./model";
-import type { FindingStatus } from "./model";
+import { authenticationContextKey, countFindingsByStatus, statuses } from "./model";
+import { FindingList } from "./FindingList";
 import { ReportExport } from "./ReportExport";
 import { AuditForm } from "./AuditForm";
 import { useAudit } from "./useAudit";
@@ -42,8 +42,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  const counts = (status: FindingStatus) =>
-    report?.findings.filter((f) => f.status === status).length ?? 0;
+  const counts = countFindingsByStatus(report?.findings ?? []);
 
   return (
     <div className="app-shell">
@@ -195,9 +194,9 @@ export function App() {
                             <progress
                               id={`bar-${status}`}
                               max={report.findings.length}
-                              value={counts(status)}
+                              value={counts[status]}
                             />
-                            <span>{counts(status)}</span>
+                            <span>{counts[status]}</span>
                           </div>
                         ))}
                       </div>
@@ -211,27 +210,13 @@ export function App() {
                       <p className="muted">{t("app.scope")}</p>
                     </section>
                   </div>
-                  <h3 className="findings-title">{t("app.findings")}</h3>
-                  <div className="finding-list">
-                    {report.findings.map((f) => (
-                      <details className={`finding ${f.status}`} key={f.id}>
-                        <summary>
-                          <span className="status-marker" aria-hidden="true" />
-                          <span className="finding-title">{t(f.titleKey)}</span>
-                          <span className="status-badge">{t(`status.${f.status}`)}</span>
-                          <span className="disclosure" aria-hidden="true">
-                            ⌄
-                          </span>
-                        </summary>
-                        <p>{t(f.detailKey)}</p>
-                        <p>
-                          <strong>{t("finding.nextStep")}</strong>
-                          <br />
-                          {t(f.guidanceKey)}
-                        </p>
-                      </details>
-                    ))}
-                  </div>
+                  <FindingList
+                    findings={report.findings}
+                    counts={counts}
+                    filter={audit.statusFilter}
+                    onFilter={audit.setStatusFilter}
+                    t={t}
+                  />
                 </section>
               ) : (
                 !busy &&

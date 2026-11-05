@@ -493,10 +493,14 @@ progress::-moz-progress-bar {
   gap: var(--space-3);
   margin-top: var(--space-5);
 }
-.export-actions {
+.export-actions,
+.filter-controls {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+.filter-controls {
+  align-items: center;
 }
 .report-export {
   margin-block: var(--space-5);

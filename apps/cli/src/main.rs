@@ -16,19 +16,10 @@ fn run() -> Result<u8, &'static str> {
         writeln!(io::stdout().lock(), "{}", t("cli.help")).map_err(|_| "error.output")?;
         return Ok(0);
     }
-    if args[0] == "--report" {
-        if args.len() != 2 || args[1].is_empty() || args[1].to_string_lossy().starts_with('-') {
-            return Err("error.arguments");
-        }
-        let report =
-            header_audit::import::load_report(&PathBuf::from(&args[1])).map_err(|e| e.key())?;
-        print_report(&report, true)?;
-        return Ok(u8::from(
-            report.findings.iter().any(|f| f.status == Status::Warning),
-        ));
-    }
     let mut format = None;
     let mut output_path = None;
+    let mut report_path = None;
+    let mut status_filter = None;
     let mut dry_run = false;
     let mut bearer_stdin = false;
     let mut target = None;
@@ -45,6 +36,15 @@ fn run() -> Result<u8, &'static str> {
             dry_run = true;
         } else if arg == "--bearer-stdin" && !bearer_stdin {
             bearer_stdin = true;
+        } else if arg == "--status" && status_filter.is_none() {
+            status_filter = Some(match arguments.next().and_then(|value| value.to_str()) {
+                Some("pass") => Status::Pass,
+                Some("warning") => Status::Warning,
+                Some("review") => Status::Review,
+                Some("info") => Status::Info,
+                Some("not-applicable") => Status::NotApplicable,
+                _ => return Err("error.statusFilter"),
+            });
         } else if arg == "--output" && output_path.is_none() {
             let path = arguments.next().ok_or("error.arguments")?;
             if path.is_empty()
@@ -55,12 +55,26 @@ fn run() -> Result<u8, &'static str> {
                 return Err("error.arguments");
             }
             output_path = Some(PathBuf::from(path));
+        } else if arg == "--report" && report_path.is_none() {
+            let path = arguments.next().ok_or("error.arguments")?;
+            if path.is_empty() || path.as_encoded_bytes().starts_with(b"-") {
+                return Err("error.arguments");
+            }
+            report_path = Some(PathBuf::from(path));
         } else if arg.starts_with('-') || target.replace(arg).is_some() {
             return Err("error.arguments");
         }
     }
-    if output_path.is_some() && format.is_none() {
+    if (output_path.is_some() && format.is_none()) || (status_filter.is_some() && format.is_some())
+    {
         return Err("error.arguments");
+    }
+    if let Some(path) = report_path {
+        if target.is_some() || bearer_stdin || format.is_some() || dry_run {
+            return Err("error.arguments");
+        }
+        let report = header_audit::import::load_report(&path).map_err(|e| e.key())?;
+        return print_report(&report, true, status_filter);
     }
     let target = target.ok_or("error.arguments")?;
     let parsed_target = header_audit::parse_target(target).map_err(|e| e.key())?;
@@ -97,31 +111,36 @@ fn run() -> Result<u8, &'static str> {
         audit(target)
     }
     .map_err(|e| e.key())?;
-    let code = u8::from(report.findings.iter().any(|f| f.status == Status::Warning));
+    let Some(format) = format else {
+        return print_report(&report, false, status_filter);
+    };
+    let code = u8::from(warning_count(&report) > 0);
     if let Some(path) = output_path.filter(|p| p.as_os_str() != "-") {
-        save_report(
-            &report,
-            format.ok_or("error.arguments")?,
-            Language::En,
-            &path,
-        )
-        .map_err(|e| e.key())?;
+        save_report(&report, format, Language::En, &path).map_err(|e| e.key())?;
         writeln!(io::stderr().lock(), "{}", t("export.saved")).map_err(|_| "error.output")?;
         return Ok(code);
     }
-    if let Some(format) = format {
-        let bytes = render_report(&report, format, Language::En).map_err(|e| e.key())?;
-        io::stdout()
-            .lock()
-            .write_all(&bytes)
-            .map_err(|_| "error.output")?;
-    } else {
-        print_report(&report, false)?;
-    }
+    let bytes = render_report(&report, format, Language::En).map_err(|e| e.key())?;
+    io::stdout()
+        .lock()
+        .write_all(&bytes)
+        .map_err(|_| "error.output")?;
     Ok(code)
 }
 
-fn print_report(report: &header_audit::Report, saved: bool) -> Result<(), &'static str> {
+fn warning_count(report: &header_audit::Report) -> usize {
+    report
+        .findings
+        .iter()
+        .filter(|f| f.status == Status::Warning)
+        .count()
+}
+
+fn print_report(
+    report: &header_audit::Report,
+    saved: bool,
+    status_filter: Option<Status>,
+) -> Result<u8, &'static str> {
     let mut out = io::stdout().lock();
     if saved {
         writeln!(out, "{}\n", t("import.notice")).map_err(|_| "error.output")?;
@@ -143,7 +162,20 @@ fn print_report(report: &header_audit::Report, saved: bool) -> Result<(), &'stat
         };
         writeln!(out, "{}", t(key)).map_err(|_| "error.output")?;
     }
-    for f in &report.findings {
+    let warnings = warning_count(report);
+    let visible = report
+        .findings
+        .iter()
+        .filter(|f| status_filter.is_none_or(|s| f.status == s));
+    if let Some(status) = status_filter {
+        let summary = t("filter.summary")
+            .replace("{status}", t(status.key()))
+            .replace("{shown}", &visible.clone().count().to_string())
+            .replace("{total}", &report.findings.len().to_string())
+            .replace("{warnings}", &warnings.to_string());
+        writeln!(out, "{summary}").map_err(|_| "error.output")?;
+    }
+    for f in visible {
         let line = t("cli.finding")
             .replace("{status}", t(f.status.key()))
             .replace("{title}", t(f.title_key))
@@ -154,7 +186,7 @@ fn print_report(report: &header_audit::Report, saved: bool) -> Result<(), &'stat
             .replace("{guidance}", t(f.guidance_key));
         writeln!(out, "{guidance}").map_err(|_| "error.output")?;
     }
-    Ok(())
+    Ok(u8::from(warnings > 0))
 }
 
 fn main() -> ExitCode {
