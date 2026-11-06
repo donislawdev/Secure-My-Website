@@ -3,7 +3,7 @@
 mod state;
 
 use header_audit::{
-    export::{ReportFormat, save_report},
+    export::{ReportFormat, save_report, save_report_with_token},
     text::Language,
 };
 use state::ApplicationState;
@@ -16,7 +16,7 @@ async fn audit_url(
     bearer_token: Option<String>,
     probe_http3: Option<bool>,
     state: State<'_, ApplicationState>,
-) -> Result<header_audit::LiveAudit, header_audit::InspectionFailure> {
+) -> Result<header_audit::Report, header_audit::InspectionFailure> {
     let token = bearer_token
         .map(header_audit::auth::BearerToken::new)
         .transpose()
@@ -26,8 +26,8 @@ async fn audit_url(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let audit = header_audit::inspect(&url, token, probe_http3.unwrap_or(false))?;
-        state.complete_audit(&audit.report)?;
+        let audit = header_audit::inspect(&url, token.as_ref(), probe_http3.unwrap_or(false))?;
+        state.complete_audit(&audit, token)?;
         Ok(audit)
     })
     .await
@@ -98,9 +98,14 @@ async fn export_report(
     window: tauri::WebviewWindow,
     state: State<'_, ApplicationState>,
     format: ReportFormat,
+    include_token: Option<bool>,
     language: Language,
 ) -> Result<bool, &'static str> {
-    let (guard, report) = state.begin_export()?;
+    let state::ExportSnapshot {
+        guard,
+        report,
+        token,
+    } = state.begin_export(include_token.unwrap_or(false))?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
         let path = window
@@ -113,7 +118,12 @@ async fn export_report(
             .blocking_save_file();
         let Some(path) = path else { return Ok(false) };
         let path = path.into_path().map_err(|_| "error.exportPath")?;
-        save_report(&report, format, language, &path).map_err(|e| e.key())?;
+        if let Some(token) = token {
+            save_report_with_token(&report, format, language, &path, &token)
+        } else {
+            save_report(&report, format, language, &path)
+        }
+        .map_err(|e| e.key())?;
         Ok(true)
     })
     .await

@@ -36,6 +36,7 @@ pub fn parse_hsts(
         duplicate_work: limits.max_duplicate_work,
         max_age: None,
         include_subdomains: false,
+        preload_flag: false,
         unknown_directives: 0,
     };
     match parser.run() {
@@ -71,6 +72,7 @@ struct Parser<'input, 'scratch> {
     duplicate_work: usize,
     max_age: Option<HstsMaxAge>,
     include_subdomains: bool,
+    preload_flag: bool,
     unknown_directives: usize,
 }
 
@@ -85,6 +87,7 @@ impl Parser<'_, '_> {
                 return Ok(HstsDirectives {
                     max_age,
                     include_subdomains: self.include_subdomains,
+                    preload_flag: self.preload_flag,
                     unknown_directives: self.unknown_directives,
                 });
             }
@@ -120,6 +123,7 @@ impl Parser<'_, '_> {
                 }
                 self.include_subdomains = true;
             } else {
+                self.preload_flag |= !has_value && name_bytes.eq_ignore_ascii_case(b"preload");
                 // unknown_directives <= used < capacity <= scratch.len().
                 self.unknown_directives += 1;
             }

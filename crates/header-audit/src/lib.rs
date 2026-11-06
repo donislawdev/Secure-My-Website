@@ -2,12 +2,15 @@
 //! The target document is never executed, and response bodies are not consumed.
 
 pub mod auth;
+pub mod certificate;
 pub mod comparison;
+pub mod evidence;
 pub mod export;
 pub mod import;
 pub mod protocol;
 mod rules;
 pub mod text;
+mod tls;
 
 #[cfg(test)]
 mod auth_transport_tests;
@@ -18,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
 pub use rules::evaluate;
+pub use tls::TlsFailure;
 
 pub const MAX_FIELDS: usize = 128;
 pub const MAX_HEADER_BYTES: usize = 65_536;
@@ -50,6 +54,8 @@ pub struct Finding {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings: Option<ObservedSettings>,
     pub schema_version: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_version: Option<protocol::HttpVersion>,
@@ -67,22 +73,18 @@ pub struct Report {
     pub findings: Vec<Finding>,
 }
 
-/// A live display may show selected settings that are omitted from saved reports.
-#[derive(Debug, Serialize)]
-pub struct LiveAudit {
-    pub report: Report,
-    pub settings: ObservedSettings,
-}
-
-#[derive(Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ObservedSettings {
+    pub cors_origin: Option<String>,
+    pub certificate: Option<certificate::CertificateSummary>,
+    pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
     pub framing: Option<&'static str>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ObservedHsts {
     /// Decimal digits preserve all u64 values in JavaScript. None means overflow.
@@ -94,6 +96,8 @@ pub struct ObservedHsts {
 pub enum AuditError {
     InvalidUrl,
     Timeout,
+    TlsSetup,
+    Tls(TlsFailure),
     Connection,
     Response,
     HeadersLimit,
@@ -110,6 +114,8 @@ impl AuditError {
         match self {
             Self::InvalidUrl => "error.invalidUrl",
             Self::Timeout => "error.timeout",
+            Self::TlsSetup => "error.tlsSetup",
+            Self::Tls(failure) => failure.key(),
             Self::Connection => "error.connection",
             Self::Response => "error.response",
             Self::HeadersLimit => "error.headersLimit",
@@ -188,6 +194,8 @@ fn transport_error(error: reqwest::Error) -> AuditError {
     // Never expose the underlying Error, which may retain the URL or headers.
     if error.is_timeout() {
         AuditError::Timeout
+    } else if let Some(failure) = tls::failure(&error) {
+        AuditError::Tls(failure)
     } else if error.is_connect() {
         AuditError::Connection
     } else {
@@ -214,12 +222,12 @@ pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
 /// Performs GETs only for the supplied origin and permitted same-host upgrade.
 /// Limits here do not claim to bound allocations made inside the HTTP parser.
 pub fn audit(input: &str) -> Result<Report, AuditError> {
-    inspect_response(input, None).map(|audit| audit.report)
+    inspect_response(input, None)
 }
 
 /// Sends the token only to the exact supplied HTTPS URL. No redirects are followed.
 pub fn audit_with_bearer(input: &str, token: BearerToken) -> Result<Report, AuditError> {
-    inspect_response(input, Some(token)).map(|audit| audit.report)
+    inspect_response(input, Some(&token))
 }
 
 #[derive(Debug, Serialize)]
@@ -240,15 +248,18 @@ impl From<&'static str> for InspectionFailure {
 
 pub fn inspect(
     input: &str,
-    token: Option<BearerToken>,
+    token: Option<&BearerToken>,
     probe_http3: bool,
-) -> Result<LiveAudit, InspectionFailure> {
+) -> Result<Report, InspectionFailure> {
     let mut audit = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
         if probe_http3
             && matches!(
                 error,
-                AuditError::Connection | AuditError::Timeout | AuditError::Response
+                AuditError::Connection
+                    | AuditError::Timeout
+                    | AuditError::Response
+                    | AuditError::Tls(_)
             )
             && let Ok(url) = parse_target(input)
             && url.scheme() == "https"
@@ -259,12 +270,12 @@ pub fn inspect(
         failure
     })?;
     if probe_http3 {
-        audit.report.http3_probe = Some(protocol::probe_origin(&audit.report.origin));
+        audit.http3_probe = Some(protocol::probe_origin(&audit.origin));
     }
     Ok(audit)
 }
 
-fn inspect_response(input: &str, token: Option<BearerToken>) -> Result<LiveAudit, AuditError> {
+fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<Report, AuditError> {
     let target = parse_target(input)?;
     if token.is_some() && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
@@ -273,13 +284,17 @@ fn inspect_response(input: &str, token: Option<BearerToken>) -> Result<LiveAudit
     collect(
         target,
         token,
-        client_builder().build().map_err(transport_error)?,
+        client_builder(tls::config()?)
+            .build()
+            .map_err(transport_error)?,
         start,
     )
 }
 
-fn client_builder() -> reqwest::blocking::ClientBuilder {
+fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
     Client::builder()
+        .tls_backend_preconfigured(tls)
+        .tls_info(true)
         .redirect(Policy::none())
         .retry(retry::never())
         .no_proxy()
@@ -294,10 +309,10 @@ fn client_builder() -> reqwest::blocking::ClientBuilder {
 
 fn collect(
     mut target: Url,
-    token: Option<BearerToken>,
+    token: Option<&BearerToken>,
     client: Client,
     start: Instant,
-) -> Result<LiveAudit, AuditError> {
+) -> Result<Report, AuditError> {
     let authentication = if token.is_some() {
         RequestAuthentication::Bearer
     } else {
@@ -350,7 +365,14 @@ fn collect(
             redirects,
             &mut settings,
         )?;
+        if target.scheme() == "https" {
+            certificate::observe(
+                response.extensions().get::<reqwest::tls::TlsInfo>(),
+                &mut settings,
+            );
+        }
         let report = Report {
+            settings: Some(settings),
             schema_version: 3,
             http_version: protocol::HttpVersion::from_response(response.version()),
             http3_probe: Some(protocol::Http3Probe::NotTested),
@@ -363,6 +385,6 @@ fn collect(
             elapsed_ms: start.elapsed().as_millis(),
             findings,
         };
-        return Ok(LiveAudit { report, settings });
+        return Ok(report);
     }
 }

@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { statuses } from "./model";
-import { observedSetting, settingState } from "./observedSettings";
+import { observedSetting, settingRows, settingState } from "./observedSettings";
 import type { ObservedSettings } from "./observedSettings";
 import type { Finding, FindingStatus, StatusFilter } from "./model";
 
@@ -72,6 +72,18 @@ export function FindingList({
                 .map((f) => {
                   const open = expanded === f.id;
                   const detailId = `audit-detail-${f.id}`;
+                  const rows = settingRows(f.id, settings, t);
+                  const inlineFacts = f.id === "permissions" && rows.length > 0;
+                  const facts = rows.length > 0 && (
+                    <dl className="setting-facts">
+                      {rows.map((row) => (
+                        <div key={row.key}>
+                          <dt>{row.label}</dt>
+                          <dd>{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  );
                   return (
                     <Fragment key={f.id}>
                       <tr className={f.status}>
@@ -88,13 +100,19 @@ export function FindingList({
                           </button>
                         </th>
                         <td>{t(settingState(f, settings))}</td>
-                        <td className="observed-value">{observedSetting(f, settings, t)}</td>
+                        <td className="observed-value">
+                          {inlineFacts ? facts : observedSetting(f, settings, t)}
+                        </td>
                         <td>
                           <span className="status-badge">{t(`status.${f.status}`)}</span>
                         </td>
                       </tr>
                       <tr hidden={!open} id={detailId} className="table-explanation">
                         <td colSpan={4}>
+                          {!inlineFacts && facts}
+                          {f.id === "cors" && rows.length > 0 && (
+                            <p>{t("finding.corsDeclarations")}</p>
+                          )}
                           <p>{t(f.detailKey)}</p>
                           <p>
                             <strong>{t("finding.nextStep")}</strong>

@@ -8,6 +8,11 @@
 
 ### Changes
 
+- See the negotiated TLS version in the HTTPS row. When verification fails, the audit can identify an expired or not-yet-valid certificate, a hostname mismatch, an untrusted issuer or a revoked certificate.
+
+- Save detailed settings for the eight existing checks in JSON and Markdown. Review certificate expiry and names, Permissions-Policy allowlists, CSP sources, HSTS preload requirements, frame header disagreements and CORS declarations in the desktop app or CLI.
+- Optionally include the request's Bearer token in a specific JSON or Markdown file. Ordinary exports and console output omit it. Opening a saved file never restores a credential.
+
 - Read audit results in a table with separate columns for the check, observed state, setting and assessment. Reports now show the actual response protocol. An optional anonymous HTTP/3 test checks the final HTTPS host and port separately in both the desktop app and CLI.
 
 - See the observed setting and assessment for each check before expanding it. Live audits show the HSTS duration and subdomain flag, recognized frame restrictions and missing, invalid or repeated nosniff fields. Saved reports show the settings supported by the recorded findings.

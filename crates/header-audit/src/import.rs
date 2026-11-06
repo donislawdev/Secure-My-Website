@@ -1,7 +1,10 @@
 //! Bounded, read-only viewing of saved schema 3 reports.
 //! Validation establishes a supported representation, not an authentic audit.
 
-use crate::{Finding, Report, Status, auth::RequestAuthentication, text::resource_key};
+use crate::{
+    Finding, ObservedHsts, ObservedSettings, Report, Status, auth::RequestAuthentication,
+    certificate::CertificateSummary, evidence::SettingFact, text::resource_key,
+};
 use reqwest::Url;
 use serde::Deserialize;
 use std::{fs::File, io::Read, path::Path};
@@ -29,6 +32,7 @@ impl ImportError {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InputReport {
+    settings: Option<InputSettings>,
     schema_version: u8,
     http_version: Option<crate::protocol::HttpVersion>,
     http3_probe: Option<crate::protocol::Http3Probe>,
@@ -40,6 +44,88 @@ struct InputReport {
     header_count: u16,
     elapsed_ms: u64,
     findings: [InputFinding; 8],
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InputSettings {
+    certificate: Option<CertificateSummary>,
+    cors_origin: Option<String>,
+    facts: Vec<InputFact>,
+    hsts: Option<ObservedHsts>,
+    nosniff: Option<String>,
+    framing: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InputFact {
+    label_key: String,
+    value_key: String,
+}
+
+impl InputSettings {
+    fn validate(self) -> Result<ObservedSettings, ImportError> {
+        if self.facts.len() > 200
+            || self
+                .hsts
+                .as_ref()
+                .and_then(|h| h.max_age_seconds.as_ref())
+                .is_some_and(|s| !s.parse::<u64>().is_ok_and(|age| age.to_string() == *s))
+            || self
+                .cors_origin
+                .as_ref()
+                .is_some_and(|s| !crate::rules::cors::supported_origin(s))
+            || self
+                .certificate
+                .as_ref()
+                .is_some_and(|c| !c.valid_for_display())
+        {
+            return Err(ImportError::Invalid);
+        }
+        let facts = self
+            .facts
+            .iter()
+            .map(|fact| {
+                Ok(SettingFact::new(
+                    resource_key(&fact.label_key, "fact.").ok_or(ImportError::Invalid)?,
+                    resource_key(&fact.value_key, "value.").ok_or(ImportError::Invalid)?,
+                ))
+            })
+            .collect::<Result<_, ImportError>>()?;
+        fn select(
+            input: Option<String>,
+            allowed: &[&'static str],
+        ) -> Result<Option<&'static str>, ImportError> {
+            input
+                .map(|v| {
+                    allowed
+                        .iter()
+                        .copied()
+                        .find(|s| *s == v)
+                        .ok_or(ImportError::Invalid)
+                })
+                .transpose()
+        }
+        Ok(ObservedSettings {
+            facts,
+            certificate: self.certificate,
+            cors_origin: self.cors_origin,
+            hsts: self.hsts,
+            nosniff: select(
+                self.nosniff,
+                &[
+                    "observed.absent",
+                    "observed.repeated",
+                    "observed.nosniffInvalid",
+                ],
+            )?,
+            framing: select(
+                self.framing,
+                &["observed.xfoDeny", "observed.xfoSameOrigin"],
+            )?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -58,7 +144,9 @@ pub fn load_report(path: &Path) -> Result<Report, ImportError> {
     check_metadata(&std::fs::metadata(path).map_err(|_| ImportError::Read)?)?;
     let file = File::open(path).map_err(|_| ImportError::Read)?;
     check_metadata(&file.metadata().map_err(|_| ImportError::Read)?)?;
-    let mut bytes = Vec::with_capacity(MAX_IMPORT_BYTES + 1);
+    // The file may contain an explicitly exported token. Discard it during
+    // deserialization and clear the owned input buffer when viewing finishes.
+    let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(MAX_IMPORT_BYTES + 1));
     file.take((MAX_IMPORT_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|_| ImportError::Read)?;
@@ -130,6 +218,7 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
         });
     }
     Ok(Report {
+        settings: input.settings.map(InputSettings::validate).transpose()?,
         schema_version: input.schema_version,
         http_version: input.http_version,
         http3_probe: input.http3_probe,

@@ -1,5 +1,5 @@
-import type { Finding, Report } from "./model.ts";
-import { isReport } from "./model.ts";
+import type { Finding } from "./model.ts";
+import en from "../../../resources/en.json" with { type: "json" };
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -7,6 +7,14 @@ interface HstsSettings {
 }
 
 export interface ObservedSettings {
+  certificate?: {
+    expiresUtc: string;
+    sanNames?: string[];
+    issuerCommonName: string | null;
+    sanCounts: { dns: number; ip: number } | null;
+  } | null;
+  corsOrigin?: string | null;
+  facts?: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
   framing: "observed.xfoDeny" | "observed.xfoSameOrigin" | null;
@@ -45,12 +53,18 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
       return "state.skipped";
     case "detail.contentTypeUncertain":
     case "detail.hstsUncertain":
-    case "detail.framingMissing":
     case "detail.framingCspUncertain":
     case "detail.framingCspLimited":
     case "detail.notModified":
       return "state.unknown";
+    case "detail.framingMissing": {
+      const xfo = settings?.facts?.find((fact) => fact.labelKey === "fact.framing.xfo");
+      if (xfo?.valueKey === "value.undeclared") return "state.absent";
+      if (xfo?.valueKey === "value.unsupportedXfo") return "state.invalid";
+      return "state.unknown";
+    }
     case "detail.hsts":
+    case "detail.hstsPreloadRequirements":
     case "detail.hstsLimited":
     case "detail.cspPresent":
     case "detail.cspEmpty":
@@ -65,6 +79,7 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.cspLimited":
     case "detail.cspReportOnly":
     case "detail.nosniff":
+    case "detail.nosniffTypeUncertain":
     case "detail.referrer":
     case "detail.referrerReview":
     case "detail.referrerNoReferrer":
@@ -82,6 +97,12 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.framing":
     case "detail.framingCsp":
     case "detail.permissionsPresent":
+    case "detail.permissionsFeatures":
+    case "detail.permissionsAnyOrigin":
+    case "detail.permissionsPartial":
+    case "detail.permissionsOther":
+    case "detail.permissionsLimited":
+    case "detail.permissionsUnassessed":
     case "detail.corsPresent":
     case "detail.corsWildcardCredentials":
     case "detail.corsWildcard":
@@ -114,14 +135,67 @@ function isHsts(value: unknown): value is HstsSettings {
   );
 }
 
-export function isLiveAudit(
-  value: unknown,
-): value is { report: Report; settings: ObservedSettings } {
+function isCertificate(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
-  const r = value as Record<string, unknown>;
-  if (!isReport(r.report) || typeof r.settings !== "object" || r.settings === null) return false;
-  const s = r.settings as Record<string, unknown>;
+  const cert = value as Record<string, unknown>;
+  const counts = cert.sanCounts;
+  const validCount = (v: unknown) =>
+    typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 65536;
   return (
+    typeof cert.expiresUtc === "string" &&
+    (cert.sanNames === undefined ||
+      (Array.isArray(cert.sanNames) &&
+        cert.sanNames.length <= 32 &&
+        cert.sanNames.every(
+          (v: unknown) => typeof v === "string" && /^[a-z0-9*.:\-]{1,253}$/i.test(v),
+        ))) &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(cert.expiresUtc) &&
+    (cert.issuerCommonName === null ||
+      (typeof cert.issuerCommonName === "string" &&
+        /^[ -~]{1,128}$/.test(cert.issuerCommonName))) &&
+    (counts === null ||
+      (typeof counts === "object" &&
+        "dns" in counts &&
+        validCount(counts.dns) &&
+        "ip" in counts &&
+        validCount(counts.ip)))
+  );
+}
+
+function isWebOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
+  } catch {
+    return false;
+  }
+}
+
+export function isObservedSettings(value: unknown): value is ObservedSettings {
+  if (typeof value !== "object" || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    (s.corsOrigin == null ||
+      (typeof s.corsOrigin === "string" &&
+        s.corsOrigin.length <= 4096 &&
+        isWebOrigin(s.corsOrigin))) &&
+    (s.certificate == null || isCertificate(s.certificate)) &&
+    (s.facts === undefined ||
+      (Array.isArray(s.facts) &&
+        s.facts.length <= 200 &&
+        s.facts.every(
+          (f: unknown) =>
+            typeof f === "object" &&
+            f !== null &&
+            "labelKey" in f &&
+            typeof f.labelKey === "string" &&
+            f.labelKey.startsWith("fact.") &&
+            Object.hasOwn(en, f.labelKey) &&
+            "valueKey" in f &&
+            typeof f.valueKey === "string" &&
+            f.valueKey.startsWith("value.") &&
+            Object.hasOwn(en, f.valueKey),
+        ))) &&
     (s.hsts === null || isHsts(s.hsts)) &&
     (s.nosniff === null ||
       s.nosniff === "observed.absent" ||
@@ -133,11 +207,48 @@ export function isLiveAudit(
   );
 }
 
+export function settingRows(
+  id: string,
+  settings: ObservedSettings | null,
+  t: (key: string) => string,
+) {
+  const rows = new Map<string, string[]>();
+  for (const { labelKey, valueKey } of settings?.facts ?? []) {
+    if (!labelKey.startsWith(`fact.${id}.`)) continue;
+    const values = rows.get(labelKey) ?? [];
+    values.push(t(valueKey));
+    rows.set(labelKey, values);
+  }
+  if (id === "cors" && settings?.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
+  if (id === "https" && settings?.certificate) {
+    const c = settings.certificate;
+    rows.set("cert.expires", [c.expiresUtc]);
+    if (c.sanNames?.length) rows.set("cert.sanList", c.sanNames);
+    rows.set("cert.issuer", [c.issuerCommonName ?? t("value.unassessed")]);
+    rows.set("cert.san", [
+      c.sanCounts
+        ? t("cert.sanCounts")
+            .replace("{dns}", String(c.sanCounts.dns))
+            .replace("{ip}", String(c.sanCounts.ip))
+        : t("value.unassessed"),
+    ]);
+  }
+  return Array.from(rows, ([key, values]) => ({ key, label: t(key), value: values.join(", ") }));
+}
+
 export function observedSetting(
   finding: Finding,
   settings: ObservedSettings | null,
   t: (key: string) => string,
 ): string {
+  if (finding.detailKey === "detail.https" || finding.detailKey === "detail.httpsAfterHttp") {
+    const version = settings?.facts?.find((fact) => fact.labelKey === "fact.https.tls")?.valueKey;
+    if (version && ["value.tls10", "value.tls11", "value.tls12", "value.tls13"].includes(version)) {
+      return t("observed.transportWithTls")
+        .replace("{transport}", t(finding.detailKey.replace("detail.", "observed.")))
+        .replace("{version}", t(version));
+    }
+  }
   if (finding.id === "hsts" && settings?.hsts) {
     return t("observed.hstsSettings")
       .replace("{seconds}", settings.hsts.maxAgeSeconds ?? t("observed.ageOverflow"))

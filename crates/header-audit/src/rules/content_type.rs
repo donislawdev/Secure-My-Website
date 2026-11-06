@@ -86,7 +86,7 @@ fn media_type(value: &str) -> Option<&str> {
     }
 }
 
-fn token(value: &str) -> (&str, &str) {
+pub(super) fn token(value: &str) -> (&str, &str) {
     let length_bytes = value
         .bytes()
         .take_while(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(byte))

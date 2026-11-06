@@ -1,12 +1,16 @@
-use crate::{AuditError, Finding, ObservedHsts, ObservedSettings, Status, validate_headers};
+use crate::{
+    AuditError, Finding, ObservedHsts, ObservedSettings, Status, evidence::SettingFact,
+    validate_headers,
+};
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
 mod content_type;
-mod cors;
+pub(crate) mod cors;
 mod csp;
 mod framing;
 mod guidance;
+mod permissions;
 mod referrer;
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
@@ -99,10 +103,16 @@ pub(super) fn evaluate_chain(
         content_type::DocumentType::Html => csp::inspect(headers),
         _ => Ok(csp::Inspection::EMPTY),
     };
-    results.push(document.check("csp", || csp::evaluate(headers, policies)));
+    results.push(document.check("csp", || {
+        csp::evaluate(headers, policies, &mut settings.facts)
+    }));
     results.push(match single(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => {
-            finding("nosniff", Status::Pass, "detail.nosniff")
+            if matches!(document, content_type::DocumentType::Unknown) {
+                finding("nosniff", Status::Review, "detail.nosniffTypeUncertain")
+            } else {
+                finding("nosniff", Status::Pass, "detail.nosniff")
+            }
         }
         _ => {
             let mut fields = headers.get_all("x-content-type-options").iter();
@@ -117,13 +127,20 @@ pub(super) fn evaluate_chain(
     results.push(document.check("referrer", || referrer::evaluate(headers)));
     results.push(document.check("framing", || framing::evaluate(headers, policies, settings)));
     results.push(document.check("permissions", || {
-        if headers.contains_key("permissions-policy") {
-            finding("permissions", Status::Review, "detail.permissionsPresent")
-        } else {
-            finding("permissions", Status::Info, "detail.permissionsMissing")
+        if !headers.contains_key("permissions-policy") {
+            return finding("permissions", Status::Info, "detail.permissionsMissing");
         }
+        let detail = match permissions::inspect(headers) {
+            Ok(permissions) => {
+                settings.facts.extend(permissions.facts());
+                permissions.detail()
+            }
+            Err(detail) => detail,
+        };
+        finding("permissions", Status::Review, detail)
     }));
-    results.push(cors::evaluate(headers));
+    cors::collect_facts(headers, &mut settings.facts);
+    results.push(cors::evaluate(headers, settings));
     Ok(results)
 }
 
@@ -187,6 +204,14 @@ fn hsts(
                 HstsParseResult::Invalid(_) => (Status::Warning, "detail.hstsInvalid"),
                 HstsParseResult::Limited(_) => (Status::Review, "detail.hstsLimited"),
                 HstsParseResult::Valid(v) => {
+                    settings.facts.push(SettingFact::new(
+                        "fact.hsts.preload",
+                        if v.preload_flag() {
+                            "value.flagPresent"
+                        } else {
+                            "value.flagAbsent"
+                        },
+                    ));
                     settings.hsts = Some(ObservedHsts {
                         max_age_seconds: match v.max_age() {
                             HstsMaxAge::Seconds(value) => Some(value.to_string()),
@@ -196,6 +221,12 @@ fn hsts(
                     });
                     match v.max_age() {
                         HstsMaxAge::Seconds(0) => (Status::Warning, "detail.hstsDisabled"),
+                        age if v.preload_flag()
+                            && (!v.include_subdomains()
+                                || matches!(age, HstsMaxAge::Seconds(seconds) if seconds < 31_536_000)) =>
+                        {
+                            (Status::Review, "detail.hstsPreloadRequirements")
+                        }
                         _ => (Status::Pass, "detail.hsts"),
                     }
                 }
@@ -209,6 +240,251 @@ fn hsts(
 mod tests {
     use super::*;
     use reqwest::header::HeaderValue;
+
+    fn inspect(
+        fields: &[(&'static str, &str)],
+        status: u16,
+        stopped: bool,
+    ) -> (Vec<Finding>, ObservedSettings) {
+        let url = Url::parse("https://example.test").unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert("content-type", HeaderValue::from_static("text/html"));
+        for (name, value) in fields {
+            headers.append(*name, HeaderValue::from_str(value).unwrap());
+        }
+        let mut settings = ObservedSettings::default();
+        let findings =
+            evaluate_chain(&url, &url, status, &headers, stopped, &mut settings).unwrap();
+        (findings, settings)
+    }
+
+    #[test]
+    fn permissions_read_structured_members_and_keep_origins_private() {
+        const POLICY: &str = "permissions-policy";
+        let (findings, settings) = inspect(
+            &[(
+                POLICY,
+                r#"camera=();report-to=private-canary, microphone=(self "https://private-canary.test"), geolocation=(* self)"#,
+            )],
+            200,
+            false,
+        );
+        assert_eq!(findings[6].detail_key, "detail.permissionsAnyOrigin");
+        let facts: Vec<_> = settings
+            .facts
+            .iter()
+            .filter(|f| f.belongs_to("permissions"))
+            .map(|f| f.value_key)
+            .collect();
+        assert_eq!(
+            facts,
+            [
+                "value.emptyAllowlist",
+                "value.originList",
+                "value.anyOrigin"
+            ]
+        );
+        assert!(
+            !serde_json::to_string(&settings)
+                .unwrap()
+                .contains("private-canary")
+        );
+        for (fields, expected) in [
+            (
+                vec![(POLICY, "camera=self, camera=()")],
+                "value.emptyAllowlist",
+            ),
+            (
+                vec![(POLICY, "camera=self"), (POLICY, "microphone=()")],
+                "value.selfOnly",
+            ),
+            (
+                vec![(POLICY, "camera=self"), (POLICY, "camera=*")],
+                "value.unassessed",
+            ),
+            (
+                vec![(POLICY, r#"fullscreen="camera=*, microphone=self""#)],
+                "value.undeclared",
+            ),
+            (
+                vec![(POLICY, r#"camera=("https://example.test/private")"#)],
+                "value.unassessed",
+            ),
+            (vec![(POLICY, "camera=?1")], "value.unassessed"),
+        ] {
+            let (_, s) = inspect(&fields, 200, false);
+            assert!(
+                s.facts
+                    .contains(&SettingFact::new("fact.permissions.camera", expected))
+            );
+        }
+        for (policy, detail) in [
+            (
+                "camera=*, broken=(".to_owned(),
+                "detail.permissionsUnassessed",
+            ),
+            (
+                format!("camera=*, x=\"{}\"", "a".repeat(4096)),
+                "detail.permissionsLimited",
+            ),
+        ] {
+            let (f, s) = inspect(&[(POLICY, &policy)], 200, false);
+            assert_eq!(f[6].detail_key, detail);
+            assert!(!s.facts.iter().any(|f| f.belongs_to("permissions")));
+        }
+        for (status, stopped) in [(204, false), (205, false), (304, false), (302, true)] {
+            let (_, s) = inspect(&[(POLICY, "camera=*")], status, stopped);
+            assert!(!s.facts.iter().any(|f| f.belongs_to("permissions")));
+        }
+    }
+
+    #[test]
+    fn cors_lists_are_bounded_case_aware_and_never_echo_custom_names() {
+        let fields = [
+            ("vary", "Accept"),
+            ("vary", "oRIgin"),
+            ("access-control-allow-methods", "GET, get, PATCH, PATCH"),
+            (
+                "access-control-allow-headers",
+                "aUThOrIzAtIoN, x-private-canary",
+            ),
+        ];
+        let (results, s) = inspect(&fields, 200, false);
+        assert_eq!(results[7].detail_key, "detail.corsMissing");
+        let values: Vec<_> = s
+            .facts
+            .iter()
+            .filter(|f| f.belongs_to("cors"))
+            .map(|f| f.value_key)
+            .collect();
+        assert_eq!(
+            values,
+            [
+                "value.varyOrigin",
+                "value.methodGet",
+                "value.methodPatch",
+                "value.otherTokens",
+                "value.authorization",
+                "value.otherTokens"
+            ]
+        );
+        assert!(
+            !serde_json::to_string(&s)
+                .unwrap()
+                .contains("private-canary")
+        );
+        for (vary, expected) in [
+            ("*, Origin", "value.varyAll"),
+            ("X-Origin", "value.originNotListed"),
+            ("Origin, broken token", "value.unassessed"),
+            (&format!("Origin{}", ",".repeat(64)), "value.unassessed"),
+        ] {
+            let (_, s) = inspect(&[("vary", vary)], 200, false);
+            assert!(
+                s.facts
+                    .contains(&SettingFact::new("fact.cors.vary", expected))
+            );
+        }
+        for (status, stopped) in [(304, false), (302, true)] {
+            assert!(
+                !inspect(&fields, status, stopped)
+                    .1
+                    .facts
+                    .iter()
+                    .any(|f| f.belongs_to("cors"))
+            );
+        }
+    }
+
+    #[test]
+    fn csp_facts_keep_modes_fallbacks_and_policy_boundaries() {
+        for (policy, wildcard) in [
+            ("default-src *; script-src 'self'", false),
+            ("script-src *", true),
+            ("script-src *; script-src-elem", false),
+            ("script-src https://example.test/private/*", false),
+        ] {
+            let (_, s) = inspect(
+                &[
+                    ("content-security-policy", policy),
+                    ("content-security-policy-report-only", "script-src *"),
+                ],
+                200,
+                false,
+            );
+            assert!(
+                s.facts
+                    .contains(&SettingFact::new("fact.csp.mode", "value.bothPolicies"))
+            );
+            assert!(s.facts.contains(&SettingFact::new(
+                "fact.csp.elementWildcard",
+                if wildcard {
+                    "value.flagPresent"
+                } else {
+                    "value.flagAbsent"
+                }
+            )));
+        }
+        let (_, s) = inspect(
+            &[(
+                "content-security-policy",
+                "default-src *; img-src 'self' data: https://private-canary.test; script-src 'nonce-private-canary'",
+            )],
+            200,
+            false,
+        );
+        assert!(
+            s.facts
+                .contains(&SettingFact::new("fact.csp.img-src", "value.dataScheme"))
+        );
+        assert!(
+            !serde_json::to_string(&s)
+                .unwrap()
+                .contains("private-canary")
+        );
+        let (_, s) = inspect(
+            &[("content-security-policy", "script-src *, script-src 'none'")],
+            200,
+            false,
+        );
+        assert_eq!(s.facts.iter().filter(|f| f.belongs_to("csp")).count(), 1);
+    }
+
+    #[test]
+    fn preload_is_a_validated_flag_and_the_duration_target_applies_only_to_submission() {
+        for (policy, flag, detail) in [
+            ("max-age=1; x=\"; preload\"", false, "detail.hsts"),
+            ("max-age=1; preload=true", false, "detail.hsts"),
+            ("max-age=1; PRELOAD", true, "detail.hstsPreloadRequirements"),
+            (
+                "max-age=31535999; preload; includesubdomains",
+                true,
+                "detail.hstsPreloadRequirements",
+            ),
+            (
+                "max-age=31536000; preload",
+                true,
+                "detail.hstsPreloadRequirements",
+            ),
+            (
+                "max-age=31536000; preload; includesubdomains",
+                true,
+                "detail.hsts",
+            ),
+            ("max-age=0; preload", true, "detail.hstsDisabled"),
+        ] {
+            let (f, s) = inspect(&[("strict-transport-security", policy)], 200, false);
+            assert_eq!(f[1].detail_key, detail, "{policy}");
+            assert!(s.facts.contains(&SettingFact::new(
+                "fact.hsts.preload",
+                if flag {
+                    "value.flagPresent"
+                } else {
+                    "value.flagAbsent"
+                }
+            )));
+        }
+    }
 
     #[test]
     fn live_settings_preserve_validated_scalars_without_copying_header_values() {

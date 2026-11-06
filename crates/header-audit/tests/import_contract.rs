@@ -12,6 +12,7 @@ fn report() -> Report {
     let url = Url::parse("https://example.test").unwrap();
     Report {
         schema_version: 3,
+        settings: None,
         http_version: None,
         http3_probe: None,
         authentication: RequestAuthentication::None,
@@ -31,6 +32,29 @@ fn value() -> Value {
 
 fn parse(value: &Value) -> Result<Report, ImportError> {
     parse_report(&serde_json::to_vec(value).unwrap())
+}
+
+#[test]
+fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
+    let mut r = value();
+    r["settings"] = json!({"facts":[],"corsOrigin":"https://client.test"});
+    assert!(parse(&r).is_ok());
+    for changes in [
+        json!({"facts":[{"labelKey":"fact.permissions.camera","valueKey":"private-canary"}]}),
+        json!({"corsOrigin":"https://user:secret@client.test"}),
+        json!({"corsOrigin":"https://client.test/?secret"}),
+        json!({"hsts":{"maxAgeSeconds":"18446744073709551616","includeSubdomains":true}}),
+        json!({"certificate":{"expiresUtc":"private-canary","sanNames":[]}}),
+        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":"bad\ntext"}}),
+        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":["x.test/path"]}}),
+    ] {
+        let mut input = r.clone();
+        input["settings"]
+            .as_object_mut()
+            .unwrap()
+            .extend(changes.as_object().unwrap().clone());
+        assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid);
+    }
 }
 
 #[test]

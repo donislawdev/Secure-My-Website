@@ -19,6 +19,7 @@ fn report() -> Report {
     let url = Url::parse("https://example.test/private-path?token=private-canary").unwrap();
     Report {
         schema_version: 3,
+        settings: None,
         http_version: None,
         http3_probe: None,
         authentication: header_audit::auth::RequestAuthentication::None,
@@ -49,6 +50,54 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
         assert_eq!(encoded["guidanceKey"], finding.guidance_key);
     }
     assert!(en.ends_with(b"\n"));
+}
+
+#[test]
+fn bearer_file_opt_in_is_per_export_and_import_never_restores_credentials() {
+    use header_audit::{
+        auth::{BearerToken, RequestAuthentication},
+        export::save_report_with_token,
+        import::parse_report,
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let token = BearerToken::new("test-export.fixture_token".into()).unwrap();
+    let mut r = report();
+    let path = temp.path().join("opt-in.json");
+    assert!(save_report_with_token(&r, ReportFormat::Json, Language::En, &path, &token).is_err());
+    assert!(!path.exists());
+    r.authentication = RequestAuthentication::Bearer;
+    r.settings = Some(header_audit::ObservedSettings {
+        cors_origin: Some("https://client.test".into()),
+        ..Default::default()
+    });
+    save_report_with_token(&r, ReportFormat::Json, Language::En, &path, &token).unwrap();
+    let bytes = fs::read(&path).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(json["bearerToken"], "test-export.fixture_token");
+    let reopened = parse_report(&bytes).unwrap();
+    assert_eq!(
+        reopened.settings.as_ref().unwrap().cors_origin.as_deref(),
+        Some("https://client.test")
+    );
+    let md = temp.path().join("opt-in.md");
+    save_report_with_token(&r, ReportFormat::Markdown, Language::Pl, &md, &token).unwrap();
+    assert!(
+        fs::read_to_string(&md)
+            .unwrap()
+            .contains("`test-export.fixture_token`")
+    );
+    for report in [&r, &reopened] {
+        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+            let normal =
+                String::from_utf8(render_report(report, format, Language::En).unwrap()).unwrap();
+            assert!(!normal.contains("test-export.fixture_token"));
+            assert!(!normal.contains("bearerToken"));
+        }
+    }
+    assert_eq!(
+        save_report_with_token(&r, ReportFormat::Json, Language::En, &path, &token),
+        Err(ExportError::Exists)
+    );
 }
 
 #[test]

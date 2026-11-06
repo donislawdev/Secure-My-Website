@@ -9,7 +9,10 @@ use rcgen::{
     BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
     KeyUsagePurpose,
 };
-use rustls::{ServerConfig, ServerConnection, StreamOwned, pki_types::PrivatePkcs8KeyDer};
+use rustls::{
+    ServerConfig, ServerConnection, StreamOwned, SupportedProtocolVersion,
+    pki_types::{CertificateDer, PrivatePkcs8KeyDer},
+};
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -21,7 +24,7 @@ const TOKEN: &str = "fixture-only.bearer-canary.signature";
 
 #[test]
 fn https_audit_reports_http2_selected_by_alpn() {
-    let (mut tls, root) = tls_fixture("h2.test");
+    let (mut tls, root) = tls_fixture_with("h2.test", &rustls::version::TLS12, |_| {});
     tls.alpn_protocols = vec![b"h2".to_vec()];
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
@@ -57,9 +60,8 @@ fn https_audit_reports_http2_selected_by_alpn() {
             .unwrap();
         });
     });
-    let client = client_builder()
+    let client = fixture_client(Some(root))
         .resolve("h2.test", addr)
-        .add_root_certificate(root)
         .build()
         .unwrap();
     let report = collect(
@@ -68,8 +70,7 @@ fn https_audit_reports_http2_selected_by_alpn() {
         client,
         Instant::now(),
     )
-    .unwrap()
-    .report;
+    .unwrap();
     server.join().unwrap();
     assert_eq!(
         report.http_version,
@@ -80,13 +81,36 @@ fn https_audit_reports_http2_selected_by_alpn() {
         Some(crate::protocol::Http3Probe::NotTested)
     );
     let json = render_report(&report, ReportFormat::Json, Language::En).unwrap();
-    assert_eq!(
-        crate::import::parse_report(&json).unwrap().http_version,
-        report.http_version
+    let imported = crate::import::parse_report(&json).unwrap();
+    assert!(
+        imported
+            .settings
+            .unwrap()
+            .rows("https", Language::En)
+            .contains(&("fact.https.tls", "TLS 1.2".into()))
     );
+    assert_eq!(imported.http_version, report.http_version);
 }
 
-fn tls_fixture(host: &str) -> (ServerConfig, reqwest::Certificate) {
+fn fixture_client(root: Option<CertificateDer<'static>>) -> reqwest::blocking::ClientBuilder {
+    let tls = match root {
+        Some(root) => tls::config_with_verifier(|provider| {
+            rustls_platform_verifier::Verifier::new_with_extra_roots([root], provider)
+        }),
+        None => tls::config(),
+    };
+    client_builder(tls.unwrap())
+}
+
+fn tls_fixture(host: &str) -> (ServerConfig, CertificateDer<'static>) {
+    tls_fixture_with(host, &rustls::version::TLS13, |_| {})
+}
+
+fn tls_fixture_with(
+    host: &str,
+    version: &'static SupportedProtocolVersion,
+    configure: impl FnOnce(&mut CertificateParams),
+) -> (ServerConfig, CertificateDer<'static>) {
     let ca_key = KeyPair::generate().unwrap();
     let mut ca_params = CertificateParams::new(Vec::<String>::new()).unwrap();
     ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
@@ -105,19 +129,19 @@ fn tls_fixture(host: &str) -> (ServerConfig, reqwest::Certificate) {
     params
         .extended_key_usages
         .push(ExtendedKeyUsagePurpose::ServerAuth);
+    configure(&mut params);
     let leaf = params.signed_by(&key, &issuer).unwrap();
     let config =
         ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()
+            .with_protocol_versions(&[version])
             .unwrap()
             .with_no_client_auth()
             .with_single_cert(
-                vec![leaf.der().clone()],
+                vec![leaf.der().clone(), ca.der().clone()],
                 PrivatePkcs8KeyDer::from(key.serialize_der()).into(),
             )
             .unwrap();
-    let root = reqwest::Certificate::from_pem(ca.pem().as_bytes()).unwrap();
-    (config, root)
+    (config, ca.der().clone())
 }
 
 fn accept(listener: &TcpListener) -> TcpStream {
@@ -156,7 +180,15 @@ fn observe(
     locations: &[&str],
     trust_fixture: bool,
 ) -> (Result<Report, AuditError>, String) {
-    let (config, root) = tls_fixture("127.0.0.1");
+    observe_with_certificate(status, locations, tls_fixture("127.0.0.1"), trust_fixture)
+}
+
+fn observe_with_certificate(
+    status: u16,
+    locations: &[&str],
+    (config, root): (ServerConfig, CertificateDer<'static>),
+    trust_fixture: bool,
+) -> (Result<Report, AuditError>, String) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let origin = format!("https://{}", listener.local_addr().unwrap());
@@ -174,24 +206,20 @@ fn observe(
         let socket = accept(&listener);
         let mut stream = StreamOwned::new(ServerConnection::new(Arc::new(config)).unwrap(), socket);
         let mut request = Vec::new();
-        if let Err(error) = read_head(&mut stream, &mut request) {
-            assert!(!trust_fixture, "fixture HTTP read failed: {error}");
+        if read_head(&mut stream, &mut request).is_err() {
             return (listener, request);
         }
         stream.write_all(response.as_bytes()).unwrap();
         stream.flush().unwrap();
         (listener, request)
     });
-    let mut builder = client_builder();
-    if trust_fixture {
-        builder = builder.add_root_certificate(root);
-    }
+    let builder = fixture_client(trust_fixture.then_some(root));
     let token = BearerToken::new(TOKEN.into()).unwrap();
     assert!(token.header().is_sensitive());
     assert!(!format!("{:?}", token.header()).contains(TOKEN));
     let result = collect(
         parse_target(&format!("{origin}/private-path?private-query=value")).unwrap(),
-        Some(token),
+        Some(&token),
         builder.build().unwrap(),
         Instant::now(),
     );
@@ -201,10 +229,7 @@ fn observe(
         std::io::ErrorKind::WouldBlock,
         "unexpected second connection"
     );
-    (
-        result.map(|audit| audit.report),
-        String::from_utf8(request).unwrap(),
-    )
+    (result, String::from_utf8(request).unwrap())
 }
 
 #[test]
@@ -220,6 +245,15 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
         assert_eq!(headers.len(), 1);
         assert_eq!(headers[0].1.trim(), format!("Bearer {TOKEN}"));
         let report = report.unwrap();
+        assert_eq!(report.http_version, Some(protocol::HttpVersion::Http11));
+        assert!(
+            report
+                .settings
+                .as_ref()
+                .unwrap()
+                .rows("https", Language::En)
+                .contains(&("fact.https.tls", "TLS 1.3".into()))
+        );
         assert_eq!(report.schema_version, 3);
         assert_eq!(report.authentication, RequestAuthentication::Bearer);
         assert_eq!(report.http_status, status);
@@ -281,11 +315,39 @@ fn bearer_stops_every_redirect_including_same_origin_and_invalid_locations() {
 #[test]
 fn bearer_is_not_sent_when_the_tls_certificate_is_untrusted() {
     let (report, request) = observe(200, &[], false);
-    assert_eq!(report.unwrap_err(), AuditError::Connection);
+    let rejection = report.unwrap_err();
+    // Apple can report a general rejection for a chain ending in an explicitly
+    // supplied, untrusted root. Its localized explanation is not a stable API.
+    #[cfg(target_os = "macos")]
+    assert!(matches!(
+        rejection,
+        AuditError::Tls(TlsFailure::CertificateRejected | TlsFailure::UnknownIssuer)
+    ));
+    #[cfg(not(target_os = "macos"))]
+    assert_eq!(rejection, AuditError::Tls(TlsFailure::UnknownIssuer));
     assert!(
         request.is_empty(),
         "HTTP credentials were sent before TLS trust was established"
     );
+}
+
+#[test]
+fn rejected_certificates_explain_the_problem_before_sending_any_http() {
+    let expired = tls_fixture_with("127.0.0.1", &rustls::version::TLS13, |p| {
+        p.not_after = rcgen::date_time_ymd(2001, 1, 1);
+    });
+    let future = tls_fixture_with("127.0.0.1", &rustls::version::TLS13, |p| {
+        p.not_before = rcgen::date_time_ymd(4095, 1, 1);
+    });
+    for (fixture, expected) in [
+        (expired, TlsFailure::Expired),
+        (future, TlsFailure::NotYetValid),
+        (tls_fixture("wrong-name.test"), TlsFailure::Hostname),
+    ] {
+        let (result, request) = observe_with_certificate(200, &[], fixture, true);
+        assert!(request.is_empty());
+        assert_eq!(result.unwrap_err(), AuditError::Tls(expected));
+    }
 }
 
 #[test]
@@ -296,9 +358,8 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
     for (entry_scheme, stopped) in [("http", false), ("https", false), ("http", true)] {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
-        let client = client_builder()
+        let client = fixture_client(Some(root.clone()))
             .resolve(HOST, listener.local_addr().unwrap())
-            .add_root_certificate(root.clone())
             .build()
             .unwrap();
         let config = Arc::clone(&config);
@@ -329,17 +390,25 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         let entry = parse_target(&format!("{entry_scheme}://{HOST}/entry")).unwrap();
         let result = collect(entry, None, client, Instant::now());
         worker.join().unwrap();
-        let audit = result.unwrap();
-        assert_eq!(audit.settings.hsts.is_some(), !stopped);
-        let desktop = serde_json::to_value(&audit).unwrap();
-        assert_eq!(desktop["report"]["schemaVersion"], 3);
+        let report = result.unwrap();
+        let settings = report.settings.as_ref().unwrap();
+        assert_eq!(settings.hsts.is_some(), !stopped);
+        let cert = settings.certificate.as_ref().expect("TLS peer metadata");
+        assert_eq!(
+            cert.issuer_common_name.as_deref(),
+            Some("Ephemeral audit test CA")
+        );
+        assert_eq!(cert.expires_utc, "4096-01-01T00:00:00Z");
+        assert_eq!(cert.san_counts.as_ref().unwrap().dns, 1);
+        assert_eq!(cert.san_counts.as_ref().unwrap().ip, 0);
+        let desktop = serde_json::to_value(&report).unwrap();
+        assert_eq!(desktop["schemaVersion"], 3);
         if stopped {
             assert!(desktop["settings"]["hsts"].is_null());
         } else {
             assert_eq!(desktop["settings"]["hsts"]["maxAgeSeconds"], "3600");
             assert_eq!(desktop["settings"]["hsts"]["includeSubdomains"], false);
         }
-        let report = audit.report;
         assert_eq!(report.origin, "https://upgrade.test");
         assert_eq!(report.redirects_followed, 2);
         assert_eq!(report.redirect_stopped, stopped);
@@ -375,6 +444,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         }
         let bytes = render_report(&report, ReportFormat::Json, Language::En).unwrap();
         let json = std::str::from_utf8(&bytes).unwrap();
+        assert!(json.contains("Ephemeral audit test CA"));
         for private_path in ["/entry", "/middle", "/last", "/out"] {
             assert!(!json.contains(private_path));
         }

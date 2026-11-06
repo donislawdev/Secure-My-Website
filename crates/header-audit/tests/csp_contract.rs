@@ -305,6 +305,7 @@ fn csp_details_are_redacted_translated_and_readable_without_reassessment() {
     ]);
     let report = Report {
         schema_version: 3,
+        settings: None,
         http_version: None,
         http3_probe: None,
         authentication: header_audit::auth::RequestAuthentication::None,

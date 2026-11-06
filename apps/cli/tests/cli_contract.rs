@@ -1,6 +1,56 @@
 use std::process::Command;
 
 #[test]
+fn saved_settings_match_the_live_response_and_token_export_requires_a_named_file() {
+    let r = audited_response(
+        &["--json"],
+        None,
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nPermissions-Policy: camera=(), microphone=*, geolocation=self\r\nAccess-Control-Allow-Origin: https://client.test\r\nVary: Origin\r\nContent-Length: 0\r\n\r\n",
+    );
+    assert_eq!(r.status.code(), Some(1));
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("details.json");
+    std::fs::write(&path, r.stdout).unwrap();
+    let opened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    let text = String::from_utf8(opened.stdout).unwrap();
+    for setting in [
+        "Camera: Disabled by this header ()",
+        "Microphone: Any origin (*)",
+        "https://client.test",
+        "Origin listed",
+    ] {
+        assert!(text.contains(setting), "{setting}");
+    }
+    for args in [
+        vec![
+            "https://example.test",
+            "--bearer-stdin",
+            "--json",
+            "--include-token",
+        ],
+        vec![
+            "https://example.test",
+            "--bearer-stdin",
+            "--markdown",
+            "--include-token",
+            "--output",
+            "-",
+        ],
+        vec![
+            "https://example.test",
+            "--json",
+            "--include-token",
+            "--output",
+            "unused.json",
+        ],
+    ] {
+        let rejected = complete_with_open_stdin(&args, b"");
+        assert_eq!(rejected.status.code(), Some(2));
+        assert!(rejected.stdout.is_empty());
+    }
+}
+
+#[test]
 fn response_protocol_and_optional_probe_survive_export_and_offline_viewing() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("report.json");
@@ -702,7 +752,7 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
             "does not establish that protected data is accessible",
         ),
         (
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: https://private-canary.example\r\nAccess-Control-Allow-Credentials: True\r\nContent-Length: 0\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: https://allowed.example\r\nX-Internal: private-canary\r\nAccess-Control-Allow-Credentials: True\r\nContent-Length: 0\r\n\r\n",
             "detail.corsCredentialsInvalid",
             "guidance.corsCredentials",
             "not the exact lowercase token true",
@@ -720,6 +770,9 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
             assert!(output.stderr.is_empty());
             let text = String::from_utf8(output.stdout).unwrap();
             assert!(!text.contains("private-canary"));
+            if detail == "detail.corsCredentialsInvalid" && !args.contains(&"--markdown") {
+                assert!(text.contains("https://allowed.example"));
+            }
             assert!(!text.contains("private-path"));
             if args.contains(&"--json") {
                 let json: serde_json::Value = serde_json::from_str(&text).unwrap();

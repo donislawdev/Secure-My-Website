@@ -1,7 +1,8 @@
 //! Offline report rendering and publication without replacing existing files.
 
+use crate::auth::{BearerToken, RequestAuthentication};
 use crate::{Report, Status, text::Language};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
     io::{self, Write},
@@ -89,16 +90,51 @@ pub fn render_report(
     language: Language,
 ) -> Result<Vec<u8>, ExportError> {
     let mut buffer = ReportBuffer::default();
+    render_into(report, format, language, None, &mut buffer)?;
+    Ok(buffer.0)
+}
+
+fn render_into(
+    report: &Report,
+    format: ReportFormat,
+    language: Language,
+    token: Option<&BearerToken>,
+    buffer: &mut ReportBuffer,
+) -> Result<(), ExportError> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct FileReport<'a> {
+        #[serde(flatten)]
+        report: &'a Report,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        bearer_token: Option<&'a str>,
+    }
+    let bearer_token = token.map(BearerToken::for_file_export);
     match format {
         ReportFormat::Json => {
-            serde_json::to_writer_pretty(&mut buffer, report).map_err(|_| ExportError::Render)?;
+            serde_json::to_writer_pretty(
+                &mut *buffer,
+                &FileReport {
+                    report,
+                    bearer_token,
+                },
+            )
+            .map_err(|_| ExportError::Render)?;
             writeln!(buffer).map_err(|_| ExportError::Render)?;
         }
         ReportFormat::Markdown => {
-            markdown(report, language, &mut buffer).map_err(|_| ExportError::Render)?;
+            markdown(report, language, buffer).map_err(|_| ExportError::Render)?;
+            if let Some(token) = bearer_token {
+                writeln!(
+                    buffer,
+                    "\n{}\n\n`{token}`",
+                    language.text("export.tokenLabel")
+                )
+                .map_err(|_| ExportError::Render)?;
+            }
         }
     }
-    Ok(buffer.0)
+    Ok(())
 }
 
 fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Result<()> {
@@ -167,6 +203,29 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
         writeln!(out, "\n")?;
         markdown_text(out, t(finding.detail_key))?;
         writeln!(out, "\n")?;
+        if let Some(settings) = &report.settings {
+            let rows = settings.rows(finding.id, language);
+            if !rows.is_empty() {
+                writeln!(
+                    out,
+                    "| {} | {} |\n| --- | --- |",
+                    t("finding.setting"),
+                    t("finding.observed")
+                )?;
+                for (label, value) in rows {
+                    write!(out, "| ")?;
+                    markdown_text(out, t(label))?;
+                    write!(out, " | ")?;
+                    markdown_text(out, &value)?;
+                    writeln!(out, " |")?;
+                }
+                writeln!(out)?;
+                if finding.id == "cors" {
+                    markdown_text(out, t("finding.corsDeclarations"))?;
+                    writeln!(out, "\n")?;
+                }
+            }
+        }
         markdown_text(out, t("finding.nextStep"))?;
         write!(out, ": ")?;
         markdown_text(out, t(finding.guidance_key))?;
@@ -199,6 +258,25 @@ pub fn save_report(
     path: &Path,
 ) -> Result<(), ExportError> {
     let bytes = render_report(report, format, language)?;
+    publish_new(path, |file| file.write_all(&bytes))
+}
+
+/// The credential is written only through this explicit file-only entry point.
+pub fn save_report_with_token(
+    report: &Report,
+    format: ReportFormat,
+    language: Language,
+    path: &Path,
+    token: &BearerToken,
+) -> Result<(), ExportError> {
+    if report.authentication != RequestAuthentication::Bearer {
+        return Err(ExportError::Render);
+    }
+    // Preallocate so a resize cannot leave earlier copies in the allocator.
+    let mut buffer = ReportBuffer(Vec::with_capacity(MAX_EXPORT_BYTES));
+    let result = render_into(report, format, language, Some(token), &mut buffer);
+    let bytes = zeroize::Zeroizing::new(buffer.0);
+    result?;
     publish_new(path, |file| file.write_all(&bytes))
 }
 

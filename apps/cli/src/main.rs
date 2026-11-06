@@ -1,9 +1,9 @@
 mod comparison;
 
 use header_audit::{
-    ObservedSettings, Status,
+    Status,
     auth::BearerToken,
-    export::{ReportFormat, render_report, save_report},
+    export::{ReportFormat, render_report, save_report, save_report_with_token},
     text::{Language, english as t},
 };
 use std::{
@@ -25,6 +25,7 @@ fn run() -> Result<u8, &'static str> {
     let mut status_filter = None;
     let mut dry_run = false;
     let mut bearer_stdin = false;
+    let mut include_token = false;
     let mut probe_http3 = false;
     let mut target = None;
     let mut arguments = args.iter();
@@ -36,6 +37,8 @@ fn run() -> Result<u8, &'static str> {
             } else {
                 ReportFormat::Markdown
             });
+        } else if arg == "--include-token" && !include_token {
+            include_token = true;
         } else if arg == "--dry-run" && !dry_run {
             dry_run = true;
         } else if arg == "--probe-http3" && !probe_http3 {
@@ -76,6 +79,14 @@ fn run() -> Result<u8, &'static str> {
             return Err("error.arguments");
         }
     }
+    if include_token
+        && (!bearer_stdin
+            || output_path
+                .as_ref()
+                .is_none_or(|path| path.as_os_str() == "-"))
+    {
+        return Err("error.tokenExport");
+    }
     if (output_path.is_some() && format.is_none()) || (status_filter.is_some() && format.is_some())
     {
         return Err("error.arguments");
@@ -95,7 +106,7 @@ fn run() -> Result<u8, &'static str> {
             comparison::print(&mut io::stdout().lock(), &result).map_err(|_| "error.output")?;
             return Ok(0);
         }
-        return print_report(&report, None, status_filter);
+        return print_report(&report, true, status_filter);
     }
     let target = target.ok_or("error.arguments")?;
     let parsed_target = header_audit::parse_target(target).map_err(|e| e.key())?;
@@ -123,6 +134,10 @@ fn run() -> Result<u8, &'static str> {
             writeln!(io::stdout().lock(), "{}", t("protocol.probeHelp"))
                 .map_err(|_| "error.output")?;
         }
+        if include_token {
+            writeln!(io::stdout().lock(), "{}", t("export.includeToken"))
+                .map_err(|_| "error.output")?;
+        }
         return Ok(0);
     }
     let token = if bearer_stdin {
@@ -135,7 +150,7 @@ fn run() -> Result<u8, &'static str> {
     } else {
         None
     };
-    let audit = match header_audit::inspect(target, token, probe_http3) {
+    let report = match header_audit::inspect(target, token.as_ref(), probe_http3) {
         Ok(audit) => audit,
         Err(failure) => {
             let Some(probe) = failure.initial_origin_probe else {
@@ -153,13 +168,23 @@ fn run() -> Result<u8, &'static str> {
             return Ok(2);
         }
     };
-    let report = audit.report;
     let Some(format) = format else {
-        return print_report(&report, Some(&audit.settings), status_filter);
+        return print_report(&report, false, status_filter);
     };
     let code = u8::from(warning_count(&report) > 0);
     if let Some(path) = output_path.filter(|p| p.as_os_str() != "-") {
-        save_report(&report, format, Language::En, &path).map_err(|e| e.key())?;
+        if include_token {
+            save_report_with_token(
+                &report,
+                format,
+                Language::En,
+                &path,
+                token.as_ref().ok_or("error.tokenExport")?,
+            )
+        } else {
+            save_report(&report, format, Language::En, &path)
+        }
+        .map_err(|e| e.key())?;
         writeln!(io::stderr().lock(), "{}", t("export.saved")).map_err(|_| "error.output")?;
         return Ok(code);
     }
@@ -181,11 +206,11 @@ fn warning_count(report: &header_audit::Report) -> usize {
 
 fn print_report(
     report: &header_audit::Report,
-    live: Option<&ObservedSettings>,
+    imported: bool,
     status_filter: Option<Status>,
 ) -> Result<u8, &'static str> {
     let mut out = io::stdout().lock();
-    if live.is_none() {
+    if imported {
         writeln!(out, "{}\n", t("import.notice")).map_err(|_| "error.output")?;
     }
     let summary = t("cli.summary")
@@ -243,8 +268,14 @@ fn print_report(
             .replace("{title}", t(f.title_key))
             .replace("{detail}", t(f.detail_key));
         writeln!(out, "{line}").map_err(|_| "error.output")?;
-        if let Some(value) = live.and_then(|settings| live_setting(f.id, settings)) {
-            writeln!(out, "  {}: {value}", t("finding.observed")).map_err(|_| "error.output")?;
+        if let Some(settings) = &report.settings {
+            let rows = settings.rows(f.id, Language::En);
+            if f.id == "cors" && !rows.is_empty() {
+                writeln!(out, "  {}", t("finding.corsDeclarations")).map_err(|_| "error.output")?;
+            }
+            for (label, value) in rows {
+                writeln!(out, "  {}: {value}", t(label)).map_err(|_| "error.output")?;
+            }
         }
         let guidance = t("cli.guidance")
             .replace("{label}", t("finding.nextStep"))
@@ -252,34 +283,6 @@ fn print_report(
         writeln!(out, "{guidance}").map_err(|_| "error.output")?;
     }
     Ok(u8::from(warnings > 0))
-}
-
-fn live_setting(id: &str, settings: &ObservedSettings) -> Option<String> {
-    match id {
-        "hsts" => {
-            let hsts = settings.hsts.as_ref()?;
-            Some(
-                t("observed.hstsSettings")
-                    .replace(
-                        "{seconds}",
-                        hsts.max_age_seconds
-                            .as_deref()
-                            .unwrap_or(t("observed.ageOverflow")),
-                    )
-                    .replace(
-                        "{subdomains}",
-                        t(if hsts.include_subdomains {
-                            "observed.included"
-                        } else {
-                            "observed.omitted"
-                        }),
-                    ),
-            )
-        }
-        "framing" => settings.framing.map(|key| t(key).to_owned()),
-        "nosniff" => settings.nosniff.map(|key| t(key).to_owned()),
-        _ => None,
-    }
 }
 
 fn main() -> ExitCode {

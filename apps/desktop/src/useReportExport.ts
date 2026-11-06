@@ -10,7 +10,7 @@ export function useReportExport(language: Language, onBusyChange: (busy: boolean
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
-  async function save(format: "json" | "markdown") {
+  async function save(format: "json" | "markdown", includeToken: boolean) {
     if (active.current) return;
     active.current = true;
     setBusy(true);
@@ -18,7 +18,7 @@ export function useReportExport(language: Language, onBusyChange: (busy: boolean
     setError(false);
     setMessage("export.saving");
     try {
-      const saved: unknown = await invoke("export_report", { format, language });
+      const saved: unknown = await invoke("export_report", { format, language, includeToken });
       if (typeof saved !== "boolean") throw "error.exportWrite";
       setMessage(saved ? "export.saved" : "export.cancelled");
     } catch (e: unknown) {

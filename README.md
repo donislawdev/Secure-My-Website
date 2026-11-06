@@ -10,7 +10,7 @@ This is a **developer preview**. It inspects headers from one response and optio
 
 ### Turn a finding into a next step
 
-In the desktop app, read **Observed setting** beside each check to see values such as `nosniff`, `no-referrer-when-downgrade` or `frame-ancestors 'self'`. Expand a row for the explanation and next step. A live audit also shows the exact HSTS duration when representable and whether the field includes `includeSubDomains`. Live CLI text includes the same additional settings. Saved reports retain their original level of detail. The audit omits raw header values, including policy nonces, tokens and private source URLs.
+Read **Observed setting** beside each check and expand the row for the evidence and next step. JSON saves the recognized settings, and Markdown presents them in tables. Opening an earlier schema 3 report shows the information it recorded.
 
 Guidance is available offline in English and Polish from the shared resources. CLI output stays English. The recommendations draw on the [OWASP HTTP Headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html), [MDN HSTS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) and [MDN CSP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP). Adapt configuration to your application and verify the actual browser behavior.
 
@@ -29,7 +29,7 @@ To build a local standalone development executable without an installer:
 npm run desktop:build
 ```
 
-On Windows the executable is `target/debug/secure-my-website-desktop.exe`. It requires the WebView2 runtime. Linux requires the Tauri WebKitGTK and OpenSSL development/runtime dependencies; macOS uses the system webview and native TLS backend. Windows builds and engine/CLI tests have run locally. Linux/macOS CI is configured; this README does not claim their results in advance. Automated visual inspection was unavailable during the initial implementation, so the first layout still needs a human review.
+On Windows the executable is `target/debug/secure-my-website-desktop.exe`. It requires the WebView2 runtime. The Linux desktop uses Tauri's WebKitGTK dependencies. The macOS desktop uses the system webview. The audit uses Rustls with platform certificate verification.
 
 ### Known Linux dependency limitation
 
@@ -87,7 +87,7 @@ In the CLI, combine `--output PATH` with `--json` or `--markdown`. The parent di
 
 Existing files, directories and links are never replaced. A report is prepared in memory within a 64 KiB output limit, written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
 
-New JSON reports use schema version `3`, adding a `guidanceKey` resource key to every finding. All version 2 fields remain, including `authentication: "none" | "bearer"`, which describes how the request was sent, not whether the token was accepted. Consumers of versions 1 or 2 need to support version 3 explicitly. Within a supported version, ignore unrecognized fields. The app does not import or migrate older reports. JSON contains message keys, while Markdown includes readable guidance without requiring the application's resources. Markdown is not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They include the response origin, which can identify a private host, but omit paths, queries, fragments, raw headers, tokens and cookie values. Different paths can produce reports with the same origin. Review exports before sharing them.
+New JSON reports use schema version `3`, adding a `guidanceKey` resource key to every finding. All version 2 fields remain, including `authentication: "none" | "bearer"`, which describes how the request was sent, not whether the token was accepted. Consumers of versions 1 or 2 need to support version 3 explicitly. Within a supported version, ignore unrecognized fields. The app does not import or migrate older reports. JSON contains message keys, while Markdown includes readable guidance without requiring the application's resources. Markdown is not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. They can include private hostnames in the response origin, certificate and declared CORS origin. Request paths, queries, fragments, raw headers and cookie values are omitted. A Bearer token is included only when explicitly selected for a file export. Different paths can produce reports with the same origin. Review exports before sharing them.
 
 ## Audit with a Bearer token
 
@@ -105,7 +105,7 @@ Bearer requests use exactly one GET over verified HTTPS and **never follow redir
 
 HTTP 401 and 403 remain response reports with explicit explanations. They do not automatically cause exit code `2`. A 2xx response does not prove that the server accepted the token, and this feature does not test role or tenant authorization.
 
-The Rust token type cannot be serialized, redacts debug output and marks its HTTP header sensitive. Owned input/build buffers are cleared on drop. This does not guarantee erasure of every copy in the webview, IPC, HTTP/TLS libraries, allocator, crash dump or swap. No token is deliberately persisted by the application or included in reports.
+The Rust token type cannot be serialized, redacts debug output and marks its HTTP header sensitive. Owned input/build buffers are cleared on drop. This does not guarantee erasure of every copy in the webview, IPC, HTTP/TLS libraries, allocator, crash dump or swap. The desktop holds the token for the current successful audit in native memory until a new audit starts, another report is opened successfully or the app closes. To include it as plain text in a particular file, select **Include the Bearer token in this file as plain text** immediately before saving. The checkbox resets after each save attempt. In the CLI, add `--include-token` with `--bearer-stdin`, `--json` or `--markdown`, and a named `--output PATH`. Console output and ordinary exports omit it. Opening a JSON file ignores any exported token.
 
 For a local target without contacting a third-party website:
 
@@ -134,6 +134,8 @@ When the regular HTTPS connection fails, an enabled HTTP/3 check can still test 
 
 **Response protocol** is the HTTP version of the final response received by the header audit. On HTTPS the client offers HTTP/2 and HTTP/1.1. A site that supports several versions can use different protocols for different clients.
 
+**Negotiated TLS** is the TLS version used to receive that final HTTPS response. For example, a report can show HTTP/2 over TLS 1.2. The audit offers TLS 1.2 and 1.3. A failed handshake stops the request before any HTTP headers or Bearer token are sent on that connection. The error identifies problems such as an expired certificate, a hostname mismatch or an untrusted issuer when the verifier provides enough information. Other certificate rejections have a general message.
+
 **HTTP/3 availability** starts as **Not tested**. Select **Also check HTTP/3 availability** in the desktop app or add `--probe-http3` to a live CLI audit. For example:
 
 ```sh
@@ -142,11 +144,24 @@ secure-my-website https://your-website.com --probe-http3
 
 The check sends HEAD to `/` over QUIC on the final HTTPS host and port. It uses certificate verification and sends no token, cookies, original path or query. It allows eight additional seconds, follows no redirects and does not probe alternate services or ports. Any final HTTP/3 response, including 403, confirms that the protocol worked from this machine. A timeout or connection failure leaves availability unconfirmed. The header audit can therefore show **HTTP/2** and **HTTP/3 confirmed** together. Saved schema 3 reports can include `httpVersion` and `http3Probe`. An older report without these fields shows **Not recorded**.
 
-Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. CSP script declarations and frame protection are inspected as described below. Permissions-Policy presence requires review. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
+Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. CSP script declarations and frame protection are inspected as described below. For HTML, the Permissions-Policy row shows the camera, microphone and geolocation allowlists. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
+
+### Details in each audit
+
+| Check | Information in the report |
+| --- | --- |
+| HTTPS transport | HTTP-to-HTTPS upgrades, response protocol, negotiated TLS version, certificate expiry in UTC, issuer common name, counts of DNS/IP alternative names and up to 32 recognized names. |
+| HSTS | Exact representable lifetime, subdomain coverage and the bare preload flag. With preload declared, a positive lifetime below one year or missing subdomain coverage calls for review against the [submission requirements](https://hstspreload.org/#submission-requirements). |
+| CSP | Enforcement and Report-Only headers, script fallbacks, and source categories for 19 recognized directives in a single enforcing policy. A literal wildcard appears separately from private sources, nonces and hashes. Multiple policies get a combined-policy review. |
+| X-Content-Type-Options | Missing, repeated, unsupported or recognized nosniff declarations. A missing or ambiguous media type calls for review. The collector reads response headers only. |
+| Referrer-Policy | Last recognized value in a supported fallback list, potential cross-origin path disclosure, and the standard default when the header is missing. |
+| Frame protection | Enforcing frame-ancestors, X-Frame-Options, and conflicts between simple same-origin and deny declarations. |
+| Permissions-Policy | Camera, microphone and geolocation show an empty list, same origin, any origin, an explicit list, or an undeclared or undetermined setting. The inspector reads a bounded [structured dictionary](https://www.w3.org/TR/permissions-policy-1/#structured-header-serialization) and leaves browser grants and iframe inheritance to browser tests. |
+| CORS | Exact supported allow-origin, credentials, Vary coverage and common method/header names. Custom entries are marked separately. A preflight can receive different headers. |
 
 ### HTML check applicability
 
-CSP, Referrer-Policy, frame protection and Permissions-Policy checks apply to declared `text/html` and `application/xhtml+xml` responses. A single other supported media type, such as `application/json`, keeps these HTML checks not applicable. Missing, empty, repeated (even identical), combined or unsupported Content-Type declarations produce review findings instead. Wildcards and the unspecified `unknown/unknown` and `application/unknown` types also require review. HTTPS, HSTS, nosniff and CORS remain independent of this qualification. Stopped redirects still leave response-header checks unassessed.
+CSP, Referrer-Policy, frame protection and Permissions-Policy checks apply to declared `text/html` and `application/xhtml+xml` responses. A single other supported media type, such as `application/json`, keeps these HTML checks not applicable. Missing, empty, repeated (even identical), combined or unsupported Content-Type declarations produce review findings instead. Wildcards and the unspecified `unknown/unknown` and `application/unknown` types also require review. A valid nosniff declaration with an undetermined media type receives review on responses that can carry a document. HTTPS, HSTS and CORS use their own evidence. Stopped redirects still leave response-header checks unassessed.
 
 HTTP 204 and 205 have no document to assess, even if the server declares HTML. The four HTML checks are marked as not applicable. For HTTP 304, the audit lacks the stored response needed to interpret policy updates. All six policy checks, including nosniff and CORS, require review. Transport and HSTS use the observed connection and response. A zero Content-Length alone does not skip any checks.
 

@@ -9,13 +9,37 @@ pub(super) fn evaluate(
     inspection: Result<Inspection, Issue>,
     settings: &mut crate::ObservedSettings,
 ) -> Finding {
+    let xfo = single(headers, "x-frame-options");
+    let xfo_key = match xfo {
+        Some(v) if v.eq_ignore_ascii_case("deny") => "value.deny",
+        Some(v) if v.eq_ignore_ascii_case("sameorigin") => "value.sameOrigin",
+        _ if headers.get_all("x-frame-options").iter().nth(1).is_some() => "value.repeatedXfo",
+        _ if headers.contains_key("x-frame-options") => "value.unsupportedXfo",
+        _ => "value.undeclared",
+    };
+    settings.facts.push(crate::evidence::SettingFact::new(
+        "fact.framing.xfo",
+        xfo_key,
+    ));
+    if let Ok(policy) = inspection
+        && policy.single_policy
+        && matches!(
+            (policy.frames, xfo_key),
+            (FrameAncestors::Deny, "value.sameOrigin") | (FrameAncestors::SameOrigin, "value.deny")
+        )
+    {
+        settings.facts.push(crate::evidence::SettingFact::new(
+            "fact.framing.compatibility",
+            "value.framingDifferent",
+        ));
+    }
     let (status, detail) = match inspection.map(|value| value.frames) {
         Ok(FrameAncestors::Deny) => (Status::Pass, "detail.framingCspDeny"),
         Ok(FrameAncestors::SameOrigin) => (Status::Pass, "detail.framingCspSelf"),
         Ok(FrameAncestors::Other) => (Status::Review, "detail.framingCspSources"),
         Err(Issue::Uncertain) => (Status::Review, "detail.framingCspUncertain"),
         Err(Issue::Limited) => (Status::Review, "detail.framingCspLimited"),
-        Ok(FrameAncestors::Absent) => match single(headers, "x-frame-options") {
+        Ok(FrameAncestors::Absent) => match xfo {
             Some(v) if v.eq_ignore_ascii_case("deny") => {
                 settings.framing = Some("observed.xfoDeny");
                 (Status::Pass, "detail.framing")

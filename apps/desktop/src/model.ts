@@ -1,4 +1,5 @@
 import en from "../../../resources/en.json" with { type: "json" };
+import { isObservedSettings, type ObservedSettings } from "./observedSettings.ts";
 export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
 export type FindingStatus = (typeof statuses)[number];
 export type StatusFilter = "all" | FindingStatus;
@@ -38,6 +39,7 @@ export interface ResponseContext {
   redirectStopped: boolean;
 }
 export interface Report extends ResponseContext {
+  settings?: ObservedSettings;
   schemaVersion: 3;
   http3Probe?: "notTested" | "confirmed" | "unconfirmed" | "timedOut" | "requiresHttps";
   headerCount: number;
@@ -102,6 +104,7 @@ export function isReport(r: unknown): r is Report {
   if (!isRecord(r) || !isResponseContext(r)) return false;
   return (
     r.schemaVersion === 3 &&
+    (r.settings === undefined || isObservedSettings(r.settings)) &&
     (r.http3Probe === undefined ||
       r.http3Probe === "notTested" ||
       (r.http3Probe === "requiresHttps"

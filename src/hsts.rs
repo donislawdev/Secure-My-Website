@@ -46,6 +46,7 @@ pub enum HstsMaxAge {
 pub struct HstsDirectives {
     max_age: HstsMaxAge,
     include_subdomains: bool,
+    preload_flag: bool,
     unknown_directives: usize,
 }
 
@@ -56,6 +57,11 @@ impl HstsDirectives {
 
     pub const fn include_subdomains(self) -> bool {
         self.include_subdomains
+    }
+
+    /// A valueless preload extension was declared. Membership is external.
+    pub const fn preload_flag(self) -> bool {
+        self.preload_flag
     }
 
     pub const fn unknown_directives(self) -> usize {

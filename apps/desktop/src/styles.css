@@ -498,6 +498,24 @@ progress::-moz-progress-bar {
   color: var(--text);
   font-family: var(--font-mono);
 }
+.setting-facts {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-0);
+  font-family: inherit;
+}
+.setting-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.setting-facts dt {
+  color: var(--muted);
+}
+.setting-facts dd {
+  margin: var(--space-0);
+  overflow-wrap: anywhere;
+}
 .protocol-facts {
   display: flex;
   flex-wrap: wrap;

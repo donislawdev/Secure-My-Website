@@ -1,4 +1,4 @@
-//! Explicit, single-request Bearer credentials. No token inspection or persistence.
+//! Explicit, single-request Bearer credentials.
 
 use crate::AuditError;
 use reqwest::header::HeaderValue;
@@ -92,5 +92,10 @@ impl BearerToken {
 
     pub(crate) fn header(&self) -> HeaderValue {
         self.0.clone()
+    }
+
+    pub(crate) fn for_file_export(&self) -> &str {
+        // Construction enforces this prefix and an ASCII token.
+        &self.0.to_str().expect("validated ASCII authorization")[7..]
     }
 }

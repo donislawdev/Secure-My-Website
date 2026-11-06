@@ -217,7 +217,7 @@ export function App() {
                     )}
                   <FindingList
                     findings={report.findings}
-                    settings={audit.settings}
+                    settings={report.settings ?? null}
                     counts={counts}
                     filter={audit.statusFilter}
                     onFilter={audit.setStatusFilter}
@@ -225,6 +225,7 @@ export function App() {
                   />
                   {!imported && (
                     <ReportExport
+                      bearer={report.authentication === "bearer"}
                       language={language}
                       t={t}
                       onBusyChange={setExporting}

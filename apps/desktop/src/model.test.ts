@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countFindingsByStatus, isReport, isReportComparison } from "./model.ts";
-import { isLiveAudit, observedSetting, settingState } from "./observedSettings.ts";
+import { countFindingsByStatus, type Finding, isReport, isReportComparison } from "./model.ts";
+import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
+
+test("the transport row shows the recorded TLS version and preserves the HTTP upgrade", () => {
+  const sample = report();
+  assert.ok(isReport(sample));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const settings = {
+      hsts: null,
+      framing: null,
+      nosniff: null,
+      facts: [{ labelKey: "fact.https.tls", valueKey: "value.tls12" }],
+    };
+    for (const key of ["https", "httpsAfterHttp"]) {
+      const finding: Finding = { ...sample.findings[0]!, detailKey: `detail.${key}` };
+      assert.equal(observedSetting(finding, settings, t), `${t(`observed.${key}`)} · TLS 1.2`);
+      assert.equal(observedSetting(finding, null, t), t(`observed.${key}`));
+    }
+  }
+});
 
 test("quick settings cover every recorded detail in both languages and keep exact live HSTS values", () => {
   for (const dictionary of [en, pl]) {
@@ -15,20 +34,20 @@ test("quick settings cover every recorded detail in both languages and keep exac
     const t = (key: string) => messages[key] ?? key;
     const r = report();
     const result = {
-      report: r,
+      ...r,
       settings: {
         hsts: { maxAgeSeconds: "18446744073709551615", includeSubdomains: true },
         nosniff: null,
         framing: null,
       },
     };
-    assert.ok(isLiveAudit(result));
-    const finding = { ...result.report.findings[1]!, detailKey: "detail.hsts" };
+    assert.ok(isReport(result));
+    const finding = { ...result.findings[1]!, detailKey: "detail.hsts" };
     assert.ok(observedSetting(finding, result.settings, t).includes("18446744073709551615"));
     assert.equal(observedSetting(finding, null, t), "max-age > 0");
     for (const value of ["18446744073709551616", "-1", "secret-canary", 31536000]) {
       assert.equal(
-        isLiveAudit({
+        isReport({
           ...result,
           settings: {
             ...result.settings,
@@ -39,10 +58,40 @@ test("quick settings cover every recorded detail in both languages and keep exac
       );
     }
     assert.equal(
-      isLiveAudit({ ...result, settings: { ...result.settings, framing: "secret-canary" } }),
+      isReport({ ...result, settings: { ...result.settings, framing: "secret-canary" } }),
       false,
     );
   }
+});
+
+test("saved feature settings and origin are available in both languages", () => {
+  const settings = {
+    hsts: null,
+    framing: null,
+    nosniff: null,
+    corsOrigin: "https://client.test",
+    facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.emptyAllowlist" }],
+  };
+  assert.ok(isReport({ ...report(), settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    assert.equal(settingRows("permissions", settings, t)[0]?.value, t("value.emptyAllowlist"));
+    assert.equal(settingRows("cors", settings, t)[0]?.value, "https://client.test");
+  }
+  assert.equal(
+    isReport({
+      ...report(),
+      settings: { ...settings, corsOrigin: "https://client.test/?token=secret" },
+    }),
+    false,
+  );
+  assert.equal(
+    isReport({
+      ...report(),
+      settings: { ...settings, facts: [{ labelKey: "private", valueKey: "value.undeclared" }] },
+    }),
+    false,
+  );
 });
 
 test("the protocol of an observed response stays independent of a separate HTTP/3 result", () => {

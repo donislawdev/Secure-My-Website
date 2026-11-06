@@ -40,7 +40,14 @@ fn assert_document_results(headers: &HeaderMap, status: Status, detail: &str) {
     for (id, status) in [
         ("https", Status::Pass),
         ("hsts", Status::Warning),
-        ("nosniff", Status::Pass),
+        (
+            "nosniff",
+            if detail == "detail.contentTypeUncertain" {
+                Status::Review
+            } else {
+                Status::Pass
+            },
+        ),
         ("cors", Status::Info),
     ] {
         assert_eq!(
@@ -253,6 +260,8 @@ fn no_content_and_reset_content_skip_only_document_checks() {
                         "{code} {}",
                         f.id
                     );
+                } else if f.id == "nosniff" {
+                    assert_eq!((f.status, f.detail_key), (Status::Pass, "detail.nosniff"));
                 } else {
                     assert_eq!(
                         (f.status, f.detail_key),
