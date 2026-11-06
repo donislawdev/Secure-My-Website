@@ -8,6 +8,8 @@
 
 ### Changes
 
+- See which origins a page lists for the camera, microphone and geolocation, including subdomain patterns. Expand the Permissions-Policy row for long lists. The CLI and saved reports include the same addresses and flag entries the audit could not interpret.
+
 - See each enforcing and Report-Only CSP separately. Expand the CSP row to inspect a policy's source directives, including wildcard, nonce and hash declarations. Saved JSON reports, Markdown and the CLI keep the same policy boundaries.
 
 - See the negotiated TLS version in the HTTPS row. When verification fails, the audit can identify an expired or not-yet-valid certificate, a hostname mismatch, an untrusted issuer or a revoked certificate.

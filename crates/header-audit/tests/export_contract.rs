@@ -53,11 +53,12 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
 }
 
 #[test]
-fn full_csp_inventories_fit_alongside_certificate_names_and_an_opted_in_token() {
+fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token() {
     use header_audit::{
         CspInventory, CspPolicy, ObservedSettings, PolicyList,
         auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
         certificate::CertificateSummary,
+        evidence::{PermissionScope, Permissions},
         export::save_report_with_token,
         import::load_report,
     };
@@ -86,6 +87,15 @@ fn full_csp_inventories_fit_alongside_certificate_names_and_an_opted_in_token() 
     let mut r = report();
     r.authentication = RequestAuthentication::Bearer;
     r.settings = Some(ObservedSettings {
+        permissions: Some(Permissions {
+            // This fits in a single 4096-byte field and exercises JSON list overhead.
+            camera: PermissionScope::Sources {
+                includes_self: true,
+                origins: (0..275).map(|i| format!("http://h{i}")).collect(),
+                unrecognized: true,
+            },
+            ..Default::default()
+        }),
         csp: Some(CspInventory {
             enforced: Some(list.clone()),
             report_only: Some(list),

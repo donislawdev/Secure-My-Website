@@ -1,6 +1,6 @@
 //! Small, closed categories for the configuration visible in a response.
 use crate::{ObservedSettings, text::Language};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 impl ObservedSettings {
     pub fn display_rows(&self, check: &str, language: Language) -> Vec<(String, String)> {
@@ -47,6 +47,14 @@ impl ObservedSettings {
             "nosniff" => {
                 if let Some(key) = self.nosniff {
                     rows.push(("finding.observed", t(key).to_owned()));
+                }
+            }
+            "permissions" => {
+                if let Some(permissions) = &self.permissions {
+                    return permissions
+                        .features()
+                        .map(|(label, scope)| (label, scope.display(language)))
+                        .into();
                 }
             }
             "cors" => {
@@ -98,56 +106,85 @@ impl ObservedSettings {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PermissionScope {
     #[default]
     Undeclared,
     Empty,
     SelfOnly,
     AnyOrigin,
-    OriginList,
+    Sources {
+        includes_self: bool,
+        origins: Vec<String>,
+        unrecognized: bool,
+    },
     Unassessed,
 }
 
 impl PermissionScope {
-    fn key(self) -> &'static str {
-        match self {
+    fn display(&self, language: Language) -> String {
+        let key = match self {
             Self::Undeclared => "value.undeclared",
             Self::Empty => "value.emptyAllowlist",
             Self::SelfOnly => "value.selfOnly",
             Self::AnyOrigin => "value.anyOrigin",
-            Self::OriginList => "value.originList",
+            Self::Sources {
+                includes_self,
+                origins,
+                unrecognized,
+            } => {
+                let mut parts = Vec::new();
+                if *includes_self {
+                    parts.push(language.text("permissions.self"));
+                }
+                parts.extend(origins.iter().map(String::as_str));
+                if *unrecognized {
+                    parts.push(language.text("permissions.unrecognized"));
+                }
+                return parts.join(", ");
+            }
             Self::Unassessed => "value.unassessed",
-        }
+        };
+        language.text(key).to_owned()
     }
 }
 
-#[derive(Default)]
-pub(crate) struct Permissions {
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Permissions {
     pub camera: PermissionScope,
     pub microphone: PermissionScope,
     pub geolocation: PermissionScope,
 }
 
 impl Permissions {
-    pub fn detail(&self) -> &'static str {
-        let scopes = [self.camera, self.microphone, self.geolocation];
-        if scopes.contains(&PermissionScope::AnyOrigin) {
+    pub(crate) fn detail(&self) -> &'static str {
+        let scopes = self.features().map(|(_, scope)| scope);
+        if scopes.contains(&&PermissionScope::AnyOrigin) {
             "detail.permissionsAnyOrigin"
-        } else if scopes.contains(&PermissionScope::Unassessed) {
+        } else if scopes.iter().any(|s| {
+            matches!(
+                s,
+                PermissionScope::Unassessed
+                    | PermissionScope::Sources {
+                        unrecognized: true,
+                        ..
+                    }
+            )
+        }) {
             "detail.permissionsPartial"
-        } else if scopes == [PermissionScope::Undeclared; 3] {
+        } else if scopes == [&PermissionScope::Undeclared; 3] {
             "detail.permissionsOther"
         } else {
             "detail.permissionsFeatures"
         }
     }
 
-    pub fn facts(&self) -> [SettingFact; 3] {
+    pub(crate) fn features(&self) -> [(&'static str, &PermissionScope); 3] {
         [
-            SettingFact::new("fact.permissions.camera", self.camera.key()),
-            SettingFact::new("fact.permissions.microphone", self.microphone.key()),
-            SettingFact::new("fact.permissions.geolocation", self.geolocation.key()),
+            ("fact.permissions.camera", &self.camera),
+            ("fact.permissions.microphone", &self.microphone),
+            ("fact.permissions.geolocation", &self.geolocation),
         ]
     }
 }

@@ -58,6 +58,34 @@ fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
 }
 
 #[test]
+fn permission_sources_reject_impossible_lists_and_conflicting_legacy_facts() {
+    let mut input = value();
+    input["settings"] = json!({"facts":[], "permissions": {
+        "camera":{"sources":{"includesSelf":true,"unrecognized":true,"origins":[]}},
+        "microphone":"anyOrigin", "geolocation":"selfOnly"
+    }});
+    assert!(parse(&input).is_ok());
+    for origins in [
+        vec!["https://*.127.0.0.1".to_owned()],
+        vec!["https://example.test/".to_owned()],
+        vec!["https://example.test".to_owned(); 2],
+        (0..400)
+            .map(|i| format!("https://host{i}.example"))
+            .collect(),
+    ] {
+        let mut invalid = input.clone();
+        invalid["settings"]["permissions"]["camera"]["sources"]["origins"] = json!(origins);
+        assert_eq!(parse(&invalid).unwrap_err(), ImportError::Invalid);
+    }
+    let mut invalid = input.clone();
+    invalid["settings"]["permissions"]["camera"]["sources"]["unrecognized"] = false.into();
+    assert_eq!(parse(&invalid).unwrap_err(), ImportError::Invalid);
+    input["settings"]["facts"] =
+        json!([{"labelKey":"fact.permissions.camera","valueKey":"value.anyOrigin"}]);
+    assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid);
+}
+
+#[test]
 fn exported_reports_open_without_reassessing_or_reordering_findings() {
     let expected = value();
     let bytes = render_report(&report(), ReportFormat::Json, Language::En).unwrap();

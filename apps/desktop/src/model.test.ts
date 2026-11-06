@@ -138,6 +138,81 @@ test("saved feature settings and origin are available in both languages", () => 
   );
 });
 
+test("permission rows distinguish declarations and expand long origin lists in both languages", () => {
+  const origins = ["https://*.video.example:8443", "http://[::1]", "https://meet.example"];
+  const sources = { includesSelf: true, origins, unrecognized: true };
+  const permissions = {
+    camera: { sources },
+    microphone: "empty",
+    geolocation: "undeclared",
+  } as const;
+  const settings = { permissions, hsts: null, framing: null, nosniff: null };
+  assert.ok(isReport({ ...report(), settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const summary = settingRows("permissions", settings, t, true);
+    const full = settingRows("permissions", settings, t);
+    assert.equal(
+      summary[0]?.value,
+      [
+        t("permissions.self"),
+        t("permissions.originCount").replace("{count}", "3"),
+        t("permissions.unrecognized"),
+      ].join(", "),
+    );
+    assert.equal(
+      full[0]?.value,
+      [t("permissions.self"), ...origins, t("permissions.unrecognized")].join("\n"),
+    );
+    assert.equal(full[1]?.value, t("value.emptyAllowlist"));
+    assert.equal(full[2]?.value, t("value.undeclared"));
+    const short = {
+      ...settings,
+      permissions: {
+        ...permissions,
+        camera: { sources: { ...sources, origins: origins.slice(0, 2) } },
+      },
+    };
+    assert.ok(
+      settingRows("permissions", short, t, true)[0]?.value.includes(origins.slice(0, 2).join(", ")),
+    );
+  }
+  const accepts = (camera: unknown) =>
+    isReport({ ...report(), settings: { ...settings, permissions: { ...permissions, camera } } });
+  for (const invalid of [
+    "https://u:secret@host.test",
+    "https://a.test/?token",
+    "https://a.test\n",
+    "https://*.127.0.0.1",
+    "https://*.*.a.test",
+    "https://host.test:443",
+    "https://.test",
+  ]) {
+    assert.equal(accepts({ sources: { ...sources, origins: [invalid] } }), false);
+  }
+  assert.equal(accepts({ sources: { ...sources, origins: [origins[0], origins[0]] } }), false);
+  assert.equal(accepts({ sources: { ...sources, origins: [], unrecognized: false } }), false);
+  assert.equal(
+    accepts({
+      sources: {
+        ...sources,
+        origins: Array.from({ length: 400 }, (_, i) => `https://host${i}.example`),
+      },
+    }),
+    false,
+  );
+  assert.equal(
+    isReport({
+      ...report(),
+      settings: {
+        ...settings,
+        facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.undeclared" }],
+      },
+    }),
+    false,
+  );
+});
+
 test("the protocol of an observed response stays independent of a separate HTTP/3 result", () => {
   const input = report();
   assert.ok(isReport({ ...input, httpVersion: "HTTP/2", http3Probe: "confirmed" }));

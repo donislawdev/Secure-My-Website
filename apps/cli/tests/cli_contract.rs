@@ -46,6 +46,51 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
 }
 
 #[test]
+fn permission_sources_survive_reopening_and_never_copy_unsupported_entries() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Permissions-Policy: camera=(self \"https://*.Video.Example:443/\" ",
+        "\"https://meet.example:8443\" \"https://user:private-canary@invalid.example\"), ",
+        "microphone=();report-to=private-canary\r\nContent-Length: 0\r\n\r\n"
+    );
+    let saved = audited_response(&["--json"], None, response);
+    assert_eq!(saved.status.code(), Some(1));
+    assert!(
+        !std::str::from_utf8(&saved.stdout)
+            .unwrap()
+            .contains("private-canary")
+    );
+    let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("permissions.json");
+    std::fs::write(&path, &saved.stdout).unwrap();
+    let view = || complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    let reopened = view();
+    assert_eq!(reopened.status.code(), Some(1));
+    let text = String::from_utf8(reopened.stdout).unwrap();
+    let expected = "This origin (self), https://*.video.example, https://meet.example:8443, Additional entries could not be interpreted";
+    assert!(text.contains(&format!("Camera: {expected}")));
+    assert!(text.contains("Microphone: Disabled by this header ()"));
+    assert!(text.contains("Geolocation: Undeclared"));
+    let md = audited_response(&["--markdown"], None, response);
+    assert_eq!(md.status.code(), Some(1));
+    let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
+    assert!(md.contains(&format!("| Camera | {expected} |")));
+    assert!(!md.contains("private-canary"));
+    input["settings"]["permissions"]["camera"]["sources"]["origins"][0] =
+        "https://example.test/?private-canary".into();
+    std::fs::write(&path, serde_json::to_vec(&input).unwrap()).unwrap();
+    let invalid = view();
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(invalid.stdout.is_empty());
+    assert!(
+        !String::from_utf8(invalid.stderr)
+            .unwrap()
+            .contains("private-canary")
+    );
+}
+
+#[test]
 fn saved_settings_match_the_live_response_and_token_export_requires_a_named_file() {
     let r = audited_response(
         &["--json"],

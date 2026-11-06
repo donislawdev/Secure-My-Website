@@ -132,8 +132,9 @@ pub(super) fn evaluate_chain(
         }
         let detail = match permissions::inspect(headers) {
             Ok(permissions) => {
-                settings.facts.extend(permissions.facts());
-                permissions.detail()
+                let detail = permissions.detail();
+                settings.permissions = Some(permissions);
+                detail
             }
             Err(detail) => detail,
         };
@@ -259,64 +260,78 @@ mod tests {
     }
 
     #[test]
-    fn permissions_read_structured_members_and_keep_origins_private() {
+    fn permissions_preserve_declared_sources_and_keep_other_header_data_private() {
+        use crate::evidence::PermissionScope::*;
         const POLICY: &str = "permissions-policy";
         let (findings, settings) = inspect(
             &[(
                 POLICY,
-                r#"camera=();report-to=private-canary, microphone=(self "https://private-canary.test"), geolocation=(* self)"#,
+                r#"camera=();report-to=private-canary, microphone=(self "https://MEDIA.example:443/" "https://*.media.example:8443" "https://media.example"), geolocation=(?1 * self)"#,
             )],
             200,
             false,
         );
         assert_eq!(findings[6].detail_key, "detail.permissionsAnyOrigin");
-        let facts: Vec<_> = settings
-            .facts
-            .iter()
-            .filter(|f| f.belongs_to("permissions"))
-            .map(|f| f.value_key)
-            .collect();
+        let p = settings.permissions.as_ref().unwrap();
+        assert_eq!(p.camera, Empty);
         assert_eq!(
-            facts,
-            [
-                "value.emptyAllowlist",
-                "value.originList",
-                "value.anyOrigin"
-            ]
+            p.microphone,
+            Sources {
+                includes_self: true,
+                origins: vec![
+                    "https://*.media.example:8443".into(),
+                    "https://media.example".into()
+                ],
+                unrecognized: false,
+            }
         );
+        assert_eq!(p.geolocation, AnyOrigin);
         assert!(
             !serde_json::to_string(&settings)
                 .unwrap()
                 .contains("private-canary")
         );
         for (fields, expected) in [
-            (
-                vec![(POLICY, "camera=self, camera=()")],
-                "value.emptyAllowlist",
-            ),
+            (vec![(POLICY, "camera=self, camera=()")], Empty),
             (
                 vec![(POLICY, "camera=self"), (POLICY, "microphone=()")],
-                "value.selfOnly",
+                SelfOnly,
             ),
             (
                 vec![(POLICY, "camera=self"), (POLICY, "camera=*")],
-                "value.unassessed",
+                Unassessed,
             ),
             (
                 vec![(POLICY, r#"fullscreen="camera=*, microphone=self""#)],
-                "value.undeclared",
+                Undeclared,
             ),
             (
                 vec![(POLICY, r#"camera=("https://example.test/private")"#)],
-                "value.unassessed",
+                Unassessed,
             ),
-            (vec![(POLICY, "camera=?1")], "value.unassessed"),
+            (vec![(POLICY, "camera=?1")], Unassessed),
+            (
+                vec![(POLICY, "camera=(self ?1)")],
+                Sources {
+                    includes_self: true,
+                    origins: vec![],
+                    unrecognized: true,
+                },
+            ),
+            (
+                vec![(
+                    POLICY,
+                    r#"camera=("https://ok.test" "https://bad.test/?private-canary")"#,
+                )],
+                Sources {
+                    includes_self: false,
+                    origins: vec!["https://ok.test".into()],
+                    unrecognized: true,
+                },
+            ),
         ] {
             let (_, s) = inspect(&fields, 200, false);
-            assert!(
-                s.facts
-                    .contains(&SettingFact::new("fact.permissions.camera", expected))
-            );
+            assert_eq!(s.permissions.unwrap().camera, expected);
         }
         for (policy, detail) in [
             (
@@ -330,11 +345,11 @@ mod tests {
         ] {
             let (f, s) = inspect(&[(POLICY, &policy)], 200, false);
             assert_eq!(f[6].detail_key, detail);
-            assert!(!s.facts.iter().any(|f| f.belongs_to("permissions")));
+            assert!(s.permissions.is_none());
         }
         for (status, stopped) in [(204, false), (205, false), (304, false), (302, true)] {
             let (_, s) = inspect(&[(POLICY, "camera=*")], status, stopped);
-            assert!(!s.facts.iter().any(|f| f.belongs_to("permissions")));
+            assert!(s.permissions.is_none());
         }
     }
 

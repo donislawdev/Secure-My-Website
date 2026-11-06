@@ -1,4 +1,5 @@
 import type { Finding } from "./model.ts";
+import { isPermissions, permissionRows, type Permissions } from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 
@@ -8,6 +9,7 @@ interface HstsSettings {
 }
 
 export interface ObservedSettings {
+  permissions?: Permissions;
   csp?: CspInventory;
   certificate?: {
     expiresUtc: string;
@@ -177,6 +179,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Record<string, unknown>;
   return (
+    (s.permissions === undefined || isPermissions(s.permissions)) &&
     (s.csp === undefined || isCspInventory(s.csp)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
@@ -193,6 +196,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
             "labelKey" in f &&
             typeof f.labelKey === "string" &&
             f.labelKey.startsWith("fact.") &&
+            (s.permissions === undefined || !f.labelKey.startsWith("fact.permissions.")) &&
             Object.hasOwn(en, f.labelKey) &&
             "valueKey" in f &&
             typeof f.valueKey === "string" &&
@@ -214,7 +218,10 @@ export function settingRows(
   id: string,
   settings: ObservedSettings | null,
   t: (key: string) => string,
+  compact = false,
 ) {
+  if (id === "permissions" && settings?.permissions)
+    return permissionRows(settings.permissions, t, compact);
   const rows = new Map<string, string[]>();
   for (const { labelKey, valueKey } of settings?.facts ?? []) {
     if (!labelKey.startsWith(`fact.${id}.`)) continue;

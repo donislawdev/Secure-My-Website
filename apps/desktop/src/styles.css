@@ -515,6 +515,7 @@ progress::-moz-progress-bar {
 .setting-facts dd {
   margin: var(--space-0);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .protocol-facts {
   display: flex;

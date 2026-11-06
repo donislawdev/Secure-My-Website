@@ -3,6 +3,7 @@
 use crate::evidence::{PermissionScope as Scope, Permissions};
 use reqwest::{Url, header::HeaderMap};
 use sfv::{BareItem, Dictionary, ListEntry, Parser, Version};
+use std::collections::BTreeSet;
 
 const MAX_POLICY_BYTES: usize = 4096;
 
@@ -41,32 +42,158 @@ fn scope(entry: &ListEntry) -> Scope {
         ListEntry::Item(item) => std::slice::from_ref(item),
         ListEntry::InnerList(list) => list.items.as_slice(),
     };
-    let mut scope = Scope::Empty;
+    let mut includes_self = false;
+    let mut unrecognized = false;
+    let mut origins = BTreeSet::new();
     for item in items {
         match &item.bare_item {
             BareItem::Token(t) if t.as_str() == "*" => return Scope::AnyOrigin,
-            BareItem::Token(t) if t.as_str() == "self" => {
-                if scope == Scope::Empty {
-                    scope = Scope::SelfOnly;
+            BareItem::Token(t) if t.as_str() == "self" => includes_self = true,
+            BareItem::String(s) => match canonical_source(s.as_str()) {
+                Some(origin) => {
+                    origins.insert(origin);
                 }
-            }
-            BareItem::String(s) if explicit_origin(s.as_str()) => {
-                if scope != Scope::Unassessed {
-                    scope = Scope::OriginList;
-                }
-            }
-            _ => scope = Scope::Unassessed,
+                None => unrecognized = true,
+            },
+            _ => unrecognized = true,
         }
     }
-    scope
+    if origins.is_empty() {
+        match (includes_self, unrecognized) {
+            (false, false) => return Scope::Empty,
+            (true, false) => return Scope::SelfOnly,
+            (false, true) => return Scope::Unassessed,
+            (true, true) => {}
+        }
+    }
+    Scope::Sources {
+        includes_self,
+        origins: origins.into_iter().collect(),
+        unrecognized,
+    }
 }
 
-// Recognize canonical HTTP(S) origins, with the optional trailing slash.
-// Other source expressions (including subdomain patterns) require review.
-fn explicit_origin(source: &str) -> bool {
-    let origin = source.strip_suffix('/').unwrap_or(source);
-    !origin.contains('*')
-        && Url::parse(origin).is_ok_and(|url| {
-            matches!(url.scheme(), "https" | "http") && url.origin().ascii_serialization() == origin
-        })
+// Never turn a path, credential or malformed URL into an apparently valid origin.
+// Accept case and explicit default ports, but refuse other URL parser repairs.
+fn canonical_source(source: &str) -> Option<String> {
+    let source = source.strip_suffix('/').unwrap_or(source);
+    let (scheme, authority) = source.split_once("://")?;
+    let scheme = if scheme.eq_ignore_ascii_case("https") {
+        "https"
+    } else if scheme.eq_ignore_ascii_case("http") {
+        "http"
+    } else {
+        return None;
+    };
+    let (wildcard, authority) = authority
+        .strip_prefix("*.")
+        .map_or(("", authority), |rest| ("*.", rest));
+    if !authority
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':' | b'[' | b']'))
+    {
+        return None;
+    }
+    let url = Url::parse(&format!("{scheme}://{authority}")).ok()?;
+    let host = url.host_str()?;
+    if url.domain().is_some() {
+        let name = host.strip_suffix('.').unwrap_or(host);
+        if name.len() > 253
+            || !name.split('.').all(|label| {
+                !label.is_empty()
+                    && label.len() <= 63
+                    && !label.starts_with('-')
+                    && !label.ends_with('-')
+            })
+        {
+            return None;
+        }
+    } else if !wildcard.is_empty() {
+        return None;
+    }
+    let serialized = url.origin().ascii_serialization();
+    let (_, canonical_authority) = serialized.split_once("://")?;
+    let default_port = if scheme == "https" { ":443" } else { ":80" };
+    if !canonical_authority
+        .eq_ignore_ascii_case(authority.strip_suffix(default_port).unwrap_or(authority))
+    {
+        return None;
+    }
+    Some(format!("{scheme}://{wildcard}{canonical_authority}"))
+}
+
+impl Permissions {
+    pub(crate) fn valid(&self) -> bool {
+        let mut remaining = MAX_POLICY_BYTES;
+        for (_, scope) in self.features() {
+            if let Scope::Sources {
+                includes_self,
+                origins,
+                unrecognized,
+            } = scope
+            {
+                if origins.is_empty() && !(*includes_self && *unrecognized) {
+                    return false;
+                }
+                let mut seen = BTreeSet::new();
+                for origin in origins {
+                    let Some(rest) = remaining.checked_sub(origin.len()) else {
+                        return false;
+                    };
+                    remaining = rest;
+                    if canonical_source(origin).as_ref() != Some(origin) || !seen.insert(origin) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn permissions_only_expose_web_authorities_and_dns_subdomain_patterns() {
+        for (input, expected) in [
+            ("HTTP://*.Video.Example:80/", "http://*.video.example"),
+            (
+                "https://xn--bcher-kva.example.:8443",
+                "https://xn--bcher-kva.example.:8443",
+            ),
+            ("https://[::1]:8443", "https://[::1]:8443"),
+            ("http://127.0.0.1", "http://127.0.0.1"),
+        ] {
+            assert_eq!(canonical_source(input).as_deref(), Some(expected));
+        }
+        for input in [
+            "https://user:secret@example.test",
+            "https://@example.test",
+            "https://example.test/?token",
+            "https://example.test#secret",
+            "https://example.test/a/..",
+            "https://example.test//",
+            "https://example%2etest",
+            "https://*.127.0.0.1",
+            "https://*.[::1]",
+            "https://*.*.test",
+            "https://bad*.test",
+            "https://xn--",
+            "https://a..test",
+            "https://.test",
+            "http://127.1",
+            "https://test:",
+            "https://test:*",
+            "https://test:65536",
+            "https:",
+            "file:///a",
+            "https://test|private",
+            "https://test\n",
+            "https://example[private].test",
+        ] {
+            assert_eq!(canonical_source(input), None, "{input:?}");
+        }
+    }
 }

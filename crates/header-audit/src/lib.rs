@@ -78,6 +78,8 @@ pub struct Report {
 #[serde(rename_all = "camelCase")]
 pub struct ObservedSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub permissions: Option<evidence::Permissions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub csp: Option<CspInventory>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
