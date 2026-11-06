@@ -30,6 +30,7 @@ export interface Finding {
   guidanceKey: string;
 }
 export interface ResponseContext {
+  httpVersion?: "HTTP/0.9" | "HTTP/1.0" | "HTTP/1.1" | "HTTP/2" | "HTTP/3";
   authentication: "none" | "bearer";
   origin: string;
   httpStatus: number;
@@ -38,9 +39,14 @@ export interface ResponseContext {
 }
 export interface Report extends ResponseContext {
   schemaVersion: 3;
+  http3Probe?: "notTested" | "confirmed" | "unconfirmed" | "timedOut" | "requiresHttps";
   headerCount: number;
   elapsedMs: number;
   findings: Finding[];
+}
+
+export function probeResultKey(value: Report["http3Probe"]): string {
+  return value === "timedOut" ? "protocol.timeout" : `protocol.${value ?? "unrecorded"}`;
 }
 
 export function countFindingsByStatus(findings: readonly Finding[]): Record<FindingStatus, number> {
@@ -56,6 +62,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isResponseContext(r: unknown): r is ResponseContext {
   if (!isRecord(r)) return false;
   return (
+    (r.httpVersion === undefined ||
+      ["HTTP/0.9", "HTTP/1.0", "HTTP/1.1", "HTTP/2", "HTTP/3"].some((v) => v === r.httpVersion)) &&
     (r.authentication === "none" || r.authentication === "bearer") &&
     isOrigin(r.origin) &&
     typeof r.httpStatus === "number" &&
@@ -94,6 +102,12 @@ export function isReport(r: unknown): r is Report {
   if (!isRecord(r) || !isResponseContext(r)) return false;
   return (
     r.schemaVersion === 3 &&
+    (r.http3Probe === undefined ||
+      r.http3Probe === "notTested" ||
+      (r.http3Probe === "requiresHttps"
+        ? r.origin.startsWith("http:")
+        : r.origin.startsWith("https:") &&
+          ["confirmed", "unconfirmed", "timedOut"].some((v) => v === r.http3Probe))) &&
     typeof r.headerCount === "number" &&
     Number.isInteger(r.headerCount) &&
     r.headerCount >= 0 &&

@@ -240,6 +240,8 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
         let fields = headers(origin, credentials);
         let report = Report {
             schema_version: 3,
+            http_version: None,
+            http3_probe: None,
             authentication: header_audit::auth::RequestAuthentication::None,
             origin: "https://example.test".to_owned(),
             http_status: 200,

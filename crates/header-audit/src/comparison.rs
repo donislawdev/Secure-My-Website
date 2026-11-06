@@ -6,6 +6,8 @@ use serde::Serialize;
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResponseContext {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_version: Option<crate::protocol::HttpVersion>,
     pub origin: String,
     pub authentication: RequestAuthentication,
     pub http_status: u16,
@@ -16,6 +18,7 @@ pub struct ResponseContext {
 impl From<&Report> for ResponseContext {
     fn from(report: &Report) -> Self {
         Self {
+            http_version: report.http_version,
             origin: report.origin.clone(),
             authentication: report.authentication,
             http_status: report.http_status,

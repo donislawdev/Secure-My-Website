@@ -1,6 +1,76 @@
 use std::process::Command;
 
 #[test]
+fn response_protocol_and_optional_probe_survive_export_and_offline_viewing() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("report.json");
+    for (response, args, version, probe) in [
+        (
+            "HTTP/1.0 200 OK\r\nContent-Length: 0\r\n\r\n",
+            vec!["--json"],
+            "HTTP/1.0",
+            "notTested",
+        ),
+        (
+            "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n",
+            vec!["--json", "--probe-http3"],
+            "HTTP/1.1",
+            "requiresHttps",
+        ),
+    ] {
+        let result = audited_response(&args, None, response);
+        assert_eq!(result.status.code(), Some(1));
+        let mut report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(report["httpVersion"], version);
+        assert_eq!(report["http3Probe"], probe);
+        std::fs::write(&path, &result.stdout).unwrap();
+        let view = |args: &[&str]| complete_with_open_stdin(args, b"");
+        let open = ["--report", path.to_str().unwrap()];
+        let text = String::from_utf8(view(&open).stdout).unwrap();
+        assert!(text.contains(&format!("Response protocol: {version}")));
+        let object = report.as_object_mut().unwrap();
+        object.remove("httpVersion");
+        object.remove("http3Probe");
+        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+        let old = String::from_utf8(view(&open).stdout).unwrap();
+        assert!(old.contains("Response protocol: Not recorded"));
+        assert!(old.contains("HTTP/3 availability: Not recorded"));
+        let rejected = view(&["--report", open[1], "--probe-http3"]);
+        assert!(rejected.stdout.is_empty());
+        assert_eq!(rejected.status.code(), Some(2));
+    }
+}
+
+#[test]
+fn a_failed_https_audit_only_probes_the_entered_origin_when_requested() {
+    let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = tcp.local_addr().unwrap();
+    let udp = std::net::UdpSocket::bind(addr).unwrap();
+    udp.set_nonblocking(true).unwrap();
+    drop(tcp);
+    let url = format!("https://{addr}/private-canary");
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let normal = run(&[&url]);
+    assert_eq!(normal.status.code(), Some(2));
+    assert_eq!(
+        udp.recv(&mut [0; 1]).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    let explicit = run(&[&url, "--probe-http3", "--json"]);
+    assert_eq!(explicit.status.code(), Some(2));
+    assert!(explicit.stdout.is_empty());
+    let text = String::from_utf8(explicit.stderr).unwrap();
+    assert!(text.contains("HTTP/3 availability on the entered HTTPS host and port: Not confirmed within the time limit"));
+    assert!(!text.contains("private-canary"));
+    assert!(udp.recv(&mut [0; 2048]).unwrap() > 0);
+}
+
+#[test]
 fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings() {
     let directory = tempfile::tempdir().unwrap();
     let a = directory.path().join("private-first.json");

@@ -8,6 +8,9 @@
 
 ### Changes
 
+- Read audit results in a table with separate columns for the check, observed state, setting and assessment. Reports now show the actual response protocol. An optional anonymous HTTP/3 test checks the final HTTPS host and port separately in both the desktop app and CLI.
+
+- See the observed setting and assessment for each check before expanding it. Live audits show the HSTS duration and subdomain flag, recognized frame restrictions and missing, invalid or repeated nosniff fields. Saved reports show the settings supported by the recorded findings.
 - Compare two saved JSON reports offline in the desktop app or with `--report first.json --compare second.json`. See which checks changed, along with each response's origin, HTTP status, authentication mode and redirect count. A completed comparison returns exit code 0 even when findings differ.
 - CLI text reports now explain when the server returned a non-success status and its headers may differ from the intended page. The notice is also visible with a status filter and when opening a saved report.
 - Skip the four HTML checks on HTTP 204 and 205. On HTTP 304, mark document policies, nosniff and CORS for review because the audit lacks the stored response. Older schema 3 readers may not recognize the new finding messages.

@@ -14,8 +14,9 @@ use tauri_plugin_dialog::DialogExt;
 async fn audit_url(
     url: String,
     bearer_token: Option<String>,
+    probe_http3: Option<bool>,
     state: State<'_, ApplicationState>,
-) -> Result<header_audit::Report, &'static str> {
+) -> Result<header_audit::LiveAudit, header_audit::InspectionFailure> {
     let token = bearer_token
         .map(header_audit::auth::BearerToken::new)
         .transpose()
@@ -25,13 +26,9 @@ async fn audit_url(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let report = match token {
-            Some(token) => header_audit::audit_with_bearer(&url, token),
-            None => header_audit::audit(&url),
-        }
-        .map_err(|e| e.key())?;
-        state.complete_audit(&report)?;
-        Ok(report)
+        let audit = header_audit::inspect(&url, token, probe_http3.unwrap_or(false))?;
+        state.complete_audit(&audit.report)?;
+        Ok(audit)
     })
     .await
     .map_err(|_| "error.worker")?

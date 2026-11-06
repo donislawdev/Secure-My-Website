@@ -112,6 +112,18 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
     writeln!(out, "\n")?;
     for (key, value) in [
         ("report.origin", report.origin.clone()),
+        (
+            "protocol.response",
+            report
+                .http_version
+                .map(|v| v.label())
+                .unwrap_or(t("protocol.unrecorded"))
+                .to_owned(),
+        ),
+        (
+            "protocol.availability",
+            t(crate::protocol::probe_key(report.http3_probe)).to_owned(),
+        ),
         ("auth.mode", t(report.authentication.key()).to_owned()),
         ("app.http", report.http_status.to_string()),
         ("app.headers", report.header_count.to_string()),

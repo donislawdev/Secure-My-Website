@@ -29,6 +29,15 @@ pub(super) fn print(out: &mut impl Write, result: &ReportComparison) -> io::Resu
         ("compare.second", &result.second),
     ] {
         writeln!(out, "{}: {}", t(key), context(entry))?;
+        writeln!(
+            out,
+            "  {}: {}",
+            t("protocol.response"),
+            entry
+                .http_version
+                .map(|v| v.label())
+                .unwrap_or(t("protocol.unrecorded"))
+        )?;
     }
     if result.context_differs {
         writeln!(out, "{}", t("compare.differentContext"))?;

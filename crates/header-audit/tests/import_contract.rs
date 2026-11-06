@@ -12,6 +12,8 @@ fn report() -> Report {
     let url = Url::parse("https://example.test").unwrap();
     Report {
         schema_version: 3,
+        http_version: None,
+        http3_probe: None,
         authentication: RequestAuthentication::None,
         origin: url.origin().ascii_serialization(),
         http_status: 200,
@@ -66,6 +68,8 @@ fn only_supported_complete_reports_and_unique_known_findings_are_accepted() {
         ("httpStatus", json!(99)),
         ("httpStatus", json!(600)),
         ("httpStatus", json!(200.5)),
+        ("httpVersion", json!("HTTP/999")),
+        ("http3Probe", json!("unsupported")),
         ("redirectsFollowed", json!(6)),
         ("headerCount", json!(129)),
         ("headerCount", json!(-1)),
@@ -109,6 +113,14 @@ fn only_supported_complete_reports_and_unique_known_findings_are_accepted() {
 
 #[test]
 fn origins_cannot_smuggle_paths_credentials_or_terminal_controls() {
+    let mut probe = value();
+    probe["origin"] = json!("http://example.test");
+    probe["http3Probe"] = json!("confirmed");
+    assert_eq!(parse(&probe).unwrap_err(), ImportError::Invalid);
+    probe["origin"] = json!("https://example.test");
+    assert!(parse(&probe).is_ok());
+    probe["http3Probe"] = json!("requiresHttps");
+    assert_eq!(parse(&probe).unwrap_err(), ImportError::Invalid);
     for origin in [
         "https://example.test/",
         "https://example.test/private-canary",

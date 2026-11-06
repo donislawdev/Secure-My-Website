@@ -10,7 +10,7 @@ This is a **developer preview**. It inspects headers from one response and optio
 
 ### Turn a finding into a next step
 
-Expand a finding in the desktop app to see **Next step**. The CLI text output and Markdown reports include the same guidance. It explains what to inspect, configure or test manually, including after a passed check. Missing evidence, stopped redirects and checks outside the HTML scope have their own guidance. These instructions do not change a server, launch a browser test or confirm a vulnerability or repair.
+In the desktop app, read **Observed setting** beside each check to see values such as `nosniff`, `no-referrer-when-downgrade` or `frame-ancestors 'self'`. Expand a row for the explanation and next step. A live audit also shows the exact HSTS duration when representable and whether the field includes `includeSubDomains`. Live CLI text includes the same additional settings. Saved reports retain their original level of detail. The audit omits raw header values, including policy nonces, tokens and private source URLs.
 
 Guidance is available offline in English and Polish from the shared resources. CLI output stays English. The recommendations draw on the [OWASP HTTP Headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html), [MDN HSTS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) and [MDN CSP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP). Adapt configuration to your application and verify the actual browser behavior.
 
@@ -119,14 +119,28 @@ Append `/no-content` to see the four HTML checks marked as not applicable on a 2
 
 ## Request and data boundaries
 
-- GET requests only; response bodies are dropped without being consumed or rendered.
+- The header audit sends GET requests and drops response bodies. The optional HTTP/3 check sends a separate anonymous HEAD request.
 - No credentials unless an explicit Bearer token is provided. No cookies, environment/system proxy, automatic retries, JavaScript, third-party assets or telemetry.
 - TLS certificate verification stays enabled. There is no option to disable it.
 - An anonymous audit follows at most five redirects in total, within the same origin or from default HTTP to default HTTPS on the same host. Other hosts/ports and HTTPS downgrades are not followed. Bearer requests follow no redirects.
 - If the audit starts with HTTP and reaches HTTPS, the transport check warns about the first unencrypted request. The other checks use the last response received. Starting directly at the HTTPS address lets you check that entry point separately.
 - A redirect back to a URL already requested in the same audit stops the chain before another GET. The comparison includes the path and query and ignores the fragment. The desktop and CLI distinguish a repeated address from a chain that exceeds the redirect limit.
 - A 15-second request-chain budget, five-second connection timeout, 128 header fields, 64 KiB total header names/values and 16 KiB per value. Application header limits do not claim to bound earlier allocations inside the HTTP library or total process RAM.
-- Reports contain the origin, HTTP status, counters and finding identifiers/message keys. They omit paths, queries, fragments, raw headers and cookie values. No scan history is saved.
+- Reports include the origin, HTTP status, response protocol, HTTP/3 test outcome, counters and findings. They omit paths, queries, fragments, raw headers and cookie values. No scan history is saved.
+
+### Read the protocol results
+
+When the regular HTTPS connection fails, an enabled HTTP/3 check can still test the host and port you entered. Its result appears beside the header audit error. In the CLI this goes to stderr with exit code 2. Header findings and export files require a response to the regular audit.
+
+**Response protocol** is the HTTP version of the final response received by the header audit. On HTTPS the client offers HTTP/2 and HTTP/1.1. A site that supports several versions can use different protocols for different clients.
+
+**HTTP/3 availability** starts as **Not tested**. Select **Also check HTTP/3 availability** in the desktop app or add `--probe-http3` to a live CLI audit. For example:
+
+```sh
+secure-my-website https://your-website.com --probe-http3
+```
+
+The check sends HEAD to `/` over QUIC on the final HTTPS host and port. It uses certificate verification and sends no token, cookies, original path or query. It allows eight additional seconds, follows no redirects and does not probe alternate services or ports. Any final HTTP/3 response, including 403, confirms that the protocol worked from this machine. A timeout or connection failure leaves availability unconfirmed. The header audit can therefore show **HTTP/2** and **HTTP/3 confirmed** together. Saved schema 3 reports can include `httpVersion` and `http3Probe`. An older report without these fields shows **Not recorded**.
 
 Localhost and LAN targets are supported when explicitly entered. Bearer still requires a trusted HTTPS certificate for these targets. Inspect only targets you are authorized to assess. CSP script declarations and frame protection are inspected as described below. Permissions-Policy presence requires review. CORS is not validated through Origin probes or browser credential behavior. HSTS uses the existing bounded core parser, and repeated fields with unconfirmed ordering remain unassessed. No browser policy or preload lookup is performed.
 

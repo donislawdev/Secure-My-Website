@@ -30,6 +30,8 @@ impl ImportError {
 #[serde(rename_all = "camelCase")]
 struct InputReport {
     schema_version: u8,
+    http_version: Option<crate::protocol::HttpVersion>,
+    http3_probe: Option<crate::protocol::Http3Probe>,
     authentication: RequestAuthentication,
     origin: String,
     http_status: u16,
@@ -93,7 +95,16 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
         return Err(ImportError::Invalid);
     }
     let origin = Url::parse(&input.origin).map_err(|_| ImportError::Invalid)?;
+    use crate::protocol::Http3Probe;
+    let valid_probe = match input.http3_probe {
+        Some(Http3Probe::RequiresHttps) => origin.scheme() == "http",
+        Some(Http3Probe::Confirmed | Http3Probe::TimedOut | Http3Probe::Unconfirmed) => {
+            origin.scheme() == "https"
+        }
+        Some(Http3Probe::NotTested) | None => true,
+    };
     if !matches!(origin.scheme(), "http" | "https")
+        || !valid_probe
         || origin.origin().ascii_serialization() != input.origin
         || (input.authentication == RequestAuthentication::Bearer
             && (origin.scheme() != "https" || input.redirects_followed != 0))
@@ -120,6 +131,8 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
     }
     Ok(Report {
         schema_version: input.schema_version,
+        http_version: input.http_version,
+        http3_probe: input.http3_probe,
         authentication: input.authentication,
         origin: input.origin,
         http_status: input.http_status,

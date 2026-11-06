@@ -19,6 +19,73 @@ use std::{
 
 const TOKEN: &str = "fixture-only.bearer-canary.signature";
 
+#[test]
+fn https_audit_reports_http2_selected_by_alpn() {
+    let (mut tls, root) = tls_fixture("h2.test");
+    tls.alpn_protocols = vec![b"h2".to_vec()];
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let server = thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(6), async {
+                let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let tls = tokio_rustls::TlsAcceptor::from(Arc::new(tls))
+                    .accept(stream)
+                    .await
+                    .unwrap();
+                assert_eq!(tls.get_ref().1.alpn_protocol(), Some(b"h2".as_slice()));
+                let mut server = h2::server::handshake(tls).await.unwrap();
+                let (request, mut reply) = server.accept().await.unwrap().unwrap();
+                assert_eq!(request.method(), http::Method::GET);
+                assert!(request.headers().get("connection").is_none());
+                reply
+                    .send_response(
+                        http::Response::builder().status(200).body(()).unwrap(),
+                        true,
+                    )
+                    .unwrap();
+                // Drive the response until the one-request client disconnects.
+                let _ = server.accept().await;
+            })
+            .await
+            .unwrap();
+        });
+    });
+    let client = client_builder()
+        .resolve("h2.test", addr)
+        .add_root_certificate(root)
+        .build()
+        .unwrap();
+    let report = collect(
+        Url::parse("https://h2.test/").unwrap(),
+        None,
+        client,
+        Instant::now(),
+    )
+    .unwrap()
+    .report;
+    server.join().unwrap();
+    assert_eq!(
+        report.http_version,
+        Some(crate::protocol::HttpVersion::Http2)
+    );
+    assert_eq!(
+        report.http3_probe,
+        Some(crate::protocol::Http3Probe::NotTested)
+    );
+    let json = render_report(&report, ReportFormat::Json, Language::En).unwrap();
+    assert_eq!(
+        crate::import::parse_report(&json).unwrap().http_version,
+        report.http_version
+    );
+}
+
 fn tls_fixture(host: &str) -> (ServerConfig, reqwest::Certificate) {
     let ca_key = KeyPair::generate().unwrap();
     let mut ca_params = CertificateParams::new(Vec::<String>::new()).unwrap();
@@ -134,7 +201,10 @@ fn observe(
         std::io::ErrorKind::WouldBlock,
         "unexpected second connection"
     );
-    (result, String::from_utf8(request).unwrap())
+    (
+        result.map(|audit| audit.report),
+        String::from_utf8(request).unwrap(),
+    )
 }
 
 #[test]
@@ -259,7 +329,17 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         let entry = parse_target(&format!("{entry_scheme}://{HOST}/entry")).unwrap();
         let result = collect(entry, None, client, Instant::now());
         worker.join().unwrap();
-        let report = result.unwrap();
+        let audit = result.unwrap();
+        assert_eq!(audit.settings.hsts.is_some(), !stopped);
+        let desktop = serde_json::to_value(&audit).unwrap();
+        assert_eq!(desktop["report"]["schemaVersion"], 3);
+        if stopped {
+            assert!(desktop["settings"]["hsts"].is_null());
+        } else {
+            assert_eq!(desktop["settings"]["hsts"]["maxAgeSeconds"], "3600");
+            assert_eq!(desktop["settings"]["hsts"]["includeSubdomains"], false);
+        }
+        let report = audit.report;
         assert_eq!(report.origin, "https://upgrade.test");
         assert_eq!(report.redirects_followed, 2);
         assert_eq!(report.redirect_stopped, stopped);

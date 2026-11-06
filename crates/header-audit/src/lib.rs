@@ -5,6 +5,7 @@ pub mod auth;
 pub mod comparison;
 pub mod export;
 pub mod import;
+pub mod protocol;
 mod rules;
 pub mod text;
 
@@ -50,6 +51,10 @@ pub struct Finding {
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub schema_version: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_version: Option<protocol::HttpVersion>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http3_probe: Option<protocol::Http3Probe>,
     /// Credential mode of the request, not proof of identity or authorization.
     pub authentication: RequestAuthentication,
     /// Origin only. Paths, queries, fragments and raw header values are omitted.
@@ -60,6 +65,29 @@ pub struct Report {
     pub header_count: usize,
     pub elapsed_ms: u128,
     pub findings: Vec<Finding>,
+}
+
+/// A live display may show selected settings that are omitted from saved reports.
+#[derive(Debug, Serialize)]
+pub struct LiveAudit {
+    pub report: Report,
+    pub settings: ObservedSettings,
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedSettings {
+    pub hsts: Option<ObservedHsts>,
+    pub nosniff: Option<&'static str>,
+    pub framing: Option<&'static str>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservedHsts {
+    /// Decimal digits preserve all u64 values in JavaScript. None means overflow.
+    pub max_age_seconds: Option<String>,
+    pub include_subdomains: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,15 +214,57 @@ pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
 /// Performs GETs only for the supplied origin and permitted same-host upgrade.
 /// Limits here do not claim to bound allocations made inside the HTTP parser.
 pub fn audit(input: &str) -> Result<Report, AuditError> {
-    audit_request(input, None)
+    inspect_response(input, None).map(|audit| audit.report)
 }
 
 /// Sends the token only to the exact supplied HTTPS URL. No redirects are followed.
 pub fn audit_with_bearer(input: &str, token: BearerToken) -> Result<Report, AuditError> {
-    audit_request(input, Some(token))
+    inspect_response(input, Some(token)).map(|audit| audit.report)
 }
 
-fn audit_request(input: &str, token: Option<BearerToken>) -> Result<Report, AuditError> {
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InspectionFailure {
+    pub key: &'static str,
+    pub initial_origin_probe: Option<protocol::Http3Probe>,
+}
+
+impl From<&'static str> for InspectionFailure {
+    fn from(key: &'static str) -> Self {
+        Self {
+            key,
+            initial_origin_probe: None,
+        }
+    }
+}
+
+pub fn inspect(
+    input: &str,
+    token: Option<BearerToken>,
+    probe_http3: bool,
+) -> Result<LiveAudit, InspectionFailure> {
+    let mut audit = inspect_response(input, token).map_err(|error| {
+        let mut failure = InspectionFailure::from(error.key());
+        if probe_http3
+            && matches!(
+                error,
+                AuditError::Connection | AuditError::Timeout | AuditError::Response
+            )
+            && let Ok(url) = parse_target(input)
+            && url.scheme() == "https"
+        {
+            failure.initial_origin_probe =
+                Some(protocol::probe_origin(&url.origin().ascii_serialization()));
+        }
+        failure
+    })?;
+    if probe_http3 {
+        audit.report.http3_probe = Some(protocol::probe_origin(&audit.report.origin));
+    }
+    Ok(audit)
+}
+
+fn inspect_response(input: &str, token: Option<BearerToken>) -> Result<LiveAudit, AuditError> {
     let target = parse_target(input)?;
     if token.is_some() && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
@@ -214,7 +284,7 @@ fn client_builder() -> reqwest::blocking::ClientBuilder {
         .retry(retry::never())
         .no_proxy()
         .referer(false)
-        .http1_only()
+        .http2_max_header_list_size(MAX_HEADER_BYTES as u32)
         .http1_max_headers(MAX_FIELDS)
         .pool_max_idle_per_host(0)
         .connect_timeout(Duration::from_secs(5))
@@ -227,7 +297,7 @@ fn collect(
     token: Option<BearerToken>,
     client: Client,
     start: Instant,
-) -> Result<Report, AuditError> {
+) -> Result<LiveAudit, AuditError> {
     let authentication = if token.is_some() {
         RequestAuthentication::Bearer
     } else {
@@ -246,8 +316,7 @@ fn collect(
         let mut request = client
             .get(target.clone())
             .timeout(remaining)
-            .header("accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5")
-            .header("connection", "close");
+            .header("accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
         if let Some(token) = &token {
             request = request.header(reqwest::header::AUTHORIZATION, token.header());
         }
@@ -272,10 +341,19 @@ fn collect(
         }
         // A redirect reaching the report was not followed.
         let entry = previous_targets.first().unwrap_or(&target);
-        let findings =
-            rules::evaluate_chain(entry, &target, status, response.headers(), redirects)?;
-        return Ok(Report {
+        let mut settings = ObservedSettings::default();
+        let findings = rules::evaluate_chain(
+            entry,
+            &target,
+            status,
+            response.headers(),
+            redirects,
+            &mut settings,
+        )?;
+        let report = Report {
             schema_version: 3,
+            http_version: protocol::HttpVersion::from_response(response.version()),
+            http3_probe: Some(protocol::Http3Probe::NotTested),
             authentication,
             origin: target.origin().ascii_serialization(),
             http_status: status,
@@ -284,6 +362,7 @@ fn collect(
             header_count: response.headers().len(),
             elapsed_ms: start.elapsed().as_millis(),
             findings,
-        });
+        };
+        return Ok(LiveAudit { report, settings });
     }
 }

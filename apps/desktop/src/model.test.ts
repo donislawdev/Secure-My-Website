@@ -1,6 +1,69 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countFindingsByStatus, isReport, isReportComparison } from "./model.ts";
+import { isLiveAudit, observedSetting, settingState } from "./observedSettings.ts";
+import en from "../../../resources/en.json" with { type: "json" };
+import pl from "../../../resources/pl.json" with { type: "json" };
+
+test("quick settings cover every recorded detail in both languages and keep exact live HSTS values", () => {
+  for (const dictionary of [en, pl]) {
+    const messages: Record<string, string> = dictionary;
+    for (const key of Object.keys(messages).filter((key) => key.startsWith("detail."))) {
+      const summary = messages[key.replace("detail.", "observed.")];
+      assert.ok(summary?.trim(), key);
+    }
+    const t = (key: string) => messages[key] ?? key;
+    const r = report();
+    const result = {
+      report: r,
+      settings: {
+        hsts: { maxAgeSeconds: "18446744073709551615", includeSubdomains: true },
+        nosniff: null,
+        framing: null,
+      },
+    };
+    assert.ok(isLiveAudit(result));
+    const finding = { ...result.report.findings[1]!, detailKey: "detail.hsts" };
+    assert.ok(observedSetting(finding, result.settings, t).includes("18446744073709551615"));
+    assert.equal(observedSetting(finding, null, t), "max-age > 0");
+    for (const value of ["18446744073709551616", "-1", "secret-canary", 31536000]) {
+      assert.equal(
+        isLiveAudit({
+          ...result,
+          settings: {
+            ...result.settings,
+            hsts: { maxAgeSeconds: value, includeSubdomains: false },
+          },
+        }),
+        false,
+      );
+    }
+    assert.equal(
+      isLiveAudit({ ...result, settings: { ...result.settings, framing: "secret-canary" } }),
+      false,
+    );
+  }
+});
+
+test("the protocol of an observed response stays independent of a separate HTTP/3 result", () => {
+  const input = report();
+  assert.ok(isReport({ ...input, httpVersion: "HTTP/2", http3Probe: "confirmed" }));
+  assert.ok(isReport({ ...input, httpVersion: "HTTP/1.1", http3Probe: "timedOut" }));
+  assert.ok(isReport(input));
+  assert.equal(isReport({ ...input, httpVersion: "<arbitrary value>" }), false);
+  assert.equal(isReport({ ...input, http3Probe: "unsupported" }), false);
+  assert.ok(isReport(input));
+  const check = { ...input.findings[3]!, detailKey: "detail.nosniffMissing" };
+  assert.equal(settingState(check, null), "state.unknown");
+  assert.equal(
+    settingState(check, { nosniff: "observed.absent", framing: null, hsts: null }),
+    "state.absent",
+  );
+  assert.equal(
+    settingState(check, { nosniff: "observed.repeated", framing: null, hsts: null }),
+    "state.invalid",
+  );
+});
 
 test("comparison accepts matched check IDs and rejects invalid response contexts and pairs", () => {
   const first = report();

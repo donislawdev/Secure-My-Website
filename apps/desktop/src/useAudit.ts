@@ -2,7 +2,9 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
-import { isReport, isReportComparison } from "./model";
+import { isReport, isReportComparison, probeResultKey } from "./model";
+import { isLiveAudit } from "./observedSettings";
+import type { ObservedSettings } from "./observedSettings";
 import type { Report, ReportComparison, StatusFilter } from "./model";
 import type { Language } from "./useReportExport";
 
@@ -10,6 +12,7 @@ export type Authentication = "none" | "bearer";
 
 export function useAudit(exporting: boolean) {
   const [url, setUrl] = useState("");
+  const [probeHttp3, setProbeHttp3] = useState(false);
   const [authentication, setAuthentication] = useState<Authentication>("none");
   const tokenInput = useRef<HTMLInputElement>(null);
   const active = useRef(false);
@@ -17,7 +20,9 @@ export function useAudit(exporting: boolean) {
   const [opening, setOpening] = useState(false);
   const [imported, setImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [initialProbeKey, setInitialProbeKey] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
+  const [settings, setSettings] = useState<ObservedSettings | null>(null);
   const [comparison, setComparison] = useState<ReportComparison | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -31,7 +36,9 @@ export function useAudit(exporting: boolean) {
     if (active.current || exporting) return;
     active.current = true;
     setError(null);
+    setInitialProbeKey(null);
     setReport(null);
+    setSettings(null);
     setComparison(null);
     setImported(false);
     setBusy(true);
@@ -40,16 +47,23 @@ export function useAudit(exporting: boolean) {
     if (tokenInput.current) tokenInput.current.value = "";
     try {
       if (!isTauri()) throw "error.desktopOnly";
-      const pending = invoke<unknown>("audit_url", { url, bearerToken });
+      const pending = invoke<unknown>("audit_url", { url, bearerToken, probeHttp3 });
       bearerToken = null;
       const result = await pending;
-      if (!isReport(result)) throw "error.response";
-      setReport(result);
+      if (!isLiveAudit(result)) throw "error.response";
+      setReport(result.report);
+      setSettings(result.settings);
       setStatusFilter("all");
     } catch (e: unknown) {
+      const failure = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : null;
+      const key = failure?.key ?? e;
+      const probe = failure?.initialOriginProbe;
+      if (probe === "confirmed" || probe === "unconfirmed" || probe === "timedOut") {
+        setInitialProbeKey(probeResultKey(probe));
+      }
       setError(
-        typeof e === "string" && e.startsWith("error.") && Object.hasOwn(en, e)
-          ? e
+        typeof key === "string" && key.startsWith("error.") && Object.hasOwn(en, key)
+          ? key
           : "error.worker",
       );
     } finally {
@@ -63,6 +77,7 @@ export function useAudit(exporting: boolean) {
     if (active.current || exporting) return;
     active.current = true;
     setOpening(true);
+    setInitialProbeKey(null);
     setBusy(true);
     setError(null);
     // Opening a file must never transfer a token or fill a network target.
@@ -80,6 +95,7 @@ export function useAudit(exporting: boolean) {
       }
       if (!isReport(result)) throw "error.importInvalid";
       setReport(result);
+      setSettings(null);
       setComparison(null);
       setStatusFilter("all");
       setImported(true);
@@ -98,6 +114,8 @@ export function useAudit(exporting: boolean) {
 
   return {
     url,
+    probeHttp3,
+    setProbeHttp3,
     setUrl,
     authentication,
     changeAuthentication,
@@ -107,7 +125,9 @@ export function useAudit(exporting: boolean) {
     imported,
     openReport,
     error,
+    initialProbeKey,
     report,
+    settings,
     comparison,
     closeComparison: () => setComparison(null),
     statusFilter,

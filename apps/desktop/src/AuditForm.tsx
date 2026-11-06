@@ -43,6 +43,21 @@ export function AuditForm({
           {t(audit.busy && !audit.opening ? "app.scanning" : "app.start")}
         </button>
       </div>
+      <label className="probe-option">
+        <input
+          type="checkbox"
+          checked={audit.probeHttp3}
+          disabled={audit.busy || exporting}
+          onChange={(event) => audit.setProbeHttp3(event.target.checked)}
+          aria-describedby="probe-help"
+        />
+        {t("protocol.option")}
+      </label>
+      {audit.probeHttp3 && (
+        <p id="probe-help" className="muted">
+          {t("protocol.probeHelp")}
+        </p>
+      )}
       <div className="auth-fields">
         <label htmlFor="authentication">{t("auth.mode")}</label>
         <select

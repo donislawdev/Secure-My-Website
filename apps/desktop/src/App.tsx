@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import en from "../../../resources/en.json";
 import pl from "../../../resources/pl.json";
-import { authenticationContextKey, countFindingsByStatus, statuses } from "./model";
+import { authenticationContextKey, countFindingsByStatus, probeResultKey, statuses } from "./model";
 import { FindingList } from "./FindingList";
 import { ComparisonResults } from "./ComparisonResults";
 import { ReportExport } from "./ReportExport";
@@ -150,6 +150,13 @@ export function App() {
                   <section className="error-message" role="alert">
                     <strong>{t("app.errorTitle")}</strong>
                     <p>{t(error)}</p>
+                    {audit.initialProbeKey && (
+                      <p>
+                        <strong>{t("protocol.initialProbe")}</strong>
+                        <br />
+                        {t(audit.initialProbeKey)}
+                      </p>
+                    )}
                   </section>
                 )}
               </div>
@@ -166,6 +173,16 @@ export function App() {
                       {t("app.http")} {report.httpStatus}
                     </span>
                   </div>
+                  <dl className="protocol-facts">
+                    <div>
+                      <dt>{t("protocol.response")}</dt>
+                      <dd>{report.httpVersion ?? t("protocol.unrecorded")}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("protocol.availability")}</dt>
+                      <dd>{t(probeResultKey(report.http3Probe))}</dd>
+                    </div>
+                  </dl>
                   <div className="response-meta">
                     <span>
                       {report.headerCount} {t("app.headers")}
@@ -177,18 +194,13 @@ export function App() {
                       {report.elapsedMs} {t("app.duration")}
                     </span>
                   </div>
-                  <p className="notice">{t(authenticationContextKey(report))}</p>
-                  {imported ? (
+                  <p className={report.authentication === "none" ? "muted" : "notice"}>
+                    {t(authenticationContextKey(report))}
+                  </p>
+                  {imported && (
                     <p className="notice" role="status">
                       {t("import.notice")}
                     </p>
-                  ) : (
-                    <ReportExport
-                      language={language}
-                      t={t}
-                      onBusyChange={setExporting}
-                      disabled={busy}
-                    />
                   )}
                   {report.redirectStopped && (
                     <p className="notice">
@@ -203,7 +215,23 @@ export function App() {
                     (report.httpStatus < 200 || report.httpStatus >= 300) && (
                       <p className="notice">{t("app.statusNotice")}</p>
                     )}
-                  <div className="summary-grid">
+                  <FindingList
+                    findings={report.findings}
+                    settings={audit.settings}
+                    counts={counts}
+                    filter={audit.statusFilter}
+                    onFilter={audit.setStatusFilter}
+                    t={t}
+                  />
+                  {!imported && (
+                    <ReportExport
+                      language={language}
+                      t={t}
+                      onBusyChange={setExporting}
+                      disabled={busy}
+                    />
+                  )}
+                  <div className="result-distribution">
                     <section className="panel distribution">
                       <h3>{t("app.summary")}</h3>
                       <p className="summary-total">
@@ -224,22 +252,7 @@ export function App() {
                         ))}
                       </div>
                     </section>
-                    <section className="panel snapshot-note">
-                      <div className="small-symbol">
-                        <Shield />
-                      </div>
-                      <h3>{t("app.protocol")}</h3>
-                      <p>{t("app.resultsNote")}</p>
-                      <p className="muted">{t("app.scope")}</p>
-                    </section>
                   </div>
-                  <FindingList
-                    findings={report.findings}
-                    counts={counts}
-                    filter={audit.statusFilter}
-                    onFilter={audit.setStatusFilter}
-                    t={t}
-                  />
                 </section>
               ) : (
                 !busy &&

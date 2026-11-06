@@ -24,6 +24,8 @@ export function ComparisonResults({ result, t }: { result: ReportComparison; t: 
           <strong>{t(`compare.${side}`)}</strong>
           <br />
           {context(result[side], t)}
+          <br />
+          {t("protocol.response")} · {result[side].httpVersion ?? t("protocol.unrecorded")}
         </p>
       ))}
       {result.contextDiffers && <p className="notice">{t("compare.differentContext")}</p>}
