@@ -7,7 +7,7 @@ use reqwest::{Url, header::HeaderMap};
 
 mod content_type;
 pub(crate) mod cors;
-mod csp;
+pub(crate) mod csp;
 mod framing;
 mod guidance;
 mod permissions;
@@ -100,7 +100,7 @@ pub(super) fn evaluate_chain(
     }
     let document = content_type::DocumentType::from_response(status, headers);
     let policies = match document {
-        content_type::DocumentType::Html => csp::inspect(headers),
+        content_type::DocumentType::Html => csp::inspect(headers, settings),
         _ => Ok(csp::Inspection::EMPTY),
     };
     results.push(document.check("csp", || {
@@ -434,8 +434,9 @@ mod tests {
             false,
         );
         assert!(
-            s.facts
-                .contains(&SettingFact::new("fact.csp.img-src", "value.dataScheme"))
+            s.display_rows("csp", crate::text::Language::En)
+                .iter()
+                .any(|(label, sources)| label.ends_with("img-src") && sources.contains("data:"))
         );
         assert!(
             !serde_json::to_string(&s)
@@ -448,6 +449,62 @@ mod tests {
             false,
         );
         assert_eq!(s.facts.iter().filter(|f| f.belongs_to("csp")).count(), 1);
+    }
+
+    #[test]
+    fn csp_limits_and_unsupported_syntax_are_independent_for_each_mode() {
+        let full = ["script-src 'self'; img-src data:; frame-ancestors 'none'; font-src https:";
+            32]
+            .join(",");
+        let more_sources = full.replacen("img-src data:", "img-src data: https:", 1);
+        for (report_only, state) in [
+            (full.as_str(), "complete"),
+            (more_sources.as_str(), "limit"),
+            ("img-src \"quoted\"", "unsupported"),
+            (", ; ,", "empty"),
+        ] {
+            let (findings, s) = inspect(
+                &[
+                    ("content-security-policy", "frame-ancestors 'self'"),
+                    ("content-security-policy-report-only", report_only),
+                ],
+                200,
+                false,
+            );
+            assert_eq!(findings[5].detail_key, "detail.framingCspSelf");
+            let inventory = s.csp.unwrap();
+            assert!(inventory.valid());
+            let json = serde_json::to_value(inventory).unwrap();
+            assert_eq!(json["enforced"]["policies"].as_array().unwrap().len(), 1);
+            match state {
+                "complete" => {
+                    assert_eq!(json["reportOnly"]["policies"].as_array().unwrap().len(), 32)
+                }
+                "empty" => assert!(
+                    json["reportOnly"]["policies"]
+                        .as_array()
+                        .unwrap()
+                        .is_empty()
+                ),
+                _ => assert_eq!(json["reportOnly"], state),
+            }
+        }
+        let (findings, s) = inspect(
+            &[
+                ("content-security-policy", "frame-ancestors \"bad\""),
+                (
+                    "content-security-policy-report-only",
+                    "frame-ancestors 'none'",
+                ),
+            ],
+            200,
+            false,
+        );
+        assert_eq!(findings[5].detail_key, "detail.framingCspUncertain");
+        assert!(matches!(
+            s.csp.unwrap().report_only,
+            Some(crate::PolicyList::Policies(_))
+        ));
     }
 
     #[test]

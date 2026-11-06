@@ -72,7 +72,7 @@ export function FindingList({
                 .map((f) => {
                   const open = expanded === f.id;
                   const detailId = `audit-detail-${f.id}`;
-                  const rows = settingRows(f.id, settings, t);
+                  const rows = open || f.id === "permissions" ? settingRows(f.id, settings, t) : [];
                   const inlineFacts = f.id === "permissions" && rows.length > 0;
                   const facts = rows.length > 0 && (
                     <dl className="setting-facts">

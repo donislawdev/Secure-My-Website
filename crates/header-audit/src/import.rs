@@ -49,6 +49,7 @@ struct InputReport {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InputSettings {
+    csp: Option<crate::CspInventory>,
     certificate: Option<CertificateSummary>,
     cors_origin: Option<String>,
     facts: Vec<InputFact>,
@@ -67,6 +68,10 @@ struct InputFact {
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self
+                .csp
+                .as_ref()
+                .is_some_and(|inventory| !inventory.valid())
             || self
                 .hsts
                 .as_ref()
@@ -108,6 +113,7 @@ impl InputSettings {
                 .transpose()
         }
         Ok(ObservedSettings {
+            csp: self.csp,
             facts,
             certificate: self.certificate,
             cors_origin: self.cors_origin,

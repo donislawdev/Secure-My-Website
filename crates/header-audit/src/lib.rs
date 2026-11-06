@@ -20,6 +20,7 @@ use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry}
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
+pub use rules::csp::inventory::{CspInventory, Policy as CspPolicy, PolicyList};
 pub use rules::evaluate;
 pub use tls::TlsFailure;
 
@@ -76,6 +77,8 @@ pub struct Report {
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ObservedSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csp: Option<CspInventory>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
     pub facts: Vec<evidence::SettingFact>,

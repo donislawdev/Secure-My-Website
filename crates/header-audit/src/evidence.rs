@@ -3,6 +3,20 @@ use crate::{ObservedSettings, text::Language};
 use serde::Serialize;
 
 impl ObservedSettings {
+    pub fn display_rows(&self, check: &str, language: Language) -> Vec<(String, String)> {
+        let mut rows: Vec<_> = self
+            .rows(check, language)
+            .into_iter()
+            .map(|(key, value)| (language.text(key).to_owned(), value))
+            .collect();
+        if check == "csp"
+            && let Some(inventory) = &self.csp
+        {
+            inventory.append_rows(&mut rows, language);
+        }
+        rows
+    }
+
     /// Localized display of validated settings, shared by text and Markdown.
     pub fn rows(&self, check: &str, language: Language) -> Vec<(&'static str, String)> {
         let t = |key| language.text(key);

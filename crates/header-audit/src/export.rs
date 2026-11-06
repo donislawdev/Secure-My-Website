@@ -204,7 +204,7 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
         markdown_text(out, t(finding.detail_key))?;
         writeln!(out, "\n")?;
         if let Some(settings) = &report.settings {
-            let rows = settings.rows(finding.id, language);
+            let rows = settings.display_rows(finding.id, language);
             if !rows.is_empty() {
                 writeln!(
                     out,
@@ -214,7 +214,7 @@ fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Re
                 )?;
                 for (label, value) in rows {
                     write!(out, "| ")?;
-                    markdown_text(out, t(label))?;
+                    markdown_text(out, &label)?;
                     write!(out, " | ")?;
                     markdown_text(out, &value)?;
                     writeln!(out, " |")?;

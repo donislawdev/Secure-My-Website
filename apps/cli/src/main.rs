@@ -269,12 +269,12 @@ fn print_report(
             .replace("{detail}", t(f.detail_key));
         writeln!(out, "{line}").map_err(|_| "error.output")?;
         if let Some(settings) = &report.settings {
-            let rows = settings.rows(f.id, Language::En);
+            let rows = settings.display_rows(f.id, Language::En);
             if f.id == "cors" && !rows.is_empty() {
                 writeln!(out, "  {}", t("finding.corsDeclarations")).map_err(|_| "error.output")?;
             }
             for (label, value) in rows {
-                writeln!(out, "  {}: {value}", t(label)).map_err(|_| "error.output")?;
+                writeln!(out, "  {label}: {value}").map_err(|_| "error.output")?;
             }
         }
         let guidance = t("cli.guidance")

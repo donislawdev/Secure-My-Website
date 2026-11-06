@@ -152,7 +152,7 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 | --- | --- |
 | HTTPS transport | HTTP-to-HTTPS upgrades, response protocol, negotiated TLS version, certificate expiry in UTC, issuer common name, counts of DNS/IP alternative names and up to 32 recognized names. |
 | HSTS | Exact representable lifetime, subdomain coverage and the bare preload flag. With preload declared, a positive lifetime below one year or missing subdomain coverage calls for review against the [submission requirements](https://hstspreload.org/#submission-requirements). |
-| CSP | Enforcement and Report-Only headers, script fallbacks, and source categories for 19 recognized directives in a single enforcing policy. A literal wildcard appears separately from private sources, nonces and hashes. Multiple policies get a combined-policy review. |
+| CSP | Counts of enforcing and Report-Only policies. Expand the row to see each numbered policy and the declared sources for 19 recognized directives. A wildcard, a nonce source and a hash source have separate labels. |
 | X-Content-Type-Options | Missing, repeated, unsupported or recognized nosniff declarations. A missing or ambiguous media type calls for review. The collector reads response headers only. |
 | Referrer-Policy | Last recognized value in a supported fallback list, potential cross-origin path disclosure, and the standard default when the header is missing. |
 | Frame protection | Enforcing frame-ancestors, X-Frame-Options, and conflicts between simple same-origin and deny declarations. |
@@ -181,7 +181,7 @@ For HTML responses, the audit inspects enforcing `frame-ancestors` before consid
 
 An empty source list, a single `'none'`, or a single `'self'` is recognized as a restriction. Other source lists need contextual review, even alongside `X-Frame-Options: DENY`. If no enforcing `frame-ancestors` is found, the existing single-value X-Frame-Options check applies. This is a bounded header assessment, not a browser embedding test or proof that clickjacking is impossible.
 
-Inspection uses no copied policy strings and is limited to 32 policy segments and 128 directive segments across enforcing CSP headers, counting empty segments too. Unsupported bytes, double-quoted input, invalid directive names or a reached limit produce an unassessed review result rather than a positive fallback. Policy values, nonce values and reporting URLs are never included in the result. The report still contains eight checks.
+Enforcing and Report-Only headers each have a budget of 32 policy segments and 128 directive segments, including empty segments. Unsupported syntax or exceeding either limit marks that group's details as unavailable. The inventory also limits each group to 128 source categories across directives. Limits on the inventory do not change an independently assessed framing result. Nonce and hash labels identify the declaration only. Other source expressions and directives outside this check are marked separately. Reports omit raw policy strings, nonce and hash payloads, and reporting endpoints.
 
 ### Referrer policy
 

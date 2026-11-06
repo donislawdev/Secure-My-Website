@@ -4,29 +4,31 @@
 use super::finding;
 use crate::{Finding, Status};
 use reqwest::header::HeaderMap;
+pub(crate) mod inventory;
+use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;
 const MAX_DIRECTIVES: usize = 128;
-const DIRECTIVES: [(&str, &str); 19] = [
-    ("default-src", "fact.csp.default-src"),
-    ("script-src", "fact.csp.script-src"),
-    ("script-src-elem", "fact.csp.script-src-elem"),
-    ("script-src-attr", "fact.csp.script-src-attr"),
-    ("frame-ancestors", "fact.csp.frame-ancestors"),
-    ("style-src", "fact.csp.style-src"),
-    ("style-src-elem", "fact.csp.style-src-elem"),
-    ("style-src-attr", "fact.csp.style-src-attr"),
-    ("img-src", "fact.csp.img-src"),
-    ("connect-src", "fact.csp.connect-src"),
-    ("font-src", "fact.csp.font-src"),
-    ("object-src", "fact.csp.object-src"),
-    ("base-uri", "fact.csp.base-uri"),
-    ("form-action", "fact.csp.form-action"),
-    ("worker-src", "fact.csp.worker-src"),
-    ("frame-src", "fact.csp.frame-src"),
-    ("media-src", "fact.csp.media-src"),
-    ("manifest-src", "fact.csp.manifest-src"),
-    ("child-src", "fact.csp.child-src"),
+const DIRECTIVES: [&str; 19] = [
+    "default-src",
+    "script-src",
+    "script-src-elem",
+    "script-src-attr",
+    "frame-ancestors",
+    "style-src",
+    "style-src-elem",
+    "style-src-attr",
+    "img-src",
+    "connect-src",
+    "font-src",
+    "object-src",
+    "base-uri",
+    "form-action",
+    "worker-src",
+    "frame-src",
+    "media-src",
+    "manifest-src",
+    "child-src",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -44,27 +46,25 @@ pub(super) enum Issue {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Inspection<'a> {
+pub(super) struct Inspection {
     pub(super) frames: FrameAncestors,
     pub(super) single_policy: bool,
     script_detail: &'static str,
     element_wildcard: Option<bool>,
-    single_sources: Option<[Option<&'a str>; DIRECTIVES.len()]>,
 }
 
-impl Inspection<'_> {
+impl Inspection {
     pub(super) const EMPTY: Self = Self {
         frames: FrameAncestors::Absent,
         single_policy: false,
         script_detail: "detail.cspEmpty",
         element_wildcard: None,
-        single_sources: None,
     };
 }
 
 pub(super) fn evaluate(
     headers: &HeaderMap,
-    inspection: Result<Inspection<'_>, Issue>,
+    inspection: Result<Inspection, Issue>,
     facts: &mut Vec<crate::evidence::SettingFact>,
 ) -> Finding {
     use crate::evidence::SettingFact;
@@ -95,17 +95,6 @@ pub(super) fn evaluate(
             },
         ));
     }
-    if let Ok(Inspection {
-        single_sources: Some(sources),
-        ..
-    }) = inspection
-    {
-        for ((_, label), source) in DIRECTIVES.iter().zip(sources) {
-            if let Some(value) = source {
-                source_facts(label, value, facts);
-            }
-        }
-    }
     if !headers.contains_key("content-security-policy") {
         return finding(
             "csp",
@@ -130,12 +119,45 @@ pub(super) fn evaluate(
 
 /// Shared header byte/field limits must be checked before calling this function.
 /// Borrowed directive values last only until the end of each policy iteration.
-pub(super) fn inspect(headers: &HeaderMap) -> Result<Inspection<'_>, Issue> {
+pub(super) fn inspect(
+    headers: &HeaderMap,
+    settings: &mut crate::ObservedSettings,
+) -> Result<Inspection, Issue> {
+    let inspect_header = |header: &'static str, assess_enforcement| {
+        if !headers.contains_key(header) {
+            return (Ok(Inspection::EMPTY), None);
+        }
+        let mut builder = InventoryBuilder::new();
+        let result = inspect_list(headers, header, &mut builder, assess_enforcement);
+        let list = match result {
+            Ok(_) => builder.finish(),
+            Err(Issue::Limited) => PolicyList::Limit,
+            Err(Issue::Uncertain) => PolicyList::Unsupported,
+        };
+        (result, Some(list))
+    };
+    let (assessment, enforced) = inspect_header("content-security-policy", true);
+    let (_, report_only) = inspect_header("content-security-policy-report-only", false);
+    if enforced.is_some() || report_only.is_some() {
+        settings.csp = Some(CspInventory {
+            enforced,
+            report_only,
+        });
+    }
+    assessment
+}
+
+fn inspect_list(
+    headers: &HeaderMap,
+    header: &str,
+    inventory: &mut InventoryBuilder,
+    assess_enforcement: bool,
+) -> Result<Inspection, Issue> {
     let mut result = Inspection::EMPTY;
     let mut policies = 0;
     let mut directives = 0;
     let mut nonempty_policies = 0;
-    for value in headers.get_all("content-security-policy") {
+    for value in headers.get_all(header) {
         let value = value.to_str().map_err(|_| Issue::Uncertain)?;
         // Preserve the framing inspector's supported syntax and fail closed on
         // quoted delimiters. Unassessed does not mean a browser rejects the CSP.
@@ -153,6 +175,7 @@ pub(super) fn inspect(headers: &HeaderMap) -> Result<Inspection<'_>, Issue> {
             }
             let mut sources = [None; DIRECTIVES.len()];
             let mut nonempty = false;
+            let mut other_directives = false;
             for directive in policy.split(';') {
                 directives += 1;
                 if directives > MAX_DIRECTIVES {
@@ -170,18 +193,22 @@ pub(super) fn inspect(headers: &HeaderMap) -> Result<Inspection<'_>, Issue> {
                     return Err(Issue::Uncertain);
                 }
                 nonempty = true;
-                for (index, (known, _)) in DIRECTIVES.iter().enumerate() {
-                    if name.eq_ignore_ascii_case(known) {
-                        // Empty is still present. The first directive wins.
-                        sources[index].get_or_insert(value);
-                        break;
-                    }
+                if let Some(index) = DIRECTIVES
+                    .iter()
+                    .position(|known| name.eq_ignore_ascii_case(known))
+                {
+                    sources[index].get_or_insert(value);
+                } else {
+                    other_directives = true;
                 }
             }
             if nonempty {
+                inventory.record(&sources, other_directives);
+                if !assess_enforcement {
+                    continue;
+                }
                 nonempty_policies += 1;
                 result.single_policy = nonempty_policies == 1;
-                result.single_sources = result.single_policy.then_some(sources);
                 // Report the literal token only for one enforcing policy and a
                 // declared element source list (including its standard fallback).
                 result.element_wildcard = if nonempty_policies == 1 {
@@ -248,41 +275,4 @@ fn has_keyword(sources: Option<&str>, keyword: &str) -> bool {
             .split_ascii_whitespace()
             .any(|source| source.eq_ignore_ascii_case(keyword))
     })
-}
-
-fn source_facts(label: &'static str, sources: &str, facts: &mut Vec<crate::evidence::SettingFact>) {
-    use crate::evidence::SettingFact;
-    const TOKENS: [(&str, &str); 8] = [
-        ("*", "value.wildcard"),
-        ("'self'", "value.cspSelf"),
-        ("'none'", "value.cspNone"),
-        ("'unsafe-inline'", "value.cspInline"),
-        ("'unsafe-eval'", "value.cspEval"),
-        ("http:", "value.httpScheme"),
-        ("https:", "value.httpsScheme"),
-        ("data:", "value.dataScheme"),
-    ];
-    let mut seen = [false; TOKENS.len()];
-    let mut other = false;
-    for token in sources.split_ascii_whitespace() {
-        if let Some(i) = TOKENS
-            .iter()
-            .position(|(known, _)| token.eq_ignore_ascii_case(known))
-        {
-            seen[i] = true;
-        } else {
-            other = true;
-        }
-    }
-    if !other && !seen.contains(&true) {
-        facts.push(SettingFact::new(label, "value.emptyList"));
-    }
-    for ((_, key), present) in TOKENS.iter().zip(seen) {
-        if present {
-            facts.push(SettingFact::new(label, key));
-        }
-    }
-    if other {
-        facts.push(SettingFact::new(label, "value.otherExpressions"));
-    }
 }

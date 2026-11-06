@@ -1,4 +1,5 @@
 import type { Finding } from "./model.ts";
+import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 
 interface HstsSettings {
@@ -7,6 +8,7 @@ interface HstsSettings {
 }
 
 export interface ObservedSettings {
+  csp?: CspInventory;
   certificate?: {
     expiresUtc: string;
     sanNames?: string[];
@@ -175,6 +177,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Record<string, unknown>;
   return (
+    (s.csp === undefined || isCspInventory(s.csp)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -233,7 +236,13 @@ export function settingRows(
         : t("value.unassessed"),
     ]);
   }
-  return Array.from(rows, ([key, values]) => ({ key, label: t(key), value: values.join(", ") }));
+  const result = Array.from(rows, ([key, values]) => ({
+    key,
+    label: t(key),
+    value: values.join(", "),
+  }));
+  if (id === "csp" && settings?.csp) result.push(...cspRows(settings.csp, t));
+  return result;
 }
 
 export function observedSetting(
@@ -241,6 +250,14 @@ export function observedSetting(
   settings: ObservedSettings | null,
   t: (key: string) => string,
 ): string {
+  if (finding.id === "csp" && settings?.csp) {
+    const counts = cspCounts(settings.csp, t);
+    return typeof settings.csp.enforced === "object" && settings.csp.enforced.policies.length === 1
+      ? t("csp.singleSummary")
+          .replace("{counts}", counts)
+          .replace("{setting}", t(finding.detailKey.replace("detail.", "observed.")))
+      : counts;
+  }
   if (finding.detailKey === "detail.https" || finding.detailKey === "detail.httpsAfterHttp") {
     const version = settings?.facts?.find((fact) => fact.labelKey === "fact.https.tls")?.valueKey;
     if (version && ["value.tls10", "value.tls11", "value.tls12", "value.tls13"].includes(version)) {

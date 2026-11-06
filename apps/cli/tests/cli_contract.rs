@@ -1,6 +1,51 @@
 use std::process::Command;
 
 #[test]
+fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Content-Security-Policy: script-src 'none'; SCRIPT-SRC *\r\n",
+        "Content-Security-Policy: script-src 'self', img-src data:\r\n",
+        "Content-Security-Policy-Report-Only: script-src 'unsafe-inline' 'strict-dynamic' ",
+        "'nonce-private-canary' 'sha256-private-canary'; report-uri /private-canary\r\n",
+        "Content-Length: 0\r\n\r\n"
+    );
+    let saved = audited_response(&["--json"], None, response);
+    assert_eq!(saved.status.code(), Some(1));
+    assert!(
+        !std::str::from_utf8(&saved.stdout)
+            .unwrap()
+            .contains("private-canary")
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("policies.json");
+    std::fs::write(&path, &saved.stdout).unwrap();
+    let view = || complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    let text = String::from_utf8(view().stdout).unwrap();
+    for expected in [
+        "Enforcing #1 · script-src: 'none'",
+        "Enforcing #2 · script-src: 'self'",
+        "Enforcing #3 · img-src: data:",
+        "Report-Only #1 · script-src: 'unsafe-inline', 'strict-dynamic', Hash source, Nonce source",
+        "Report-Only #1: Additional directives",
+    ] {
+        assert!(text.contains(expected), "{expected}");
+    }
+    let md = audited_response(&["--markdown"], None, response);
+    let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
+    assert!(md.contains("| Enforcing #1 · script-src | 'none' |"));
+    assert!(md.contains("| Report-Only #1 · script-src |"));
+    assert!(!md.contains("private-canary"));
+    let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
+    input["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"][0] =
+        "value.anyOrigin".into();
+    std::fs::write(path.as_path(), serde_json::to_vec(&input).unwrap()).unwrap();
+    let invalid = view();
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(invalid.stdout.is_empty());
+}
+
+#[test]
 fn saved_settings_match_the_live_response_and_token_export_requires_a_named_file() {
     let r = audited_response(
         &["--json"],

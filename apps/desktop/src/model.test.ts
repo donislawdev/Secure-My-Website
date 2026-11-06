@@ -5,6 +5,50 @@ import { observedSetting, settingRows, settingState } from "./observedSettings.t
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
+test("CSP details keep repeated directive names separate across policies and modes", () => {
+  const sample = report();
+  const policy = (source: string) => ({
+    directives: { "script-src": [source] },
+    otherDirectives: false,
+  });
+  const settings = {
+    hsts: null,
+    framing: null,
+    nosniff: null,
+    csp: {
+      enforced: { policies: [policy("value.cspSelf"), policy("value.cspNone")] },
+      reportOnly: { policies: [policy("value.cspNonce")] },
+    },
+  };
+  assert.ok(isReport({ ...sample, settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = settingRows("csp", settings, t);
+    assert.equal(new Set(rows.map((r) => r.key)).size, 3);
+    assert.deepEqual(
+      rows.map((r) => r.value),
+      ["'self'", "'none'", t("value.cspNonce")],
+    );
+    const finding = { ...sample.findings[2]!, status: "review" as const };
+    assert.match(observedSetting(finding, settings, t), /2.*1/);
+    const incomplete = {
+      ...settings,
+      csp: { enforced: settings.csp.enforced, reportOnly: "limit" as const },
+    };
+    assert.ok(observedSetting(finding, incomplete, t).includes(t("value.unassessed")));
+    assert.equal(settingRows("csp", incomplete, t).at(-1)?.value, t("csp.limit"));
+  }
+  for (const invalid of ["value.anyOrigin", "'nonce-private-canary'"]) {
+    assert.equal(
+      isReport({
+        ...sample,
+        settings: { ...settings, csp: { enforced: { policies: [policy(invalid)] } } },
+      }),
+      false,
+    );
+  }
+});
+
 test("the transport row shows the recorded TLS version and preserves the HTTP upgrade", () => {
   const sample = report();
   assert.ok(isReport(sample));

@@ -8,6 +8,8 @@
 
 ### Changes
 
+- See each enforcing and Report-Only CSP separately. Expand the CSP row to inspect a policy's source directives, including wildcard, nonce and hash declarations. Saved JSON reports, Markdown and the CLI keep the same policy boundaries.
+
 - See the negotiated TLS version in the HTTPS row. When verification fails, the audit can identify an expired or not-yet-valid certificate, a hostname mismatch, an untrusted issuer or a revoked certificate.
 
 - Save detailed settings for the eight existing checks in JSON and Markdown. Review certificate expiry and names, Permissions-Policy allowlists, CSP sources, HSTS preload requirements, frame header disagreements and CORS declarations in the desktop app or CLI.

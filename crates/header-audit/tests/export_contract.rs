@@ -53,6 +53,71 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
 }
 
 #[test]
+fn full_csp_inventories_fit_alongside_certificate_names_and_an_opted_in_token() {
+    use header_audit::{
+        CspInventory, CspPolicy, ObservedSettings, PolicyList,
+        auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
+        certificate::CertificateSummary,
+        export::save_report_with_token,
+        import::load_report,
+    };
+    let directives = [
+        "script-src-attr",
+        "script-src-elem",
+        "style-src-attr",
+        "style-src-elem",
+    ]
+    .map(|name| (name.to_owned(), vec!["value.otherExpressions".to_owned()]))
+    .into();
+    let list = PolicyList::Policies(vec![
+        CspPolicy {
+            directives,
+            other_directives: false
+        };
+        32
+    ]);
+    let name = [
+        "a".repeat(63),
+        "b".repeat(63),
+        "c".repeat(63),
+        "d".repeat(61),
+    ]
+    .join(".");
+    let mut r = report();
+    r.authentication = RequestAuthentication::Bearer;
+    r.settings = Some(ObservedSettings {
+        csp: Some(CspInventory {
+            enforced: Some(list.clone()),
+            report_only: Some(list),
+        }),
+        certificate: Some(CertificateSummary {
+            expires_utc: "2030-01-01T00:00:00Z".into(),
+            issuer_common_name: Some("E".repeat(128)),
+            san_counts: None,
+            san_names: vec![name; 32],
+        }),
+        ..Default::default()
+    });
+    let token = BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    for format in [ReportFormat::Json, ReportFormat::Markdown] {
+        let path = directory.path().join(format.extension());
+        save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
+        if matches!(format, ReportFormat::Json) {
+            let reopened = load_report(&path).unwrap();
+            assert_eq!(
+                reopened
+                    .settings
+                    .unwrap()
+                    .display_rows("csp", Language::Pl)
+                    .len(),
+                256
+            );
+        }
+    }
+}
+
+#[test]
 fn bearer_file_opt_in_is_per_export_and_import_never_restores_credentials() {
     use header_audit::{
         auth::{BearerToken, RequestAuthentication},
