@@ -51,8 +51,8 @@ fn permission_sources_survive_reopening_and_never_copy_unsupported_entries() {
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
         "Permissions-Policy: camera=(self \"https://*.Video.Example:443/\" ",
         "\"https://meet.example:8443\" \"https://user:private-canary@invalid.example\"), ",
-        "microphone=();report-to=private-canary\r\n",
-        "Permissions-Policy-Report-Only: camera=(), microphone=*, geolocation=self;report-to=private-canary\r\nContent-Length: 0\r\n\r\n"
+        "microphone=();report-to=private-canary, usb=(), clipboard-read=*\r\n",
+        "Permissions-Policy-Report-Only: camera=(), microphone=*, geolocation=self;report-to=private-canary, usb=self, display-capture=()\r\nContent-Length: 0\r\n\r\n"
     );
     let saved = audited_response(&["--json"], None, response);
     assert_eq!(saved.status.code(), Some(1));
@@ -75,12 +75,18 @@ fn permission_sources_survive_reopening_and_never_copy_unsupported_entries() {
     assert!(text.contains("Geolocation: Undeclared"));
     assert!(text.contains("Report-Only (reporting) / Camera: No origins ()"));
     assert!(text.contains("Report-Only (reporting) / Microphone: Any origin (*)"));
+    assert!(text.contains("Enforcing / USB devices: No origins ()"));
+    assert!(text.contains("Enforcing / Clipboard reading: Any origin (*)"));
+    assert!(text.contains("Enforcing / Bluetooth devices: Undeclared"));
+    assert!(text.contains("Report-Only (reporting) / USB devices: Same origin (self)"));
+    assert!(text.contains("Report-Only (reporting) / Screen capture: No origins ()"));
     assert!(!text.contains("Disabled by this header"));
     let md = audited_response(&["--markdown"], None, response);
     assert_eq!(md.status.code(), Some(1));
     let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
     assert!(md.contains(&format!("| Enforcing / Camera | {expected} |")));
     assert!(md.contains("| Report-Only (reporting) / Camera | No origins () |"));
+    assert!(md.contains("| Enforcing / USB devices | No origins () |"));
     assert!(!md.contains("private-canary"));
     input["settings"]["permissionPolicies"]["enforced"]["parsed"]["camera"]["sources"]["origins"]
         [0] = "https://example.test/?private-canary".into();

@@ -8,6 +8,8 @@
 
 ### Changes
 
+- Inspect 23 Permissions-Policy features in both enforcing and Report-Only headers, including clipboard access, screen capture, devices, sensors, payments and WebAuthn. See declared settings immediately and expand the row for every checked feature. JSON, Markdown and CLI reports keep the same details. Older reports retain their original coverage.
+
 - Compare enforcing and Report-Only Permissions-Policy settings side by side. Each mode shows its own missing, unreadable or oversized header status, and saved reports retain both. Large JSON exports use compact formatting to keep the full report within the file limit.
 
 - See which origins a page lists for the camera, microphone and geolocation, including subdomain patterns. Expand the Permissions-Policy row for long lists. The CLI and saved reports include the same addresses and flag entries the audit could not interpret.

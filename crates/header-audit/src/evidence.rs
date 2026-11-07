@@ -1,6 +1,7 @@
 //! Small, closed categories for the configuration visible in a response.
 use crate::{ObservedSettings, text::Language};
 use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, sync::OnceLock};
 
 impl ObservedSettings {
     pub fn display_rows(&self, check: &str, language: Language) -> Vec<(String, String)> {
@@ -59,7 +60,7 @@ impl ObservedSettings {
                     return permissions
                         .features()
                         .map(|(label, scope)| (label, scope.display(language)))
-                        .into();
+                        .collect();
                 }
             }
             "cors" => {
@@ -160,6 +161,25 @@ pub struct Permissions {
     pub camera: PermissionScope,
     pub microphone: PermissionScope,
     pub geolocation: PermissionScope,
+    /// Absent entries were not inspected by the report producer.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub additional: BTreeMap<String, PermissionScope>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PermissionFeature {
+    pub name: String,
+    pub label_key: String,
+}
+
+/// Shared with the frontend. This is an inspection catalog, not browser support data.
+pub fn additional_permission_features() -> &'static [PermissionFeature] {
+    static FEATURES: OnceLock<Vec<PermissionFeature>> = OnceLock::new();
+    FEATURES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../resources/permission-features.json"))
+            .expect("bundled permission features must be valid")
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -232,11 +252,23 @@ impl PermissionPolicies {
 }
 
 impl Permissions {
+    pub(crate) fn for_inspection() -> Self {
+        Self {
+            additional: additional_permission_features()
+                .iter()
+                .map(|feature| (feature.name.clone(), PermissionScope::Undeclared))
+                .collect(),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn detail(&self) -> &'static str {
-        let scopes = self.features().map(|(_, scope)| scope);
-        if scopes.contains(&&PermissionScope::AnyOrigin) {
+        if self
+            .features()
+            .any(|(_, s)| *s == PermissionScope::AnyOrigin)
+        {
             "detail.permissionsAnyOrigin"
-        } else if scopes.iter().any(|s| {
+        } else if self.features().any(|(_, s)| {
             matches!(
                 s,
                 PermissionScope::Unassessed
@@ -247,19 +279,32 @@ impl Permissions {
             )
         }) {
             "detail.permissionsPartial"
-        } else if scopes == [&PermissionScope::Undeclared; 3] {
+        } else if self
+            .features()
+            .all(|(_, s)| *s == PermissionScope::Undeclared)
+        {
             "detail.permissionsOther"
         } else {
             "detail.permissionsFeatures"
         }
     }
 
-    pub(crate) fn features(&self) -> [(&'static str, &PermissionScope); 3] {
+    pub(crate) fn features(&self) -> impl Iterator<Item = (&'static str, &PermissionScope)> {
         [
             ("fact.permissions.camera", &self.camera),
             ("fact.permissions.microphone", &self.microphone),
             ("fact.permissions.geolocation", &self.geolocation),
         ]
+        .into_iter()
+        .chain(
+            additional_permission_features()
+                .iter()
+                .filter_map(|feature| {
+                    self.additional
+                        .get(&feature.name)
+                        .map(|scope| (feature.label_key.as_str(), scope))
+                }),
+        )
     }
 }
 

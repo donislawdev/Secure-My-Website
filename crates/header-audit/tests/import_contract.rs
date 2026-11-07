@@ -86,6 +86,43 @@ fn permission_sources_reject_impossible_lists_and_conflicting_legacy_facts() {
 }
 
 #[test]
+fn additional_permission_settings_preserve_coverage_and_share_the_origin_budget() {
+    let mut input = value();
+    input["settings"] = json!({"facts":[], "permissionPolicies": {
+        "enforced":{"parsed":{"camera":"undeclared", "microphone":"empty", "geolocation":"selfOnly",
+            "additional":{"usb":"empty", "clipboard-read":"anyOrigin"}}},
+        "reportOnly":"missing"
+    }});
+    let report = parse(&input).unwrap();
+    let exported = render_report(&report, ReportFormat::Json, Language::En).unwrap();
+    let roundtrip: serde_json::Value = serde_json::from_slice(&exported).unwrap();
+    assert_eq!(
+        roundtrip["settings"]["permissionPolicies"],
+        input["settings"]["permissionPolicies"]
+    );
+    for invalid in [
+        json!({"unknown-private-canary":"empty"}),
+        json!({"camera":"empty"}),
+        json!({"USB":"empty"}),
+        json!({"usb":"private-canary"}),
+        json!({"usb":{"sources":{"includesSelf":false,"unrecognized":false,"origins":["https://x.test/?secret"]}}}),
+        json!(null),
+        json!([]),
+    ] {
+        let mut broken = input.clone();
+        broken["settings"]["permissionPolicies"]["enforced"]["parsed"]["additional"] = invalid;
+        assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
+    }
+    let sources = json!({"sources":{"includesSelf":false,"unrecognized":false,
+        "origins":(0..100).map(|i|format!("https://long-host-{i}.example")).collect::<Vec<_>>()}});
+    input["settings"]["permissionPolicies"]["enforced"]["parsed"]["additional"] =
+        json!({"usb":sources});
+    assert!(parse(&input).is_ok());
+    input["settings"]["permissionPolicies"]["enforced"]["parsed"]["camera"] = sources;
+    assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid);
+}
+
+#[test]
 fn permission_policy_modes_validate_independently_and_reject_conflicting_representations() {
     let features = json!({"camera":"empty", "microphone":"selfOnly", "geolocation":"undeclared"});
     let mut input = value();

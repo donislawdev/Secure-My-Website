@@ -40,8 +40,10 @@ fn main() -> std::io::Result<()> {
                 "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\n",
                 "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n",
                 "Referrer-Policy: no-referrer\r\n",
-                "Permissions-Policy: camera=(self \"https://*.video.example:8443\"), microphone=(), geolocation=self\r\n",
-                "Permissions-Policy-Report-Only: camera=(), microphone=(), geolocation=()\r\n",
+                "Permissions-Policy: camera=(self \"https://*.video.example:8443\"), microphone=(), geolocation=self, ",
+                "usb=(), clipboard-read=*, fullscreen=self, publickey-credentials-get=self\r\n",
+                "Permissions-Policy-Report-Only: camera=(), microphone=(), geolocation=(), ",
+                "display-capture=(), clipboard-read=self, usb=()\r\n",
                 "Access-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             ).as_bytes())?;
         }

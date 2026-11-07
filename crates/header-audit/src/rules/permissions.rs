@@ -2,7 +2,10 @@
 //! prompts are outside a response-header audit.
 use crate::{
     Finding, ObservedSettings, Status,
-    evidence::{PermissionPolicies, PermissionPolicy, PermissionScope as Scope, Permissions},
+    evidence::{
+        PermissionPolicies, PermissionPolicy, PermissionScope as Scope, Permissions,
+        additional_permission_features,
+    },
 };
 use reqwest::{Url, header::HeaderMap};
 use sfv::{BareItem, Dictionary, ListEntry, Parser, Version};
@@ -45,7 +48,7 @@ fn inspect(headers: &HeaderMap, name: &'static str) -> PermissionPolicy {
 }
 
 fn parse(headers: &HeaderMap, name: &'static str) -> Result<Permissions, PermissionPolicy> {
-    let mut permissions = Permissions::default();
+    let mut permissions = Permissions::for_inspection();
     let mut remaining = MAX_POLICY_BYTES;
     for field in headers.get_all(name) {
         remaining = remaining
@@ -59,7 +62,14 @@ fn parse(headers: &HeaderMap, name: &'static str) -> Result<Permissions, Permiss
             ("camera", &mut permissions.camera),
             ("microphone", &mut permissions.microphone),
             ("geolocation", &mut permissions.geolocation),
-        ] {
+        ]
+        .into_iter()
+        .chain(
+            permissions
+                .additional
+                .iter_mut()
+                .map(|(name, slot)| (name.as_str(), slot)),
+        ) {
             if let Some(entry) = dictionary.get(name) {
                 // This collector does not attest field-line order. Do not choose
                 // between declarations of the same feature in different lines.
@@ -161,6 +171,13 @@ fn canonical_source(source: &str) -> Option<String> {
 
 impl Permissions {
     pub(crate) fn valid(&self) -> bool {
+        if self.additional.keys().any(|name| {
+            !additional_permission_features()
+                .iter()
+                .any(|f| f.name == *name)
+        }) {
+            return false;
+        }
         let mut remaining = MAX_POLICY_BYTES;
         for (_, scope) in self.features() {
             if let Scope::Sources {
@@ -191,6 +208,97 @@ impl Permissions {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permission_catalog_features_share_parsing_limits_and_summary_rules() {
+        use crate::text::Language;
+        use reqwest::header::HeaderValue;
+        let catalog = additional_permission_features();
+        assert_eq!(catalog.len(), 20);
+        assert_eq!(
+            catalog
+                .iter()
+                .map(|f| &f.name)
+                .collect::<BTreeSet<_>>()
+                .len(),
+            20
+        );
+        assert_eq!(
+            catalog
+                .iter()
+                .map(|f| &f.label_key)
+                .collect::<BTreeSet<_>>()
+                .len(),
+            20
+        );
+        for feature in catalog {
+            for language in [Language::En, Language::Pl] {
+                assert_ne!(language.text(&feature.label_key), feature.label_key);
+            }
+            for (value, expected, detail) in [
+                ("()", Scope::Empty, "detail.permissionsFeatures"),
+                ("*", Scope::AnyOrigin, "detail.permissionsAnyOrigin"),
+                ("self", Scope::SelfOnly, "detail.permissionsFeatures"),
+                ("?1", Scope::Unassessed, "detail.permissionsPartial"),
+                (
+                    "(self \"https://Video.Example:443\" \"https://x.test/?private-canary\")",
+                    Scope::Sources {
+                        includes_self: true,
+                        origins: vec!["https://video.example".into()],
+                        unrecognized: true,
+                    },
+                    "detail.permissionsPartial",
+                ),
+            ] {
+                let mut headers = HeaderMap::new();
+                let field = format!("{}={value}", feature.name);
+                for name in ["permissions-policy", "permissions-policy-report-only"] {
+                    headers.insert(name, HeaderValue::from_str(&field).unwrap());
+                }
+                let mut settings = ObservedSettings::default();
+                let finding = evaluate(&headers, &mut settings);
+                assert_eq!(finding.detail_key, detail, "{}", feature.name);
+                let policies = settings.permission_policies.unwrap();
+                for policy in [&policies.enforced, &policies.report_only] {
+                    let PermissionPolicy::Parsed(features) = policy else {
+                        panic!("expected parsed policy")
+                    };
+                    assert_eq!(features.additional[&feature.name], expected);
+                    assert_eq!(features.features().count(), 23);
+                    assert!(features.valid());
+                }
+                assert!(
+                    !serde_json::to_string(&policies)
+                        .unwrap()
+                        .contains("private-canary")
+                );
+            }
+        }
+        let mut headers = HeaderMap::new();
+        headers.append(
+            "permissions-policy",
+            HeaderValue::from_static("usb=(), usb=*, private-canary=()"),
+        );
+        let PermissionPolicy::Parsed(first) = inspect(&headers, "permissions-policy") else {
+            panic!("expected parsed policy")
+        };
+        assert_eq!(first.additional["usb"], Scope::AnyOrigin);
+        assert_eq!(first.additional["hid"], Scope::Undeclared);
+        headers.append(
+            "permissions-policy",
+            HeaderValue::from_static("usb=self, hid=()"),
+        );
+        let PermissionPolicy::Parsed(duplicate) = inspect(&headers, "permissions-policy") else {
+            panic!("expected parsed policy")
+        };
+        assert_eq!(duplicate.additional["usb"], Scope::Unassessed);
+        assert_eq!(duplicate.additional["hid"], Scope::Empty);
+        assert!(
+            !serde_json::to_string(&duplicate)
+                .unwrap()
+                .contains("private-canary")
+        );
+    }
 
     #[test]
     fn permissions_only_expose_web_authorities_and_dns_subdomain_patterns() {

@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countFindingsByStatus, type Finding, isReport, isReportComparison } from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
-import { permissionPolicyTable, type PermissionPolicies } from "./permissionSettings.ts";
+import {
+  hiddenPermissionFeatures,
+  permissionPolicyTable,
+  type PermissionPolicies,
+} from "./permissionSettings.ts";
+import permissionFeatures from "../../../resources/permission-features.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
@@ -283,6 +288,86 @@ test("permission policy columns keep reporting separate from enforcement and ret
       }),
       false,
     );
+});
+
+test("additional permission features preserve coverage and align different policy columns", () => {
+  const base = { camera: "undeclared", microphone: "empty", geolocation: "selfOnly" } as const;
+  const sample = report();
+  const accepts = (additional: unknown) =>
+    isReport({
+      ...sample,
+      settings: {
+        hsts: null,
+        framing: null,
+        nosniff: null,
+        permissionPolicies: {
+          enforced: { parsed: { ...base, additional } },
+          reportOnly: "missing",
+        },
+      },
+    });
+  assert.equal(permissionFeatures.length, 20);
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const additional = Object.fromEntries(
+      permissionFeatures.map((f) => [f.name, "undeclared" as const]),
+    );
+    for (const feature of permissionFeatures) {
+      assert.notEqual(t(feature.labelKey), feature.labelKey);
+      assert.ok(accepts({ [feature.name]: "empty" }));
+    }
+    const policies: PermissionPolicies = {
+      enforced: { parsed: { ...base, additional: { ...additional, usb: "anyOrigin" } } },
+      reportOnly: {
+        parsed: { ...base, additional: { "display-capture": "empty", usb: "selfOnly" } },
+      },
+    };
+    const full = permissionPolicyTable(policies, t, false);
+    const brief = permissionPolicyTable(policies, t, true);
+    assert.equal(full.length, 24);
+    assert.equal(brief.length, 6);
+    assert.equal(full.find((r) => r.key === "permissions.usb")?.enforced, t("value.anyOrigin"));
+    assert.equal(full.find((r) => r.key === "permissions.usb")?.reportOnly, t("value.selfOnly"));
+    assert.equal(
+      full.find((r) => r.key === "permissions.bluetooth")?.reportOnly,
+      t("permissions.notRecorded"),
+    );
+    assert.equal(
+      brief.find((r) => r.key === "permissions.displayCapture")?.reportOnly,
+      t("permissions.empty"),
+    );
+    assert.equal(
+      hiddenPermissionFeatures(policies, t),
+      t("permissions.hiddenFeatures").replace("{count}", "18"),
+    );
+    const old: PermissionPolicies = { enforced: { parsed: base }, reportOnly: "missing" };
+    assert.equal(permissionPolicyTable(old, t, false).length, 4);
+    assert.equal(hiddenPermissionFeatures(old, t), "");
+  }
+  for (const additional of [
+    null,
+    [],
+    { USB: "empty" },
+    { camera: "empty" },
+    { privateCanary: "empty" },
+    { usb: "invalid" },
+    {
+      usb: {
+        sources: { includesSelf: false, unrecognized: false, origins: ["https://x.test/?secret"] },
+      },
+    },
+  ]) {
+    assert.equal(accepts(additional), false);
+  }
+  const sources = {
+    sources: {
+      includesSelf: false,
+      unrecognized: false,
+      origins: Array.from({ length: 100 }, (_, i) => `https://long-host-${i}.example`),
+    },
+  };
+  assert.ok(accepts({ usb: sources }));
+  assert.equal(accepts({ usb: sources, hid: sources }), false);
 });
 
 test("the protocol of an observed response stays independent of a separate HTTP/3 result", () => {

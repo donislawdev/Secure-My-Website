@@ -58,7 +58,10 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         CspInventory, CspPolicy, ObservedSettings, PolicyList,
         auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
         certificate::CertificateSummary,
-        evidence::{PermissionPolicies, PermissionPolicy, PermissionScope, Permissions},
+        evidence::{
+            PermissionPolicies, PermissionPolicy, PermissionScope, Permissions,
+            additional_permission_features,
+        },
         export::save_report_with_token,
         import::load_report,
     };
@@ -87,6 +90,10 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
     let mut r = report();
     r.authentication = RequestAuthentication::Bearer;
     let permission_features = Permissions {
+        additional: additional_permission_features()
+            .iter()
+            .map(|f| (f.name.clone(), PermissionScope::Undeclared))
+            .collect(),
         // This fits in a single 4096-byte field and exercises JSON list overhead.
         camera: PermissionScope::Sources {
             includes_self: true,

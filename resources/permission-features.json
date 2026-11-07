@@ -1,0 +1,22 @@
+[
+  { "name": "display-capture", "labelKey": "permissions.displayCapture" },
+  { "name": "clipboard-read", "labelKey": "permissions.clipboardRead" },
+  { "name": "clipboard-write", "labelKey": "permissions.clipboardWrite" },
+  { "name": "usb", "labelKey": "permissions.usb" },
+  { "name": "hid", "labelKey": "permissions.hid" },
+  { "name": "serial", "labelKey": "permissions.serial" },
+  { "name": "bluetooth", "labelKey": "permissions.bluetooth" },
+  { "name": "midi", "labelKey": "permissions.midi" },
+  { "name": "accelerometer", "labelKey": "permissions.accelerometer" },
+  { "name": "gyroscope", "labelKey": "permissions.gyroscope" },
+  { "name": "magnetometer", "labelKey": "permissions.magnetometer" },
+  { "name": "fullscreen", "labelKey": "permissions.fullscreen" },
+  { "name": "autoplay", "labelKey": "permissions.autoplay" },
+  { "name": "payment", "labelKey": "permissions.payment" },
+  { "name": "publickey-credentials-get", "labelKey": "permissions.credentialsGet" },
+  { "name": "publickey-credentials-create", "labelKey": "permissions.credentialsCreate" },
+  { "name": "screen-wake-lock", "labelKey": "permissions.screenWakeLock" },
+  { "name": "web-share", "labelKey": "permissions.webShare" },
+  { "name": "storage-access", "labelKey": "permissions.storageAccess" },
+  { "name": "window-management", "labelKey": "permissions.windowManagement" }
+]

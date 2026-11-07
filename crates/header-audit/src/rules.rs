@@ -366,7 +366,7 @@ mod tests {
         const REPORTED: &str = "permissions-policy-report-only";
         let parsed = PermissionPolicy::Parsed(Permissions {
             camera: PermissionScope::Empty,
-            ..Default::default()
+            ..Permissions::for_inspection()
         });
         // Exactly 4096 bytes, including the ignored parameter, are accepted per mode.
         let boundary = format!("camera=();x=\"{}\"", "a".repeat(4082));
@@ -418,7 +418,7 @@ mod tests {
         let (_, settings) = inspect(&[(REPORTED, "")], 200, false);
         assert_eq!(
             settings.permission_policies.unwrap().report_only,
-            PermissionPolicy::Parsed(Permissions::default())
+            PermissionPolicy::Parsed(Permissions::for_inspection())
         );
         let (findings, settings) = inspect(&[], 200, false);
         assert_eq!(findings[6].status, Status::Info);
