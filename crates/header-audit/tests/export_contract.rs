@@ -58,7 +58,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         CspInventory, CspPolicy, ObservedSettings, PolicyList,
         auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
         certificate::CertificateSummary,
-        evidence::{PermissionScope, Permissions},
+        evidence::{PermissionPolicies, PermissionPolicy, PermissionScope, Permissions},
         export::save_report_with_token,
         import::load_report,
     };
@@ -86,15 +86,19 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
     .join(".");
     let mut r = report();
     r.authentication = RequestAuthentication::Bearer;
+    let permission_features = Permissions {
+        // This fits in a single 4096-byte field and exercises JSON list overhead.
+        camera: PermissionScope::Sources {
+            includes_self: true,
+            origins: (0..275).map(|i| format!("http://h{i}")).collect(),
+            unrecognized: true,
+        },
+        ..Default::default()
+    };
     r.settings = Some(ObservedSettings {
-        permissions: Some(Permissions {
-            // This fits in a single 4096-byte field and exercises JSON list overhead.
-            camera: PermissionScope::Sources {
-                includes_self: true,
-                origins: (0..275).map(|i| format!("http://h{i}")).collect(),
-                unrecognized: true,
-            },
-            ..Default::default()
+        permission_policies: Some(PermissionPolicies {
+            enforced: PermissionPolicy::Parsed(permission_features.clone()),
+            report_only: PermissionPolicy::Parsed(permission_features),
         }),
         csp: Some(CspInventory {
             enforced: Some(list.clone()),
@@ -114,7 +118,14 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         let path = directory.path().join(format.extension());
         save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
         if matches!(format, ReportFormat::Json) {
+            let bytes = fs::read(&path).unwrap();
+            assert!(bytes.len() <= 65_536);
+            assert_eq!(bytes.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
+            assert_eq!(
+                reopened.settings.as_ref().unwrap().permission_policies,
+                r.settings.as_ref().unwrap().permission_policies
+            );
             assert_eq!(
                 reopened
                     .settings

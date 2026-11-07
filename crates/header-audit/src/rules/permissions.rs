@@ -1,23 +1,60 @@
 //! Inspect the declared allowlists only. Frame inheritance and user permission
 //! prompts are outside a response-header audit.
-use crate::evidence::{PermissionScope as Scope, Permissions};
+use crate::{
+    Finding, ObservedSettings, Status,
+    evidence::{PermissionPolicies, PermissionPolicy, PermissionScope as Scope, Permissions},
+};
 use reqwest::{Url, header::HeaderMap};
 use sfv::{BareItem, Dictionary, ListEntry, Parser, Version};
 use std::collections::BTreeSet;
 
 const MAX_POLICY_BYTES: usize = 4096;
 
-pub(super) fn inspect(headers: &HeaderMap) -> Result<Permissions, &'static str> {
+pub(super) fn evaluate(headers: &HeaderMap, settings: &mut ObservedSettings) -> Finding {
+    use PermissionPolicy::*;
+    let enforced = inspect(headers, "permissions-policy");
+    let report_only = inspect(headers, "permissions-policy-report-only");
+    let detail = match (&enforced, &report_only) {
+        (Missing, Missing) => "detail.permissionsMissing",
+        (Invalid, _) => "detail.permissionsUnassessed",
+        (Limited, _) => "detail.permissionsLimited",
+        (_, Invalid | Limited) => "detail.permissionsReportIssue",
+        (Missing, Parsed(_)) => "detail.permissionsReportOnly",
+        (Parsed(features), _) => features.detail(),
+    };
+    let status = if matches!((&enforced, &report_only), (Missing, Missing)) {
+        Status::Info
+    } else {
+        Status::Review
+    };
+    settings.permission_policies = Some(PermissionPolicies {
+        enforced,
+        report_only,
+    });
+    super::finding("permissions", status, detail)
+}
+
+fn inspect(headers: &HeaderMap, name: &'static str) -> PermissionPolicy {
+    if !headers.contains_key(name) {
+        return PermissionPolicy::Missing;
+    }
+    match parse(headers, name) {
+        Ok(features) => PermissionPolicy::Parsed(features),
+        Err(state) => state,
+    }
+}
+
+fn parse(headers: &HeaderMap, name: &'static str) -> Result<Permissions, PermissionPolicy> {
     let mut permissions = Permissions::default();
     let mut remaining = MAX_POLICY_BYTES;
-    for field in headers.get_all("permissions-policy") {
+    for field in headers.get_all(name) {
         remaining = remaining
             .checked_sub(field.as_bytes().len())
-            .ok_or("detail.permissionsLimited")?;
+            .ok_or(PermissionPolicy::Limited)?;
         let dictionary: Dictionary = Parser::new(field.as_bytes())
             .with_version(Version::Rfc8941)
             .parse()
-            .map_err(|_| "detail.permissionsUnassessed")?;
+            .map_err(|_| PermissionPolicy::Invalid)?;
         for (name, slot) in [
             ("camera", &mut permissions.camera),
             ("microphone", &mut permissions.microphone),

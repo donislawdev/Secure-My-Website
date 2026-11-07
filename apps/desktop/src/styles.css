@@ -464,7 +464,6 @@ progress::-moz-progress-bar {
   border-bottom: var(--line) solid var(--border-soft);
   text-align: start;
   vertical-align: top;
-  overflow-wrap: anywhere;
 }
 .audit-table thead th {
   background: var(--panel);
@@ -495,6 +494,7 @@ progress::-moz-progress-bar {
   margin: var(--space-1) var(--space-0) var(--space-2);
 }
 .observed-value {
+  overflow-wrap: anywhere;
   color: var(--text);
   font-family: var(--font-mono);
 }
@@ -516,6 +516,25 @@ progress::-moz-progress-bar {
   margin: var(--space-0);
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+.permission-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-body);
+}
+.permission-table th,
+.permission-table td {
+  padding: var(--space-1) var(--space-2);
+  white-space: pre-line;
+}
+.permission-table tbody th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+}
+.permission-table td {
+  overflow-wrap: anywhere;
 }
 .protocol-facts {
   display: flex;

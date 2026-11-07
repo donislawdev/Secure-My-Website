@@ -35,7 +35,15 @@ fn main() -> std::io::Result<()> {
         } else if request.starts_with(b"GET /not-modified ") {
             stream.write_all(b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n")?;
         } else {
-            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nPermissions-Policy: camera=(), microphone=()\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+            stream.write_all(concat!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n",
+                "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\n",
+                "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n",
+                "Referrer-Policy: no-referrer\r\n",
+                "Permissions-Policy: camera=(self \"https://*.video.example:8443\"), microphone=(), geolocation=self\r\n",
+                "Permissions-Policy-Report-Only: camera=(), microphone=(), geolocation=()\r\n",
+                "Access-Control-Allow-Origin: *\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            ).as_bytes())?;
         }
     }
     Ok(())

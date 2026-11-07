@@ -8,6 +8,8 @@
 
 ### Changes
 
+- Compare enforcing and Report-Only Permissions-Policy settings side by side. Each mode shows its own missing, unreadable or oversized header status, and saved reports retain both. Large JSON exports use compact formatting to keep the full report within the file limit.
+
 - See which origins a page lists for the camera, microphone and geolocation, including subdomain patterns. Expand the Permissions-Policy row for long lists. The CLI and saved reports include the same addresses and flag entries the audit could not interpret.
 
 - See each enforcing and Report-Only CSP separately. Expand the CSP row to inspect a policy's source directives, including wildcard, nonce and hash declarations. Saved JSON reports, Markdown and the CLI keep the same policy boundaries.

@@ -1,5 +1,11 @@
 import type { Finding } from "./model.ts";
-import { isPermissions, permissionRows, type Permissions } from "./permissionSettings.ts";
+import {
+  isPermissions,
+  permissionRows,
+  type Permissions,
+  isPermissionPolicies,
+  type PermissionPolicies,
+} from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 
@@ -9,6 +15,7 @@ interface HstsSettings {
 }
 
 export interface ObservedSettings {
+  permissionPolicies?: PermissionPolicies;
   permissions?: Permissions;
   csp?: CspInventory;
   certificate?: {
@@ -107,6 +114,8 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.permissionsOther":
     case "detail.permissionsLimited":
     case "detail.permissionsUnassessed":
+    case "detail.permissionsReportOnly":
+    case "detail.permissionsReportIssue":
     case "detail.corsPresent":
     case "detail.corsWildcardCredentials":
     case "detail.corsWildcard":
@@ -179,6 +188,8 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Record<string, unknown>;
   return (
+    (s.permissionPolicies === undefined ||
+      (isPermissionPolicies(s.permissionPolicies) && s.permissions === undefined)) &&
     (s.permissions === undefined || isPermissions(s.permissions)) &&
     (s.csp === undefined || isCspInventory(s.csp)) &&
     (s.corsOrigin == null ||
@@ -196,7 +207,8 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
             "labelKey" in f &&
             typeof f.labelKey === "string" &&
             f.labelKey.startsWith("fact.") &&
-            (s.permissions === undefined || !f.labelKey.startsWith("fact.permissions.")) &&
+            ((s.permissions === undefined && s.permissionPolicies === undefined) ||
+              !f.labelKey.startsWith("fact.permissions.")) &&
             Object.hasOwn(en, f.labelKey) &&
             "valueKey" in f &&
             typeof f.valueKey === "string" &&

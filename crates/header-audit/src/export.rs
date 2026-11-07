@@ -8,6 +8,7 @@ use std::{
     io::{self, Write},
     path::Path,
 };
+use zeroize::Zeroize;
 
 const MAX_EXPORT_BYTES: usize = 65_536;
 
@@ -112,14 +113,20 @@ fn render_into(
     let bearer_token = token.map(BearerToken::for_file_export);
     match format {
         ReportFormat::Json => {
-            serde_json::to_writer_pretty(
-                &mut *buffer,
-                &FileReport {
-                    report,
-                    bearer_token,
-                },
-            )
-            .map_err(|_| ExportError::Render)?;
+            let file_report = FileReport {
+                report,
+                bearer_token,
+            };
+            if serde_json::to_writer_pretty(&mut *buffer, &file_report).is_err()
+                || buffer.0.len() == MAX_EXPORT_BYTES
+            {
+                // Retry without indentation, preserving every field and the same limit.
+                // Erase the first attempt before shortening a buffer that may hold a token.
+                buffer.0.as_mut_slice().zeroize();
+                buffer.0.clear();
+                serde_json::to_writer(&mut *buffer, &file_report)
+                    .map_err(|_| ExportError::Render)?;
+            }
             writeln!(buffer).map_err(|_| ExportError::Render)?;
         }
         ReportFormat::Markdown => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countFindingsByStatus, type Finding, isReport, isReportComparison } from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
+import { permissionPolicyTable, type PermissionPolicies } from "./permissionSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
@@ -211,6 +212,77 @@ test("permission rows distinguish declarations and expand long origin lists in b
     }),
     false,
   );
+});
+
+test("permission policy columns keep reporting separate from enforcement and retain partial results", () => {
+  const sample = report();
+  const base = { hsts: null, framing: null, nosniff: null };
+  const declared = {
+    parsed: { camera: "empty", microphone: "anyOrigin", geolocation: "undeclared" },
+  } as const;
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const modes: PermissionPolicies = { enforced: "missing", reportOnly: declared };
+    assert.ok(isReport({ ...sample, settings: { ...base, permissionPolicies: modes } }));
+    const rows = permissionPolicyTable(modes, t, true);
+    assert.equal(rows[1]?.enforced, t("permissions.headerMissing"));
+    assert.equal(rows[1]?.reportOnly, t("permissions.empty"));
+    assert.equal(rows[2]?.reportOnly, t("value.anyOrigin"));
+    assert.equal(rows[3]?.reportOnly, t("value.undeclared"));
+    for (const state of ["invalid", "limited"] as const) {
+      const result = permissionPolicyTable({ enforced: declared, reportOnly: state }, t, false);
+      assert.equal(result[1]?.enforced, t("permissions.empty"));
+      assert.equal(
+        result[1]?.reportOnly,
+        t(state === "invalid" ? "permissions.headerInvalid" : "permissions.headerLimited"),
+      );
+    }
+    const absent = permissionPolicyTable({ enforced: "missing", reportOnly: "missing" }, t, true);
+    assert.equal(absent.length, 1);
+    const keys = permissionPolicyTable({ enforced: declared, reportOnly: declared }, t, false).map(
+      (r) => r.key,
+    );
+    assert.equal(new Set(keys).size, 4);
+  }
+  for (const invalid of [
+    { enforced: "missing" },
+    { enforced: "missing", reportOnly: null },
+    { enforced: "missing", reportOnly: "private-canary" },
+    {
+      enforced: declared,
+      reportOnly: {
+        parsed: {
+          ...declared.parsed,
+          camera: {
+            sources: {
+              includesSelf: true,
+              unrecognized: false,
+              origins: ["https://user:secret@host.test"],
+            },
+          },
+        },
+      },
+    },
+  ])
+    assert.equal(
+      isReport({ ...sample, settings: { ...base, permissionPolicies: invalid } }),
+      false,
+    );
+  for (const legacy of [
+    { permissions: declared.parsed },
+    { facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.anyOrigin" }] },
+  ])
+    assert.equal(
+      isReport({
+        ...sample,
+        settings: {
+          ...base,
+          ...legacy,
+          permissionPolicies: { enforced: declared, reportOnly: "missing" },
+        },
+      }),
+      false,
+    );
 });
 
 test("the protocol of an observed response stays independent of a separate HTTP/3 result", () => {

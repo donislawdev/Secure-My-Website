@@ -16,6 +16,50 @@ interface SourceList {
 type Scope = keyof typeof labels | { sources: SourceList };
 export type Permissions = Record<(typeof features)[number], Scope>;
 
+const policyStates = {
+  missing: "permissions.headerMissing",
+  invalid: "permissions.headerInvalid",
+  limited: "permissions.headerLimited",
+};
+type PermissionPolicy = keyof typeof policyStates | { parsed: Permissions };
+export interface PermissionPolicies {
+  enforced: PermissionPolicy;
+  reportOnly: PermissionPolicy;
+}
+
+export function isPermissionPolicies(value: unknown): value is PermissionPolicies {
+  if (!record(value)) return false;
+  return [value.enforced, value.reportOnly].every((policy) =>
+    typeof policy === "string"
+      ? Object.hasOwn(policyStates, policy)
+      : record(policy) && isPermissions(policy.parsed),
+  );
+}
+
+function policyRows(policy: PermissionPolicy, t: (key: string) => string, compact: boolean) {
+  const value =
+    typeof policy === "string" ? t(policyStates[policy]) : t("permissions.headerParsed");
+  const header = { key: "permissions.header", label: t("permissions.header"), value };
+  if (typeof policy === "string") return [header];
+  return [header, ...permissionRows(policy.parsed, t, compact, true)];
+}
+
+export function permissionPolicyTable(
+  settings: PermissionPolicies,
+  t: (key: string) => string,
+  compact: boolean,
+) {
+  const enforced = policyRows(settings.enforced, t, compact);
+  const reported = policyRows(settings.reportOnly, t, compact);
+  const labels = enforced.length >= reported.length ? enforced : reported;
+  return labels.map((row, index) => ({
+    key: row.key,
+    label: row.label,
+    enforced: (enforced[index] ?? enforced[0]!).value,
+    reportOnly: (reported[index] ?? reported[0]!).value,
+  }));
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -74,11 +118,17 @@ export function permissionRows(
   settings: Permissions,
   t: (key: string) => string,
   compact: boolean,
+  neutral = false,
 ) {
   return features.map((name) => {
     const key = `fact.permissions.${name}`;
     const scope = settings[name];
-    if (typeof scope === "string") return { key, label: t(key), value: t(labels[scope]) };
+    if (typeof scope === "string")
+      return {
+        key,
+        label: t(key),
+        value: t(neutral && scope === "empty" ? "permissions.empty" : labels[scope]),
+      };
     const { includesSelf, origins, unrecognized } = scope.sources;
     const values = includesSelf ? [t("permissions.self")] : [];
     if (compact && origins.length > 2) {

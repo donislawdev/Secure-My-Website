@@ -156,7 +156,7 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 | X-Content-Type-Options | Missing, repeated, unsupported or recognized nosniff declarations. A missing or ambiguous media type calls for review. The collector reads response headers only. |
 | Referrer-Policy | Last recognized value in a supported fallback list, potential cross-origin path disclosure, and the standard default when the header is missing. |
 | Frame protection | Enforcing frame-ancestors, X-Frame-Options, and conflicts between simple same-origin and deny declarations. |
-| Permissions-Policy | For camera, microphone and geolocation, see the declared HTTP(S) origins and subdomain patterns such as `https://*.video.example:8443`. The table distinguishes `self`, all origins (`*`), an empty list (`()`) and a missing declaration. Expand the row to read long lists. JSON and Markdown retain the recognized addresses. |
+| Permissions-Policy | Read enforcing and Report-Only allowlists side by side for the camera, microphone and geolocation. See the declared HTTP(S) origins, subdomain patterns, `self`, wildcard (`*`) and empty lists (`()`). Each header has its own read status. Expand the row to read long lists. CLI, JSON and Markdown preserve both modes. |
 | CORS | Exact supported allow-origin, credentials, Vary coverage and common method/header names. Custom entries are marked separately. A preflight can receive different headers. |
 
 ### HTML check applicability
@@ -167,9 +167,13 @@ HTTP 204 and 205 have no document to assess, even if the server declares HTML. T
 
 The qualifier accepts ASCII media types with token or quoted parameters, using the [HTTP media-type syntax](https://httpwg.org/specs/rfc9110.html#media.type) within the existing header limits. It checks the entire value so a second declaration after a parameter is not hidden. It does not reproduce browser error recovery or MIME sniffing. A declaration does not establish the actual body format or browser behavior, and review does not mean the browser rejects the response. No body reads, requests or raw header values are added.
 
-### CSP script declarations
+### Permissions-Policy declarations
 
-The Permissions-Policy check reads up to 4 KiB across enforcing header fields. A bare `*` in a feature's allowlist covers all origins. For narrower lists the report keeps recognized sources and flags entries it could not interpret. A malformed dictionary or a feature repeated across fields can leave its settings undetermined. URLs with credentials, paths or queries are excluded. Browser permission prompts and iframe inheritance require a browser test. [Permissions Policy header syntax](https://www.w3.org/TR/permissions-policy-1/#structured-header-serialization)
+The Permissions-Policy check reads up to 4 KiB per mode across its header fields. It records missing headers, invalid dictionary syntax and inspection limits separately for `Permissions-Policy` and `Permissions-Policy-Report-Only`. A bare `*` in a feature's allowlist covers all origins. For narrower lists the report keeps recognized sources and flags entries it could not interpret. A feature repeated across fields can leave that feature undetermined. URLs with credentials, paths or queries are excluded. Report-Only declares proposed restrictions for violation reporting. Browser support, reporting endpoints, report delivery, permission prompts and iframe inheritance require a browser test. [Permissions Policy header syntax](https://www.w3.org/TR/permissions-policy-1/#structured-header-serialization), [Report-Only semantics](https://www.w3.org/TR/permissions-policy-1/#report-only-header)
+
+New schema 3 reports store these modes in the optional `settings.permissionPolicies` object. Its `enforced` and `reportOnly` entries are `"missing"`, `"invalid"`, `"limited"` or an object with `parsed` camera, microphone and geolocation settings. Earlier schema 3 reports with `settings.permissions` or feature facts remain readable with their recorded data. Large JSON exports use compact formatting when indentation would exceed the 64 KiB file limit.
+
+### CSP script declarations
 
 For HTML responses, the CSP finding distinguishes empty fields, missing script source directives, partial script controls, and declarations containing `unsafe-inline` or `unsafe-eval`. It respects the first occurrence of each directive and the context-specific `script-src`/`default-src` fallbacks. Element and attribute directives do not supply the `unsafe-eval` check. Multiple nonempty enforcing policies receive a separate review result because permissions cannot simply be combined. These distinctions follow the [CSP3 processing model](https://www.w3.org/TR/CSP3/#directive-script-src).
 

@@ -126,20 +126,7 @@ pub(super) fn evaluate_chain(
     });
     results.push(document.check("referrer", || referrer::evaluate(headers)));
     results.push(document.check("framing", || framing::evaluate(headers, policies, settings)));
-    results.push(document.check("permissions", || {
-        if !headers.contains_key("permissions-policy") {
-            return finding("permissions", Status::Info, "detail.permissionsMissing");
-        }
-        let detail = match permissions::inspect(headers) {
-            Ok(permissions) => {
-                let detail = permissions.detail();
-                settings.permissions = Some(permissions);
-                detail
-            }
-            Err(detail) => detail,
-        };
-        finding("permissions", Status::Review, detail)
-    }));
+    results.push(document.check("permissions", || permissions::evaluate(headers, settings)));
     cors::collect_facts(headers, &mut settings.facts);
     results.push(cors::evaluate(headers, settings));
     Ok(results)
@@ -262,6 +249,15 @@ mod tests {
     #[test]
     fn permissions_preserve_declared_sources_and_keep_other_header_data_private() {
         use crate::evidence::PermissionScope::*;
+        use crate::evidence::{PermissionPolicy, Permissions};
+        fn parsed(settings: &ObservedSettings) -> &Permissions {
+            let PermissionPolicy::Parsed(features) =
+                &settings.permission_policies.as_ref().unwrap().enforced
+            else {
+                panic!("expected parsed enforcing settings");
+            };
+            features
+        }
         const POLICY: &str = "permissions-policy";
         let (findings, settings) = inspect(
             &[(
@@ -272,7 +268,7 @@ mod tests {
             false,
         );
         assert_eq!(findings[6].detail_key, "detail.permissionsAnyOrigin");
-        let p = settings.permissions.as_ref().unwrap();
+        let p = parsed(&settings);
         assert_eq!(p.camera, Empty);
         assert_eq!(
             p.microphone,
@@ -331,7 +327,7 @@ mod tests {
             ),
         ] {
             let (_, s) = inspect(&fields, 200, false);
-            assert_eq!(s.permissions.unwrap().camera, expected);
+            assert_eq!(parsed(&s).camera, expected);
         }
         for (policy, detail) in [
             (
@@ -345,12 +341,94 @@ mod tests {
         ] {
             let (f, s) = inspect(&[(POLICY, &policy)], 200, false);
             assert_eq!(f[6].detail_key, detail);
-            assert!(s.permissions.is_none());
+            assert!(matches!(
+                s.permission_policies.unwrap().enforced,
+                PermissionPolicy::Invalid | PermissionPolicy::Limited
+            ));
         }
         for (status, stopped) in [(204, false), (205, false), (304, false), (302, true)] {
-            let (_, s) = inspect(&[(POLICY, "camera=*")], status, stopped);
-            assert!(s.permissions.is_none());
+            let (_, s) = inspect(
+                &[
+                    (POLICY, "camera=*"),
+                    ("permissions-policy-report-only", "camera=()"),
+                ],
+                status,
+                stopped,
+            );
+            assert!(s.permission_policies.is_none());
         }
+    }
+
+    #[test]
+    fn permission_modes_keep_independent_limits_errors_and_duplicate_features() {
+        use crate::evidence::{PermissionPolicies, PermissionPolicy, PermissionScope, Permissions};
+        const ENFORCED: &str = "permissions-policy";
+        const REPORTED: &str = "permissions-policy-report-only";
+        let parsed = PermissionPolicy::Parsed(Permissions {
+            camera: PermissionScope::Empty,
+            ..Default::default()
+        });
+        // Exactly 4096 bytes, including the ignored parameter, are accepted per mode.
+        let boundary = format!("camera=();x=\"{}\"", "a".repeat(4082));
+        assert_eq!(boundary.len(), 4096);
+        for (value, state) in [
+            ("camera=*, broken=(".to_owned(), PermissionPolicy::Invalid),
+            (format!("{boundary} "), PermissionPolicy::Limited),
+            (boundary, parsed.clone()),
+        ] {
+            for (name, other) in [(ENFORCED, REPORTED), (REPORTED, ENFORCED)] {
+                let (findings, settings) =
+                    inspect(&[(name, &value), (other, "camera=()")], 200, false);
+                let policies = settings.permission_policies.unwrap();
+                let (changed, preserved) = if name == ENFORCED {
+                    (policies.enforced, policies.report_only)
+                } else {
+                    (policies.report_only, policies.enforced)
+                };
+                assert_eq!(changed, state);
+                assert_eq!(preserved, parsed);
+                assert_eq!(findings[6].status, Status::Review);
+            }
+        }
+        let (findings, settings) = inspect(&[(REPORTED, "camera=()")], 200, false);
+        assert_eq!(findings[6].detail_key, "detail.permissionsReportOnly");
+        assert_eq!(findings[6].status, Status::Review);
+        assert_eq!(
+            settings.permission_policies.unwrap(),
+            PermissionPolicies {
+                enforced: PermissionPolicy::Missing,
+                report_only: parsed.clone(),
+            }
+        );
+        let (_, settings) = inspect(
+            &[
+                (ENFORCED, "camera=()"),
+                (REPORTED, "camera=self"),
+                (REPORTED, "camera=*"),
+            ],
+            200,
+            false,
+        );
+        let policies = settings.permission_policies.unwrap();
+        assert_eq!(policies.enforced, parsed);
+        let PermissionPolicy::Parsed(reported) = policies.report_only else {
+            panic!("expected parsed policy");
+        };
+        assert_eq!(reported.camera, PermissionScope::Unassessed);
+        let (_, settings) = inspect(&[(REPORTED, "")], 200, false);
+        assert_eq!(
+            settings.permission_policies.unwrap().report_only,
+            PermissionPolicy::Parsed(Permissions::default())
+        );
+        let (findings, settings) = inspect(&[], 200, false);
+        assert_eq!(findings[6].status, Status::Info);
+        assert_eq!(
+            settings.permission_policies.unwrap(),
+            PermissionPolicies {
+                enforced: PermissionPolicy::Missing,
+                report_only: PermissionPolicy::Missing,
+            }
+        );
     }
 
     #[test]

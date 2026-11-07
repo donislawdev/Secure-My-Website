@@ -49,6 +49,7 @@ struct InputReport {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InputSettings {
+    permission_policies: Option<crate::evidence::PermissionPolicies>,
     permissions: Option<crate::evidence::Permissions>,
     csp: Option<crate::CspInventory>,
     certificate: Option<CertificateSummary>,
@@ -69,6 +70,14 @@ struct InputFact {
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self.permission_policies.as_ref().is_some_and(|policies| {
+                !policies.valid()
+                    || self.permissions.is_some()
+                    || self
+                        .facts
+                        .iter()
+                        .any(|f| f.label_key.starts_with("fact.permissions."))
+            })
             || self.permissions.as_ref().is_some_and(|p| {
                 !p.valid()
                     || self
@@ -121,6 +130,7 @@ impl InputSettings {
                 .transpose()
         }
         Ok(ObservedSettings {
+            permission_policies: self.permission_policies,
             permissions: self.permissions,
             csp: self.csp,
             facts,

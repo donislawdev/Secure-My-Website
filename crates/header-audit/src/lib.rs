@@ -78,6 +78,9 @@ pub struct Report {
 #[serde(rename_all = "camelCase")]
 pub struct ObservedSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub permission_policies: Option<evidence::PermissionPolicies>,
+    /// Earlier schema 3 reports recorded only parsed enforcing settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub permissions: Option<evidence::Permissions>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub csp: Option<CspInventory>,

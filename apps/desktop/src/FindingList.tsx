@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { PermissionPolicyTable } from "./PermissionPolicyTable";
 import { statuses } from "./model";
 import { observedSetting, settingRows, settingState } from "./observedSettings";
 import type { ObservedSettings } from "./observedSettings";
@@ -72,8 +73,12 @@ export function FindingList({
                 .map((f) => {
                   const open = expanded === f.id;
                   const detailId = `audit-detail-${f.id}`;
+                  const permissionPolicies =
+                    f.id === "permissions" ? settings?.permissionPolicies : undefined;
                   const rows =
-                    open || f.id === "permissions" ? settingRows(f.id, settings, t, !open) : [];
+                    !permissionPolicies && (open || f.id === "permissions")
+                      ? settingRows(f.id, settings, t, !open)
+                      : [];
                   const inlineFacts = f.id === "permissions" && rows.length > 0;
                   const facts = rows.length > 0 && (
                     <dl className="setting-facts">
@@ -108,9 +113,23 @@ export function FindingList({
                           <span className="status-badge">{t(`status.${f.status}`)}</span>
                         </td>
                       </tr>
+                      {permissionPolicies && (
+                        <tr className="table-settings">
+                          <td colSpan={4}>
+                            <PermissionPolicyTable
+                              settings={permissionPolicies}
+                              t={t}
+                              compact={!open}
+                            />
+                          </td>
+                        </tr>
+                      )}
                       <tr hidden={!open} id={detailId} className="table-explanation">
                         <td colSpan={4}>
                           {!inlineFacts && facts}
+                          {f.id === "permissions" && settings?.permissionPolicies && (
+                            <p>{t("permissions.scope")}</p>
+                          )}
                           {f.id === "cors" && rows.length > 0 && (
                             <p>{t("finding.corsDeclarations")}</p>
                           )}

@@ -4,6 +4,11 @@ use serde::{Deserialize, Serialize};
 
 impl ObservedSettings {
     pub fn display_rows(&self, check: &str, language: Language) -> Vec<(String, String)> {
+        if check == "permissions"
+            && let Some(policies) = &self.permission_policies
+        {
+            return policies.display_rows(language);
+        }
         let mut rows: Vec<_> = self
             .rows(check, language)
             .into_iter()
@@ -155,6 +160,75 @@ pub struct Permissions {
     pub camera: PermissionScope,
     pub microphone: PermissionScope,
     pub geolocation: PermissionScope,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PermissionPolicies {
+    pub enforced: PermissionPolicy,
+    pub report_only: PermissionPolicy,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PermissionPolicy {
+    Missing,
+    Invalid,
+    Limited,
+    Parsed(Permissions),
+}
+
+impl PermissionPolicy {
+    fn state_key(&self) -> &'static str {
+        match self {
+            Self::Missing => "permissions.headerMissing",
+            Self::Invalid => "permissions.headerInvalid",
+            Self::Limited => "permissions.headerLimited",
+            Self::Parsed(_) => "permissions.headerParsed",
+        }
+    }
+}
+
+impl PermissionPolicies {
+    pub(crate) fn valid(&self) -> bool {
+        [&self.enforced, &self.report_only]
+            .iter()
+            .all(|policy| match policy {
+                PermissionPolicy::Parsed(features) => features.valid(),
+                _ => true,
+            })
+    }
+
+    pub fn display_rows(&self, language: Language) -> Vec<(String, String)> {
+        let mut rows = Vec::new();
+        for (mode, policy) in [
+            ("permissions.enforced", &self.enforced),
+            ("permissions.reportOnly", &self.report_only),
+        ] {
+            rows.push((
+                language.text(mode).to_owned(),
+                language.text(policy.state_key()).to_owned(),
+            ));
+            if let PermissionPolicy::Parsed(features) = policy {
+                for (label, scope) in features.features() {
+                    rows.push((
+                        language
+                            .text("permissions.featureLabel")
+                            .replace("{mode}", language.text(mode))
+                            .replace("{feature}", language.text(label)),
+                        // Use neutral allowlist wording for both modes.
+                        // An empty Report-Only allowlist never enforces a block.
+                        if *scope == PermissionScope::Empty {
+                            language.text("permissions.empty").to_owned()
+                        } else {
+                            scope.display(language)
+                        },
+                    ));
+                }
+            }
+        }
+        rows
+    }
 }
 
 impl Permissions {

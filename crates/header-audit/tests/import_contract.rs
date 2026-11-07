@@ -86,6 +86,57 @@ fn permission_sources_reject_impossible_lists_and_conflicting_legacy_facts() {
 }
 
 #[test]
+fn permission_policy_modes_validate_independently_and_reject_conflicting_representations() {
+    let features = json!({"camera":"empty", "microphone":"selfOnly", "geolocation":"undeclared"});
+    let mut input = value();
+    input["settings"] = json!({"facts":[], "permissionPolicies": {
+        "enforced":"missing", "reportOnly":{"parsed":features}
+    }});
+    assert!(parse(&input).is_ok());
+    for mode in ["enforced", "reportOnly"] {
+        for state in [
+            json!("missing"),
+            json!("invalid"),
+            json!("limited"),
+            json!({"parsed":features}),
+        ] {
+            input["settings"]["permissionPolicies"][mode] = state;
+            let report = parse(&input).unwrap();
+            let rendered = render_report(&report, ReportFormat::Json, Language::En).unwrap();
+            assert_eq!(
+                parse_report(&rendered)
+                    .unwrap()
+                    .settings
+                    .unwrap()
+                    .permission_policies,
+                report.settings.unwrap().permission_policies
+            );
+        }
+        for invalid in [
+            json!("private-canary"),
+            json!(null),
+            json!({"parsed":{}}),
+            json!({"parsed":{"camera":{"sources":{"includesSelf":false,"unrecognized":false,"origins":["https://user:secret@host.test"]}},"microphone":"empty","geolocation":"empty"}}),
+        ] {
+            let mut broken = input.clone();
+            broken["settings"]["permissionPolicies"][mode] = invalid;
+            assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
+        }
+    }
+    for legacy in [
+        json!({"permissions":features}),
+        json!({"facts":[{"labelKey":"fact.permissions.camera","valueKey":"value.anyOrigin"}]}),
+    ] {
+        let mut broken = input.clone();
+        broken["settings"]
+            .as_object_mut()
+            .unwrap()
+            .extend(legacy.as_object().unwrap().clone());
+        assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
+    }
+}
+
+#[test]
 fn exported_reports_open_without_reassessing_or_reordering_findings() {
     let expected = value();
     let bytes = render_report(&report(), ReportFormat::Json, Language::En).unwrap();
