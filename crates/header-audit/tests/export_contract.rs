@@ -55,7 +55,7 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
 #[test]
 fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token() {
     use header_audit::{
-        CspInventory, CspPolicy, ObservedSettings, PolicyList,
+        CspHostSource, CspInventory, CspPolicy, ObservedSettings, PolicyList,
         auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
         certificate::CertificateSummary,
         evidence::{
@@ -65,7 +65,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         export::save_report_with_token,
         import::load_report,
     };
-    let directives = [
+    let directives: std::collections::BTreeMap<String, Vec<String>> = [
         "script-src-attr",
         "script-src-elem",
         "style-src-attr",
@@ -73,13 +73,34 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
     ]
     .map(|name| (name.to_owned(), vec!["value.otherExpressions".to_owned()]))
     .into();
-    let list = PolicyList::Policies(vec![
-        CspPolicy {
-            directives,
-            other_directives: false
-        };
-        32
-    ]);
+    let list = PolicyList::Policies(
+        (0..32)
+            .map(|index| {
+                let mut directives = directives.clone();
+                let mut host_sources = std::collections::BTreeMap::new();
+                for (slot, name) in ["script-src-attr", "style-src-elem"]
+                    .into_iter()
+                    .enumerate()
+                {
+                    directives.insert(name.to_owned(), vec!["value.cspHosts".to_owned()]);
+                    let source = format!("h{index:02}{slot}{}.test", "a".repeat(23));
+                    assert_eq!(source.len(), 32);
+                    host_sources.insert(
+                        name.to_owned(),
+                        vec![CspHostSource {
+                            source,
+                            path_omitted: true,
+                        }],
+                    );
+                }
+                CspPolicy {
+                    directives,
+                    other_directives: false,
+                    host_sources: Some(host_sources),
+                }
+            })
+            .collect(),
+    );
     let name = [
         "a".repeat(63),
         "b".repeat(63),
@@ -139,7 +160,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     .unwrap()
                     .display_rows("csp", Language::Pl)
                     .len(),
-                256
+                257
             );
         }
     }

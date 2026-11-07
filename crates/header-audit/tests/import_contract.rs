@@ -35,6 +35,87 @@ fn parse(value: &Value) -> Result<Report, ImportError> {
 }
 
 #[test]
+fn csp_hosts_validate_projection_consistency_and_limits_without_changing_older_reports() {
+    let wrap = |policy: Value| {
+        let mut r = value();
+        r["settings"] = json!({"facts":[], "csp":{"enforced":{"policies":[policy]}}});
+        r
+    };
+    let policy = |sources: Value| {
+        json!({
+            "directives":{"img-src":["value.cspHosts"]}, "otherDirectives":false,
+            "hostSources":{"img-src":sources}
+        })
+    };
+    let host = |source: &str| json!({"source":source,"pathOmitted":false});
+    let cases: Value =
+        serde_json::from_str(include_str!("fixtures/csp-host-sources.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        if let Some(source) = case["source"].as_str() {
+            let p = policy(json!([{"source":source,"pathOmitted":case["pathOmitted"]}]));
+            let r = parse(&wrap(p.clone())).unwrap();
+            assert_eq!(
+                serde_json::to_value(r).unwrap()["settings"]["csp"]["enforced"]["policies"][0],
+                p
+            );
+        } else {
+            assert_eq!(
+                parse(&wrap(policy(json!([host(
+                    case["input"].as_str().unwrap()
+                )]))))
+                .unwrap_err(),
+                ImportError::Invalid
+            );
+        }
+    }
+    for sources in [
+        json!([]),
+        json!([host("https://UPPER.test")]),
+        json!([host("https://host.test/path")]),
+        json!([host("host.test"), host("host.test")]),
+        json!([{"source":"host.test"}]),
+        json!([{"source":"host.test","pathOmitted":"false"}]),
+    ] {
+        assert_eq!(
+            parse(&wrap(policy(sources))).unwrap_err(),
+            ImportError::Invalid
+        );
+    }
+    let base = policy(json!([host("host.test")]));
+    for bad in [
+        json!({"directives":{"img-src":["value.cspHosts"]},"otherDirectives":false}),
+        json!({"directives":{"img-src":["value.cspSelf"]},"hostSources":{"img-src":[host("host.test")]},"otherDirectives":false}),
+        json!({"directives":{"img-src":["value.cspSelf"]},"hostSources":null,"otherDirectives":false}),
+        json!({"directives":{"img-src":["value.cspHosts"]},"hostSources":{"report-uri":[host("host.test")]},"otherDirectives":false}),
+    ] {
+        assert_eq!(parse(&wrap(bad)).unwrap_err(), ImportError::Invalid);
+    }
+    let legacy =
+        json!({"directives":{"img-src":["value.otherExpressions"]},"otherDirectives":false});
+    assert!(parse(&wrap(legacy.clone())).is_ok());
+    let mut checked_empty = legacy;
+    checked_empty["hostSources"] = json!({});
+    assert!(parse(&wrap(checked_empty)).is_ok());
+    for (count, accepted) in [(64, true), (65, false)] {
+        let sources: Vec<_> = (0..count).map(|i| host(&format!("h{i}.test"))).collect();
+        assert_eq!(parse(&wrap(policy(json!(sources)))).is_ok(), accepted);
+    }
+    for (size, accepted) in [(2048, true), (2049, false)] {
+        assert_eq!(
+            parse(&wrap(policy(json!([host(&"a".repeat(size))])))).is_ok(),
+            accepted
+        );
+    }
+    let mut both = wrap(base.clone());
+    let full = policy(json!([host(&"a".repeat(2048))]));
+    both["settings"]["csp"]["enforced"]["policies"] = json!([full.clone(), base]);
+    assert!(parse(&both).is_err());
+    both["settings"]["csp"]["enforced"]["policies"] = json!([full.clone()]);
+    both["settings"]["csp"]["reportOnly"] = json!({"policies":[full]});
+    assert!(parse(&both).is_ok());
+}
+
+#[test]
 fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
     let mut r = value();
     r["settings"] = json!({"facts":[],"corsOrigin":"https://client.test"});

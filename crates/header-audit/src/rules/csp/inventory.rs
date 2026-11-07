@@ -1,3 +1,5 @@
+pub use super::hosts::HostSource;
+use super::hosts::{HostBudget, project};
 use super::{DIRECTIVES, MAX_DIRECTIVES, MAX_POLICIES};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -39,11 +41,24 @@ pub enum PolicyList {
 pub struct Policy {
     pub directives: BTreeMap<String, Vec<String>>,
     pub other_directives: bool,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_host_sources"
+    )]
+    pub host_sources: Option<BTreeMap<String, Vec<HostSource>>>,
+}
+
+fn deserialize_host_sources<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<BTreeMap<String, Vec<HostSource>>>, D::Error> {
+    BTreeMap::deserialize(deserializer).map(Some)
 }
 
 pub(super) struct InventoryBuilder {
     list: PolicyList,
     categories: usize,
+    hosts: HostBudget,
 }
 
 impl InventoryBuilder {
@@ -51,6 +66,7 @@ impl InventoryBuilder {
         Self {
             list: PolicyList::Policies(Vec::new()),
             categories: 0,
+            hosts: HostBudget::default(),
         }
     }
 
@@ -64,17 +80,28 @@ impl InventoryBuilder {
         };
         let mut policy = Policy {
             other_directives,
+            host_sources: Some(BTreeMap::new()),
             ..Policy::default()
         };
         for (name, source) in DIRECTIVES.iter().zip(sources) {
             if let Some(source) = source {
-                let values = categories(source);
+                let Some((values, hosts)) = categories(source, &mut self.hosts) else {
+                    self.list = PolicyList::Limit;
+                    return;
+                };
                 self.categories += values.len();
                 if self.categories > MAX_SOURCE_CATEGORIES {
                     self.list = PolicyList::Limit;
                     return;
                 }
                 policy.directives.insert((*name).to_owned(), values);
+                if !hosts.is_empty() {
+                    policy
+                        .host_sources
+                        .as_mut()
+                        .unwrap()
+                        .insert((*name).to_owned(), hosts);
+                }
             }
         }
         policies.push(policy);
@@ -85,15 +112,30 @@ impl InventoryBuilder {
     }
 }
 
-fn categories(source: &str) -> Vec<String> {
+fn categories(source: &str, budget: &mut HostBudget) -> Option<(Vec<String>, Vec<HostSource>)> {
     let mut present = [false; TOKENS.len()];
     let mut additional = std::collections::BTreeSet::new();
+    let mut hosts: Vec<HostSource> = Vec::new();
     for token in source.split_ascii_whitespace() {
         if let Some(index) = TOKENS
             .iter()
             .position(|(s, _)| s.eq_ignore_ascii_case(token))
         {
             present[index] = true;
+        } else if let Some((source, path_omitted)) = project(token) {
+            additional.insert("value.cspHosts");
+            if !hosts
+                .iter()
+                .any(|h| h.path_omitted == path_omitted && h.source.eq_ignore_ascii_case(source))
+            {
+                if !budget.accept(source) {
+                    return None;
+                }
+                hosts.push(HostSource {
+                    source: source.to_ascii_lowercase(),
+                    path_omitted,
+                });
+            }
         } else {
             additional.insert(opaque_source_category(token));
         }
@@ -108,7 +150,7 @@ fn categories(source: &str) -> Vec<String> {
     if values.is_empty() {
         values.push("value.emptyList".to_owned());
     }
-    values
+    Some((values, hosts))
 }
 
 // Recognize the CSP source grammar without retaining the payload. This says
@@ -152,7 +194,28 @@ impl PolicyList {
         }
         let mut directives = 0;
         let mut categories = 0;
+        let mut host_budget = HostBudget::default();
         for policy in policies {
+            if let Some(hosts) = &policy.host_sources {
+                for (name, sources) in hosts {
+                    if sources.is_empty()
+                        || !policy
+                            .directives
+                            .get(name)
+                            .is_some_and(|v| v.iter().any(|k| k == "value.cspHosts"))
+                    {
+                        return false;
+                    }
+                    for (i, host) in sources.iter().enumerate() {
+                        if !host_budget.accept(&host.source)
+                            || sources[..i].contains(host)
+                            || !host.valid()
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
             if policy.directives.is_empty() && !policy.other_directives {
                 return false;
             }
@@ -160,7 +223,12 @@ impl PolicyList {
             for (name, values) in &policy.directives {
                 if !DIRECTIVES.contains(&name.as_str())
                     || values.is_empty()
-                    || values.len() > TOKENS.len() + 3
+                    || values.len() > TOKENS.len() + 4
+                    || (values.iter().any(|v| v == "value.cspHosts")
+                        && !policy
+                            .host_sources
+                            .as_ref()
+                            .is_some_and(|h| h.contains_key(name)))
                 {
                     return false;
                 }
@@ -170,7 +238,10 @@ impl PolicyList {
                         || !(TOKENS.iter().any(|(_, known)| known == key)
                             || matches!(
                                 key.as_str(),
-                                "value.otherExpressions" | "value.cspNonce" | "value.cspHash"
+                                "value.otherExpressions"
+                                    | "value.cspNonce"
+                                    | "value.cspHash"
+                                    | "value.cspHosts"
                             )
                             || (key == "value.emptyList" && values.len() == 1))
                     {
@@ -216,7 +287,24 @@ impl CspInventory {
                                 .replace("{name}", name),
                             sources
                                 .iter()
-                                .map(|key| language.text(key))
+                                .map(|key| {
+                                    if key == "value.cspHosts" {
+                                        policy
+                                            .host_sources
+                                            .as_ref()
+                                            .and_then(|h| h.get(name))
+                                            .map(|hosts| {
+                                                hosts
+                                                    .iter()
+                                                    .map(|host| host.display(language))
+                                                    .collect::<Vec<_>>()
+                                                    .join(", ")
+                                            })
+                                            .unwrap_or_else(|| t("value.unassessed").to_owned())
+                                    } else {
+                                        language.text(key).to_owned()
+                                    }
+                                })
                                 .collect::<Vec<_>>()
                                 .join(", "),
                         ));
@@ -226,6 +314,9 @@ impl CspInventory {
                     }
                 }
             }
+        }
+        if [&self.enforced, &self.report_only].into_iter().any(|list| matches!(list, Some(PolicyList::Policies(policies)) if policies.iter().any(|p| p.host_sources.as_ref().is_some_and(|h| !h.is_empty())))) {
+            rows.push((t("csp.hostScopeLabel").to_owned(), t("csp.hostScope").to_owned()));
         }
     }
 

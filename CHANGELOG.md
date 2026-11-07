@@ -8,6 +8,8 @@
 
 ### Changes
 
+- See concrete hosts and subdomain patterns in each CSP source directive, separately for enforcing and Report-Only policies. Reports preserve declared schemes and ports, mark omitted paths and exclude nonce values, hash payloads and reporting endpoints.
+
 - Inspect 23 Permissions-Policy features in both enforcing and Report-Only headers, including clipboard access, screen capture, devices, sensors, payments and WebAuthn. See declared settings immediately and expand the row for every checked feature. JSON, Markdown and CLI reports keep the same details. Older reports retain their original coverage.
 
 - Compare enforcing and Report-Only Permissions-Policy settings side by side. Each mode shows its own missing, unreadable or oversized header status, and saved reports retain both. Large JSON exports use compact formatting to keep the full report within the file limit.

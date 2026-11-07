@@ -5,9 +5,9 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
         "Content-Security-Policy: script-src 'none'; SCRIPT-SRC *\r\n",
-        "Content-Security-Policy: script-src 'self', img-src data:\r\n",
+        "Content-Security-Policy: script-src 'self' https://CDN.example.test:443/private-canary, img-src data: *.images.test:*\r\n",
         "Content-Security-Policy-Report-Only: script-src 'unsafe-inline' 'strict-dynamic' ",
-        "'nonce-private-canary' 'sha256-private-canary'; report-uri /private-canary\r\n",
+        "'nonce-private-canary' 'sha256-private-canary' https://preview.test; report-uri /private-canary\r\n",
         "Content-Length: 0\r\n\r\n"
     );
     let saved = audited_response(&["--json"], None, response);
@@ -26,8 +26,12 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
         "Enforcing #1 · script-src: 'none'",
         "Enforcing #2 · script-src: 'self'",
         "Enforcing #3 · img-src: data:",
-        "Report-Only #1 · script-src: 'unsafe-inline', 'strict-dynamic', Hash source, Nonce source",
+        "Report-Only #1 · script-src: 'unsafe-inline', 'strict-dynamic', Hash source, https://preview.test, Nonce source",
         "Report-Only #1: Additional directives",
+        "https://cdn.example.test:443 (path omitted)",
+        "*.images.test:*",
+        "https://preview.test",
+        header_audit::text::english("csp.hostScope"),
     ] {
         assert!(text.contains(expected), "{expected}");
     }
@@ -36,6 +40,8 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     assert!(md.contains("| Enforcing #1 · script-src | 'none' |"));
     assert!(md.contains("| Report-Only #1 · script-src |"));
     assert!(!md.contains("private-canary"));
+    assert!(md.contains("https://cdn.example.test:443 (path omitted)"));
+    assert!(md.contains("*.images.test:*"));
     let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
     input["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"][0] =
         "value.anyOrigin".into();

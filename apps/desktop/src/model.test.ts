@@ -10,6 +10,137 @@ import {
 import permissionFeatures from "../../../resources/permission-features.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
+import cspHostCases from "../../../crates/header-audit/tests/fixtures/csp-host-sources.json" with { type: "json" };
+
+test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
+  const policy = (sources: unknown) => ({
+    directives: { "img-src": ["value.cspHosts"] },
+    otherDirectives: false,
+    hostSources: { "img-src": sources },
+  });
+  const wrap = (p: unknown) => ({
+    ...report(),
+    settings: {
+      hsts: null,
+      nosniff: null,
+      framing: null,
+      facts: [],
+      csp: { enforced: { policies: [p] } },
+    },
+  });
+  const host = (source: string, pathOmitted = false) => ({ source, pathOmitted });
+  for (const entry of cspHostCases) {
+    const source = entry.source ?? entry.input;
+    assert.equal(
+      isReport(wrap(policy([host(source, entry.pathOmitted)]))),
+      entry.source !== null,
+      entry.input,
+    );
+  }
+  for (const sources of [
+    [],
+    [host("https://UPPER.test")],
+    [host("https://host.test/path")],
+    [host("host.test"), host("host.test")],
+    [{ source: "host.test" }],
+    [{ source: "host.test", pathOmitted: "false" }],
+  ]) {
+    assert.equal(isReport(wrap(policy(sources))), false);
+  }
+  for (const bad of [
+    { directives: { "img-src": ["value.cspHosts"] }, otherDirectives: false },
+    {
+      directives: { "img-src": ["value.cspSelf"] },
+      hostSources: { "img-src": [host("host.test")] },
+      otherDirectives: false,
+    },
+    { directives: { "img-src": ["value.cspSelf"] }, hostSources: null, otherDirectives: false },
+    {
+      directives: { "img-src": ["value.cspHosts"] },
+      hostSources: { "report-uri": [host("host.test")] },
+      otherDirectives: false,
+    },
+  ])
+    assert.equal(isReport(wrap(bad)), false);
+  for (const [count, accepted] of [
+    [64, true],
+    [65, false],
+  ] as const)
+    assert.equal(
+      isReport(wrap(policy(Array.from({ length: count }, (_, i) => host(`h${i}.test`))))),
+      accepted,
+    );
+  for (const [size, accepted] of [
+    [2048, true],
+    [2049, false],
+  ] as const)
+    assert.equal(isReport(wrap(policy([host("a".repeat(size))]))), accepted);
+  const full = policy([host("a".repeat(2048))]);
+  assert.equal(
+    isReport({
+      ...report(),
+      settings: {
+        hsts: null,
+        nosniff: null,
+        framing: null,
+        facts: [],
+        csp: { enforced: { policies: [full, policy([host("b")])] } },
+      },
+    }),
+    false,
+  );
+  assert.equal(
+    isReport({
+      ...report(),
+      settings: {
+        facts: [],
+        hsts: null,
+        nosniff: null,
+        framing: null,
+        csp: { enforced: { policies: [full] }, reportOnly: { policies: [full] } },
+      },
+    }),
+    true,
+  );
+  const settings = {
+    hsts: null,
+    framing: null,
+    nosniff: null,
+    csp: {
+      enforced: {
+        policies: [
+          {
+            directives: { "img-src": ["value.cspSelf", "value.cspHosts"] },
+            otherDirectives: false,
+            hostSources: { "img-src": [host("https://*.images.test:*", true)] },
+          },
+        ],
+      },
+      reportOnly: {
+        policies: [
+          {
+            directives: { "img-src": ["value.cspHosts"] },
+            otherDirectives: false,
+            hostSources: { "img-src": [host("cdn.test")] },
+          },
+        ],
+      },
+    },
+  };
+  assert.ok(isReport({ ...report(), settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = settingRows("csp", settings, t);
+    assert.equal(rows.length, 3);
+    assert.equal(
+      rows[0]!.value,
+      "'self', " + t("csp.hostPathOmitted").replace("{source}", "https://*.images.test:*"),
+    );
+    assert.equal(rows[1]!.value, "cdn.test");
+    assert.equal(rows[2]!.value, t("csp.hostScope"));
+    assert.notEqual(rows[0]!.label, rows[1]!.label);
+  }
+});
 
 test("CSP details keep repeated directive names separate across policies and modes", () => {
   const sample = report();

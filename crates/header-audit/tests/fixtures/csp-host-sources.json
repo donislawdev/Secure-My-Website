@@ -1,0 +1,73 @@
+[
+  {
+    "input": "https://CDN.Example.test:443",
+    "source": "https://cdn.example.test:443",
+    "pathOmitted": false
+  },
+  { "input": "*.Example.test", "source": "*.example.test", "pathOmitted": false },
+  {
+    "input": "https://*.Example.test:*/assets/private-canary.js",
+    "source": "https://*.example.test:*",
+    "pathOmitted": true
+  },
+  { "input": "cdn.example.test./", "source": "cdn.example.test.", "pathOmitted": true },
+  {
+    "input": "WSS://socket.example.test:8443",
+    "source": "wss://socket.example.test:8443",
+    "pathOmitted": false
+  },
+  {
+    "input": "custom+scheme://host.test:00080/a%20b",
+    "source": "custom+scheme://host.test:00080",
+    "pathOmitted": true
+  },
+  { "input": "https://*:*", "source": "https://*:*", "pathOmitted": false },
+  { "input": "*:443", "source": "*:443", "pathOmitted": false },
+  { "input": "localhost", "source": "localhost", "pathOmitted": false },
+  { "input": "http://127.0.0.1:8080", "source": "http://127.0.0.1:8080", "pathOmitted": false },
+  {
+    "input": "https://xn--bcher-kva.example",
+    "source": "https://xn--bcher-kva.example",
+    "pathOmitted": false
+  },
+  {
+    "input": "https://host.test:99999999999999999999",
+    "source": "https://host.test:99999999999999999999",
+    "pathOmitted": false
+  },
+  {
+    "input": "https://host.test/a@b/c:d/e=f//x%2F",
+    "source": "https://host.test",
+    "pathOmitted": true
+  },
+  { "input": "https://host.test:0", "source": "https://host.test:0", "pathOmitted": false },
+  { "input": "*/assets/", "source": "*", "pathOmitted": true },
+  { "input": "host.test/path/https://nested.test/", "source": "host.test", "pathOmitted": true },
+  { "input": "*", "source": null },
+  { "input": "https:", "source": null },
+  { "input": "'nonce-private-canary'", "source": null },
+  { "input": "'sha256-private-canary'", "source": null },
+  { "input": "https://user:private-canary@host.test", "source": null },
+  { "input": "https://host.test/?token=private-canary", "source": null },
+  { "input": "https://host.test#private-canary", "source": null },
+  { "input": "https://host.test/%zz", "source": null },
+  { "input": "https://host.test/%0", "source": null },
+  { "input": "https://host.test//path", "source": null },
+  { "input": "https://host.test/;private-canary", "source": null },
+  { "input": "https://host.test/,private-canary", "source": null },
+  { "input": "https://[::1]:443", "source": null },
+  { "input": "https://foo_bar.test", "source": null },
+  { "input": "https://*.*.test", "source": null },
+  { "input": "https://foo.*.test", "source": null },
+  { "input": "https://example..test", "source": null },
+  { "input": "https://.test", "source": null },
+  { "input": "https://host.test:", "source": null },
+  { "input": "https://host.test:-1", "source": null },
+  { "input": "https://host.test:443:80", "source": null },
+  { "input": "1scheme://host.test", "source": null },
+  { "input": "//host.test", "source": null },
+  { "input": "https://host.test\\path", "source": null },
+  { "input": "https://host.test\n", "source": null },
+  { "input": "https://b\u00fccher.test", "source": null },
+  { "input": "", "source": null }
+]

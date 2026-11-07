@@ -20,7 +20,9 @@ use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry}
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
-pub use rules::csp::inventory::{CspInventory, Policy as CspPolicy, PolicyList};
+pub use rules::csp::inventory::{
+    CspInventory, HostSource as CspHostSource, Policy as CspPolicy, PolicyList,
+};
 pub use rules::evaluate;
 pub use tls::TlsFailure;
 

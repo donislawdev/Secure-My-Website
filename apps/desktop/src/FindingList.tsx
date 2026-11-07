@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { PermissionPolicyTable } from "./PermissionPolicyTable";
+import { SettingFacts } from "./SettingFacts";
 import { statuses } from "./model";
 import { observedSetting, settingRows, settingState } from "./observedSettings";
 import type { ObservedSettings } from "./observedSettings";
@@ -80,16 +81,7 @@ export function FindingList({
                       ? settingRows(f.id, settings, t, !open)
                       : [];
                   const inlineFacts = f.id === "permissions" && rows.length > 0;
-                  const facts = rows.length > 0 && (
-                    <dl className="setting-facts">
-                      {rows.map((row) => (
-                        <div key={row.key}>
-                          <dt>{row.label}</dt>
-                          <dd>{row.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  );
+                  const facts = rows.length > 0 && <SettingFacts rows={rows} />;
                   return (
                     <Fragment key={f.id}>
                       <tr className={f.status}>

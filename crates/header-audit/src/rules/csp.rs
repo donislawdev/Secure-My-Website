@@ -4,6 +4,7 @@
 use super::finding;
 use crate::{Finding, Status};
 use reqwest::header::HeaderMap;
+mod hosts;
 pub(crate) mod inventory;
 use inventory::{CspInventory, InventoryBuilder, PolicyList};
 

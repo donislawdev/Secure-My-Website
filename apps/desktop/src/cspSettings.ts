@@ -3,6 +3,12 @@ import en from "../../../resources/en.json" with { type: "json" };
 interface Policy {
   directives: Record<string, string[]>;
   otherDirectives: boolean;
+  hostSources?: Record<string, HostSource[]>;
+}
+
+interface HostSource {
+  source: string;
+  pathOmitted: boolean;
 }
 
 type PolicyList = { policies: Policy[] } | "limit" | "unsupported";
@@ -21,6 +27,7 @@ const sourceKeys = new Set([
   "value.cspStrictDynamic",
   "value.cspNonce",
   "value.cspHash",
+  "value.cspHosts",
   "value.httpScheme",
   "value.httpsScheme",
   "value.dataScheme",
@@ -37,8 +44,39 @@ function isPolicyList(list: unknown): list is PolicyList {
   if (!record(list) || !Array.isArray(list.policies) || list.policies.length > 32) return false;
   let categories = 0;
   let directives = 0;
+  let hostCount = 0;
+  let hostBytes = 0;
   return list.policies.every((p: unknown) => {
     if (!record(p) || typeof p.otherDirectives !== "boolean" || !record(p.directives)) return false;
+    if (p.hostSources !== undefined) {
+      if (!record(p.hostSources)) return false;
+      for (const [name, sources] of Object.entries(p.hostSources)) {
+        if (
+          !Object.hasOwn(p.directives, name) ||
+          !Array.isArray(p.directives[name]) ||
+          !p.directives[name].includes("value.cspHosts") ||
+          !Array.isArray(sources) ||
+          !sources.length
+        )
+          return false;
+        const seen = new Set<string>();
+        for (const host of sources) {
+          if (
+            !record(host) ||
+            typeof host.source !== "string" ||
+            typeof host.pathOmitted !== "boolean"
+          )
+            return false;
+          hostCount++;
+          hostBytes += host.source.length;
+          if (hostCount > 64 || hostBytes > 2048 || !isHostSource(host.source, host.pathOmitted))
+            return false;
+          const key = `${host.source}/${host.pathOmitted}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+        }
+      }
+    }
     const entries = Object.entries(p.directives);
     directives += entries.length + Number(p.otherDirectives);
     return (
@@ -53,6 +91,8 @@ function isPolicyList(list: unknown): list is PolicyList {
           categories <= 128 &&
           new Set(values).size === values.length &&
           values.every((v) => sourceKeys.has(v)) &&
+          (!values.includes("value.cspHosts") ||
+            (record(p.hostSources) && Object.hasOwn(p.hostSources, name))) &&
           (!values.includes("value.emptyList") || values.length === 1)
         );
       })
@@ -66,6 +106,15 @@ export function isCspInventory(value: unknown): value is CspInventory {
     (value.enforced !== undefined || value.reportOnly !== undefined) &&
     (value.enforced === undefined || isPolicyList(value.enforced)) &&
     (value.reportOnly === undefined || isPolicyList(value.reportOnly))
+  );
+}
+
+// A saved projection has no path, credentials, query, fragment or nonce payload.
+// Preserve explicit ports, trailing dots and a missing scheme exactly as stored.
+function isHostSource(source: string, pathOmitted: boolean) {
+  if (!source || (source === "*" && !pathOmitted) || source !== source.toLowerCase()) return false;
+  return /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:\*|(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?)(?::(?:[0-9]+|\*))?$/.test(
+    source,
   );
 }
 
@@ -93,11 +142,32 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
         rows.push({
           key: `${key}.${name}`,
           label: t("csp.directive").replace("{policy}", label).replace("{name}", name),
-          value: values.map(t).join(", "),
+          value: values
+            .map((key) =>
+              key === "value.cspHosts"
+                ? (policy.hostSources?.[name]
+                    ?.map((host) =>
+                      host.pathOmitted
+                        ? t("csp.hostPathOmitted").replace("{source}", host.source)
+                        : host.source,
+                    )
+                    .join(", ") ?? t("value.unassessed"))
+                : t(key),
+            )
+            .join(", "),
         });
       }
       if (policy.otherDirectives) rows.push({ key, label, value: t("csp.otherDirectives") });
     });
+  }
+  if (
+    [inventory.enforced, inventory.reportOnly].some(
+      (list) =>
+        typeof list === "object" &&
+        list.policies.some((p) => p.hostSources && Object.keys(p.hostSources).length),
+    )
+  ) {
+    rows.push({ key: "csp.hostScope", label: t("csp.hostScopeLabel"), value: t("csp.hostScope") });
   }
   return rows;
 }

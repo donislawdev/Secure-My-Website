@@ -521,7 +521,7 @@ mod tests {
         let (_, s) = inspect(
             &[(
                 "content-security-policy",
-                "default-src *; img-src 'self' data: https://private-canary.test; script-src 'nonce-private-canary'",
+                "default-src *; img-src 'self' data: https://cdn.example.test; script-src 'nonce-private-canary'",
             )],
             200,
             false,
@@ -542,6 +542,97 @@ mod tests {
             false,
         );
         assert_eq!(s.facts.iter().filter(|f| f.belongs_to("csp")).count(), 1);
+    }
+
+    #[test]
+    fn csp_host_details_keep_directive_boundaries_and_bounded_independent_modes() {
+        use crate::text::Language;
+        let inspect_hosts = |value: &str| {
+            let (_, settings) = inspect(
+                &[
+                    ("content-security-policy", value),
+                    (
+                        "content-security-policy-report-only",
+                        "img-src https://report.example.test",
+                    ),
+                ],
+                200,
+                false,
+            );
+            assert!(settings.csp.as_ref().unwrap().valid());
+            settings
+        };
+        let s = inspect_hosts(
+            "script-src https://CDN.test/a https://cdn.test/b https://cdn.test 'nonce-private-canary'; script-src https://ignored.test; img-src *.images.test:*",
+        );
+        let encoded = serde_json::to_value(&s).unwrap();
+        let p = &encoded["csp"]["enforced"]["policies"][0];
+        assert_eq!(
+            p["hostSources"]["script-src"],
+            serde_json::json!([
+                {"source":"https://cdn.test","pathOmitted":true},
+                {"source":"https://cdn.test","pathOmitted":false},
+            ])
+        );
+        assert_eq!(p["hostSources"]["img-src"][0]["source"], "*.images.test:*");
+        assert!(!encoded.to_string().contains("private-canary"));
+        assert!(!encoded.to_string().contains("ignored.test"));
+        for language in [Language::En, Language::Pl] {
+            let rows = s.display_rows("csp", language);
+            assert!(rows.iter().any(|(_, value)| {
+                value.contains(
+                    &language
+                        .text("csp.hostPathOmitted")
+                        .replace("{source}", "https://cdn.test"),
+                )
+            }));
+            assert!(
+                rows.iter()
+                    .any(|(_, value)| value == language.text("csp.hostScope"))
+            );
+        }
+        for (value, limited) in [
+            (
+                format!(
+                    "img-src {}",
+                    (0..64)
+                        .map(|i| format!("h{i}.test"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ),
+                false,
+            ),
+            (
+                format!(
+                    "img-src {}",
+                    (0..65)
+                        .map(|i| format!("h{i}.test"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ),
+                true,
+            ),
+            (format!("img-src {}", "a".repeat(2048)), false),
+            (format!("img-src {}", "a".repeat(2049)), true),
+            (format!("img-src {}; font-src b", "a".repeat(2048)), true),
+            (format!("img-src {}; font-src a", "a".repeat(2047)), false),
+        ] {
+            let s = inspect_hosts(&value);
+            let inventory = s.csp.unwrap();
+            assert_eq!(
+                matches!(inventory.enforced, Some(crate::PolicyList::Limit)),
+                limited
+            );
+            assert!(matches!(
+                inventory.report_only,
+                Some(crate::PolicyList::Policies(_))
+            ));
+        }
+        let s = inspect_hosts("default-src 'self'; img-src 'nonce-private-canary'");
+        assert_eq!(
+            serde_json::to_value(s).unwrap()["csp"]["enforced"]["policies"][0]["hostSources"],
+            serde_json::json!({})
+        );
     }
 
     #[test]
