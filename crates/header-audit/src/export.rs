@@ -10,7 +10,7 @@ use std::{
 };
 use zeroize::Zeroize;
 
-const MAX_EXPORT_BYTES: usize = 65_536;
+const MAX_MARKDOWN_EXPORT_BYTES: usize = 262_144;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -20,6 +20,13 @@ pub enum ReportFormat {
 }
 
 impl ReportFormat {
+    fn max_export_bytes(self) -> usize {
+        match self {
+            Self::Json => crate::import::MAX_IMPORT_BYTES,
+            Self::Markdown => MAX_MARKDOWN_EXPORT_BYTES,
+        }
+    }
+
     pub const fn extension(self) -> &'static str {
         match self {
             Self::Json => "json",
@@ -66,15 +73,26 @@ impl ExportError {
     }
 }
 
-#[derive(Default)]
-struct ReportBuffer(Vec<u8>);
+struct ReportBuffer {
+    bytes: Vec<u8>,
+    limit: usize,
+}
+
+impl ReportBuffer {
+    fn new(format: ReportFormat) -> Self {
+        Self {
+            bytes: Vec::new(),
+            limit: format.max_export_bytes(),
+        }
+    }
+}
 
 impl Write for ReportBuffer {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if bytes.len() > MAX_EXPORT_BYTES - self.0.len() {
+        if bytes.len() > self.limit - self.bytes.len() {
             return Err(io::Error::other("report size limit exceeded"));
         }
-        self.0.extend_from_slice(bytes);
+        self.bytes.extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -90,9 +108,9 @@ pub fn render_report(
     format: ReportFormat,
     language: Language,
 ) -> Result<Vec<u8>, ExportError> {
-    let mut buffer = ReportBuffer::default();
+    let mut buffer = ReportBuffer::new(format);
     render_into(report, format, language, None, &mut buffer)?;
-    Ok(buffer.0)
+    Ok(buffer.bytes)
 }
 
 fn render_into(
@@ -118,12 +136,12 @@ fn render_into(
                 bearer_token,
             };
             if serde_json::to_writer_pretty(&mut *buffer, &file_report).is_err()
-                || buffer.0.len() == MAX_EXPORT_BYTES
+                || buffer.bytes.len() == buffer.limit
             {
                 // Retry without indentation, preserving every field and the same limit.
                 // Erase the first attempt before shortening a buffer that may hold a token.
-                buffer.0.as_mut_slice().zeroize();
-                buffer.0.clear();
+                buffer.bytes.as_mut_slice().zeroize();
+                buffer.bytes.clear();
                 serde_json::to_writer(&mut *buffer, &file_report)
                     .map_err(|_| ExportError::Render)?;
             }
@@ -280,9 +298,10 @@ pub fn save_report_with_token(
         return Err(ExportError::Render);
     }
     // Preallocate so a resize cannot leave earlier copies in the allocator.
-    let mut buffer = ReportBuffer(Vec::with_capacity(MAX_EXPORT_BYTES));
+    let mut buffer = ReportBuffer::new(format);
+    buffer.bytes.reserve_exact(buffer.limit);
     let result = render_into(report, format, language, Some(token), &mut buffer);
-    let bytes = zeroize::Zeroizing::new(buffer.0);
+    let bytes = zeroize::Zeroizing::new(buffer.bytes);
     result?;
     publish_new(path, |file| file.write_all(&bytes))
 }

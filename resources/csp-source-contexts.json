@@ -1,0 +1,20 @@
+[
+  { "labelKey": "csp.context.scripts", "chain": ["script-src-elem", "script-src", "default-src"] },
+  { "labelKey": "csp.context.handlers", "chain": ["script-src-attr", "script-src", "default-src"] },
+  { "labelKey": "csp.context.styles", "chain": ["style-src-elem", "style-src", "default-src"] },
+  {
+    "labelKey": "csp.context.styleAttributes",
+    "chain": ["style-src-attr", "style-src", "default-src"]
+  },
+  { "labelKey": "csp.context.images", "chain": ["img-src", "default-src"] },
+  { "labelKey": "csp.context.connections", "chain": ["connect-src", "default-src"] },
+  { "labelKey": "csp.context.fonts", "chain": ["font-src", "default-src"] },
+  { "labelKey": "csp.context.media", "chain": ["media-src", "default-src"] },
+  { "labelKey": "csp.context.objects", "chain": ["object-src", "default-src"] },
+  { "labelKey": "csp.context.manifests", "chain": ["manifest-src", "default-src"] },
+  { "labelKey": "csp.context.frames", "chain": ["frame-src", "child-src", "default-src"] },
+  {
+    "labelKey": "csp.context.workers",
+    "chain": ["worker-src", "child-src", "script-src", "default-src"]
+  }
+]

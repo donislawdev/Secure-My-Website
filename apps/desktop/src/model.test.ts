@@ -11,6 +11,7 @@ import permissionFeatures from "../../../resources/permission-features.json" wit
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 import cspHostCases from "../../../crates/header-audit/tests/fixtures/csp-host-sources.json" with { type: "json" };
+import "./cspSelection.test.ts";
 
 test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
   const policy = (sources: unknown) => ({
@@ -130,13 +131,15 @@ test("CSP host details validate saved projections and preserve policy scope in b
   assert.ok(isReport({ ...report(), settings }));
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
-    const rows = settingRows("csp", settings, t);
+    const rows = settingRows("csp", settings, t).filter(
+      (r) => !r.key.includes(".source.") && r.key !== "csp.sourceScope",
+    );
     assert.equal(rows.length, 3);
     assert.equal(
-      rows[0]!.value,
+      rows[0]!.value.split("\n")[0],
       "'self', " + t("csp.hostPathOmitted").replace("{source}", "https://*.images.test:*"),
     );
-    assert.equal(rows[1]!.value, "cdn.test");
+    assert.equal(rows[1]!.value.split("\n")[0], "cdn.test");
     assert.equal(rows[2]!.value, t("csp.hostScope"));
     assert.notEqual(rows[0]!.label, rows[1]!.label);
   }
@@ -160,10 +163,12 @@ test("CSP details keep repeated directive names separate across policies and mod
   assert.ok(isReport({ ...sample, settings }));
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
-    const rows = settingRows("csp", settings, t);
+    const rows = settingRows("csp", settings, t).filter(
+      (r) => !r.key.includes(".source.") && r.key !== "csp.sourceScope",
+    );
     assert.equal(new Set(rows.map((r) => r.key)).size, 3);
     assert.deepEqual(
-      rows.map((r) => r.value),
+      rows.map((r) => r.value.split("\n")[0]),
       ["'self'", "'none'", t("value.cspNonce")],
     );
     const finding = { ...sample.findings[2]!, status: "review" as const };
@@ -173,7 +178,10 @@ test("CSP details keep repeated directive names separate across policies and mod
       csp: { enforced: settings.csp.enforced, reportOnly: "limit" as const },
     };
     assert.ok(observedSetting(finding, incomplete, t).includes(t("value.unassessed")));
-    assert.equal(settingRows("csp", incomplete, t).at(-1)?.value, t("csp.limit"));
+    assert.equal(
+      settingRows("csp", incomplete, t).find((r) => r.key === "value.reportOnly")?.value,
+      t("csp.limit"),
+    );
   }
   for (const invalid of ["value.anyOrigin", "'nonce-private-canary'"]) {
     assert.equal(

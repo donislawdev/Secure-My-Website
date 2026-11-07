@@ -1,0 +1,32 @@
+[
+  {
+    "name": "default only",
+    "directives": {"default-src": ["value.cspSelf"]},
+    "expected": ["default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src"]
+  },
+  {
+    "name": "specific directives replace defaults even when empty or unrecognized",
+    "directives": {"default-src": ["value.cspNone"], "script-src": ["value.cspSelf"], "script-src-elem": ["value.emptyList"], "style-src": ["value.cspSelf"], "style-src-attr": ["value.otherExpressions"], "img-src": ["value.cspSelf"], "connect-src": ["value.cspNone"], "font-src": ["value.cspSelf"], "media-src": ["value.cspSelf"], "object-src": ["value.cspNone"], "manifest-src": ["value.emptyList"], "child-src": ["value.cspSelf"], "worker-src": ["value.otherExpressions"]},
+    "expected": ["script-src-elem", "script-src", "style-src", "style-src-attr", "img-src", "connect-src", "font-src", "media-src", "object-src", "manifest-src", "child-src", "worker-src"]
+  },
+  {
+    "name": "worker prefers child over script and ignores script elements",
+    "directives": {"default-src": ["value.cspSelf"], "script-src": ["value.cspSelf"], "script-src-elem": ["value.cspSelf"], "child-src": ["value.emptyList"], "frame-src": ["value.cspSelf"]},
+    "expected": ["script-src-elem", "script-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "default-src", "frame-src", "child-src"]
+  },
+  {
+    "name": "script can supply workers but not frames",
+    "directives": {"script-src": ["value.cspSelf"], "style-src-elem": ["value.cspSelf"]},
+    "expected": ["script-src", "script-src", "style-src-elem", null, null, null, null, null, null, null, null, "script-src"]
+  },
+  {
+    "name": "script elements cannot supply workers or handlers",
+    "directives": {"script-src-elem": ["value.cspSelf"], "style-src-attr": ["value.cspSelf"]},
+    "expected": ["script-src-elem", null, null, "style-src-attr", null, null, null, null, null, null, null, null]
+  },
+  {
+    "name": "navigation and document controls are not fetch fallbacks",
+    "directives": {"frame-ancestors": ["value.cspNone"], "base-uri": ["value.cspNone"], "form-action": ["value.cspNone"]},
+    "expected": [null, null, null, null, null, null, null, null, null, null, null, null]
+  }
+]

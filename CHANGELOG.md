@@ -8,6 +8,10 @@
 
 ### Changes
 
+- See which CSP directive supplies the source list for scripts, images, connections and other resource types. Details distinguish direct settings, fallbacks such as `default-src`, and missing source directives within each policy. The same explanations appear in the desktop app, CLI and Markdown, including for saved JSON inventories.
+
+- Markdown reports can now contain up to 256 KiB of detailed explanations. The current JSON export and import limit remains 64 KiB. Exports that exceed their limit fail without publishing a partial report.
+
 - See concrete hosts and subdomain patterns in each CSP source directive, separately for enforcing and Report-Only policies. Reports preserve declared schemes and ports, mark omitted paths and exclude nonce values, hash payloads and reporting endpoints.
 
 - Inspect 23 Permissions-Policy features in both enforcing and Report-Only headers, including clipboard access, screen capture, devices, sensors, payments and WebAuthn. See declared settings immediately and expand the row for every checked feature. JSON, Markdown and CLI reports keep the same details. Older reports retain their original coverage.

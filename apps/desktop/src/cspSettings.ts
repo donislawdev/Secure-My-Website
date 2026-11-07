@@ -1,4 +1,5 @@
 import en from "../../../resources/en.json" with { type: "json" };
+import { cspSourceNotes } from "./cspSelection.ts";
 
 interface Policy {
   directives: Record<string, string[]>;
@@ -138,26 +139,45 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
         .replace("{mode}", t(mode))
         .replace("{number}", String(index + 1));
       const key = `${mode}.${index}`;
+      const notes = cspSourceNotes(policy.directives, t);
       for (const [name, values] of Object.entries(policy.directives)) {
         rows.push({
           key: `${key}.${name}`,
           label: t("csp.directive").replace("{policy}", label).replace("{name}", name),
-          value: values
-            .map((key) =>
-              key === "value.cspHosts"
-                ? (policy.hostSources?.[name]
-                    ?.map((host) =>
-                      host.pathOmitted
-                        ? t("csp.hostPathOmitted").replace("{source}", host.source)
-                        : host.source,
-                    )
-                    .join(", ") ?? t("value.unassessed"))
-                : t(key),
-            )
-            .join(", "),
+          value:
+            values
+              .map((key) =>
+                key === "value.cspHosts"
+                  ? (policy.hostSources?.[name]
+                      ?.map((host) =>
+                        host.pathOmitted
+                          ? t("csp.hostPathOmitted").replace("{source}", host.source)
+                          : host.source,
+                      )
+                      .join(", ") ?? t("value.unassessed"))
+                  : t(key),
+              )
+              .join(", ") + (notes.directives.get(name) ?? ""),
         });
       }
       if (policy.otherDirectives) rows.push({ key, label, value: t("csp.otherDirectives") });
+      if (notes.absent !== undefined)
+        rows.push({
+          key: `${key}.source.absent`,
+          label: t("csp.sourceAbsent").replace("{policy}", label),
+          value: notes.absent,
+        });
+    });
+  }
+  if (
+    [inventory.enforced, inventory.reportOnly].some(
+      (list) => typeof list === "object" && list.policies.length,
+    )
+  ) {
+    rows.push({
+      key: "csp.sourceScope",
+      label: t("csp.sourceScopeLabel"),
+      value: t("csp.sourceScope"),
     });
   }
   if (

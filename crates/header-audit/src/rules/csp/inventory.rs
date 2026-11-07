@@ -280,6 +280,7 @@ impl CspInventory {
                     let label = t("csp.policy")
                         .replace("{mode}", t(mode))
                         .replace("{number}", &(index + 1).to_string());
+                    let notes = super::selection::source_notes(policy, language);
                     for (name, sources) in &policy.directives {
                         rows.push((
                             t("csp.directive")
@@ -306,14 +307,30 @@ impl CspInventory {
                                     }
                                 })
                                 .collect::<Vec<_>>()
-                                .join(", "),
+                                .join(", ")
+                                + notes
+                                    .directives
+                                    .get(name.as_str())
+                                    .map(String::as_str)
+                                    .unwrap_or(""),
                         ));
                     }
                     if policy.other_directives {
-                        rows.push((label, t("csp.otherDirectives").to_owned()));
+                        rows.push((label.clone(), t("csp.otherDirectives").to_owned()));
+                    }
+                    if let Some(contexts) = notes.absent {
+                        rows.push((t("csp.sourceAbsent").replace("{policy}", &label), contexts));
                     }
                 }
             }
+        }
+        if [&self.enforced, &self.report_only].into_iter().any(
+            |list| matches!(list, Some(PolicyList::Policies(policies)) if !policies.is_empty()),
+        ) {
+            rows.push((
+                t("csp.sourceScopeLabel").to_owned(),
+                t("csp.sourceScope").to_owned(),
+            ));
         }
         if [&self.enforced, &self.report_only].into_iter().any(|list| matches!(list, Some(PolicyList::Policies(policies)) if policies.iter().any(|p| p.host_sources.as_ref().is_some_and(|h| !h.is_empty())))) {
             rows.push((t("csp.hostScopeLabel").to_owned(), t("csp.hostScope").to_owned()));

@@ -145,6 +145,15 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
     for format in [ReportFormat::Json, ReportFormat::Markdown] {
         let path = directory.path().join(format.extension());
         save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
+        if matches!(format, ReportFormat::Markdown) {
+            let bytes = fs::read(&path).unwrap();
+            assert!((65_537..=262_144).contains(&bytes.len()));
+            let text = String::from_utf8(bytes).unwrap().replace('\\', "");
+            assert!(text.contains("h310"));
+            assert!(text.contains("h311"));
+            assert!(text.contains(Language::Pl.text("csp.sourceScope")));
+            assert!(text.contains(&"x".repeat(MAX_TOKEN_BYTES)));
+        }
         if matches!(format, ReportFormat::Json) {
             let bytes = fs::read(&path).unwrap();
             assert!(bytes.len() <= 65_536);
@@ -160,7 +169,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     .unwrap()
                     .display_rows("csp", Language::Pl)
                     .len(),
-                257
+                322
             );
         }
     }
@@ -274,13 +283,41 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
     assert!(!text.contains("<script>"));
     assert!(!text.contains("![x]("));
     assert!(text.contains("&lt;script&gt;"));
-    report.origin = "a".repeat(65_537);
-    for format in [ReportFormat::Json, ReportFormat::Markdown] {
+    for (format, limit) in [
+        (ReportFormat::Json, 65_536),
+        (ReportFormat::Markdown, 262_144),
+    ] {
+        report.origin = "a".repeat(limit + 1);
         assert_eq!(
             render_report(&report, format, Language::En),
             Err(ExportError::Render)
         );
     }
+}
+
+#[test]
+fn oversized_token_exports_publish_nothing_for_either_format() {
+    use header_audit::{
+        auth::{BearerToken, RequestAuthentication},
+        export::save_report_with_token,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let mut r = report();
+    r.authentication = RequestAuthentication::Bearer;
+    let token = BearerToken::new("fixture_token".into()).unwrap();
+    for (format, limit) in [
+        (ReportFormat::Json, 65_536),
+        (ReportFormat::Markdown, 262_144),
+    ] {
+        r.origin = "a".repeat(limit);
+        let path = directory.path().join(format.extension());
+        assert_eq!(
+            save_report_with_token(&r, format, Language::En, &path, &token),
+            Err(ExportError::Render)
+        );
+        assert!(!path.exists());
+    }
+    assert_eq!(directory.path().read_dir().unwrap().count(), 0);
 }
 
 #[test]

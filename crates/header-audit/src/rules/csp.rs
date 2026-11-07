@@ -6,6 +6,7 @@ use crate::{Finding, Status};
 use reqwest::header::HeaderMap;
 mod hosts;
 pub(crate) mod inventory;
+mod selection;
 use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;

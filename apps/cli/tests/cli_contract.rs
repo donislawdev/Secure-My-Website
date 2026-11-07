@@ -31,13 +31,16 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
         "https://cdn.example.test:443 (path omitted)",
         "*.images.test:*",
         "https://preview.test",
+        "Fallback for: Script elements, Event handlers, Workers",
+        "Enforcing #3 · No source directive for: Script elements, Event handlers",
+        "Direct: Images",
         header_audit::text::english("csp.hostScope"),
     ] {
         assert!(text.contains(expected), "{expected}");
     }
     let md = audited_response(&["--markdown"], None, response);
     let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
-    assert!(md.contains("| Enforcing #1 · script-src | 'none' |"));
+    assert!(md.contains("| Enforcing #1 · script-src | 'none' Fallback for: Script elements, Event handlers, Workers |"));
     assert!(md.contains("| Report-Only #1 · script-src |"));
     assert!(!md.contains("private-canary"));
     assert!(md.contains("https://cdn.example.test:443 (path omitted)"));
