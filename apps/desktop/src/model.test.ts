@@ -13,6 +13,7 @@ import pl from "../../../resources/pl.json" with { type: "json" };
 import cspHostCases from "../../../crates/header-audit/tests/fixtures/csp-host-sources.json" with { type: "json" };
 import "./cspSelection.test.ts";
 import "./cspDuplicates.test.ts";
+import "./cspNone.test.ts";
 
 test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
   const policy = (sources: unknown) => ({

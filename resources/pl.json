@@ -37,6 +37,8 @@
   "detail.permissionsReportIssue": "Pełny odczyt nagłówka Report-Only nie powiódł się. Jego stan jest widoczny obok ustawień wymuszanych. Sprawdź zgłoszony problem ze składnią lub rozmiarem przed użyciem go do testowania polityki.",
   "observed.permissionsReportIssue": "Ustawienia Report-Only wymagają przeglądu",
   "csp.policy": "{mode} nr {number}",
+  "csp.noneMixed": "Mieszana lista z 'none': nie unieważnia ono pozostałych wyrażeń źródeł. Taki zapis nie potwierdza blokady wszystkich źródeł.",
+  "csp.noneUnrecognized": "Mieszana lista z 'none': nie unieważnia ono pozostałych wyrażeń. Część wyrażeń nie została rozpoznana, więc działanie tej listy nie jest ocenione.",
   "csp.duplicatesLabel": "{policy} · Ignorowane powtórzenia dyrektyw",
   "csp.duplicateCount": "{name}: {count}",
   "csp.duplicatesNone": "Brak wśród rozpoznanych dyrektyw",

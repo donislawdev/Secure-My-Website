@@ -8,6 +8,8 @@
 
 ### Changes
 
+- CSP details now explain when `'none'` appears alongside other source expressions, so a mixed list is not mistaken for a complete block. Unrecognized expressions remain explicitly unassessed. Explanations appear beside each affected directive in the desktop app, CLI and Markdown, including reopened JSON reports.
+
 - See ignored repetitions of recognized CSP directives in each enforcing and Report-Only policy. Counts identify the repeated names while the displayed settings keep the first declaration. JSON reports retain these details for reopening, and earlier reports show when counts were not recorded.
 
 - See which CSP directive supplies the source list for scripts, images, connections and other resource types. Details distinguish direct settings, fallbacks such as `default-src`, and missing source directives within each policy. The same explanations appear in the desktop app, CLI and Markdown, including for saved JSON inventories.

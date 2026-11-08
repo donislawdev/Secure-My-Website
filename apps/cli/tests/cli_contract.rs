@@ -1,6 +1,35 @@
 use std::process::Command;
 
 #[test]
+fn csp_none_explanations_survive_live_output_and_offline_reopening() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Content-Security-Policy: script-src 'none' https://cdn.example.test; img-src 'none'; IMG-SRC *\r\n",
+        "Content-Security-Policy: script-src 'none'\r\n",
+        "Content-Security-Policy-Report-Only: script-src 'none' 'future-keyword'\r\n",
+        "Content-Length: 0\r\n\r\n"
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("mixed-none.json");
+    let json = audited_response(&["--json"], None, response);
+    assert_eq!(json.status.code(), Some(1));
+    std::fs::write(&path, json.stdout).unwrap();
+    let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    let live = audited_response(&[], None, response);
+    let md = audited_response(&["--markdown"], None, response);
+    for output in [reopened, live, md] {
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap().replace('\\', "");
+        for key in ["csp.noneMixed", "csp.noneUnrecognized"] {
+            assert_eq!(text.matches(header_audit::text::english(key)).count(), 1);
+        }
+        assert!(text.contains("https://cdn.example.test"));
+        assert!(!text.contains("future-keyword"));
+    }
+}
+
+#[test]
 fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",

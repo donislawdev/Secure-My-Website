@@ -8,6 +8,8 @@ use reqwest::header::HeaderMap;
 mod duplicate_tests;
 mod hosts;
 pub(crate) mod inventory;
+#[cfg(test)]
+mod none_tests;
 mod selection;
 use inventory::{CspInventory, InventoryBuilder, PolicyList};
 

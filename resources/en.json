@@ -37,6 +37,8 @@
   "detail.permissionsReportIssue": "The Report-Only header could not be fully read. Its state appears beside the enforcing settings. Check the reported syntax or size issue before using it to test a policy.",
   "observed.permissionsReportIssue": "Report-Only settings need review",
   "csp.policy": "{mode} #{number}",
+  "csp.noneMixed": "Mixed 'none': it does not cancel the other source expressions. This combination does not prove that all sources are blocked.",
+  "csp.noneUnrecognized": "Mixed 'none': it does not cancel the other expressions. Some expressions were not recognized, so this list's effect is not assessed.",
   "csp.duplicatesLabel": "{policy} · Ignored directive repeats",
   "csp.duplicateCount": "{name}: {count}",
   "csp.duplicatesNone": "None among the recognized directives",

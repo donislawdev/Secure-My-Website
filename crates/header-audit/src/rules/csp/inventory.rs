@@ -345,6 +345,7 @@ impl CspInventory {
                                 })
                                 .collect::<Vec<_>>()
                                 .join(", ")
+                                + &none_note(sources, language)
                                 + notes
                                     .directives
                                     .get(name.as_str())
@@ -400,4 +401,18 @@ impl CspInventory {
             && self.enforced.as_ref().is_none_or(PolicyList::valid)
             && self.report_only.as_ref().is_none_or(PolicyList::valid)
     }
+}
+
+// Saved categories establish coexistence, not effective browser permissions.
+// The parser has already discarded later declarations of the same directive.
+fn none_note(sources: &[String], language: crate::text::Language) -> String {
+    if sources.len() < 2 || !sources.iter().any(|key| key == "value.cspNone") {
+        return String::new();
+    }
+    let key = if sources.iter().any(|key| key == "value.otherExpressions") {
+        "csp.noneUnrecognized"
+    } else {
+        "csp.noneMixed"
+    };
+    format!("\n{}", language.text(key))
 }

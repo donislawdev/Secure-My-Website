@@ -173,7 +173,9 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
                       .join(", ") ?? t("value.unassessed"))
                   : t(key),
               )
-              .join(", ") + (notes.directives.get(name) ?? ""),
+              .join(", ") +
+            noneNote(values, t) +
+            (notes.directives.get(name) ?? ""),
         });
       }
       if (policy.otherDirectives) rows.push({ key, label, value: t("csp.otherDirectives") });
@@ -238,4 +240,12 @@ export function cspCounts(inventory: CspInventory, t: (key: string) => string) {
   return t("csp.counts")
     .replace("{enforced}", count(inventory.enforced))
     .replace("{reported}", count(inventory.reportOnly));
+}
+
+// Explain coexistence in the saved list without inferring browser permissions.
+function noneNote(values: string[], t: (key: string) => string): string {
+  if (values.length < 2 || !values.includes("value.cspNone")) return "";
+  return (
+    "\n" + t(values.includes("value.otherExpressions") ? "csp.noneUnrecognized" : "csp.noneMixed")
+  );
 }

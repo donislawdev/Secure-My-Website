@@ -1,0 +1,78 @@
+[
+  { "input": "", "values": ["value.emptyList"], "note": null },
+  { "input": "'none'", "values": ["value.cspNone"], "note": null },
+  { "input": "'NONE' 'none'", "values": ["value.cspNone"], "note": null },
+  { "input": "'self'", "values": ["value.cspSelf"], "note": null },
+  { "input": "'none-extra'", "values": ["value.otherExpressions"], "note": null },
+  {
+    "input": "'none' 'self'",
+    "values": ["value.cspSelf", "value.cspNone"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'SELF'\t'NoNe' 'none'",
+    "values": ["value.cspSelf", "value.cspNone"],
+    "note": "csp.noneMixed"
+  },
+  { "input": "'none' *", "values": ["value.wildcard", "value.cspNone"], "note": "csp.noneMixed" },
+  {
+    "input": "'none' https:",
+    "values": ["value.cspNone", "value.httpsScheme"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' http:",
+    "values": ["value.cspNone", "value.httpScheme"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' data:",
+    "values": ["value.cspNone", "value.dataScheme"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' 'unsafe-inline'",
+    "values": ["value.cspNone", "value.cspInline"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' 'unsafe-eval'",
+    "values": ["value.cspNone", "value.cspEval"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' 'strict-dynamic'",
+    "values": ["value.cspNone", "value.cspStrictDynamic"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' 'nonce-private-canary'",
+    "values": ["value.cspNone", "value.cspNonce"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' 'sha256-private-canary'",
+    "values": ["value.cspNone", "value.cspHash"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' https://example.test/private-canary",
+    "values": ["value.cspNone", "value.cspHosts"],
+    "note": "csp.noneMixed"
+  },
+  {
+    "input": "'none' 'future-keyword'",
+    "values": ["value.cspNone", "value.otherExpressions"],
+    "note": "csp.noneUnrecognized"
+  },
+  {
+    "input": "'none' blob:",
+    "values": ["value.cspNone", "value.otherExpressions"],
+    "note": "csp.noneUnrecognized"
+  },
+  {
+    "input": "'none' 'self' 'nonce-!!!'",
+    "values": ["value.cspSelf", "value.cspNone", "value.otherExpressions"],
+    "note": "csp.noneUnrecognized"
+  }
+]

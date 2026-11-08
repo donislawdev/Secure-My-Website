@@ -174,6 +174,44 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             );
         }
     }
+    // Keep the category budget at 128 per mode while exercising 64 mixed lists per mode
+    // alongside the same certificate, permission inventories and opted-in token.
+    let inventory = r.settings.as_mut().unwrap().csp.as_mut().unwrap();
+    for list in [&mut inventory.enforced, &mut inventory.report_only] {
+        let Some(PolicyList::Policies(policies)) = list else {
+            panic!("missing fixture policies")
+        };
+        for policy in policies {
+            policy
+                .directives
+                .retain(|name, _| policy.host_sources.as_ref().unwrap().contains_key(name));
+            for values in policy.directives.values_mut() {
+                values.push("value.cspNone".to_owned());
+            }
+        }
+    }
+    for format in [ReportFormat::Json, ReportFormat::Markdown] {
+        let path = directory
+            .path()
+            .join(format!("mixed-none.{}", format.extension()));
+        save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
+        if matches!(format, ReportFormat::Json) {
+            let reopened = load_report(&path).unwrap();
+            let rows = reopened.settings.unwrap().display_rows("csp", Language::Pl);
+            assert_eq!(
+                rows.iter()
+                    .filter(|(_, value)| value.contains(Language::Pl.text("csp.noneMixed")))
+                    .count(),
+                128
+            );
+        } else {
+            let text = fs::read_to_string(path).unwrap().replace('\\', "");
+            assert_eq!(
+                text.matches(Language::Pl.text("csp.noneMixed")).count(),
+                128
+            );
+        }
+    }
 }
 
 #[test]
