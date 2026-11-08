@@ -1,0 +1,233 @@
+[
+  {
+    "input": "script-src 'strict-dynamic' 'nonce-private-canary'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic", "value.cspNonce"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "script-src 'strict-dynamic'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicNoSeed",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "script-src * 'self' 'unsafe-inline' 'unsafe-eval' 'strict-dynamic' https:",
+    "directives": {
+      "script-src": [
+        "value.wildcard",
+        "value.cspSelf",
+        "value.cspInline",
+        "value.cspEval",
+        "value.cspStrictDynamic",
+        "value.httpsScheme"
+      ]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicNoSeed",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "default-src 'strict-dynamic' 'sha256-YQ=='",
+    "directives": {
+      "default-src": ["value.cspStrictDynamic", "value.cspHash"]
+    },
+    "notes": {
+      "default-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "default-src 'strict-dynamic'; script-src 'self'",
+    "directives": {
+      "default-src": ["value.cspStrictDynamic"],
+      "script-src": ["value.cspSelf"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "default-src 'strict-dynamic'; script-src",
+    "directives": {
+      "default-src": ["value.cspStrictDynamic"],
+      "script-src": ["value.emptyList"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "script-src 'strict-dynamic'; script-src-elem 'future-keyword'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic"],
+      "script-src-elem": ["value.otherExpressions"]
+    },
+    "notes": {
+      "script-src": ["csp.strictDynamicHandlers"]
+    }
+  },
+  {
+    "input": "script-src 'strict-dynamic'; script-src-attr",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic"],
+      "script-src-attr": ["value.emptyList"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicNoSeed"
+      ]
+    }
+  },
+  {
+    "input": "script-src-elem 'strict-dynamic' 'sha384-YQ=='; script-src-attr 'strict-dynamic' 'nonce-a'",
+    "directives": {
+      "script-src-elem": ["value.cspStrictDynamic", "value.cspHash"],
+      "script-src-attr": ["value.cspStrictDynamic", "value.cspNonce"]
+    },
+    "notes": {
+      "script-src-elem": ["csp.strictDynamicScripts", "csp.strictDynamicTrust"],
+      "script-src-attr": ["csp.strictDynamicHandlers"]
+    }
+  },
+  {
+    "input": "default-src 'strict-dynamic'; script-src-elem; script-src-attr",
+    "directives": {
+      "default-src": ["value.cspStrictDynamic"],
+      "script-src-elem": ["value.emptyList"],
+      "script-src-attr": ["value.emptyList"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "style-src 'strict-dynamic' 'unsafe-inline'; img-src 'strict-dynamic'; worker-src 'strict-dynamic'; frame-ancestors 'strict-dynamic'",
+    "directives": {
+      "style-src": ["value.cspInline", "value.cspStrictDynamic"],
+      "img-src": ["value.cspStrictDynamic"],
+      "worker-src": ["value.cspStrictDynamic"],
+      "frame-ancestors": ["value.cspStrictDynamic"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "SCRIPT-SRC 'STRICT-DYNAMIC' 'strict-dynamic' 'NONCE-a'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic", "value.cspNonce"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "script-src 'self'; SCRIPT-SRC 'strict-dynamic'",
+    "directives": {
+      "script-src": ["value.cspSelf"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "script-src 'strict-dynamic'; SCRIPT-SRC 'nonce-a'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicNoSeed",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "script-src 'strict-dynamic' 'nonce-' 'sha256-bad!'; style-src 'nonce-a'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic", "value.otherExpressions"],
+      "style-src": ["value.cspNonce"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicNoSeed",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "script-src 'strict-dynamic' 'future-keyword' 'sha512-YQ=='",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic", "value.cspHash", "value.otherExpressions"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicHandlers"
+      ]
+    }
+  },
+  {
+    "input": "script-src 'nonce-a'",
+    "directives": {
+      "script-src": ["value.cspNonce"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "script-src 'strict-dynamic'; default-src 'nonce-a'; script-src-attr 'nonce-b'",
+    "directives": {
+      "script-src": ["value.cspStrictDynamic"],
+      "default-src": ["value.cspNonce"],
+      "script-src-attr": ["value.cspNonce"]
+    },
+    "notes": {
+      "script-src": [
+        "csp.strictDynamicScripts",
+        "csp.strictDynamicTrust",
+        "csp.strictDynamicNoSeed"
+      ]
+    }
+  },
+  {
+    "input": "script-src-attr 'strict-dynamic' 'unsafe-hashes' 'sha256-YQ=='",
+    "directives": {
+      "script-src-attr": ["value.cspStrictDynamic", "value.cspHash", "value.otherExpressions"]
+    },
+    "notes": {
+      "script-src-attr": ["csp.strictDynamicHandlers"]
+    }
+  },
+  {
+    "input": "script-src 'strict-dynamics' 'nonce-a'",
+    "directives": {
+      "script-src": ["value.cspNonce", "value.otherExpressions"]
+    },
+    "notes": {}
+  }
+]

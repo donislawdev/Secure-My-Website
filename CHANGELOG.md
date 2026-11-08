@@ -8,6 +8,8 @@
 
 ### Changes
 
+- CSP details explain how `strict-dynamic` changes script source checks, dynamic script loading and event handlers. A separate note identifies lists without a recognized nonce or hash. These notes are available in the desktop app, CLI and Markdown, including reopened JSON reports.
+
 - CSP details explain when nonce or hash sources override `unsafe-inline`, with the affected script, style and attribute contexts named beside the selected directive. Attribute-specific limits are explained separately. The desktop app, CLI and Markdown show these notes for both new audits and reopened JSON reports.
 
 - CSP details now explain when `'none'` appears alongside other source expressions, so a mixed list is not mistaken for a complete block. Unrecognized expressions remain explicitly unassessed. Explanations appear beside each affected directive in the desktop app, CLI and Markdown, including reopened JSON reports.

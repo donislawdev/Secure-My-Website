@@ -2,11 +2,13 @@
   {
     "labelKey": "csp.context.scripts",
     "inlineLabelKey": "csp.inline.scripts",
+    "strictDynamicNoteKey": "csp.strictDynamicScripts",
     "chain": ["script-src-elem", "script-src", "default-src"]
   },
   {
     "labelKey": "csp.context.handlers",
     "inlineLabelKey": "csp.context.handlers",
+    "strictDynamicNoteKey": "csp.strictDynamicHandlers",
     "inlineAttribute": true,
     "chain": ["script-src-attr", "script-src", "default-src"]
   },

@@ -15,6 +15,7 @@ import "./cspSelection.test.ts";
 import "./cspDuplicates.test.ts";
 import "./cspNone.test.ts";
 import "./cspInline.test.ts";
+import "./cspStrictDynamic.test.ts";
 
 test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
   const policy = (sources: unknown) => ({

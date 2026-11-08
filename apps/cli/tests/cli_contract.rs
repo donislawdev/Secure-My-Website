@@ -1,6 +1,44 @@
 use std::process::Command;
 
 #[test]
+fn csp_strict_dynamic_explanations_survive_live_output_and_offline_reopening() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Content-Security-Policy: script-src 'strict-dynamic' https:; script-src-attr 'unsafe-inline'\r\n",
+        "Content-Security-Policy: script-src 'nonce-private-canary'\r\n",
+        "Content-Security-Policy-Report-Only: script-src-attr 'strict-dynamic' 'sha256-YQ=='\r\n",
+        "Content-Length: 0\r\n\r\n"
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("strict-dynamic.json");
+    let json = audited_response(&["--json"], None, response);
+    assert_eq!(json.status.code(), Some(1));
+    assert!(
+        !std::str::from_utf8(&json.stdout)
+            .unwrap()
+            .contains("private-canary")
+    );
+    std::fs::write(&path, json.stdout).unwrap();
+    let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    let live = audited_response(&[], None, response);
+    let md = audited_response(&["--markdown"], None, response);
+    for output in [reopened, live, md] {
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap().replace('\\', "");
+        for key in [
+            "csp.strictDynamicScripts",
+            "csp.strictDynamicTrust",
+            "csp.strictDynamicNoSeed",
+            "csp.strictDynamicHandlers",
+        ] {
+            assert_eq!(text.matches(header_audit::text::english(key)).count(), 1);
+        }
+        assert!(!text.contains("private-canary"));
+    }
+}
+
+#[test]
 fn csp_inline_explanations_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",

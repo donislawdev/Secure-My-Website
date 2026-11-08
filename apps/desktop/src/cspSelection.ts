@@ -4,10 +4,26 @@ import contexts from "../../../resources/csp-source-contexts.json" with { type: 
 export function cspSourceNotes(directives: Record<string, string[]>, t: (key: string) => string) {
   const groups: { name: string | undefined; fallback: boolean; labels: string[] }[] = [];
   const inlineGroups = new Map<string, { labels: string[]; attributes: boolean }>();
+  const strictDynamicGroups = new Map<string, string[]>();
   for (const context of contexts) {
     const index = context.chain.findIndex((name) => Object.hasOwn(directives, name));
     const name = context.chain[index];
     const fallback = index > 0;
+    if (name !== undefined && context.strictDynamicNoteKey) {
+      const values = directives[name]!;
+      // The keyword also affects lists without a recognized nonce or hash.
+      if (values.includes("value.cspStrictDynamic")) {
+        const keys = strictDynamicGroups.get(name) ?? [];
+        keys.push(context.strictDynamicNoteKey);
+        if (!context.inlineAttribute) {
+          keys.push("csp.strictDynamicTrust");
+          if (!values.some((key) => key === "value.cspNonce" || key === "value.cspHash")) {
+            keys.push("csp.strictDynamicNoSeed");
+          }
+        }
+        strictDynamicGroups.set(name, keys);
+      }
+    }
     if (name !== undefined && context.inlineLabelKey) {
       const values = directives[name]!;
       // Grammar categories do not establish content matches or nonce/hash strength.
@@ -46,6 +62,9 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
         t("csp.inlineOverride").replace("{contexts}", labels.map(t).join(", ")) +
         (attributes ? "\n" + t("csp.inlineAttributes") : ""),
     );
+  }
+  for (const [name, keys] of strictDynamicGroups) {
+    notes.set(name, (notes.get(name) ?? "") + "\n" + keys.map(t).join("\n"));
   }
   return { directives: notes, absent };
 }

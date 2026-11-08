@@ -13,6 +13,8 @@ pub(crate) mod inventory;
 #[cfg(test)]
 mod none_tests;
 mod selection;
+#[cfg(test)]
+mod strict_dynamic_tests;
 use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;

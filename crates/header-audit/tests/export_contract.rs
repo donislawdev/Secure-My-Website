@@ -212,7 +212,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             );
         }
     }
-    // Exercise the full category budget in both modes and all four inline contexts.
+    // Exercise the full category budget, inline overrides and strict-dynamic notes.
     let policy = CspPolicy {
         directives: [(
             "default-src".to_owned(),
@@ -220,7 +220,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 "value.cspNone",
                 "value.cspInline",
                 "value.cspHash",
-                "value.cspNonce",
+                "value.cspStrictDynamic",
             ]
             .map(str::to_owned)
             .to_vec(),
@@ -255,9 +255,16 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             } else {
                 String::from_utf8(bytes.to_vec()).unwrap().replace('\\', "")
             };
-            for key in ["csp.noneMixed", "csp.inlineAttributes"] {
+            for key in [
+                "csp.noneMixed",
+                "csp.inlineAttributes",
+                "csp.strictDynamicScripts",
+                "csp.strictDynamicTrust",
+                "csp.strictDynamicHandlers",
+            ] {
                 assert_eq!(text.matches(language.text(key)).count(), 64);
             }
+            assert!(!text.contains(language.text("csp.strictDynamicNoSeed")));
             let prefix = language
                 .text("csp.inlineOverride")
                 .split("{contexts}")
