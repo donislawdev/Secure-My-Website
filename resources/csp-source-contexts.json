@@ -1,9 +1,24 @@
 [
-  { "labelKey": "csp.context.scripts", "chain": ["script-src-elem", "script-src", "default-src"] },
-  { "labelKey": "csp.context.handlers", "chain": ["script-src-attr", "script-src", "default-src"] },
-  { "labelKey": "csp.context.styles", "chain": ["style-src-elem", "style-src", "default-src"] },
+  {
+    "labelKey": "csp.context.scripts",
+    "inlineLabelKey": "csp.inline.scripts",
+    "chain": ["script-src-elem", "script-src", "default-src"]
+  },
+  {
+    "labelKey": "csp.context.handlers",
+    "inlineLabelKey": "csp.context.handlers",
+    "inlineAttribute": true,
+    "chain": ["script-src-attr", "script-src", "default-src"]
+  },
+  {
+    "labelKey": "csp.context.styles",
+    "inlineLabelKey": "csp.inline.styles",
+    "chain": ["style-src-elem", "style-src", "default-src"]
+  },
   {
     "labelKey": "csp.context.styleAttributes",
+    "inlineLabelKey": "csp.context.styleAttributes",
+    "inlineAttribute": true,
     "chain": ["style-src-attr", "style-src", "default-src"]
   },
   { "labelKey": "csp.context.images", "chain": ["img-src", "default-src"] },

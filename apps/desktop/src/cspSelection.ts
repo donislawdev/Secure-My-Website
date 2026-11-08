@@ -3,10 +3,24 @@ import contexts from "../../../resources/csp-source-contexts.json" with { type: 
 // Select source lists from recorded declarations. No browser permissions are inferred.
 export function cspSourceNotes(directives: Record<string, string[]>, t: (key: string) => string) {
   const groups: { name: string | undefined; fallback: boolean; labels: string[] }[] = [];
+  const inlineGroups = new Map<string, { labels: string[]; attributes: boolean }>();
   for (const context of contexts) {
     const index = context.chain.findIndex((name) => Object.hasOwn(directives, name));
     const name = context.chain[index];
     const fallback = index > 0;
+    if (name !== undefined && context.inlineLabelKey) {
+      const values = directives[name]!;
+      // Grammar categories do not establish content matches or nonce/hash strength.
+      if (
+        values.includes("value.cspInline") &&
+        values.some((key) => key === "value.cspNonce" || key === "value.cspHash")
+      ) {
+        const group = inlineGroups.get(name) ?? { labels: [], attributes: false };
+        group.labels.push(context.inlineLabelKey);
+        group.attributes ||= context.inlineAttribute === true;
+        inlineGroups.set(name, group);
+      }
+    }
     const group = groups.find((g) => g.name === name && g.fallback === fallback);
     if (group) group.labels.push(context.labelKey);
     else groups.push({ name, fallback, labels: [context.labelKey] });
@@ -23,6 +37,15 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
           "\n" +
           t(fallback ? "csp.sourceFallback" : "csp.sourceDirect").replace("{contexts}", names),
       );
+  }
+  for (const [name, { labels, attributes }] of inlineGroups) {
+    notes.set(
+      name,
+      (notes.get(name) ?? "") +
+        "\n" +
+        t("csp.inlineOverride").replace("{contexts}", labels.map(t).join(", ")) +
+        (attributes ? "\n" + t("csp.inlineAttributes") : ""),
+    );
   }
   return { directives: notes, absent };
 }

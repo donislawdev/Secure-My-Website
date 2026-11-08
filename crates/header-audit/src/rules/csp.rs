@@ -7,6 +7,8 @@ use reqwest::header::HeaderMap;
 #[cfg(test)]
 mod duplicate_tests;
 mod hosts;
+#[cfg(test)]
+mod inline_tests;
 pub(crate) mod inventory;
 #[cfg(test)]
 mod none_tests;

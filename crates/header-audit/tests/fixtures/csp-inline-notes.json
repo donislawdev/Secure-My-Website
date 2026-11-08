@@ -1,0 +1,162 @@
+[
+  {
+    "input": "script-src 'unsafe-inline' 'nonce-a'; style-src 'unsafe-inline' 'sha256-YQ=='",
+    "directives": {
+      "script-src": ["value.cspInline", "value.cspNonce"],
+      "style-src": ["value.cspInline", "value.cspHash"]
+    },
+    "notes": {
+      "script-src": ["csp.inline.scripts", "csp.context.handlers"],
+      "style-src": ["csp.inline.styles", "csp.context.styleAttributes"]
+    },
+    "attributes": ["script-src", "style-src"]
+  },
+  {
+    "input": "default-src 'unsafe-inline' 'nonce-a'; script-src-elem 'self'; style-src-attr 'unsafe-inline'",
+    "directives": {
+      "default-src": ["value.cspInline", "value.cspNonce"],
+      "script-src-elem": ["value.cspSelf"],
+      "style-src-attr": ["value.cspInline"]
+    },
+    "notes": { "default-src": ["csp.context.handlers", "csp.inline.styles"] },
+    "attributes": ["default-src"]
+  },
+  {
+    "input": "script-src 'unsafe-inline' 'nonce-private-canary'",
+    "directives": { "script-src": ["value.cspInline", "value.cspNonce"] },
+    "notes": { "script-src": ["csp.inline.scripts", "csp.context.handlers"] },
+    "attributes": ["script-src"]
+  },
+  {
+    "input": "style-src 'sha256-YQ==' 'unsafe-inline'",
+    "directives": { "style-src": ["value.cspInline", "value.cspHash"] },
+    "notes": { "style-src": ["csp.inline.styles", "csp.context.styleAttributes"] },
+    "attributes": ["style-src"]
+  },
+  {
+    "input": "default-src 'unsafe-inline' 'sha384-YQ==' 'sha512-Yg==' 'nonce-private-canary'",
+    "directives": { "default-src": ["value.cspInline", "value.cspHash", "value.cspNonce"] },
+    "notes": {
+      "default-src": [
+        "csp.inline.scripts",
+        "csp.context.handlers",
+        "csp.inline.styles",
+        "csp.context.styleAttributes"
+      ]
+    },
+    "attributes": ["default-src"]
+  },
+  {
+    "input": "script-src 'unsafe-inline' 'nonce-a'; script-src-attr 'unsafe-inline'",
+    "directives": {
+      "script-src": ["value.cspInline", "value.cspNonce"],
+      "script-src-attr": ["value.cspInline"]
+    },
+    "notes": { "script-src": ["csp.inline.scripts"] },
+    "attributes": []
+  },
+  {
+    "input": "script-src 'unsafe-inline' 'nonce-a'; script-src-elem",
+    "directives": {
+      "script-src": ["value.cspInline", "value.cspNonce"],
+      "script-src-elem": ["value.emptyList"]
+    },
+    "notes": { "script-src": ["csp.context.handlers"] },
+    "attributes": ["script-src"]
+  },
+  {
+    "input": "style-src 'unsafe-inline' 'sha256-YQ=='; style-src-elem 'future-keyword'",
+    "directives": {
+      "style-src": ["value.cspInline", "value.cspHash"],
+      "style-src-elem": ["value.otherExpressions"]
+    },
+    "notes": { "style-src": ["csp.context.styleAttributes"] },
+    "attributes": ["style-src"]
+  },
+  {
+    "input": "default-src 'unsafe-inline' 'nonce-a'; script-src 'self'; style-src 'none'",
+    "directives": {
+      "default-src": ["value.cspInline", "value.cspNonce"],
+      "script-src": ["value.cspSelf"],
+      "style-src": ["value.cspNone"]
+    },
+    "notes": {},
+    "attributes": []
+  },
+  {
+    "input": "script-src 'unsafe-inline'; style-src 'nonce-a'",
+    "directives": { "script-src": ["value.cspInline"], "style-src": ["value.cspNonce"] },
+    "notes": {},
+    "attributes": []
+  },
+  {
+    "input": "script-src 'unsafe-inline'; SCRIPT-SRC 'nonce-a'",
+    "directives": { "script-src": ["value.cspInline"] },
+    "notes": {},
+    "attributes": []
+  },
+  {
+    "input": "script-src; script-src 'unsafe-inline' 'nonce-a'",
+    "directives": { "script-src": ["value.emptyList"] },
+    "notes": {},
+    "attributes": []
+  },
+  {
+    "input": "SCRIPT-SRC-ELEM 'UNSAFE-INLINE' 'NoNcE-YQ==' 'unsafe-inline'; script-src-elem 'none'",
+    "directives": { "script-src-elem": ["value.cspInline", "value.cspNonce"] },
+    "notes": { "script-src-elem": ["csp.inline.scripts"] },
+    "attributes": []
+  },
+  {
+    "input": "style-src-elem 'unsafe-inline' 'SHA512-YQ==' 'strict-dynamic'",
+    "directives": {
+      "style-src-elem": ["value.cspInline", "value.cspStrictDynamic", "value.cspHash"]
+    },
+    "notes": { "style-src-elem": ["csp.inline.styles"] },
+    "attributes": []
+  },
+  {
+    "input": "script-src-attr 'unsafe-inline' 'sha256-YQ==' 'unsafe-hashes'",
+    "directives": {
+      "script-src-attr": ["value.cspInline", "value.cspHash", "value.otherExpressions"]
+    },
+    "notes": { "script-src-attr": ["csp.context.handlers"] },
+    "attributes": ["script-src-attr"]
+  },
+  {
+    "input": "style-src-attr 'unsafe-inline' 'nonce-a'",
+    "directives": { "style-src-attr": ["value.cspInline", "value.cspNonce"] },
+    "notes": { "style-src-attr": ["csp.context.styleAttributes"] },
+    "attributes": ["style-src-attr"]
+  },
+  {
+    "input": "script-src 'none' 'unsafe-inline' 'nonce-a' 'future-keyword'",
+    "directives": {
+      "script-src": ["value.cspNone", "value.cspInline", "value.cspNonce", "value.otherExpressions"]
+    },
+    "notes": { "script-src": ["csp.inline.scripts", "csp.context.handlers"] },
+    "attributes": ["script-src"]
+  },
+  {
+    "input": "script-src 'unsafe-inline' 'nonce-' 'sha256-===' 'sha1-YQ==' 'nonce-a===' 'nonce-a!b'",
+    "directives": { "script-src": ["value.cspInline", "value.otherExpressions"] },
+    "notes": {},
+    "attributes": []
+  },
+  {
+    "input": "script-src 'unsafe-inline' 'strict-dynamic'",
+    "directives": { "script-src": ["value.cspInline", "value.cspStrictDynamic"] },
+    "notes": {},
+    "attributes": []
+  },
+  {
+    "input": "img-src 'unsafe-inline' 'nonce-a'; worker-src 'unsafe-inline' 'sha256-YQ=='; frame-ancestors 'unsafe-inline' 'nonce-a'",
+    "directives": {
+      "img-src": ["value.cspInline", "value.cspNonce"],
+      "worker-src": ["value.cspInline", "value.cspHash"],
+      "frame-ancestors": ["value.cspInline", "value.cspNonce"]
+    },
+    "notes": {},
+    "attributes": []
+  }
+]

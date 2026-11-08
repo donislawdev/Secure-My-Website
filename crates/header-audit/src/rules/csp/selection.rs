@@ -1,4 +1,4 @@
-//! Source-list lookup only, not permission or inline-code evaluation.
+//! Source-list lookup and inline keyword explanations, not browser permissions.
 use super::inventory::Policy;
 use crate::text::Language;
 use serde::Deserialize;
@@ -10,6 +10,9 @@ use std::sync::OnceLock;
 struct Context {
     label_key: String,
     chain: Vec<String>,
+    inline_label_key: Option<String>,
+    #[serde(default)]
+    inline_attribute: bool,
 }
 
 fn contexts() -> &'static [Context] {
@@ -29,6 +32,7 @@ pub(super) struct SourceNotes {
 
 pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
     let mut groups: Vec<(Option<&str>, bool, Vec<&str>)> = Vec::new();
+    let mut inline_groups: BTreeMap<&str, (Vec<&str>, bool)> = BTreeMap::new();
     for context in contexts() {
         // Presence, not the source-list contents, stops fallback resolution.
         let selected = context
@@ -37,6 +41,19 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             .position(|name| policy.directives.contains_key(name));
         let name = selected.map(|i| context.chain[i].as_str());
         let fallback = selected.is_some_and(|i| i > 0);
+        if let (Some(name), Some(label)) = (name, &context.inline_label_key) {
+            let values = &policy.directives[name];
+            // Grammar categories establish this override, not content matches or strength.
+            if values.iter().any(|key| key == "value.cspInline")
+                && values
+                    .iter()
+                    .any(|key| matches!(key.as_str(), "value.cspNonce" | "value.cspHash"))
+            {
+                let group = inline_groups.entry(name).or_default();
+                group.0.push(label);
+                group.1 |= context.inline_attribute;
+            }
+        }
         if let Some(group) = groups
             .iter_mut()
             .find(|(n, f, _)| *n == name && *f == fallback)
@@ -71,6 +88,24 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             notes.absent = Some(contexts);
         }
     }
+    for (name, (labels, attributes)) in inline_groups {
+        let contexts = labels
+            .iter()
+            .map(|k| language.text(k))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let text = notes.directives.entry(name).or_default();
+        text.push('\n');
+        text.push_str(
+            &language
+                .text("csp.inlineOverride")
+                .replace("{contexts}", &contexts),
+        );
+        if attributes {
+            text.push('\n');
+            text.push_str(language.text("csp.inlineAttributes"));
+        }
+    }
     notes
 }
 
@@ -84,6 +119,14 @@ mod tests {
         let mut labels = BTreeSet::new();
         let mut primaries = BTreeSet::new();
         assert_eq!(contexts().len(), 12);
+        assert_eq!(
+            contexts()
+                .iter()
+                .filter(|c| c.inline_label_key.is_some())
+                .count(),
+            4
+        );
+        assert_eq!(contexts().iter().filter(|c| c.inline_attribute).count(), 2);
         for context in contexts() {
             assert!(labels.insert(&context.label_key));
             assert!(primaries.insert(&context.chain[0]));
@@ -98,7 +141,11 @@ mod tests {
             }
             for language in [Language::En, Language::Pl] {
                 assert_ne!(language.text(&context.label_key), context.label_key);
+                if let Some(key) = &context.inline_label_key {
+                    assert_ne!(language.text(key), key);
+                }
             }
+            assert!(!context.inline_attribute || context.inline_label_key.is_some());
         }
     }
 }

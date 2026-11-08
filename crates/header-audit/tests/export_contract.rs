@@ -212,6 +212,60 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             );
         }
     }
+    // Exercise the full category budget in both modes and all four inline contexts.
+    let policy = CspPolicy {
+        directives: [(
+            "default-src".to_owned(),
+            [
+                "value.cspNone",
+                "value.cspInline",
+                "value.cspHash",
+                "value.cspNonce",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        )]
+        .into(),
+        ..Default::default()
+    };
+    let list = PolicyList::Policies(vec![policy; 32]);
+    r.settings.as_mut().unwrap().csp = Some(CspInventory {
+        enforced: Some(list.clone()),
+        report_only: Some(list),
+    });
+    for language in [Language::En, Language::Pl] {
+        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+            let path = directory.path().join(format!(
+                "inline-{}.{}",
+                language.text("csp.inline.scripts"),
+                format.extension()
+            ));
+            save_report_with_token(&r, format, language, &path, &token).unwrap();
+            let bytes = fs::read(path).unwrap();
+            let text = if matches!(format, ReportFormat::Json) {
+                header_audit::import::parse_report(&bytes)
+                    .unwrap()
+                    .settings
+                    .unwrap()
+                    .display_rows("csp", language)
+                    .into_iter()
+                    .map(|(_, v)| v)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            } else {
+                String::from_utf8(bytes.to_vec()).unwrap().replace('\\', "")
+            };
+            for key in ["csp.noneMixed", "csp.inlineAttributes"] {
+                assert_eq!(text.matches(language.text(key)).count(), 64);
+            }
+            let prefix = language
+                .text("csp.inlineOverride")
+                .split("{contexts}")
+                .next()
+                .unwrap();
+            assert_eq!(text.matches(prefix).count(), 64);
+        }
+    }
 }
 
 #[test]

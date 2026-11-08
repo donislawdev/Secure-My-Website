@@ -8,6 +8,8 @@
 
 ### Changes
 
+- CSP details explain when nonce or hash sources override `unsafe-inline`, with the affected script, style and attribute contexts named beside the selected directive. Attribute-specific limits are explained separately. The desktop app, CLI and Markdown show these notes for both new audits and reopened JSON reports.
+
 - CSP details now explain when `'none'` appears alongside other source expressions, so a mixed list is not mistaken for a complete block. Unrecognized expressions remain explicitly unassessed. Explanations appear beside each affected directive in the desktop app, CLI and Markdown, including reopened JSON reports.
 
 - See ignored repetitions of recognized CSP directives in each enforcing and Report-Only policy. Counts identify the repeated names while the displayed settings keep the first declaration. JSON reports retain these details for reopening, and earlier reports show when counts were not recorded.
