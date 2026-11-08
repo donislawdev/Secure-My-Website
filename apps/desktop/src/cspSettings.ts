@@ -5,6 +5,7 @@ interface Policy {
   directives: Record<string, string[]>;
   otherDirectives: boolean;
   hostSources?: Record<string, HostSource[]>;
+  duplicateDirectives?: Record<string, number>;
 }
 
 interface HostSource {
@@ -49,6 +50,21 @@ function isPolicyList(list: unknown): list is PolicyList {
   let hostBytes = 0;
   return list.policies.every((p: unknown) => {
     if (!record(p) || typeof p.otherDirectives !== "boolean" || !record(p.directives)) return false;
+    if (p.duplicateDirectives !== undefined) {
+      if (!record(p.duplicateDirectives)) return false;
+      for (const [name, count] of Object.entries(p.duplicateDirectives)) {
+        if (
+          !Object.hasOwn(p.directives, name) ||
+          typeof count !== "number" ||
+          !Number.isInteger(count) ||
+          count < 1 ||
+          count >= 128
+        )
+          return false;
+        directives += count;
+        if (directives > 128) return false;
+      }
+    }
     if (p.hostSources !== undefined) {
       if (!record(p.hostSources)) return false;
       for (const [name, sources] of Object.entries(p.hostSources)) {
@@ -167,6 +183,24 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
           label: t("csp.sourceAbsent").replace("{policy}", label),
           value: notes.absent,
         });
+      const repeats = policy.duplicateDirectives;
+      rows.push({
+        key: `${key}.duplicates`,
+        label: t("csp.duplicatesLabel").replace("{policy}", label),
+        value:
+          repeats === undefined
+            ? t("csp.duplicatesUnrecorded")
+            : Object.keys(repeats).length === 0
+              ? t("csp.duplicatesNone")
+              : Object.entries(repeats)
+                  .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+                  .map(([name, count]) =>
+                    t("csp.duplicateCount")
+                      .replace("{name}", name)
+                      .replace("{count}", String(count)),
+                  )
+                  .join(", "),
+      });
     });
   }
   if (
@@ -178,6 +212,11 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
       key: "csp.sourceScope",
       label: t("csp.sourceScopeLabel"),
       value: t("csp.sourceScope"),
+    });
+    rows.push({
+      key: "csp.duplicatesScope",
+      label: t("csp.duplicatesScopeLabel"),
+      value: t("csp.duplicatesScope"),
     });
   }
   if (

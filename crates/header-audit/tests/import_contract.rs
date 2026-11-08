@@ -35,6 +35,72 @@ fn parse(value: &Value) -> Result<Report, ImportError> {
 }
 
 #[test]
+fn csp_duplicate_counts_validate_presence_types_and_shared_directive_budget() {
+    let policy = json!({"directives":{"script-src":["value.cspSelf"]},"otherDirectives":false});
+    let wrap = |policies: Value| {
+        let mut r = value();
+        r["settings"] = json!({"facts":[],"csp":{"enforced":{"policies":policies}}});
+        r
+    };
+    let cases: Value =
+        serde_json::from_str(include_str!("fixtures/csp-duplicate-counts.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        let mut p = policy.clone();
+        if let Some(counts) = case.get("counts") {
+            p["duplicateDirectives"] = counts.clone();
+        }
+        let input = wrap(json!([p.clone()]));
+        let parsed = parse(&input);
+        assert_eq!(
+            parsed.is_ok(),
+            case["valid"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+        if let Ok(report) = parsed {
+            assert_eq!(
+                serde_json::to_value(&report).unwrap()["settings"]["csp"]["enforced"]["policies"]
+                    [0],
+                p
+            );
+            for language in [Language::En, Language::Pl] {
+                let rows = report
+                    .settings
+                    .as_ref()
+                    .unwrap()
+                    .display_rows("csp", language);
+                let expected = match p.get("duplicateDirectives") {
+                    None => language.text("csp.duplicatesUnrecorded").to_owned(),
+                    Some(counts) if counts.as_object().unwrap().is_empty() => {
+                        language.text("csp.duplicatesNone").to_owned()
+                    }
+                    Some(counts) => language
+                        .text("csp.duplicateCount")
+                        .replace("{name}", "script-src")
+                        .replace("{count}", &counts["script-src"].to_string()),
+                };
+                assert!(rows.iter().any(|(_, v)| *v == expected));
+                let markdown = String::from_utf8(
+                    render_report(&report, ReportFormat::Markdown, language).unwrap(),
+                )
+                .unwrap()
+                .replace('\\', "");
+                assert!(markdown.contains(&expected));
+            }
+        }
+    }
+    let mut full = policy.clone();
+    full["duplicateDirectives"] = json!({"script-src":127});
+    assert!(parse(&wrap(json!([full.clone(), policy.clone()]))).is_err());
+    full["otherDirectives"] = true.into();
+    assert!(parse(&wrap(json!([full.clone()]))).is_err());
+    full["otherDirectives"] = false.into();
+    let mut both = wrap(json!([full.clone()]));
+    both["settings"]["csp"]["reportOnly"] = json!({"policies":[full]});
+    assert!(parse(&both).is_ok());
+}
+
+#[test]
 fn csp_hosts_validate_projection_consistency_and_limits_without_changing_older_reports() {
     let wrap = |policy: Value| {
         let mut r = value();

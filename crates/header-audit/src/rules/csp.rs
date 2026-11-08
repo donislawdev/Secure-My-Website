@@ -4,6 +4,8 @@
 use super::finding;
 use crate::{Finding, Status};
 use reqwest::header::HeaderMap;
+#[cfg(test)]
+mod duplicate_tests;
 mod hosts;
 pub(crate) mod inventory;
 mod selection;
@@ -176,6 +178,7 @@ fn inspect_list(
                 return Err(Issue::Limited);
             }
             let mut sources = [None; DIRECTIVES.len()];
+            let mut duplicates = [0_u16; DIRECTIVES.len()];
             let mut nonempty = false;
             let mut other_directives = false;
             for directive in policy.split(';') {
@@ -199,13 +202,18 @@ fn inspect_list(
                     .iter()
                     .position(|known| name.eq_ignore_ascii_case(known))
                 {
-                    sources[index].get_or_insert(value);
+                    if sources[index].is_some() {
+                        // The shared directive budget bounds every counter.
+                        duplicates[index] += 1;
+                    } else {
+                        sources[index] = Some(value);
+                    }
                 } else {
                     other_directives = true;
                 }
             }
             if nonempty {
-                inventory.record(&sources, other_directives);
+                inventory.record(&sources, &duplicates, other_directives);
                 if !assess_enforcement {
                     continue;
                 }

@@ -38,8 +38,8 @@ fn main() -> std::io::Result<()> {
             stream.write_all(concat!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n",
                 "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; ",
-                "script-src 'self' https://cdn.example.test:443/assets/; img-src 'self' https://*.images.example.test:*\r\n",
-                "Content-Security-Policy-Report-Only: script-src 'self' preview.example.test; connect-src wss://socket.example.test:8443\r\n",
+                "script-src 'self' https://cdn.example.test:443/assets/; img-src 'self' https://*.images.example.test:*; SCRIPT-SRC *\r\n",
+                "Content-Security-Policy-Report-Only: script-src 'self' preview.example.test; connect-src wss://socket.example.test:8443; script-src 'none'; SCRIPT-SRC\r\n",
                 "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n",
                 "Referrer-Policy: no-referrer\r\n",
                 "Permissions-Policy: camera=(self \"https://*.video.example:8443\"), microphone=(), geolocation=self, ",

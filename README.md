@@ -189,7 +189,11 @@ Expanded CSP details show which resource contexts use each declared source list,
 
 These notes describe source-list selection, not effective browser permissions. They do not evaluate inline code, script compilation, or the combined restrictions of multiple policies. Enforcing and Report-Only policies keep separate notes. GUI, CLI and Markdown derive the notes from recorded directive names, including when reopening an existing JSON inventory, without changing its saved findings or schema. A missing, unreadable or limited inventory does not produce inferred source coverage.
 
-Script and frame checks share one bounded scan with the limits below. No raw policy values, nonce values or reporting URLs are retained in findings. No additional requests or dependencies are introduced. JSON remains schema 3 with additional resource keys. The current reader preserves older keys, including `detail.cspPresent`, while older readers may reject new keys. Saved reports are not reassessed.
+Each policy also shows ignored repetitions of the 19 recognized source directives, with a count beside each repeated name. Names are compared without regard to ASCII case. The first declaration is kept even when empty, and later values are ignored, following the [CSP parsing rules](https://www.w3.org/TR/CSP3/#parse-serialized-policy). Identical declarations still count as repetitions. The same name in another policy or in Report-Only is independent. Repeats of other directives are outside this check.
+
+Schema 3 policies can include an optional `duplicateDirectives` map from a recognized directive name to its positive integer repeat count, excluding the first declaration. Each key must also occur in `directives`. An empty map means no repeats of recognized directives were found. An absent map means the counts were not recorded, as in earlier reports. Counts share the existing directive budget within each header mode. Ignored values are not retained. Desktop, CLI and Markdown display the recorded counts without changing the saved assessment.
+
+Script and frame checks share one bounded scan with the limits below. No raw policy values, nonce values or reporting URLs are retained in findings. No additional requests or dependencies are introduced. JSON remains schema 3 with optional settings fields and additional resource keys. The current reader preserves older keys, including `detail.cspPresent`, while older readers may reject new keys. Saved reports are not reassessed.
 
 ### Frame protection
 

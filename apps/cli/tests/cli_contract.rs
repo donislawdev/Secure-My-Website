@@ -7,7 +7,7 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
         "Content-Security-Policy: script-src 'none'; SCRIPT-SRC *\r\n",
         "Content-Security-Policy: script-src 'self' https://CDN.example.test:443/private-canary, img-src data: *.images.test:*\r\n",
         "Content-Security-Policy-Report-Only: script-src 'unsafe-inline' 'strict-dynamic' ",
-        "'nonce-private-canary' 'sha256-private-canary' https://preview.test; report-uri /private-canary\r\n",
+        "'nonce-private-canary' 'sha256-private-canary' https://preview.test; report-uri /private-canary; SCRIPT-SRC https://ignored-canary.test; script-src\r\n",
         "Content-Length: 0\r\n\r\n"
     );
     let saved = audited_response(&["--json"], None, response);
@@ -35,6 +35,9 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
         "Enforcing #3 · No source directive for: Script elements, Event handlers",
         "Direct: Images",
         header_audit::text::english("csp.hostScope"),
+        "Enforcing #1 · Ignored directive repeats: script-src: 1",
+        "Enforcing #2 · Ignored directive repeats: None among the recognized directives",
+        "Report-Only #1 · Ignored directive repeats: script-src: 2",
     ] {
         assert!(text.contains(expected), "{expected}");
     }
@@ -43,9 +46,21 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     assert!(md.contains("| Enforcing #1 · script-src | 'none' Fallback for: Script elements, Event handlers, Workers |"));
     assert!(md.contains("| Report-Only #1 · script-src |"));
     assert!(!md.contains("private-canary"));
+    assert!(!md.contains("ignored-canary"));
+    assert!(!text.contains("ignored-canary"));
+    assert!(md.contains("| Report-Only #1 · Ignored directive repeats | script-src: 2 |"));
     assert!(md.contains("https://cdn.example.test:443 (path omitted)"));
     assert!(md.contains("*.images.test:*"));
     let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
+    assert_eq!(
+        input["settings"]["csp"]["enforced"]["policies"][0]["duplicateDirectives"]["script-src"],
+        1
+    );
+    assert_eq!(
+        input["settings"]["csp"]["reportOnly"]["policies"][0]["duplicateDirectives"]["script-src"],
+        2
+    );
+    assert!(!input.to_string().contains("ignored-canary"));
     input["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"][0] =
         "value.anyOrigin".into();
     std::fs::write(path.as_path(), serde_json::to_vec(&input).unwrap()).unwrap();

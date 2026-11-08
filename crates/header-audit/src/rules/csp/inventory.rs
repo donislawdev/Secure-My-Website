@@ -47,6 +47,20 @@ pub struct Policy {
         deserialize_with = "deserialize_host_sources"
     )]
     pub host_sources: Option<BTreeMap<String, Vec<HostSource>>>,
+    /// Counts after the first declaration, for recognized directives only.
+    /// None means unrecorded, while an empty map means checked without repeats.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_duplicate_directives"
+    )]
+    pub duplicate_directives: Option<BTreeMap<String, u16>>,
+}
+
+fn deserialize_duplicate_directives<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<BTreeMap<String, u16>>, D::Error> {
+    BTreeMap::deserialize(deserializer).map(Some)
 }
 
 fn deserialize_host_sources<'de, D: serde::Deserializer<'de>>(
@@ -73,6 +87,7 @@ impl InventoryBuilder {
     pub(super) fn record(
         &mut self,
         sources: &[Option<&str>; DIRECTIVES.len()],
+        duplicates: &[u16; DIRECTIVES.len()],
         other_directives: bool,
     ) {
         let PolicyList::Policies(policies) = &mut self.list else {
@@ -81,6 +96,14 @@ impl InventoryBuilder {
         let mut policy = Policy {
             other_directives,
             host_sources: Some(BTreeMap::new()),
+            duplicate_directives: Some(
+                DIRECTIVES
+                    .iter()
+                    .zip(duplicates)
+                    .filter(|(_, count)| **count > 0)
+                    .map(|(name, count)| ((*name).to_owned(), *count))
+                    .collect(),
+            ),
             ..Policy::default()
         };
         for (name, source) in DIRECTIVES.iter().zip(sources) {
@@ -196,6 +219,20 @@ impl PolicyList {
         let mut categories = 0;
         let mut host_budget = HostBudget::default();
         for policy in policies {
+            if let Some(duplicates) = &policy.duplicate_directives {
+                for (name, count) in duplicates {
+                    if *count == 0
+                        || usize::from(*count) >= MAX_DIRECTIVES
+                        || !policy.directives.contains_key(name)
+                    {
+                        return false;
+                    }
+                    directives += usize::from(*count);
+                    if directives > MAX_DIRECTIVES {
+                        return false;
+                    }
+                }
+            }
             if let Some(hosts) = &policy.host_sources {
                 for (name, sources) in hosts {
                     if sources.is_empty()
@@ -321,6 +358,23 @@ impl CspInventory {
                     if let Some(contexts) = notes.absent {
                         rows.push((t("csp.sourceAbsent").replace("{policy}", &label), contexts));
                     }
+                    let repeats = match &policy.duplicate_directives {
+                        None => t("csp.duplicatesUnrecorded").to_owned(),
+                        Some(counts) if counts.is_empty() => t("csp.duplicatesNone").to_owned(),
+                        Some(counts) => counts
+                            .iter()
+                            .map(|(name, count)| {
+                                t("csp.duplicateCount")
+                                    .replace("{name}", name)
+                                    .replace("{count}", &count.to_string())
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    };
+                    rows.push((
+                        t("csp.duplicatesLabel").replace("{policy}", &label),
+                        repeats,
+                    ));
                 }
             }
         }
@@ -330,6 +384,10 @@ impl CspInventory {
             rows.push((
                 t("csp.sourceScopeLabel").to_owned(),
                 t("csp.sourceScope").to_owned(),
+            ));
+            rows.push((
+                t("csp.duplicatesScopeLabel").to_owned(),
+                t("csp.duplicatesScope").to_owned(),
             ));
         }
         if [&self.enforced, &self.report_only].into_iter().any(|list| matches!(list, Some(PolicyList::Policies(policies)) if policies.iter().any(|p| p.host_sources.as_ref().is_some_and(|h| !h.is_empty())))) {

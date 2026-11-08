@@ -35,6 +35,7 @@ fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
             directives: case.directives.clone(),
             other_directives: false,
             host_sources: None,
+            duplicate_directives: None,
         })
         .collect();
     let inventory = CspInventory {
@@ -98,7 +99,10 @@ fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
                 }
             }
         }
-        assert_eq!(rows.last().unwrap().1, language.text("csp.sourceScope"));
+        assert!(rows.iter().any(
+            |(label, value)| label == language.text("csp.sourceScopeLabel")
+                && value == language.text("csp.sourceScope")
+        ));
     }
 }
 

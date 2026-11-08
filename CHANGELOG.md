@@ -8,6 +8,8 @@
 
 ### Changes
 
+- See ignored repetitions of recognized CSP directives in each enforcing and Report-Only policy. Counts identify the repeated names while the displayed settings keep the first declaration. JSON reports retain these details for reopening, and earlier reports show when counts were not recorded.
+
 - See which CSP directive supplies the source list for scripts, images, connections and other resource types. Details distinguish direct settings, fallbacks such as `default-src`, and missing source directives within each policy. The same explanations appear in the desktop app, CLI and Markdown, including for saved JSON inventories.
 
 - Markdown reports can now contain up to 256 KiB of detailed explanations. The current JSON export and import limit remains 64 KiB. Exports that exceed their limit fail without publishing a partial report.

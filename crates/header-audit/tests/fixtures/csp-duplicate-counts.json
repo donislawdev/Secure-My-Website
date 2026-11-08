@@ -1,0 +1,21 @@
+[
+  { "name": "not recorded", "valid": true },
+  { "name": "checked without repeats", "counts": {}, "valid": true },
+  { "name": "one repeat", "counts": { "script-src": 1 }, "valid": true },
+  { "name": "all remaining directive slots", "counts": { "script-src": 127 }, "valid": true },
+  { "name": "over directive budget", "counts": { "script-src": 128 }, "valid": false },
+  { "name": "zero is not a repeat", "counts": { "script-src": 0 }, "valid": false },
+  { "name": "negative", "counts": { "script-src": -1 }, "valid": false },
+  { "name": "fraction", "counts": { "script-src": 1.5 }, "valid": false },
+  { "name": "string", "counts": { "script-src": "1" }, "valid": false },
+  { "name": "boolean", "counts": { "script-src": true }, "valid": false },
+  { "name": "overflow", "counts": { "script-src": 65536 }, "valid": false },
+  { "name": "null count", "counts": { "script-src": null }, "valid": false },
+  { "name": "absent directive", "counts": { "img-src": 1 }, "valid": false },
+  { "name": "unsupported directive", "counts": { "report-uri": 1 }, "valid": false },
+  { "name": "noncanonical name", "counts": { "SCRIPT-SRC": 1 }, "valid": false },
+  { "name": "prototype name", "counts": { "__proto__": 1 }, "valid": false },
+  { "name": "null map", "counts": null, "valid": false },
+  { "name": "array map", "counts": [], "valid": false },
+  { "name": "scalar map", "counts": 1, "valid": false }
+]

@@ -97,6 +97,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     directives,
                     other_directives: false,
                     host_sources: Some(host_sources),
+                    duplicate_directives: Some(Default::default()),
                 }
             })
             .collect(),
@@ -169,7 +170,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     .unwrap()
                     .display_rows("csp", Language::Pl)
                     .len(),
-                322
+                387
             );
         }
     }
