@@ -1,0 +1,151 @@
+[
+  {
+    "input": "script-src 'unsafe-hashes' 'sha256-private-canary'",
+    "directives": { "script-src": ["value.cspUnsafeHashes", "value.cspHash"] },
+    "notes": { "script-src": { "contexts": ["csp.context.handlers"] } }
+  },
+  {
+    "input": "style-src 'unsafe-hashes' 'sha384-YQ=='",
+    "directives": { "style-src": ["value.cspUnsafeHashes", "value.cspHash"] },
+    "notes": { "style-src": { "contexts": ["csp.context.styleAttributes"] } }
+  },
+  {
+    "input": "default-src 'unsafe-hashes'",
+    "directives": { "default-src": ["value.cspUnsafeHashes"] },
+    "notes": {
+      "default-src": {
+        "contexts": ["csp.context.handlers", "csp.context.styleAttributes"],
+        "noHash": true
+      }
+    }
+  },
+  {
+    "input": "script-src-attr 'unsafe-hashes' 'unsafe-inline'",
+    "directives": { "script-src-attr": ["value.cspInline", "value.cspUnsafeHashes"] },
+    "notes": {
+      "script-src-attr": {
+        "contexts": ["csp.context.handlers"],
+        "noHash": true,
+        "broadInline": true
+      }
+    }
+  },
+  {
+    "input": "style-src-attr 'unsafe-hashes' 'unsafe-inline' 'strict-dynamic'",
+    "directives": {
+      "style-src-attr": ["value.cspInline", "value.cspStrictDynamic", "value.cspUnsafeHashes"]
+    },
+    "notes": {
+      "style-src-attr": {
+        "contexts": ["csp.context.styleAttributes"],
+        "noHash": true,
+        "broadInline": true
+      }
+    }
+  },
+  {
+    "input": "script-src-attr 'unsafe-hashes' 'unsafe-inline' 'strict-dynamic'",
+    "directives": {
+      "script-src-attr": ["value.cspInline", "value.cspStrictDynamic", "value.cspUnsafeHashes"]
+    },
+    "notes": { "script-src-attr": { "contexts": ["csp.context.handlers"], "noHash": true } }
+  },
+  {
+    "input": "default-src 'unsafe-hashes' 'unsafe-inline' 'strict-dynamic'",
+    "directives": {
+      "default-src": ["value.cspInline", "value.cspStrictDynamic", "value.cspUnsafeHashes"]
+    },
+    "notes": {
+      "default-src": {
+        "contexts": ["csp.context.handlers", "csp.context.styleAttributes"],
+        "noHash": true,
+        "broadContexts": ["csp.context.styleAttributes"]
+      }
+    }
+  },
+  {
+    "input": "default-src 'unsafe-hashes' 'unsafe-inline' 'nonce-a'",
+    "directives": { "default-src": ["value.cspInline", "value.cspUnsafeHashes", "value.cspNonce"] },
+    "notes": {
+      "default-src": {
+        "contexts": ["csp.context.handlers", "csp.context.styleAttributes"],
+        "noHash": true
+      }
+    }
+  },
+  {
+    "input": "default-src 'unsafe-hashes' 'unsafe-inline' 'sha512-YQ=='",
+    "directives": { "default-src": ["value.cspInline", "value.cspUnsafeHashes", "value.cspHash"] },
+    "notes": {
+      "default-src": { "contexts": ["csp.context.handlers", "csp.context.styleAttributes"] }
+    }
+  },
+  {
+    "input": "default-src 'unsafe-hashes' 'sha256-YQ=='; script-src-attr; style-src-attr 'future-keyword'",
+    "directives": {
+      "default-src": ["value.cspUnsafeHashes", "value.cspHash"],
+      "script-src-attr": ["value.emptyList"],
+      "style-src-attr": ["value.otherExpressions"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "script-src 'unsafe-hashes'; script-src-elem 'sha256-YQ=='; default-src 'sha384-YQ=='",
+    "directives": {
+      "script-src": ["value.cspUnsafeHashes"],
+      "script-src-elem": ["value.cspHash"],
+      "default-src": ["value.cspHash"]
+    },
+    "notes": { "script-src": { "contexts": ["csp.context.handlers"], "noHash": true } }
+  },
+  {
+    "input": "script-src-elem 'unsafe-hashes'; style-src-elem 'unsafe-hashes'; img-src 'unsafe-hashes'; worker-src 'unsafe-hashes'",
+    "directives": {
+      "script-src-elem": ["value.cspUnsafeHashes"],
+      "style-src-elem": ["value.cspUnsafeHashes"],
+      "img-src": ["value.cspUnsafeHashes"],
+      "worker-src": ["value.cspUnsafeHashes"]
+    },
+    "notes": {}
+  },
+  {
+    "input": "SCRIPT-SRC 'UNSAFE-HASHES' 'unsafe-hashes' 'SHA256-YQ=='",
+    "directives": { "script-src": ["value.cspUnsafeHashes", "value.cspHash"] },
+    "notes": { "script-src": { "contexts": ["csp.context.handlers"] } }
+  },
+  {
+    "input": "script-src; SCRIPT-SRC 'unsafe-hashes' 'sha256-YQ=='",
+    "directives": { "script-src": ["value.emptyList"] },
+    "notes": {}
+  },
+  {
+    "input": "script-src 'unsafe-hashes'; SCRIPT-SRC 'sha256-YQ=='",
+    "directives": { "script-src": ["value.cspUnsafeHashes"] },
+    "notes": { "script-src": { "contexts": ["csp.context.handlers"], "noHash": true } }
+  },
+  {
+    "input": "script-src 'unsafe-hashes' 'sha256-' 'sha256-bad!' 'unsafe-inline'",
+    "directives": {
+      "script-src": ["value.cspInline", "value.cspUnsafeHashes", "value.otherExpressions"]
+    },
+    "notes": {
+      "script-src": { "contexts": ["csp.context.handlers"], "noHash": true, "broadInline": true }
+    }
+  },
+  {
+    "input": "script-src 'unsafe-hash' 'unsafe-hashes-x'",
+    "directives": { "script-src": ["value.otherExpressions"] },
+    "notes": {}
+  },
+  {
+    "input": "style-src-attr 'unsafe-hashes' 'sha256-YQ==' 'future-keyword'; script-src-attr 'unsafe-hashes' 'nonce-a'",
+    "directives": {
+      "style-src-attr": ["value.cspUnsafeHashes", "value.cspHash", "value.otherExpressions"],
+      "script-src-attr": ["value.cspUnsafeHashes", "value.cspNonce"]
+    },
+    "notes": {
+      "style-src-attr": { "contexts": ["csp.context.styleAttributes"] },
+      "script-src-attr": { "contexts": ["csp.context.handlers"], "noHash": true }
+    }
+  }
+]

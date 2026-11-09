@@ -31,10 +31,18 @@ pub(super) struct SourceNotes {
     pub(super) absent: Option<String>,
 }
 
+#[derive(Default)]
+struct AttributeHashNotes<'a> {
+    labels: Vec<&'a str>,
+    no_hash: bool,
+    broad_labels: Vec<&'a str>,
+}
+
 pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
     let mut groups: Vec<(Option<&str>, bool, Vec<&str>)> = Vec::new();
     let mut inline_groups: BTreeMap<&str, (Vec<&str>, bool)> = BTreeMap::new();
     let mut strict_dynamic_groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut hash_groups: BTreeMap<&str, AttributeHashNotes<'_>> = BTreeMap::new();
     for context in contexts() {
         // Presence, not the source-list contents, stops fallback resolution.
         let selected = context
@@ -43,6 +51,23 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             .position(|name| policy.directives.contains_key(name));
         let name = selected.map(|i| context.chain[i].as_str());
         let fallback = selected.is_some_and(|i| i > 0);
+        if let Some(name) = name.filter(|_| context.inline_attribute) {
+            let values = &policy.directives[name];
+            if values.iter().any(|key| key == "value.cspUnsafeHashes") {
+                let has_hash = values.iter().any(|key| key == "value.cspHash");
+                let group = hash_groups.entry(name).or_default();
+                group.labels.push(&context.label_key);
+                group.no_hash = !has_hash;
+                // A style attribute does not inherit script strict-dynamic rules.
+                let inline_overridden = has_hash
+                    || values.iter().any(|key| key == "value.cspNonce")
+                    || (context.strict_dynamic_note_key.is_some()
+                        && values.iter().any(|key| key == "value.cspStrictDynamic"));
+                if values.iter().any(|key| key == "value.cspInline") && !inline_overridden {
+                    group.broad_labels.push(&context.label_key);
+                }
+            }
+        }
         if let (Some(name), Some(key)) = (name, &context.strict_dynamic_note_key) {
             let values = &policy.directives[name];
             // This keyword has effects even when no nonce or hash was recognized.
@@ -130,6 +155,36 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
         for key in keys {
             text.push('\n');
             text.push_str(language.text(key));
+        }
+    }
+    for (
+        name,
+        AttributeHashNotes {
+            labels,
+            no_hash,
+            broad_labels,
+        },
+    ) in hash_groups
+    {
+        let text = notes.directives.entry(name).or_default();
+        for (key, labels, show) in [
+            ("csp.unsafeHashesAttributes", &labels, true),
+            ("csp.unsafeHashesNoHash", &labels, no_hash),
+            (
+                "csp.unsafeHashesBroadInline",
+                &broad_labels,
+                !broad_labels.is_empty(),
+            ),
+        ] {
+            if show {
+                let contexts = labels
+                    .iter()
+                    .map(|k| language.text(k))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                text.push('\n');
+                text.push_str(&language.text(key).replace("{contexts}", &contexts));
+            }
         }
     }
     notes

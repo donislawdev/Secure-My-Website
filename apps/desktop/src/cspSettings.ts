@@ -27,6 +27,7 @@ const sourceKeys = new Set([
   "value.cspInline",
   "value.cspEval",
   "value.cspStrictDynamic",
+  "value.cspUnsafeHashes",
   "value.cspNonce",
   "value.cspHash",
   "value.cspHosts",

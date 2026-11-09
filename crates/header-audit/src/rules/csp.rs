@@ -15,6 +15,8 @@ mod none_tests;
 mod selection;
 #[cfg(test)]
 mod strict_dynamic_tests;
+#[cfg(test)]
+mod unsafe_hashes_tests;
 use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;

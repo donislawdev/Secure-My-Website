@@ -14,6 +14,7 @@ const TOKENS: &[(&str, &str)] = &[
     ("'unsafe-inline'", "value.cspInline"),
     ("'unsafe-eval'", "value.cspEval"),
     ("'strict-dynamic'", "value.cspStrictDynamic"),
+    ("'unsafe-hashes'", "value.cspUnsafeHashes"),
     ("http:", "value.httpScheme"),
     ("https:", "value.httpsScheme"),
     ("data:", "value.dataScheme"),

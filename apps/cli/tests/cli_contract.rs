@@ -1,6 +1,63 @@
 use std::process::Command;
 
 #[test]
+fn csp_unsafe_hashes_explanations_survive_live_output_and_offline_reopening() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Content-Security-Policy: script-src 'unsafe-hashes' 'sha256-private-canary'; style-src-attr 'unsafe-hashes' 'unsafe-inline'\r\n",
+        "Content-Security-Policy-Report-Only: script-src-attr 'unsafe-hashes'\r\n",
+        "Content-Length: 0\r\n\r\n"
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("unsafe-hashes.json");
+    let json = audited_response(&["--json"], None, response);
+    assert_eq!(json.status.code(), Some(1));
+    assert!(json.stderr.is_empty());
+    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(
+        data["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"],
+        serde_json::json!(["value.cspUnsafeHashes", "value.cspHash"])
+    );
+    assert!(
+        !std::str::from_utf8(&json.stdout)
+            .unwrap()
+            .contains("private-canary")
+    );
+    std::fs::write(&path, json.stdout).unwrap();
+    let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    for output in [
+        reopened,
+        audited_response(&[], None, response),
+        audited_response(&["--markdown"], None, response),
+    ] {
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap().replace('\\', "");
+        let t = header_audit::text::english;
+        for (context, count) in [
+            ("csp.context.handlers", 2),
+            ("csp.context.styleAttributes", 1),
+        ] {
+            assert_eq!(
+                text.matches(&t("csp.unsafeHashesAttributes").replace("{contexts}", t(context)))
+                    .count(),
+                count
+            );
+        }
+        assert_eq!(text.matches(t("csp.unsafeHashesNoHash")).count(), 2);
+        assert_eq!(
+            text.matches(
+                &t("csp.unsafeHashesBroadInline")
+                    .replace("{contexts}", t("csp.context.styleAttributes"))
+            )
+            .count(),
+            1
+        );
+        assert!(!text.contains("private-canary"));
+    }
+}
+
+#[test]
 fn csp_strict_dynamic_explanations_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",

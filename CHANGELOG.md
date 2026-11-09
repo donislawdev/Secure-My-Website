@@ -4,9 +4,13 @@
 
 ### Breaking changes
 
+- CSP inventories can contain the new `value.cspUnsafeHashes` category. Older readers may reject reports with this category. The current reader still opens earlier schema 3 reports.
+
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CSP details recognize `unsafe-hashes` and explain its role for event handlers and style attributes. Notes identify missing hash sources and broader `unsafe-inline` permission without claiming that page content was checked. GUI, CLI and Markdown show the details, and JSON retains the new category. Older readers may reject this category.
 
 - CSP details explain how `strict-dynamic` changes script source checks, dynamic script loading and event handlers. A separate note identifies lists without a recognized nonce or hash. These notes are available in the desktop app, CLI and Markdown, including reopened JSON reports.
 

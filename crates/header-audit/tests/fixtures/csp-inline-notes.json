@@ -118,7 +118,7 @@
   {
     "input": "script-src-attr 'unsafe-inline' 'sha256-YQ==' 'unsafe-hashes'",
     "directives": {
-      "script-src-attr": ["value.cspInline", "value.cspHash", "value.otherExpressions"]
+      "script-src-attr": ["value.cspInline", "value.cspUnsafeHashes", "value.cspHash"]
     },
     "notes": { "script-src-attr": ["csp.context.handlers"] },
     "attributes": ["script-src-attr"]

@@ -217,7 +217,7 @@
   {
     "input": "script-src-attr 'strict-dynamic' 'unsafe-hashes' 'sha256-YQ=='",
     "directives": {
-      "script-src-attr": ["value.cspStrictDynamic", "value.cspHash", "value.otherExpressions"]
+      "script-src-attr": ["value.cspStrictDynamic", "value.cspUnsafeHashes", "value.cspHash"]
     },
     "notes": {
       "script-src-attr": ["csp.strictDynamicHandlers"]

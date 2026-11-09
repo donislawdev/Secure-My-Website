@@ -5,10 +5,30 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
   const groups: { name: string | undefined; fallback: boolean; labels: string[] }[] = [];
   const inlineGroups = new Map<string, { labels: string[]; attributes: boolean }>();
   const strictDynamicGroups = new Map<string, string[]>();
+  const hashGroups = new Map<
+    string,
+    { labels: string[]; noHash: boolean; broadLabels: string[] }
+  >();
   for (const context of contexts) {
     const index = context.chain.findIndex((name) => Object.hasOwn(directives, name));
     const name = context.chain[index];
     const fallback = index > 0;
+    if (name !== undefined && context.inlineAttribute) {
+      const values = directives[name]!;
+      if (values.includes("value.cspUnsafeHashes")) {
+        const hasHash = values.includes("value.cspHash");
+        const group = hashGroups.get(name) ?? { labels: [], noHash: !hasHash, broadLabels: [] };
+        group.labels.push(context.labelKey);
+        // Script strict-dynamic rules do not override unsafe-inline for styles.
+        const inlineOverridden =
+          hasHash ||
+          values.includes("value.cspNonce") ||
+          (context.strictDynamicNoteKey !== undefined && values.includes("value.cspStrictDynamic"));
+        if (values.includes("value.cspInline") && !inlineOverridden)
+          group.broadLabels.push(context.labelKey);
+        hashGroups.set(name, group);
+      }
+    }
     if (name !== undefined && context.strictDynamicNoteKey) {
       const values = directives[name]!;
       // The keyword also affects lists without a recognized nonce or hash.
@@ -65,6 +85,20 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
   }
   for (const [name, keys] of strictDynamicGroups) {
     notes.set(name, (notes.get(name) ?? "") + "\n" + keys.map(t).join("\n"));
+  }
+  for (const [name, { labels, noHash, broadLabels }] of hashGroups) {
+    const entries: [string, string[], boolean][] = [
+      ["csp.unsafeHashesAttributes", labels, true],
+      ["csp.unsafeHashesNoHash", labels, noHash],
+      ["csp.unsafeHashesBroadInline", broadLabels, broadLabels.length > 0],
+    ];
+    for (const [key, contexts, show] of entries) {
+      if (show)
+        notes.set(
+          name,
+          (notes.get(name) ?? "") + "\n" + t(key).replace("{contexts}", contexts.map(t).join(", ")),
+        );
+    }
   }
   return { directives: notes, absent };
 }

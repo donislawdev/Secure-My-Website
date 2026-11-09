@@ -212,12 +212,12 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             );
         }
     }
-    // Exercise the full category budget, inline overrides and strict-dynamic notes.
+    // Exercise the full category budget with inline, strict-dynamic and attribute notes.
     let policy = CspPolicy {
         directives: [(
             "default-src".to_owned(),
             [
-                "value.cspNone",
+                "value.cspUnsafeHashes",
                 "value.cspInline",
                 "value.cspHash",
                 "value.cspStrictDynamic",
@@ -256,7 +256,6 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 String::from_utf8(bytes.to_vec()).unwrap().replace('\\', "")
             };
             for key in [
-                "csp.noneMixed",
                 "csp.inlineAttributes",
                 "csp.strictDynamicScripts",
                 "csp.strictDynamicTrust",
@@ -271,6 +270,16 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 .next()
                 .unwrap();
             assert_eq!(text.matches(prefix).count(), 64);
+            let attribute_note = language.text("csp.unsafeHashesAttributes").replace(
+                "{contexts}",
+                &format!(
+                    "{}, {}",
+                    language.text("csp.context.handlers"),
+                    language.text("csp.context.styleAttributes")
+                ),
+            );
+            assert_eq!(text.matches(&attribute_note).count(), 64);
+            assert!(!text.contains(language.text("csp.unsafeHashesNoHash")));
         }
     }
 }
