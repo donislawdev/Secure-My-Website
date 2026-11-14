@@ -1,8 +1,9 @@
 import { Fragment, useState } from "react";
 import { PermissionPolicyTable } from "./PermissionPolicyTable";
+import { CspPolicyTable } from "./CspPolicyTable";
 import { SettingFacts } from "./SettingFacts";
 import { statuses } from "./model";
-import { observedSetting, settingRows, settingState } from "./observedSettings";
+import { observedSetting, settingFactRows, settingRows, settingState } from "./observedSettings";
 import type { ObservedSettings } from "./observedSettings";
 import type { Finding, FindingStatus, StatusFilter } from "./model";
 
@@ -76,9 +77,10 @@ export function FindingList({
                   const detailId = `audit-detail-${f.id}`;
                   const permissionPolicies =
                     f.id === "permissions" ? settings?.permissionPolicies : undefined;
+                  const csp = f.id === "csp" ? settings?.csp : undefined;
                   const rows =
                     !permissionPolicies && (open || f.id === "permissions")
-                      ? settingRows(f.id, settings, t, !open)
+                      ? (csp ? settingFactRows : settingRows)(f.id, settings, t, !open)
                       : [];
                   const inlineFacts = f.id === "permissions" && rows.length > 0;
                   const facts = rows.length > 0 && <SettingFacts rows={rows} />;
@@ -119,6 +121,7 @@ export function FindingList({
                       <tr hidden={!open} id={detailId} className="table-explanation">
                         <td colSpan={4}>
                           {!inlineFacts && facts}
+                          {open && csp && <CspPolicyTable inventory={csp} t={t} />}
                           {f.id === "permissions" && settings?.permissionPolicies && (
                             <p>{t("permissions.scope")}</p>
                           )}

@@ -12,6 +12,8 @@
 
 ### Changes
 
+- Desktop CSP details use a separate table for each policy, with declared sources and source-list selection in separate columns. Expand a directive's interpretation notes when needed. Inspection limits, missing declarations and Report-Only remain visible.
+
 - CSP details distinguish JavaScript string compilation from WebAssembly permission. They identify the applicable directive, explain overlapping keywords and flag keywords placed in other lists. GUI, CLI, Markdown and reopened JSON reports show these details without claiming that code execution was tested.
 
 - CSP details recognize `unsafe-hashes` and explain its role for event handlers and style attributes. Notes identify missing hash sources and broader `unsafe-inline` permission without claiming that page content was checked. GUI, CLI and Markdown show the details, and JSON retains the new category. Older readers may reject this category.

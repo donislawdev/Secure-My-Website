@@ -1,4 +1,12 @@
 {
+  "csp.tableIntro": "Recorded declarations, not confirmed permissions. Sources can be ignored or restricted by other settings. Open a directive's interpretation notes before relying on its list.",
+  "csp.tableDirective": "Directive",
+  "csp.tableSources": "Declared sources",
+  "csp.tableUses": "Source-list selection",
+  "csp.noListedContext": "Not selected for the contexts listed here. This does not mean the directive has no effect.",
+  "csp.explainDirective": "Interpretation notes: {name}",
+  "csp.tableScope": "How to read these tables",
+  "csp.reportOnlyNotice": "Report-Only describes a policy for reporting violations. It does not block content.",
   "permissions.displayCapture": "Screen capture",
   "permissions.clipboardRead": "Clipboard reading",
   "permissions.clipboardWrite": "Clipboard writing",

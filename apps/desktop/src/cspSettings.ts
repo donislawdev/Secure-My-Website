@@ -137,58 +137,90 @@ function isHostSource(source: string, pathOmitted: boolean) {
   );
 }
 
-export function cspRows(inventory: CspInventory, t: (key: string) => string) {
-  const rows: { key: string; label: string; value: string }[] = [];
+interface FactRow {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface CspDirectiveDetails {
+  name: string;
+  sources: string[];
+  uses: string[];
+  explanations: string[];
+  row: FactRow;
+}
+
+export interface CspPolicyDetails {
+  key: string;
+  label: string;
+  directives: CspDirectiveDetails[];
+  facts: FactRow[];
+}
+
+export interface CspDetails {
+  modes: { key: string; label: string; message?: string; policies: CspPolicyDetails[] }[];
+  scope: FactRow[];
+}
+
+export function cspDetails(inventory: CspInventory, t: (key: string) => string): CspDetails {
+  const modes: CspDetails["modes"] = [];
+  const scope: FactRow[] = [];
   for (const [mode, list] of [
     ["value.enforcement", inventory.enforced],
     ["value.reportOnly", inventory.reportOnly],
   ] as const) {
     if (list === undefined) continue;
     if (typeof list === "string" || !list.policies.length) {
-      rows.push({
+      modes.push({
         key: mode,
         label: t(mode),
-        value: t(typeof list === "string" ? `csp.${list}` : "csp.empty"),
+        message: t(typeof list === "string" ? `csp.${list}` : "csp.empty"),
+        policies: [],
       });
       continue;
     }
-    list.policies.forEach((policy, index) => {
+    const policies = list.policies.map((policy, index): CspPolicyDetails => {
       const label = t("csp.policy")
         .replace("{mode}", t(mode))
         .replace("{number}", String(index + 1));
       const key = `${mode}.${index}`;
       const notes = cspSourceNotes(policy.directives, t);
+      const directives: CspDirectiveDetails[] = [];
+      const facts: FactRow[] = [];
       for (const [name, values] of Object.entries(policy.directives)) {
-        rows.push({
-          key: `${key}.${name}`,
-          label: t("csp.directive").replace("{policy}", label).replace("{name}", name),
-          value:
-            values
-              .map((key) =>
-                key === "value.cspHosts"
-                  ? (policy.hostSources?.[name]
-                      ?.map((host) =>
-                        host.pathOmitted
-                          ? t("csp.hostPathOmitted").replace("{source}", host.source)
-                          : host.source,
-                      )
-                      .join(", ") ?? t("value.unassessed"))
-                  : t(key),
-              )
-              .join(", ") +
-            noneNote(values, t) +
-            (notes.directives.get(name) ?? ""),
+        const sources = values.flatMap((key) =>
+          key === "value.cspHosts"
+            ? (policy.hostSources?.[name]?.map((host) =>
+                host.pathOmitted
+                  ? t("csp.hostPathOmitted").replace("{source}", host.source)
+                  : host.source,
+              ) ?? [t("value.unassessed")])
+            : [t(key)],
+        );
+        const none = noneNote(values, t);
+        directives.push({
+          name,
+          sources,
+          uses: notes.uses.get(name) ?? [],
+          explanations: [...(none ? [none] : []), ...(notes.explanations.get(name) ?? [])],
+          row: {
+            key: `${key}.${name}`,
+            label: t("csp.directive").replace("{policy}", label).replace("{name}", name),
+            value:
+              sources.join(", ") + (none ? "\n" + none : "") + (notes.directives.get(name) ?? ""),
+          },
         });
       }
-      if (policy.otherDirectives) rows.push({ key, label, value: t("csp.otherDirectives") });
+      if (policy.otherDirectives) facts.push({ key, label, value: t("csp.otherDirectives") });
       if (notes.absent !== undefined)
-        rows.push({
+        facts.push({
           key: `${key}.source.absent`,
           label: t("csp.sourceAbsent").replace("{policy}", label),
           value: notes.absent,
         });
       const repeats = policy.duplicateDirectives;
-      rows.push({
+      facts.push({
         key: `${key}.duplicates`,
         label: t("csp.duplicatesLabel").replace("{policy}", label),
         value:
@@ -205,19 +237,21 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
                   )
                   .join(", "),
       });
+      return { key, label, directives, facts };
     });
+    modes.push({ key: mode, label: t(mode), policies });
   }
   if (
     [inventory.enforced, inventory.reportOnly].some(
       (list) => typeof list === "object" && list.policies.length,
     )
   ) {
-    rows.push({
+    scope.push({
       key: "csp.sourceScope",
       label: t("csp.sourceScopeLabel"),
       value: t("csp.sourceScope"),
     });
-    rows.push({
+    scope.push({
       key: "csp.duplicatesScope",
       label: t("csp.duplicatesScopeLabel"),
       value: t("csp.duplicatesScope"),
@@ -230,9 +264,24 @@ export function cspRows(inventory: CspInventory, t: (key: string) => string) {
         list.policies.some((p) => p.hostSources && Object.keys(p.hostSources).length),
     )
   ) {
-    rows.push({ key: "csp.hostScope", label: t("csp.hostScopeLabel"), value: t("csp.hostScope") });
+    scope.push({ key: "csp.hostScope", label: t("csp.hostScopeLabel"), value: t("csp.hostScope") });
   }
-  return rows;
+  return { modes, scope };
+}
+
+export function cspRows(inventory: CspInventory, t: (key: string) => string): FactRow[] {
+  const details = cspDetails(inventory, t);
+  return [
+    ...details.modes.flatMap((mode) =>
+      mode.message !== undefined
+        ? [{ key: mode.key, label: mode.label, value: mode.message }]
+        : mode.policies.flatMap((policy) => [
+            ...policy.directives.map((directive) => directive.row),
+            ...policy.facts,
+          ]),
+    ),
+    ...details.scope,
+  ];
 }
 
 export function cspCounts(inventory: CspInventory, t: (key: string) => string) {
@@ -247,7 +296,5 @@ export function cspCounts(inventory: CspInventory, t: (key: string) => string) {
 // Explain coexistence in the saved list without inferring browser permissions.
 function noneNote(values: string[], t: (key: string) => string): string {
   if (values.length < 2 || !values.includes("value.cspNone")) return "";
-  return (
-    "\n" + t(values.includes("value.otherExpressions") ? "csp.noneUnrecognized" : "csp.noneMixed")
-  );
+  return t(values.includes("value.otherExpressions") ? "csp.noneUnrecognized" : "csp.noneMixed");
 }

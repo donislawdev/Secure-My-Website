@@ -517,13 +517,16 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.permission-table {
+.permission-table,
+.csp-table {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-body);
 }
 .permission-table th,
-.permission-table td {
+.permission-table td,
+.csp-table th,
+.csp-table td {
   padding: var(--space-1) var(--space-2);
   white-space: pre-line;
 }
@@ -533,8 +536,53 @@ progress::-moz-progress-bar {
   font-weight: var(--weight-medium);
   color: var(--muted);
 }
-.permission-table td {
+.permission-table td,
+.csp-table th,
+.csp-table td {
   overflow-wrap: anywhere;
+}
+.csp-table {
+  table-layout: fixed;
+}
+.csp-table caption {
+  text-align: start;
+  font-weight: var(--weight-semibold);
+  padding: var(--space-3) var(--space-2);
+}
+.csp-policy {
+  margin-block: var(--space-4);
+}
+.csp-policy > .setting-facts {
+  padding: var(--space-2);
+  font-size: var(--text-xs);
+}
+.fact-list {
+  list-style: none;
+  margin: var(--space-0);
+  padding: var(--space-0);
+}
+.fact-list li + li,
+.fact-explanations li + li {
+  margin-top: var(--space-2);
+}
+.fact-explanations {
+  overflow-wrap: anywhere;
+  font-family: var(--font-body);
+}
+.fact-explanations summary {
+  padding: var(--space-2);
+  color: var(--accent);
+  border-radius: var(--radius-sm);
+}
+.fact-explanations summary:hover {
+  background: var(--accent-dim);
+}
+.fact-explanations ul {
+  padding-left: var(--space-5);
+  margin: var(--space-2) var(--space-0);
+}
+.fact-explanations > .setting-facts {
+  padding: var(--space-2);
 }
 .protocol-facts {
   display: flex;

@@ -226,7 +226,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
   );
 }
 
-export function settingRows(
+export function settingFactRows(
   id: string,
   settings: ObservedSettings | null,
   t: (key: string) => string,
@@ -260,8 +260,18 @@ export function settingRows(
     label: t(key),
     value: values.join(", "),
   }));
-  if (id === "csp" && settings?.csp) result.push(...cspRows(settings.csp, t));
   return result;
+}
+
+export function settingRows(
+  id: string,
+  settings: ObservedSettings | null,
+  t: (key: string) => string,
+  compact = false,
+) {
+  const rows = settingFactRows(id, settings, t, compact);
+  if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));
+  return rows;
 }
 
 export function observedSetting(

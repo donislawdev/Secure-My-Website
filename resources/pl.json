@@ -1,4 +1,12 @@
 {
+  "csp.tableIntro": "Zapisane deklaracje nie potwierdzają uprawnień. Inne ustawienia mogą pomijać źródła lub je ograniczać. Przed oceną listy rozwiń objaśnienia jej dyrektywy.",
+  "csp.tableDirective": "Dyrektywa",
+  "csp.tableSources": "Zadeklarowane źródła",
+  "csp.tableUses": "Wybór listy źródeł",
+  "csp.noListedContext": "Nie jest wybrana dla wymienionych tu zastosowań. Nie oznacza to, że dyrektywa nie ma wpływu.",
+  "csp.explainDirective": "Objaśnienia: {name}",
+  "csp.tableScope": "Jak czytać te tabele",
+  "csp.reportOnlyNotice": "Report-Only opisuje politykę zgłaszania naruszeń. Nie blokuje treści.",
   "permissions.displayCapture": "Przechwytywanie ekranu",
   "permissions.clipboardRead": "Odczyt schowka",
   "permissions.clipboardWrite": "Zapis do schowka",

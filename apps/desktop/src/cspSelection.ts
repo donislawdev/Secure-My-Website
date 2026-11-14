@@ -63,30 +63,32 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
     if (group) group.labels.push(context.labelKey);
     else groups.push({ name, fallback, labels: [context.labelKey] });
   }
-  const notes = new Map<string, string>();
+  const uses = new Map<string, string[]>();
+  const explanations = new Map<string, string[]>();
+  const append = (name: string, ...lines: string[]) => {
+    const entries = explanations.get(name) ?? [];
+    entries.push(...lines);
+    explanations.set(name, entries);
+  };
   let absent: string | undefined;
   for (const { name, fallback, labels } of groups) {
     const names = labels.map(t).join(", ");
     if (name === undefined) absent = names;
     else
-      notes.set(
-        name,
-        (notes.get(name) ?? "") +
-          "\n" +
-          t(fallback ? "csp.sourceFallback" : "csp.sourceDirect").replace("{contexts}", names),
-      );
+      uses.set(name, [
+        ...(uses.get(name) ?? []),
+        t(fallback ? "csp.sourceFallback" : "csp.sourceDirect").replace("{contexts}", names),
+      ]);
   }
   for (const [name, { labels, attributes }] of inlineGroups) {
-    notes.set(
+    append(
       name,
-      (notes.get(name) ?? "") +
-        "\n" +
-        t("csp.inlineOverride").replace("{contexts}", labels.map(t).join(", ")) +
-        (attributes ? "\n" + t("csp.inlineAttributes") : ""),
+      t("csp.inlineOverride").replace("{contexts}", labels.map(t).join(", ")),
+      ...(attributes ? [t("csp.inlineAttributes")] : []),
     );
   }
   for (const [name, keys] of strictDynamicGroups) {
-    notes.set(name, (notes.get(name) ?? "") + "\n" + keys.map(t).join("\n"));
+    append(name, ...keys.map(t));
   }
   for (const [name, { labels, noHash, broadLabels }] of hashGroups) {
     const entries: [string, string[], boolean][] = [
@@ -95,11 +97,7 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
       ["csp.unsafeHashesBroadInline", broadLabels, broadLabels.length > 0],
     ];
     for (const [key, contexts, show] of entries) {
-      if (show)
-        notes.set(
-          name,
-          (notes.get(name) ?? "") + "\n" + t(key).replace("{contexts}", contexts.map(t).join(", ")),
-        );
+      if (show) append(name, t(key).replace("{contexts}", contexts.map(t).join(", ")));
     }
   }
   for (const [name, values] of Object.entries(directives)) {
@@ -114,7 +112,12 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
             "csp.evalScope",
           ]
         : ["csp.evalNotSelected"];
-    notes.set(name, (notes.get(name) ?? "") + "\n" + keys.map(t).join("\n"));
+    append(name, ...keys.map(t));
   }
-  return { directives: notes, absent };
+  const notes = new Map<string, string>();
+  for (const name of Object.keys(directives)) {
+    const lines = [...(uses.get(name) ?? []), ...(explanations.get(name) ?? [])];
+    if (lines.length) notes.set(name, "\n" + lines.join("\n"));
+  }
+  return { directives: notes, absent, uses, explanations };
 }
