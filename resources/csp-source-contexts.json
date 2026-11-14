@@ -33,5 +33,10 @@
   {
     "labelKey": "csp.context.workers",
     "chain": ["worker-src", "child-src", "script-src", "default-src"]
+  },
+  {
+    "labelKey": "csp.context.compilation",
+    "compilation": true,
+    "chain": ["script-src", "default-src"]
   }
 ]

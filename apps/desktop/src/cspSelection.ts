@@ -5,6 +5,7 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
   const groups: { name: string | undefined; fallback: boolean; labels: string[] }[] = [];
   const inlineGroups = new Map<string, { labels: string[]; attributes: boolean }>();
   const strictDynamicGroups = new Map<string, string[]>();
+  let compilationSource: string | undefined;
   const hashGroups = new Map<
     string,
     { labels: string[]; noHash: boolean; broadLabels: string[] }
@@ -13,6 +14,7 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
     const index = context.chain.findIndex((name) => Object.hasOwn(directives, name));
     const name = context.chain[index];
     const fallback = index > 0;
+    if (context.compilation) compilationSource = name;
     if (name !== undefined && context.inlineAttribute) {
       const values = directives[name]!;
       if (values.includes("value.cspUnsafeHashes")) {
@@ -99,6 +101,20 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
           (notes.get(name) ?? "") + "\n" + t(key).replace("{contexts}", contexts.map(t).join(", ")),
         );
     }
+  }
+  for (const [name, values] of Object.entries(directives)) {
+    const broad = values.includes("value.cspEval");
+    const wasm = values.includes("value.cspWasmEval");
+    if (!broad && !wasm) continue;
+    const keys =
+      name === compilationSource
+        ? [
+            broad ? "csp.evalBroad" : "csp.evalWasm",
+            ...(broad && wasm ? ["csp.evalWasmRedundant"] : []),
+            "csp.evalScope",
+          ]
+        : ["csp.evalNotSelected"];
+    notes.set(name, (notes.get(name) ?? "") + "\n" + keys.map(t).join("\n"));
   }
   return { directives: notes, absent };
 }

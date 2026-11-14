@@ -1,0 +1,18 @@
+[
+  {"input":"script-src 'unsafe-eval'", "directives":{"script-src":["value.cspEval"]}, "notes":{"script-src":["csp.evalBroad","csp.evalScope"]}},
+  {"input":"default-src 'wasm-unsafe-eval'", "directives":{"default-src":["value.cspWasmEval"]}, "notes":{"default-src":["csp.evalWasm","csp.evalScope"]}},
+  {"input":"script-src 'unsafe-eval' 'wasm-unsafe-eval'", "directives":{"script-src":["value.cspEval","value.cspWasmEval"]}, "notes":{"script-src":["csp.evalBroad","csp.evalWasmRedundant","csp.evalScope"]}},
+  {"input":"script-src 'UNSAFE-EVAL' 'WASM-UNSAFE-EVAL' 'wasm-unsafe-eval'", "directives":{"script-src":["value.cspEval","value.cspWasmEval"]}, "notes":{"script-src":["csp.evalBroad","csp.evalWasmRedundant","csp.evalScope"]}},
+  {"input":"default-src 'unsafe-eval'; script-src", "directives":{"default-src":["value.cspEval"],"script-src":["value.emptyList"]}, "notes":{"default-src":["csp.evalNotSelected"]}},
+  {"input":"default-src 'unsafe-eval'; script-src 'trusted-types-eval'", "directives":{"default-src":["value.cspEval"],"script-src":["value.otherExpressions"]}, "notes":{"default-src":["csp.evalNotSelected"]}},
+  {"input":"default-src 'unsafe-eval'; script-src 'wasm-unsafe-eval'; script-src-elem 'none'; script-src-attr 'none'", "directives":{"default-src":["value.cspEval"],"script-src":["value.cspWasmEval"],"script-src-elem":["value.cspNone"],"script-src-attr":["value.cspNone"]}, "notes":{"default-src":["csp.evalNotSelected"],"script-src":["csp.evalWasm","csp.evalScope"]}},
+  {"input":"default-src 'wasm-unsafe-eval'; script-src-elem 'unsafe-eval'; script-src-attr 'unsafe-eval'", "directives":{"default-src":["value.cspWasmEval"],"script-src-elem":["value.cspEval"],"script-src-attr":["value.cspEval"]}, "notes":{"default-src":["csp.evalWasm","csp.evalScope"],"script-src-elem":["csp.evalNotSelected"],"script-src-attr":["csp.evalNotSelected"]}},
+  {"input":"script-src-elem 'unsafe-eval'; worker-src 'wasm-unsafe-eval'; style-src 'unsafe-eval'; img-src 'wasm-unsafe-eval'", "directives":{"script-src-elem":["value.cspEval"],"worker-src":["value.cspWasmEval"],"style-src":["value.cspEval"],"img-src":["value.cspWasmEval"]}, "notes":{"script-src-elem":["csp.evalNotSelected"],"worker-src":["csp.evalNotSelected"],"style-src":["csp.evalNotSelected"],"img-src":["csp.evalNotSelected"]}},
+  {"input":"script-src 'unsafe-eval' 'strict-dynamic' 'nonce-YQ==' 'sha256-YQ=='", "directives":{"script-src":["value.cspEval","value.cspStrictDynamic","value.cspHash","value.cspNonce"]}, "notes":{"script-src":["csp.evalBroad","csp.evalScope"]}},
+  {"input":"script-src 'wasm-unsafe-eval' 'none' 'unsafe-inline'", "directives":{"script-src":["value.cspNone","value.cspInline","value.cspWasmEval"]}, "notes":{"script-src":["csp.evalWasm","csp.evalScope"]}},
+  {"input":"script-src 'wasm-unsafe-eval'; SCRIPT-SRC 'unsafe-eval'", "directives":{"script-src":["value.cspWasmEval"]}, "notes":{"script-src":["csp.evalWasm","csp.evalScope"]}},
+  {"input":"script-src; script-src 'wasm-unsafe-eval'", "directives":{"script-src":["value.emptyList"]}, "notes":{}},
+  {"input":"script-src 'wasm-unsafe-evals' 'unsafe-evals'", "directives":{"script-src":["value.otherExpressions"]}, "notes":{}},
+  {"input":"script-src 'wasm-unsafe-eval' 'unknown-future-expression'", "directives":{"script-src":["value.cspWasmEval","value.otherExpressions"]}, "notes":{"script-src":["csp.evalWasm","csp.evalScope"]}},
+  {"input":"script-src 'self'", "directives":{"script-src":["value.cspSelf"]}, "notes":{}}
+]

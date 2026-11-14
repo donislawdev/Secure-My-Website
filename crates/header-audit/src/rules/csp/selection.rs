@@ -1,4 +1,4 @@
-//! Source-list lookup and inline keyword explanations, not browser permissions.
+//! Source-list lookup and keyword explanations, not browser permissions.
 use super::inventory::Policy;
 use crate::text::Language;
 use serde::Deserialize;
@@ -14,6 +14,8 @@ struct Context {
     strict_dynamic_note_key: Option<String>,
     #[serde(default)]
     inline_attribute: bool,
+    #[serde(default)]
+    compilation: bool,
 }
 
 fn contexts() -> &'static [Context] {
@@ -43,6 +45,7 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
     let mut inline_groups: BTreeMap<&str, (Vec<&str>, bool)> = BTreeMap::new();
     let mut strict_dynamic_groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut hash_groups: BTreeMap<&str, AttributeHashNotes<'_>> = BTreeMap::new();
+    let mut compilation_source = None;
     for context in contexts() {
         // Presence, not the source-list contents, stops fallback resolution.
         let selected = context
@@ -51,6 +54,9 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             .position(|name| policy.directives.contains_key(name));
         let name = selected.map(|i| context.chain[i].as_str());
         let fallback = selected.is_some_and(|i| i > 0);
+        if context.compilation {
+            compilation_source = name;
+        }
         if let Some(name) = name.filter(|_| context.inline_attribute) {
             let values = &policy.directives[name];
             if values.iter().any(|key| key == "value.cspUnsafeHashes") {
@@ -187,6 +193,34 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             }
         }
     }
+    for name in super::DIRECTIVES {
+        let Some(values) = policy.directives.get(name) else {
+            continue;
+        };
+        let broad = values.iter().any(|key| key == "value.cspEval");
+        let wasm = values.iter().any(|key| key == "value.cspWasmEval");
+        if !broad && !wasm {
+            continue;
+        }
+        let text = notes.directives.entry(name).or_default();
+        let mut append = |key| {
+            text.push('\n');
+            text.push_str(language.text(key));
+        };
+        if Some(name) != compilation_source {
+            append("csp.evalNotSelected");
+        } else {
+            append(if broad {
+                "csp.evalBroad"
+            } else {
+                "csp.evalWasm"
+            });
+            if broad && wasm {
+                append("csp.evalWasmRedundant");
+            }
+            append("csp.evalScope");
+        }
+    }
     notes
 }
 
@@ -199,7 +233,8 @@ mod tests {
     fn csp_source_catalog_has_complete_translations_and_inspected_directives() {
         let mut labels = BTreeSet::new();
         let mut primaries = BTreeSet::new();
-        assert_eq!(contexts().len(), 12);
+        assert_eq!(contexts().len(), 13);
+        assert_eq!(contexts().iter().filter(|c| c.compilation).count(), 1);
         assert_eq!(
             contexts()
                 .iter()
@@ -216,6 +251,11 @@ mod tests {
             2
         );
         for context in contexts() {
+            if context.compilation {
+                assert_eq!(context.chain, ["script-src", "default-src"]);
+                assert!(context.inline_label_key.is_none());
+                assert!(context.strict_dynamic_note_key.is_none());
+            }
             assert!(labels.insert(&context.label_key));
             assert!(primaries.insert(&context.chain[0]));
             assert!((2..=4).contains(&context.chain.len()));

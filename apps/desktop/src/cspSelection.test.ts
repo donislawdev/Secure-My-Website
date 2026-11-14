@@ -18,6 +18,7 @@ const contexts = [
   ["manifests", "manifest-src"],
   ["frames", "frame-src"],
   ["workers", "worker-src"],
+  ["compilation", "script-src"],
 ] as const;
 
 test("CSP source selection uses the first present directive in each independent policy", () => {

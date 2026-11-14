@@ -1,6 +1,49 @@
 use std::process::Command;
 
 #[test]
+fn csp_compilation_details_survive_live_output_and_offline_reopening() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Content-Security-Policy: script-src 'unsafe-eval' 'wasm-unsafe-eval'; script-src-elem 'unsafe-eval'\r\n",
+        "Content-Security-Policy-Report-Only: default-src 'wasm-unsafe-eval'\r\n",
+        "Content-Length: 0\r\n\r\n"
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("compilation.json");
+    let json = audited_response(&["--json"], None, response);
+    assert_eq!(json.status.code(), Some(1));
+    assert!(json.stderr.is_empty());
+    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(
+        data["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"],
+        serde_json::json!(["value.cspEval", "value.cspWasmEval"])
+    );
+    std::fs::write(&path, json.stdout).unwrap();
+    let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    for output in [
+        reopened,
+        audited_response(&[], None, response),
+        audited_response(&["--markdown"], None, response),
+    ] {
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap().replace('\\', "");
+        for (key, count) in [
+            ("csp.evalBroad", 1),
+            ("csp.evalWasm", 1),
+            ("csp.evalWasmRedundant", 1),
+            ("csp.evalScope", 2),
+            ("csp.evalNotSelected", 1),
+        ] {
+            assert_eq!(
+                text.matches(header_audit::text::english(key)).count(),
+                count
+            );
+        }
+    }
+}
+
+#[test]
 fn csp_unsafe_hashes_explanations_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
@@ -205,7 +248,7 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     }
     let md = audited_response(&["--markdown"], None, response);
     let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
-    assert!(md.contains("| Enforcing #1 · script-src | 'none' Fallback for: Script elements, Event handlers, Workers |"));
+    assert!(md.contains("| Enforcing #1 · script-src | 'none' Fallback for: Script elements, Event handlers, Workers Direct: JavaScript from text and WebAssembly |"));
     assert!(md.contains("| Report-Only #1 · script-src |"));
     assert!(!md.contains("private-canary"));
     assert!(!md.contains("ignored-canary"));

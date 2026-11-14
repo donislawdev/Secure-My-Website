@@ -5,6 +5,8 @@ use super::finding;
 use crate::{Finding, Status};
 use reqwest::header::HeaderMap;
 #[cfg(test)]
+mod compilation_tests;
+#[cfg(test)]
 mod duplicate_tests;
 mod hosts;
 #[cfg(test)]

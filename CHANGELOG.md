@@ -4,11 +4,15 @@
 
 ### Breaking changes
 
+- CSP inventories can contain `value.cspWasmEval` for `wasm-unsafe-eval`. Older readers may reject this category. Earlier schema 3 reports remain readable.
+
 - CSP inventories can contain the new `value.cspUnsafeHashes` category. Older readers may reject reports with this category. The current reader still opens earlier schema 3 reports.
 
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CSP details distinguish JavaScript string compilation from WebAssembly permission. They identify the applicable directive, explain overlapping keywords and flag keywords placed in other lists. GUI, CLI, Markdown and reopened JSON reports show these details without claiming that code execution was tested.
 
 - CSP details recognize `unsafe-hashes` and explain its role for event handlers and style attributes. Notes identify missing hash sources and broader `unsafe-inline` permission without claiming that page content was checked. GUI, CLI and Markdown show the details, and JSON retains the new category. Older readers may reject this category.
 

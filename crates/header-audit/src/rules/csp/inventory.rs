@@ -13,6 +13,7 @@ const TOKENS: &[(&str, &str)] = &[
     ("'none'", "value.cspNone"),
     ("'unsafe-inline'", "value.cspInline"),
     ("'unsafe-eval'", "value.cspEval"),
+    ("'wasm-unsafe-eval'", "value.cspWasmEval"),
     ("'strict-dynamic'", "value.cspStrictDynamic"),
     ("'unsafe-hashes'", "value.cspUnsafeHashes"),
     ("http:", "value.httpScheme"),

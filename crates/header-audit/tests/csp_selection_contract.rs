@@ -16,6 +16,7 @@ const CONTEXTS: &[(&str, &str)] = &[
     ("manifests", "manifest-src"),
     ("frames", "frame-src"),
     ("workers", "worker-src"),
+    ("compilation", "script-src"),
 ];
 
 #[derive(Deserialize)]
