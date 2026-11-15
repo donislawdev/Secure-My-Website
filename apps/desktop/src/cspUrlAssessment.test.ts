@@ -26,7 +26,7 @@ test("CSP URL assessments preserve source selection and policy boundaries in sav
       cases.forEach((c, index) => {
         const policy =
           mode.policies[mode.key === "value.enforcement" ? index : cases.length - index - 1]!;
-        for (const kind of ["object", "base"] as const) {
+        for (const kind of ["object", "base", "form"] as const) {
           const [name, assessment] = c[kind];
           assert.notEqual(t(assessment!), assessment);
           const label = t(`csp.${kind}Assessment`).replace("{policy}", policy.label);
@@ -65,7 +65,11 @@ test("CSP URL assessments do not invent restrictions for unavailable data", () =
   assert.equal(details.modes.flatMap((m) => m.policies).length, 64);
   assert.ok(
     details.modes.every((m) =>
-      m.policies.every((p) => p.facts.some((r) => r.value.startsWith("csp.baseMissing"))),
+      m.policies.every((p) =>
+        ["csp.baseMissing", "csp.formMissing"].every((key) =>
+          p.facts.some((r) => r.value.startsWith(key)),
+        ),
+      ),
     ),
   );
   const rows = cspRows(inventory, (key) => key);

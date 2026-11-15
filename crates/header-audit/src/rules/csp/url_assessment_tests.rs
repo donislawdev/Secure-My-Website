@@ -10,6 +10,7 @@ struct Case {
     directives: BTreeMap<String, Vec<String>>,
     object: (Option<String>, String),
     base: (Option<String>, String),
+    form: (Option<String>, String),
 }
 
 #[test]
@@ -27,7 +28,7 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
         );
         headers.append(
             "content-security-policy",
-            HeaderValue::from_static("base-uri *"),
+            HeaderValue::from_static("base-uri *; form-action *"),
         );
         headers.insert(
             "content-security-policy-report-only",
@@ -80,7 +81,11 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
                     .text("csp.policy")
                     .replace("{mode}", language.text(mode))
                     .replace("{number}", "1");
-                for (kind, (name, key)) in [("object", &case.object), ("base", &case.base)] {
+                for (kind, (name, key)) in [
+                    ("object", &case.object),
+                    ("base", &case.base),
+                    ("form", &case.form),
+                ] {
                     assert_ne!(language.text(key), key);
                     let label = language
                         .text(&format!("csp.{kind}Assessment"))
@@ -108,18 +113,20 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
                     assert!(markdown.contains(language.text(key)));
                 }
             }
-            // The second policy must not supply a missing base restriction to the first.
+            // The second policy must not supply a missing restriction to the first.
             let policy = language
                 .text("csp.policy")
                 .replace("{mode}", language.text("value.enforcement"))
                 .replace("{number}", "2");
-            let label = language
-                .text("csp.baseAssessment")
-                .replace("{policy}", &policy);
-            assert!(
-                rows.iter()
-                    .any(|(k, v)| k == &label && v.contains(language.text("csp.urlBroad")))
-            );
+            for kind in ["base", "form"] {
+                let label = language
+                    .text(&format!("csp.{kind}Assessment"))
+                    .replace("{policy}", &policy);
+                assert!(
+                    rows.iter()
+                        .any(|(k, v)| k == &label && v.contains(language.text("csp.urlBroad")))
+                );
+            }
         }
     }
 }

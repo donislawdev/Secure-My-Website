@@ -170,7 +170,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     .unwrap()
                     .display_rows("csp", Language::Pl)
                     .len(),
-                516
+                580
             );
         }
     }

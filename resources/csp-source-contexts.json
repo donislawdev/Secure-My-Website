@@ -47,5 +47,10 @@
     "labelKey": "csp.context.base",
     "chain": ["base-uri"],
     "urlAssessment": { "labelKey": "csp.baseAssessment", "missingKey": "csp.baseMissing" }
+  },
+  {
+    "labelKey": "csp.context.forms",
+    "chain": ["form-action"],
+    "urlAssessment": { "labelKey": "csp.formAssessment", "missingKey": "csp.formMissing" }
   }
 ]

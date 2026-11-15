@@ -12,6 +12,8 @@
 
 ### Changes
 
+- CSP details summarize form submission URL restrictions for each policy, including missing `form-action`, lists matching no URL, allowed source patterns and settings needing review. Report-Only remains clearly marked as not blocking. These summaries appear in the app, CLI, Markdown and reopened JSON reports.
+
 - CSP details summarize object and embed URL restrictions and base URL restrictions for each policy. The summaries identify the selected directive, missing restrictions, lists matching no URL, broad sources and cases needing review. Report-Only is clearly marked as not blocking. The desktop app, CLI, Markdown and reopened JSON reports show the same distinctions.
 
 - Desktop CSP details use a separate table for each policy, with declared sources and source-list selection in separate columns. Expand a directive's interpretation notes when needed. Inspection limits, missing declarations and Report-Only remain visible.

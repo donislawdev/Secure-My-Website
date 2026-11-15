@@ -288,13 +288,13 @@ mod tests {
     fn csp_source_catalog_has_complete_translations_and_inspected_directives() {
         let mut labels = BTreeSet::new();
         let mut primaries = BTreeSet::new();
-        assert_eq!(contexts().len(), 14);
+        assert_eq!(contexts().len(), 15);
         assert_eq!(
             contexts()
                 .iter()
                 .filter(|c| c.url_assessment.is_some())
                 .count(),
-            2
+            3
         );
         assert_eq!(contexts().iter().filter(|c| c.compilation).count(), 1);
         assert_eq!(
@@ -320,8 +320,8 @@ mod tests {
             }
             assert!(labels.insert(&context.label_key));
             assert!(primaries.insert(&context.chain[0]));
-            if context.chain[0] == "base-uri" {
-                assert_eq!(context.chain, ["base-uri"]);
+            if matches!(context.chain[0].as_str(), "base-uri" | "form-action") {
+                assert_eq!(context.chain.len(), 1);
             } else {
                 assert!((2..=4).contains(&context.chain.len()));
                 assert_eq!(context.chain.last().unwrap(), "default-src");
@@ -342,7 +342,7 @@ mod tests {
                     );
                     assert!(matches!(
                         context.chain[0].as_str(),
-                        "object-src" | "base-uri"
+                        "object-src" | "base-uri" | "form-action"
                     ));
                 }
                 assert_ne!(language.text(&context.label_key), context.label_key);

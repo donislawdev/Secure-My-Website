@@ -5,7 +5,7 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
         "Content-Security-Policy: default-src 'none'\r\n",
-        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'\r\n",
+        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'; form-action 'none'\r\n",
         "Content-Length: 0\r\n\r\n"
     );
     let directory = tempfile::tempdir().unwrap();
@@ -35,6 +35,7 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
             ("default-src", "csp.urlNoMatch"),
             ("object-src", "csp.urlBroad"),
             ("base-uri", "csp.urlSelf"),
+            ("form-action", "csp.urlNoMatch"),
         ] {
             let summary = t("csp.urlSelected")
                 .replace("{assessment}", t(key))
@@ -42,7 +43,8 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
             assert_eq!(text.matches(&summary).count(), 1);
         }
         assert_eq!(text.matches(t("csp.baseMissing")).count(), 1);
-        assert_eq!(text.matches(t("csp.reportOnlyNotice")).count(), 2);
+        assert_eq!(text.matches(t("csp.formMissing")).count(), 1);
+        assert_eq!(text.matches(t("csp.reportOnlyNotice")).count(), 3);
     }
 }
 
