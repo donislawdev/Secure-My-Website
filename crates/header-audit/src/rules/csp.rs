@@ -1,4 +1,4 @@
-//! One bounded scan for script declarations and frame-ancestors.
+//! One bounded directive inventory with script and frame-ancestors assessments.
 //! This is not a browser policy evaluator or a full source-expression validator.
 
 use super::finding;
@@ -14,6 +14,9 @@ mod inline_tests;
 pub(crate) mod inventory;
 #[cfg(test)]
 mod none_tests;
+mod sandbox;
+#[cfg(test)]
+mod sandbox_tests;
 mod selection;
 #[cfg(test)]
 mod strict_dynamic_tests;
@@ -25,7 +28,7 @@ use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;
 const MAX_DIRECTIVES: usize = 128;
-const DIRECTIVES: [&str; 19] = [
+const DIRECTIVES: [&str; 20] = [
     "default-src",
     "script-src",
     "script-src-elem",
@@ -45,6 +48,7 @@ const DIRECTIVES: [&str; 19] = [
     "media-src",
     "manifest-src",
     "child-src",
+    "sandbox",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]

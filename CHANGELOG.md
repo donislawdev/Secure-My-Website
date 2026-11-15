@@ -4,6 +4,8 @@
 
 ### Breaking changes
 
+- CSP inventories can contain `sandbox` with `value.sandbox*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable, but omitted sandbox details cannot be reconstructed.
+
 - CSP inventories can contain `value.cspWasmEval` for `wasm-unsafe-eval`. Older readers may reject this category. Earlier schema 3 reports remain readable.
 
 - CSP inventories can contain the new `value.cspUnsafeHashes` category. Older readers may reject reports with this category. The current reader still opens earlier schema 3 reports.
@@ -11,6 +13,8 @@
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CSP details show sandbox exceptions and the requested restrictions on scripts, forms, origins, pop-ups, downloads and top-level navigation. Report-Only sandbox is clearly marked as ignored. Unrecognized tokens remain unassessed. The app, CLI, Markdown and reopened JSON reports show the same information.
 
 - CSP details summarize form submission URL restrictions for each policy, including missing `form-action`, lists matching no URL, allowed source patterns and settings needing review. Report-Only remains clearly marked as not blocking. These summaries appear in the app, CLI, Markdown and reopened JSON reports.
 

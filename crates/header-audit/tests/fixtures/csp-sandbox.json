@@ -1,0 +1,138 @@
+[
+  {
+    "input": "sandbox",
+    "values": ["value.sandboxAllRestrictions"],
+    "scripts": false,
+    "forms": false,
+    "origin": false,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 0
+  },
+  {
+    "input": "SANDBOX\tALLOW-SCRIPTS allow-scripts allow-forms",
+    "values": ["value.sandboxForms", "value.sandboxScripts"],
+    "scripts": true,
+    "forms": true,
+    "origin": false,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-same-origin allow-scripts",
+    "values": ["value.sandboxSameOrigin", "value.sandboxScripts"],
+    "scripts": true,
+    "forms": false,
+    "origin": true,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-popups-to-escape-sandbox",
+    "values": ["value.sandboxEscape"],
+    "scripts": false,
+    "forms": false,
+    "origin": false,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-popups allow-top-navigation-by-user-activation",
+    "values": ["value.sandboxPopups", "value.sandboxTopActivation"],
+    "scripts": false,
+    "forms": false,
+    "origin": false,
+    "popups": true,
+    "navigation": "activation",
+    "downloads": false,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-top-navigation allow-top-navigation-by-user-activation allow-downloads",
+    "values": ["value.sandboxDownloads", "value.sandboxTop", "value.sandboxTopActivation"],
+    "scripts": false,
+    "forms": false,
+    "origin": false,
+    "popups": false,
+    "navigation": "exception",
+    "downloads": true,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-top-navigation-to-custom-protocols",
+    "values": ["value.sandboxCustomProtocols"],
+    "scripts": false,
+    "forms": false,
+    "origin": false,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox; sandbox allow-scripts; SANDBOX allow-forms",
+    "values": ["value.sandboxAllRestrictions"],
+    "scripts": false,
+    "forms": false,
+    "origin": false,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 2
+  },
+  {
+    "input": "sandbox allow-scripts; sandbox",
+    "values": ["value.sandboxScripts"],
+    "scripts": true,
+    "forms": false,
+    "origin": false,
+    "popups": false,
+    "navigation": "restricted",
+    "downloads": false,
+    "duplicates": 1
+  },
+  {
+    "input": "sandbox 'allow-scripts' https://private.example.test/secret 'nonce-secret' allow-scripts-extra",
+    "values": ["value.sandboxUnrecognized"],
+    "unknown": true,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-scripts allow-future",
+    "values": ["value.sandboxScripts", "value.sandboxUnrecognized"],
+    "unknown": true,
+    "duplicates": 0
+  },
+  {
+    "input": "sandbox allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols",
+    "values": [
+      "value.sandboxDownloads",
+      "value.sandboxForms",
+      "value.sandboxModals",
+      "value.sandboxOrientation",
+      "value.sandboxPointer",
+      "value.sandboxPopups",
+      "value.sandboxEscape",
+      "value.sandboxPresentation",
+      "value.sandboxSameOrigin",
+      "value.sandboxScripts",
+      "value.sandboxTop",
+      "value.sandboxTopActivation",
+      "value.sandboxCustomProtocols"
+    ],
+    "scripts": true,
+    "forms": true,
+    "origin": true,
+    "popups": true,
+    "navigation": "exception",
+    "downloads": true,
+    "duplicates": 0
+  }
+]

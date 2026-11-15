@@ -1,5 +1,6 @@
 import en from "../../../resources/en.json" with { type: "json" };
 import { cspSourceNotes } from "./cspSelection.ts";
+import { isSandboxValues, sandboxNotes } from "./cspSandbox.ts";
 
 interface Policy {
   directives: Record<string, string[]>;
@@ -102,6 +103,11 @@ function isPolicyList(list: unknown): list is PolicyList {
       (entries.length > 0 || p.otherDirectives) &&
       directives <= 128 &&
       entries.every(([name, values]) => {
+        if (name === "sandbox") {
+          if (!Array.isArray(values) || !isSandboxValues(values)) return false;
+          categories += values.length;
+          return categories <= 128;
+        }
         if (!name.includes("-") || !Object.hasOwn(en, `fact.csp.${name}`) || !Array.isArray(values))
           return false;
         categories += values.length;
@@ -193,6 +199,24 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
         value: value + (mode === "value.reportOnly" ? "\n" + t("csp.reportOnlyNotice") : ""),
       }));
       for (const [name, values] of Object.entries(policy.directives)) {
+        if (name === "sandbox") {
+          const sandbox = sandboxNotes(values, mode === "value.reportOnly");
+          const sources = values.map(t);
+          const uses = sandbox.uses.map(t);
+          const explanations = sandbox.explanations.map(t);
+          directives.push({
+            name,
+            sources,
+            uses,
+            explanations,
+            row: {
+              key: `${key}.${name}`,
+              label: t("csp.directive").replace("{policy}", label).replace("{name}", name),
+              value: [...sources, ...uses, ...explanations].join("\n"),
+            },
+          });
+          continue;
+        }
         const sources = values.flatMap((key) =>
           key === "value.cspHosts"
             ? (policy.hostSources?.[name]?.map((host) =>

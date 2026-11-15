@@ -1,0 +1,47 @@
+[
+  {
+    "token": "allow-downloads",
+    "key": "value.sandboxDownloads",
+    "noteKey": "csp.sandboxTokenDownloads"
+  },
+  { "token": "allow-forms", "key": "value.sandboxForms", "noteKey": "csp.sandboxTokenForms" },
+  { "token": "allow-modals", "key": "value.sandboxModals", "noteKey": "csp.sandboxTokenModals" },
+  {
+    "token": "allow-orientation-lock",
+    "key": "value.sandboxOrientation",
+    "noteKey": "csp.sandboxTokenOrientation"
+  },
+  {
+    "token": "allow-pointer-lock",
+    "key": "value.sandboxPointer",
+    "noteKey": "csp.sandboxTokenPointer"
+  },
+  { "token": "allow-popups", "key": "value.sandboxPopups", "noteKey": "csp.sandboxTokenPopups" },
+  {
+    "token": "allow-popups-to-escape-sandbox",
+    "key": "value.sandboxEscape",
+    "noteKey": "csp.sandboxTokenEscape"
+  },
+  {
+    "token": "allow-presentation",
+    "key": "value.sandboxPresentation",
+    "noteKey": "csp.sandboxTokenPresentation"
+  },
+  {
+    "token": "allow-same-origin",
+    "key": "value.sandboxSameOrigin",
+    "noteKey": "csp.sandboxTokenSameOrigin"
+  },
+  { "token": "allow-scripts", "key": "value.sandboxScripts", "noteKey": "csp.sandboxTokenScripts" },
+  { "token": "allow-top-navigation", "key": "value.sandboxTop", "noteKey": "csp.sandboxTokenTop" },
+  {
+    "token": "allow-top-navigation-by-user-activation",
+    "key": "value.sandboxTopActivation",
+    "noteKey": "csp.sandboxTokenTopActivation"
+  },
+  {
+    "token": "allow-top-navigation-to-custom-protocols",
+    "key": "value.sandboxCustomProtocols",
+    "noteKey": "csp.sandboxTokenCustomProtocols"
+  }
+]

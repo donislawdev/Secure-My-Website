@@ -337,6 +337,60 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             }
         }
     }
+    // Fill the category budget with sandbox exceptions alongside the same
+    // certificate, permissions and token. No details may disappear on export.
+    let policy = CspPolicy {
+        directives: [(
+            "sandbox".to_owned(),
+            [
+                "value.sandboxScripts",
+                "value.sandboxSameOrigin",
+                "value.sandboxPopups",
+                "value.sandboxEscape",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        )]
+        .into(),
+        ..Default::default()
+    };
+    let list = PolicyList::Policies(vec![policy; 32]);
+    r.settings.as_mut().unwrap().csp = Some(CspInventory {
+        enforced: Some(list.clone()),
+        report_only: Some(list),
+    });
+    for language in [Language::En, Language::Pl] {
+        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+            let path = directory.path().join(format!(
+                "sandbox-{}.{}",
+                language.text("csp.inline.scripts"),
+                format.extension()
+            ));
+            save_report_with_token(&r, format, language, &path, &token).unwrap();
+            let bytes = fs::read(path).unwrap();
+            let text = if matches!(format, ReportFormat::Json) {
+                header_audit::import::parse_report(&bytes)
+                    .unwrap()
+                    .settings
+                    .unwrap()
+                    .display_rows("csp", language)
+                    .into_iter()
+                    .map(|(_, value)| value)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            } else {
+                String::from_utf8(bytes).unwrap().replace('\\', "")
+            };
+            for key in [
+                "csp.sandboxScriptsException",
+                "csp.sandboxScriptsOrigin",
+                "csp.sandboxTokenEscape",
+                "csp.sandboxIgnored",
+            ] {
+                assert_eq!(text.matches(language.text(key)).count(), 32);
+            }
+        }
+    }
 }
 
 #[test]

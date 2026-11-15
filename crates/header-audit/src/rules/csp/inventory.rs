@@ -110,7 +110,12 @@ impl InventoryBuilder {
         };
         for (name, source) in DIRECTIVES.iter().zip(sources) {
             if let Some(source) = source {
-                let Some((values, hosts)) = categories(source, &mut self.hosts) else {
+                let projection = if *name == "sandbox" {
+                    Some((super::sandbox::categories(source), Vec::new()))
+                } else {
+                    categories(source, &mut self.hosts)
+                };
+                let Some((values, hosts)) = projection else {
                     self.list = PolicyList::Limit;
                     return;
                 };
@@ -260,6 +265,13 @@ impl PolicyList {
             }
             directives += policy.directives.len() + usize::from(policy.other_directives);
             for (name, values) in &policy.directives {
+                if name == "sandbox" {
+                    if !super::sandbox::valid(values) {
+                        return false;
+                    }
+                    categories += values.len();
+                    continue;
+                }
                 if !DIRECTIVES.contains(&name.as_str())
                     || values.is_empty()
                     || values.len() > TOKENS.len() + 4
@@ -322,6 +334,23 @@ impl CspInventory {
                     let notes = super::selection::source_notes(policy, language);
                     let assessments = notes.assessments;
                     for (name, sources) in &policy.directives {
+                        if name == "sandbox" {
+                            let (uses, explanations) =
+                                super::sandbox::notes(sources, mode == "value.reportOnly");
+                            rows.push((
+                                t("csp.directive")
+                                    .replace("{policy}", &label)
+                                    .replace("{name}", name),
+                                sources
+                                    .iter()
+                                    .map(|key| language.text(key))
+                                    .chain(uses.into_iter().map(t))
+                                    .chain(explanations.into_iter().map(t))
+                                    .collect::<Vec<_>>()
+                                    .join("\n"),
+                            ));
+                            continue;
+                        }
                         rows.push((
                             t("csp.directive")
                                 .replace("{policy}", &label)
