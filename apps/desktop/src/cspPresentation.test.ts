@@ -68,7 +68,7 @@ test("CSP table separates declarations, selection and explanations without losin
     assert.ok(reported.facts.some((f) => f.value === t("csp.duplicatesUnrecorded")));
     assert.ok(enforced.facts.some((f) => f.value === t("csp.otherDirectives")));
     assert.ok(enforced.facts.some((f) => f.value === "script-src: 2"));
-    assert.equal(details.scope.length, 3);
+    assert.equal(details.scope.length, 4);
     assert.deepEqual(cspRows(reopened, t), [
       ...details.modes.flatMap((mode) =>
         mode.policies.flatMap((policy) => [

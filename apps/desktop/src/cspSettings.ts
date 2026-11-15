@@ -187,7 +187,11 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
       const key = `${mode}.${index}`;
       const notes = cspSourceNotes(policy.directives, t);
       const directives: CspDirectiveDetails[] = [];
-      const facts: FactRow[] = [];
+      const facts: FactRow[] = notes.assessments.map(({ labelKey, value }) => ({
+        key: `${key}.${labelKey}`,
+        label: t(labelKey).replace("{policy}", label),
+        value: value + (mode === "value.reportOnly" ? "\n" + t("csp.reportOnlyNotice") : ""),
+      }));
       for (const [name, values] of Object.entries(policy.directives)) {
         const sources = values.flatMap((key) =>
           key === "value.cspHosts"
@@ -246,6 +250,11 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
       (list) => typeof list === "object" && list.policies.length,
     )
   ) {
+    scope.push({
+      key: "csp.urlScope",
+      label: t("csp.urlScopeLabel"),
+      value: t("csp.urlScope"),
+    });
     scope.push({
       key: "csp.sourceScope",
       label: t("csp.sourceScopeLabel"),

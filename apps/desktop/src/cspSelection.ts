@@ -6,6 +6,7 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
   const inlineGroups = new Map<string, { labels: string[]; attributes: boolean }>();
   const strictDynamicGroups = new Map<string, string[]>();
   let compilationSource: string | undefined;
+  const assessments: { labelKey: string; value: string }[] = [];
   const hashGroups = new Map<
     string,
     { labels: string[]; noHash: boolean; broadLabels: string[] }
@@ -14,6 +15,18 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
     const index = context.chain.findIndex((name) => Object.hasOwn(directives, name));
     const name = context.chain[index];
     const fallback = index > 0;
+    if (context.urlAssessment) {
+      const { labelKey, missingKey } = context.urlAssessment;
+      assessments.push({
+        labelKey,
+        value:
+          name === undefined
+            ? t(missingKey)
+            : t("csp.urlSelected")
+                .replace("{assessment}", t(urlAssessmentKey(directives[name]!)))
+                .replace("{name}", name),
+      });
+    }
     if (context.compilation) compilationSource = name;
     if (name !== undefined && context.inlineAttribute) {
       const values = directives[name]!;
@@ -119,5 +132,29 @@ export function cspSourceNotes(directives: Record<string, string[]>, t: (key: st
     const lines = [...(uses.get(name) ?? []), ...(explanations.get(name) ?? [])];
     if (lines.length) notes.set(name, "\n" + lines.join("\n"));
   }
-  return { directives: notes, absent, uses, explanations };
+  return { directives: notes, absent, uses, explanations, assessments };
+}
+
+// Classify recorded URL declarations conservatively, without matching a target URL.
+function urlAssessmentKey(values: string[]): string {
+  if (values.length === 1 && (values[0] === "value.emptyList" || values[0] === "value.cspNone"))
+    return "csp.urlNoMatch";
+  if (values.includes("value.otherExpressions")) return "csp.urlUnassessed";
+  if (
+    values.some(
+      (key) =>
+        key === "value.wildcard" ||
+        key === "value.httpScheme" ||
+        key === "value.httpsScheme" ||
+        key === "value.dataScheme",
+    )
+  )
+    return "csp.urlBroad";
+  if (values.includes("value.cspHosts")) return "csp.urlListed";
+  if (
+    values.includes("value.cspSelf") &&
+    values.every((key) => key === "value.cspSelf" || key === "value.cspNone")
+  )
+    return "csp.urlSelf";
+  return "csp.urlUnassessed";
 }

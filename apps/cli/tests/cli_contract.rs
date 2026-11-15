@@ -1,6 +1,52 @@
 use std::process::Command;
 
 #[test]
+fn csp_url_assessments_survive_live_output_and_offline_reopening() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
+        "Content-Security-Policy: default-src 'none'\r\n",
+        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'\r\n",
+        "Content-Length: 0\r\n\r\n"
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("url-assessments.json");
+    let json = audited_response(&["--json"], None, response);
+    assert_eq!(json.status.code(), Some(1));
+    assert!(json.stderr.is_empty());
+    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(data["schemaVersion"], 3);
+    assert_eq!(data["findings"].as_array().unwrap().len(), 8);
+    assert_eq!(
+        data["settings"]["csp"]["enforced"]["policies"][0]["directives"],
+        serde_json::json!({"default-src": ["value.cspNone"]})
+    );
+    std::fs::write(&path, json.stdout).unwrap();
+    let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    let t = header_audit::text::english;
+    for output in [
+        reopened,
+        audited_response(&[], None, response),
+        audited_response(&["--markdown"], None, response),
+    ] {
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stderr.is_empty());
+        let text = String::from_utf8(output.stdout).unwrap().replace('\\', "");
+        for (source, key) in [
+            ("default-src", "csp.urlNoMatch"),
+            ("object-src", "csp.urlBroad"),
+            ("base-uri", "csp.urlSelf"),
+        ] {
+            let summary = t("csp.urlSelected")
+                .replace("{assessment}", t(key))
+                .replace("{name}", source);
+            assert_eq!(text.matches(&summary).count(), 1);
+        }
+        assert_eq!(text.matches(t("csp.baseMissing")).count(), 1);
+        assert_eq!(text.matches(t("csp.reportOnlyNotice")).count(), 2);
+    }
+}
+
+#[test]
 fn csp_compilation_details_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",

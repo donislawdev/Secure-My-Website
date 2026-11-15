@@ -1,0 +1,101 @@
+[
+  {
+    "input": "default-src 'none'",
+    "directives": {"default-src": ["value.cspNone"]},
+    "object": ["default-src", "csp.urlNoMatch"],
+    "base": [null, "csp.baseMissing"]
+  },
+  {
+    "input": "object-src 'none'; base-uri 'self'",
+    "directives": {"object-src": ["value.cspNone"], "base-uri": ["value.cspSelf"]},
+    "object": ["object-src", "csp.urlNoMatch"],
+    "base": ["base-uri", "csp.urlSelf"]
+  },
+  {
+    "input": "object-src; default-src 'self'; base-uri",
+    "directives": {"object-src": ["value.emptyList"], "default-src": ["value.cspSelf"], "base-uri": ["value.emptyList"]},
+    "object": ["object-src", "csp.urlNoMatch"],
+    "base": ["base-uri", "csp.urlNoMatch"]
+  },
+  {
+    "input": "object-src 'self'; default-src 'none'; base-uri 'none'",
+    "directives": {"object-src": ["value.cspSelf"], "default-src": ["value.cspNone"], "base-uri": ["value.cspNone"]},
+    "object": ["object-src", "csp.urlSelf"],
+    "base": ["base-uri", "csp.urlNoMatch"]
+  },
+  {
+    "input": "object-src 'none' 'self'; base-uri 'none' https:",
+    "directives": {"object-src": ["value.cspSelf", "value.cspNone"], "base-uri": ["value.cspNone", "value.httpsScheme"]},
+    "object": ["object-src", "csp.urlSelf"],
+    "base": ["base-uri", "csp.urlBroad"]
+  },
+  {
+    "input": "object-src https://cdn.example.test/files/; base-uri https://*.example.test",
+    "directives": {"object-src": ["value.cspHosts"], "base-uri": ["value.cspHosts"]},
+    "hostSources": {"object-src": [{"source": "https://cdn.example.test", "pathOmitted": true}], "base-uri": [{"source": "https://*.example.test", "pathOmitted": false}]},
+    "object": ["object-src", "csp.urlListed"],
+    "base": ["base-uri", "csp.urlListed"]
+  },
+  {
+    "input": "object-src https:; base-uri *",
+    "directives": {"object-src": ["value.httpsScheme"], "base-uri": ["value.wildcard"]},
+    "object": ["object-src", "csp.urlBroad"],
+    "base": ["base-uri", "csp.urlBroad"]
+  },
+  {
+    "input": "object-src data:; base-uri http:",
+    "directives": {"object-src": ["value.dataScheme"], "base-uri": ["value.httpScheme"]},
+    "object": ["object-src", "csp.urlBroad"],
+    "base": ["base-uri", "csp.urlBroad"]
+  },
+  {
+    "input": "default-src 'none'; object-src 'unknown'; base-uri custom:",
+    "directives": {"default-src": ["value.cspNone"], "object-src": ["value.otherExpressions"], "base-uri": ["value.otherExpressions"]},
+    "object": ["object-src", "csp.urlUnassessed"],
+    "base": ["base-uri", "csp.urlUnassessed"]
+  },
+  {
+    "input": "object-src 'none' 'nonce-YWJj'; base-uri 'none' 'sha256-YWJj'",
+    "directives": {"object-src": ["value.cspNone", "value.cspNonce"], "base-uri": ["value.cspNone", "value.cspHash"]},
+    "object": ["object-src", "csp.urlUnassessed"],
+    "base": ["base-uri", "csp.urlUnassessed"]
+  },
+  {
+    "input": "default-src 'self' 'strict-dynamic' 'nonce-YWJj'; base-uri 'self' 'unsafe-inline'",
+    "directives": {"default-src": ["value.cspSelf", "value.cspStrictDynamic", "value.cspNonce"], "base-uri": ["value.cspSelf", "value.cspInline"]},
+    "object": ["default-src", "csp.urlUnassessed"],
+    "base": ["base-uri", "csp.urlUnassessed"]
+  },
+  {
+    "input": "base-uri 'none'",
+    "directives": {"base-uri": ["value.cspNone"]},
+    "object": [null, "csp.objectMissing"],
+    "base": ["base-uri", "csp.urlNoMatch"]
+  },
+  {
+    "input": "OBJECT-SRC 'NoNe'; object-src *; BASE-URI; base-uri 'self'",
+    "directives": {"object-src": ["value.cspNone"], "base-uri": ["value.emptyList"]},
+    "object": ["object-src", "csp.urlNoMatch"],
+    "base": ["base-uri", "csp.urlNoMatch"]
+  },
+  {
+    "input": "report-uri /report",
+    "directives": {},
+    "otherDirectives": true,
+    "object": [null, "csp.objectMissing"],
+    "base": [null, "csp.baseMissing"]
+  },
+  {
+    "input": "object-src * 'unknown'; base-uri 'none' 'unknown'",
+    "directives": {"object-src": ["value.wildcard", "value.otherExpressions"], "base-uri": ["value.cspNone", "value.otherExpressions"]},
+    "object": ["object-src", "csp.urlUnassessed"],
+    "base": ["base-uri", "csp.urlUnassessed"]
+  },
+  {
+    "input": "object-src https://*; base-uri 'none' 'none'",
+    "directives": {"object-src": ["value.cspHosts"], "base-uri": ["value.cspNone"]},
+    "hostSources": {"object-src": [{"source": "https://*", "pathOmitted": false}]},
+    "object": ["object-src", "csp.urlListed"],
+    "base": ["base-uri", "csp.urlNoMatch"]
+  }
+]

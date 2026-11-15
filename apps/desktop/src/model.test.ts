@@ -19,6 +19,7 @@ import "./cspStrictDynamic.test.ts";
 import "./cspUnsafeHashes.test.ts";
 import "./cspCompilation.test.ts";
 import "./cspPresentation.test.ts";
+import "./cspUrlAssessment.test.ts";
 
 test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
   const policy = (sources: unknown) => ({
@@ -139,11 +140,7 @@ test("CSP host details validate saved projections and preserve policy scope in b
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     const rows = settingRows("csp", settings, t).filter(
-      (r) =>
-        !r.key.includes(".source.") &&
-        r.key !== "csp.sourceScope" &&
-        !r.key.endsWith(".duplicates") &&
-        r.key !== "csp.duplicatesScope",
+      (r) => r.key.endsWith(".img-src") || r.key === "csp.hostScope",
     );
     assert.equal(rows.length, 3);
     assert.equal(
@@ -174,13 +171,7 @@ test("CSP details keep repeated directive names separate across policies and mod
   assert.ok(isReport({ ...sample, settings }));
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
-    const rows = settingRows("csp", settings, t).filter(
-      (r) =>
-        !r.key.includes(".source.") &&
-        r.key !== "csp.sourceScope" &&
-        !r.key.endsWith(".duplicates") &&
-        r.key !== "csp.duplicatesScope",
-    );
+    const rows = settingRows("csp", settings, t).filter((r) => r.key.endsWith(".script-src"));
     assert.equal(new Set(rows.map((r) => r.key)).size, 3);
     assert.deepEqual(
       rows.map((r) => r.value.split("\n")[0]),

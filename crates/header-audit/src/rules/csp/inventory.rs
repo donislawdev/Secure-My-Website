@@ -320,6 +320,7 @@ impl CspInventory {
                         .replace("{mode}", t(mode))
                         .replace("{number}", &(index + 1).to_string());
                     let notes = super::selection::source_notes(policy, language);
+                    let assessments = notes.assessments;
                     for (name, sources) in &policy.directives {
                         rows.push((
                             t("csp.directive")
@@ -355,6 +356,13 @@ impl CspInventory {
                                     .unwrap_or(""),
                         ));
                     }
+                    for (key, mut value) in assessments {
+                        if mode == "value.reportOnly" {
+                            value.push('\n');
+                            value.push_str(t("csp.reportOnlyNotice"));
+                        }
+                        rows.push((t(key).replace("{policy}", &label), value));
+                    }
                     if policy.other_directives {
                         rows.push((label.clone(), t("csp.otherDirectives").to_owned()));
                     }
@@ -384,6 +392,10 @@ impl CspInventory {
         if [&self.enforced, &self.report_only].into_iter().any(
             |list| matches!(list, Some(PolicyList::Policies(policies)) if !policies.is_empty()),
         ) {
+            rows.push((
+                t("csp.urlScopeLabel").to_owned(),
+                t("csp.urlScope").to_owned(),
+            ));
             rows.push((
                 t("csp.sourceScopeLabel").to_owned(),
                 t("csp.sourceScope").to_owned(),

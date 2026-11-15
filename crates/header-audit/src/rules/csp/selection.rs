@@ -16,6 +16,14 @@ struct Context {
     inline_attribute: bool,
     #[serde(default)]
     compilation: bool,
+    url_assessment: Option<UrlAssessment>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UrlAssessment {
+    label_key: String,
+    missing_key: String,
 }
 
 fn contexts() -> &'static [Context] {
@@ -31,6 +39,7 @@ fn contexts() -> &'static [Context] {
 pub(super) struct SourceNotes {
     pub(super) directives: BTreeMap<&'static str, String>,
     pub(super) absent: Option<String>,
+    pub(super) assessments: Vec<(&'static str, String)>,
 }
 
 #[derive(Default)]
@@ -46,6 +55,7 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
     let mut strict_dynamic_groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut hash_groups: BTreeMap<&str, AttributeHashNotes<'_>> = BTreeMap::new();
     let mut compilation_source = None;
+    let mut assessments = Vec::new();
     for context in contexts() {
         // Presence, not the source-list contents, stops fallback resolution.
         let selected = context
@@ -54,6 +64,21 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             .position(|name| policy.directives.contains_key(name));
         let name = selected.map(|i| context.chain[i].as_str());
         let fallback = selected.is_some_and(|i| i > 0);
+        if let Some(assessment) = &context.url_assessment {
+            let value = name.map_or_else(
+                || language.text(&assessment.missing_key).to_owned(),
+                |name| {
+                    language
+                        .text("csp.urlSelected")
+                        .replace(
+                            "{assessment}",
+                            language.text(url_assessment_key(&policy.directives[name])),
+                        )
+                        .replace("{name}", name)
+                },
+            );
+            assessments.push((assessment.label_key.as_str(), value));
+        }
         if context.compilation {
             compilation_source = name;
         }
@@ -116,6 +141,7 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
     let mut notes = SourceNotes {
         directives: BTreeMap::new(),
         absent: None,
+        assessments,
     };
     for (name, fallback, labels) in groups {
         let contexts = labels
@@ -224,6 +250,35 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
     notes
 }
 
+// Classify recorded URL declarations conservatively, without matching a target URL.
+fn url_assessment_key(values: &[String]) -> &'static str {
+    if values.len() == 1 && matches!(values[0].as_str(), "value.emptyList" | "value.cspNone") {
+        return "csp.urlNoMatch";
+    }
+    if values.iter().any(|key| key == "value.otherExpressions") {
+        return "csp.urlUnassessed";
+    }
+    if values.iter().any(|key| {
+        matches!(
+            key.as_str(),
+            "value.wildcard" | "value.httpScheme" | "value.httpsScheme" | "value.dataScheme"
+        )
+    }) {
+        return "csp.urlBroad";
+    }
+    if values.iter().any(|key| key == "value.cspHosts") {
+        return "csp.urlListed";
+    }
+    if values.iter().any(|key| key == "value.cspSelf")
+        && values
+            .iter()
+            .all(|key| matches!(key.as_str(), "value.cspSelf" | "value.cspNone"))
+    {
+        return "csp.urlSelf";
+    }
+    "csp.urlUnassessed"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,7 +288,14 @@ mod tests {
     fn csp_source_catalog_has_complete_translations_and_inspected_directives() {
         let mut labels = BTreeSet::new();
         let mut primaries = BTreeSet::new();
-        assert_eq!(contexts().len(), 13);
+        assert_eq!(contexts().len(), 14);
+        assert_eq!(
+            contexts()
+                .iter()
+                .filter(|c| c.url_assessment.is_some())
+                .count(),
+            2
+        );
         assert_eq!(contexts().iter().filter(|c| c.compilation).count(), 1);
         assert_eq!(
             contexts()
@@ -258,8 +320,12 @@ mod tests {
             }
             assert!(labels.insert(&context.label_key));
             assert!(primaries.insert(&context.chain[0]));
-            assert!((2..=4).contains(&context.chain.len()));
-            assert_eq!(context.chain.last().unwrap(), "default-src");
+            if context.chain[0] == "base-uri" {
+                assert_eq!(context.chain, ["base-uri"]);
+            } else {
+                assert!((2..=4).contains(&context.chain.len()));
+                assert_eq!(context.chain.last().unwrap(), "default-src");
+            }
             assert_eq!(
                 context.chain.iter().collect::<BTreeSet<_>>().len(),
                 context.chain.len()
@@ -268,6 +334,17 @@ mod tests {
                 assert!(super::super::DIRECTIVES.contains(&name.as_str()));
             }
             for language in [Language::En, Language::Pl] {
+                if let Some(assessment) = &context.url_assessment {
+                    assert_ne!(language.text(&assessment.label_key), assessment.label_key);
+                    assert_ne!(
+                        language.text(&assessment.missing_key),
+                        assessment.missing_key
+                    );
+                    assert!(matches!(
+                        context.chain[0].as_str(),
+                        "object-src" | "base-uri"
+                    ));
+                }
                 assert_ne!(language.text(&context.label_key), context.label_key);
                 if let Some(key) = &context.inline_label_key {
                     assert_ne!(language.text(key), key);

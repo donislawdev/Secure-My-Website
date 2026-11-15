@@ -12,6 +12,8 @@
 
 ### Changes
 
+- CSP details summarize object and embed URL restrictions and base URL restrictions for each policy. The summaries identify the selected directive, missing restrictions, lists matching no URL, broad sources and cases needing review. Report-Only is clearly marked as not blocking. The desktop app, CLI, Markdown and reopened JSON reports show the same distinctions.
+
 - Desktop CSP details use a separate table for each policy, with declared sources and source-list selection in separate columns. Expand a directive's interpretation notes when needed. Inspection limits, missing declarations and Report-Only remain visible.
 
 - CSP details distinguish JavaScript string compilation from WebAssembly permission. They identify the applicable directive, explain overlapping keywords and flag keywords placed in other lists. GUI, CLI, Markdown and reopened JSON reports show these details without claiming that code execution was tested.

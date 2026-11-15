@@ -27,7 +27,11 @@
   { "labelKey": "csp.context.connections", "chain": ["connect-src", "default-src"] },
   { "labelKey": "csp.context.fonts", "chain": ["font-src", "default-src"] },
   { "labelKey": "csp.context.media", "chain": ["media-src", "default-src"] },
-  { "labelKey": "csp.context.objects", "chain": ["object-src", "default-src"] },
+  {
+    "labelKey": "csp.context.objects",
+    "chain": ["object-src", "default-src"],
+    "urlAssessment": { "labelKey": "csp.objectAssessment", "missingKey": "csp.objectMissing" }
+  },
   { "labelKey": "csp.context.manifests", "chain": ["manifest-src", "default-src"] },
   { "labelKey": "csp.context.frames", "chain": ["frame-src", "child-src", "default-src"] },
   {
@@ -38,5 +42,10 @@
     "labelKey": "csp.context.compilation",
     "compilation": true,
     "chain": ["script-src", "default-src"]
+  },
+  {
+    "labelKey": "csp.context.base",
+    "chain": ["base-uri"],
+    "urlAssessment": { "labelKey": "csp.baseAssessment", "missingKey": "csp.baseMissing" }
   }
 ]
