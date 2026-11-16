@@ -337,20 +337,25 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             }
         }
     }
-    // Fill the category budget with sandbox exceptions alongside the same
+    // Fill the category budget with sandbox and upgrades alongside the same
     // certificate, permissions and token. No details may disappear on export.
     let policy = CspPolicy {
-        directives: [(
-            "sandbox".to_owned(),
-            [
-                "value.sandboxScripts",
-                "value.sandboxSameOrigin",
-                "value.sandboxPopups",
-                "value.sandboxEscape",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-        )]
+        directives: [
+            (
+                "sandbox".to_owned(),
+                [
+                    "value.sandboxScripts",
+                    "value.sandboxSameOrigin",
+                    "value.sandboxEscape",
+                ]
+                .map(str::to_owned)
+                .to_vec(),
+            ),
+            (
+                "upgrade-insecure-requests".to_owned(),
+                vec!["value.cspUpgradeArguments".to_owned()],
+            ),
+        ]
         .into(),
         ..Default::default()
     };
@@ -386,8 +391,13 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 "csp.sandboxScriptsOrigin",
                 "csp.sandboxTokenEscape",
                 "csp.sandboxIgnored",
+                "csp.upgradeReview",
+                "csp.upgradeIgnored",
             ] {
                 assert_eq!(text.matches(language.text(key)).count(), 32);
+            }
+            for key in ["csp.upgradeArguments", "csp.upgradeScope"] {
+                assert_eq!(text.matches(language.text(key)).count(), 64);
             }
         }
     }

@@ -112,6 +112,8 @@ impl InventoryBuilder {
             if let Some(source) = source {
                 let projection = if *name == "sandbox" {
                     Some((super::sandbox::categories(source), Vec::new()))
+                } else if *name == "upgrade-insecure-requests" {
+                    Some((super::upgrade::categories(source), Vec::new()))
                 } else {
                     categories(source, &mut self.hosts)
                 };
@@ -265,6 +267,13 @@ impl PolicyList {
             }
             directives += policy.directives.len() + usize::from(policy.other_directives);
             for (name, values) in &policy.directives {
+                if name == "upgrade-insecure-requests" {
+                    if !super::upgrade::valid(values) {
+                        return false;
+                    }
+                    categories += values.len();
+                    continue;
+                }
                 if name == "sandbox" {
                     if !super::sandbox::valid(values) {
                         return false;
@@ -334,9 +343,12 @@ impl CspInventory {
                     let notes = super::selection::source_notes(policy, language);
                     let assessments = notes.assessments;
                     for (name, sources) in &policy.directives {
-                        if name == "sandbox" {
-                            let (uses, explanations) =
-                                super::sandbox::notes(sources, mode == "value.reportOnly");
+                        if matches!(name.as_str(), "sandbox" | "upgrade-insecure-requests") {
+                            let (uses, explanations) = if name == "sandbox" {
+                                super::sandbox::notes(sources, mode == "value.reportOnly")
+                            } else {
+                                super::upgrade::notes(sources, mode == "value.reportOnly")
+                            };
                             rows.push((
                                 t("csp.directive")
                                     .replace("{policy}", &label)

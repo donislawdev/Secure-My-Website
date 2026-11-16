@@ -22,13 +22,16 @@ mod selection;
 mod strict_dynamic_tests;
 #[cfg(test)]
 mod unsafe_hashes_tests;
+mod upgrade;
+#[cfg(test)]
+mod upgrade_tests;
 #[cfg(test)]
 mod url_assessment_tests;
 use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;
 const MAX_DIRECTIVES: usize = 128;
-const DIRECTIVES: [&str; 20] = [
+const DIRECTIVES: [&str; 21] = [
     "default-src",
     "script-src",
     "script-src-elem",
@@ -49,6 +52,7 @@ const DIRECTIVES: [&str; 20] = [
     "manifest-src",
     "child-src",
     "sandbox",
+    "upgrade-insecure-requests",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]

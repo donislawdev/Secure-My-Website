@@ -37,9 +37,9 @@ fn main() -> std::io::Result<()> {
         } else {
             stream.write_all(concat!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n",
-                "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox allow-scripts allow-forms; ",
+                "Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox allow-scripts allow-forms; upgrade-insecure-requests; ",
                 "script-src 'none' 'self' 'unsafe-inline' 'nonce-example' 'strict-dynamic' 'unsafe-hashes' 'wasm-unsafe-eval' https://cdn.example.test:443/assets/; img-src 'self' https://*.images.example.test:*; SCRIPT-SRC *\r\n",
-                "Content-Security-Policy-Report-Only: script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' preview.example.test; connect-src 'none' wss://socket.example.test:8443 'future-keyword'; object-src https:; base-uri 'self'; form-action 'none'; script-src 'none'; SCRIPT-SRC; sandbox\r\n",
+                "Content-Security-Policy-Report-Only: script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' preview.example.test; connect-src 'none' wss://socket.example.test:8443 'future-keyword'; object-src https:; base-uri 'self'; form-action 'none'; script-src 'none'; SCRIPT-SRC; sandbox; upgrade-insecure-requests 0\r\n",
                 "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n",
                 "Referrer-Policy: no-referrer\r\n",
                 "Permissions-Policy: camera=(self \"https://*.video.example:8443\"), microphone=(), geolocation=self, ",

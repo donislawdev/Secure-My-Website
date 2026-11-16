@@ -1,0 +1,25 @@
+[
+  { "input": "upgrade-insecure-requests", "value": "value.cspUpgrade", "duplicates": 0 },
+  { "input": "  UpGrAdE-InSeCuRe-ReQuEsTs \t ", "value": "value.cspUpgrade", "duplicates": 0 },
+  { "input": "upgrade-insecure-requests 0", "value": "value.cspUpgradeArguments", "duplicates": 0 },
+  {
+    "input": "upgrade-insecure-requests 'none' * http: https://secret.example.test/private 'nonce-secret'",
+    "value": "value.cspUpgradeArguments",
+    "duplicates": 0
+  },
+  {
+    "input": "upgrade-insecure-requests; UPGRADE-INSECURE-REQUESTS 0",
+    "value": "value.cspUpgrade",
+    "duplicates": 1
+  },
+  {
+    "input": "upgrade-insecure-requests false; upgrade-insecure-requests",
+    "value": "value.cspUpgradeArguments",
+    "duplicates": 1
+  },
+  {
+    "input": "upgrade-insecure-requests; upgrade-insecure-requests; upgrade-insecure-requests",
+    "value": "value.cspUpgrade",
+    "duplicates": 2
+  }
+]

@@ -4,6 +4,8 @@
 
 ### Breaking changes
 
+- CSP inventories can contain `upgrade-insecure-requests` with `value.cspUpgrade` or `value.cspUpgradeArguments`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
+
 - CSP inventories can contain `sandbox` with `value.sandbox*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable, but omitted sandbox details cannot be reconstructed.
 
 - CSP inventories can contain `value.cspWasmEval` for `wasm-unsafe-eval`. Older readers may reject this category. Earlier schema 3 reports remain readable.
@@ -13,6 +15,8 @@
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CSP details show `upgrade-insecure-requests`, unexpected arguments and ignored Report-Only declarations. Explanations distinguish requested browser upgrades from HSTS, server redirects and verified HTTPS availability. These details appear in the app, CLI, Markdown and reopened JSON reports.
 
 - CSP details show sandbox exceptions and the requested restrictions on scripts, forms, origins, pop-ups, downloads and top-level navigation. Report-Only sandbox is clearly marked as ignored. Unrecognized tokens remain unassessed. The app, CLI, Markdown and reopened JSON reports show the same information.
 

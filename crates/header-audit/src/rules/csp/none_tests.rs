@@ -136,7 +136,11 @@ fn csp_none_notes_respect_first_declarations_and_unreadable_inventory() {
                 rows.iter()
                     .filter(|(_, value)| value.contains(Language::En.text("csp.noneMixed")))
                     .count(),
-                if name == "sandbox" { 0 } else { count },
+                if matches!(name, "sandbox" | "upgrade-insecure-requests") {
+                    0
+                } else {
+                    count
+                },
                 "{input}"
             );
         }

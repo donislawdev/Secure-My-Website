@@ -4,8 +4,8 @@ use std::process::Command;
 fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
-        "Content-Security-Policy: default-src 'none'; sandbox allow-scripts allow-forms\r\n",
-        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'; form-action 'none'; sandbox\r\n",
+        "Content-Security-Policy: default-src 'none'; sandbox allow-scripts allow-forms; upgrade-insecure-requests\r\n",
+        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'; form-action 'none'; sandbox; upgrade-insecure-requests 0\r\n",
         "Content-Length: 0\r\n\r\n"
     );
     let directory = tempfile::tempdir().unwrap();
@@ -18,7 +18,7 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     assert_eq!(data["findings"].as_array().unwrap().len(), 8);
     assert_eq!(
         data["settings"]["csp"]["enforced"]["policies"][0]["directives"],
-        serde_json::json!({"default-src": ["value.cspNone"], "sandbox": ["value.sandboxForms", "value.sandboxScripts"]})
+        serde_json::json!({"default-src": ["value.cspNone"], "sandbox": ["value.sandboxForms", "value.sandboxScripts"], "upgrade-insecure-requests": ["value.cspUpgrade"]})
     );
     std::fs::write(&path, json.stdout).unwrap();
     let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
@@ -50,6 +50,10 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
             "csp.sandboxFormsException",
             "csp.sandboxOriginRestricted",
             "csp.sandboxIgnored",
+            "csp.upgradeRequested",
+            "csp.upgradeIgnored",
+            "csp.upgradeArguments",
+            "csp.upgradeTransport",
         ] {
             assert_eq!(text.matches(t(key)).count(), 1);
         }
