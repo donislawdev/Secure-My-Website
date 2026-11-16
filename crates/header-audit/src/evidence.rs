@@ -111,6 +111,12 @@ impl ObservedSettings {
                 ));
             }
         }
+        if check == "cors" {
+            rows.extend(crate::rules::cors::request_notes::rows(
+                &self.facts,
+                language,
+            ));
+        }
         rows
     }
 }

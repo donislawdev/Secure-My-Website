@@ -1201,6 +1201,7 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n",
         "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Credentials: true\r\n",
+        "Access-Control-Allow-Methods: *, PUT\r\nAccess-Control-Allow-Headers: *, Authorization\r\n",
         "Access-Control-Expose-Headers: ETag, *, Set-Cookie\r\n",
         "Access-Control-Expose-Headers: etag, X-Request-ID\r\n",
         "ETag: secret-response-value\r\nSet-Cookie: session=secret-response-value\r\nContent-Length: 0\r\n\r\n",
@@ -1234,6 +1235,10 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
             "cors.exposeWildcardNote",
             "cors.exposeForbiddenNote",
             "cors.exposeScope",
+            "cors.requestMethodsWildcardNote",
+            "cors.requestHeadersWildcardNote",
+            "cors.requestAuthorizationListed",
+            "cors.requestScopeNote",
         ] {
             assert!(text.contains(header_audit::text::Language::En.text(key)));
         }

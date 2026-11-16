@@ -3,6 +3,9 @@
 pub(crate) mod exposure;
 #[cfg(test)]
 mod exposure_tests;
+pub(crate) mod request_notes;
+#[cfg(test)]
+mod request_notes_tests;
 
 use super::finding;
 use crate::evidence::SettingFact;

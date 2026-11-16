@@ -1,0 +1,103 @@
+[
+  { "methods": [], "headers": [], "methodFacts": [], "headerFacts": [], "notes": [] },
+  {
+    "methods": ["*"],
+    "headers": [],
+    "methodFacts": ["value.wildcard"],
+    "headerFacts": ["value.undeclared"],
+    "notes": ["cors.requestMethodsWildcardNote", "cors.requestScopeNote"]
+  },
+  {
+    "methods": [],
+    "headers": ["*"],
+    "methodFacts": ["value.undeclared"],
+    "headerFacts": ["value.wildcard"],
+    "notes": [
+      "cors.requestHeadersWildcardNote",
+      "cors.requestAuthorizationRequired",
+      "cors.requestScopeNote"
+    ]
+  },
+  {
+    "methods": ["*, PUT"],
+    "headers": ["*, aUtHoRiZaTiOn"],
+    "methodFacts": ["value.methodPut", "value.wildcard"],
+    "headerFacts": ["value.authorization", "value.wildcard"],
+    "notes": [
+      "cors.requestMethodsWildcardNote",
+      "cors.requestHeadersWildcardNote",
+      "cors.requestAuthorizationListed",
+      "cors.requestScopeNote"
+    ]
+  },
+  {
+    "methods": [", *,", "GET, *"],
+    "headers": ["*,", "AUTHORIZATION, authorization"],
+    "methodFacts": ["value.methodGet", "value.wildcard"],
+    "headerFacts": ["value.authorization", "value.wildcard"],
+    "notes": [
+      "cors.requestMethodsWildcardNote",
+      "cors.requestHeadersWildcardNote",
+      "cors.requestAuthorizationListed",
+      "cors.requestScopeNote"
+    ]
+  },
+  {
+    "methods": ["*, get, CUSTOM"],
+    "headers": ["*, X-Custom, Authorization-Extra"],
+    "methodFacts": ["value.wildcard", "value.otherTokens"],
+    "headerFacts": ["value.wildcard", "value.otherTokens"],
+    "notes": [
+      "cors.requestMethodsWildcardNote",
+      "cors.requestHeadersWildcardNote",
+      "cors.requestAuthorizationRequired",
+      "cors.requestScopeNote"
+    ]
+  },
+  {
+    "methods": ["GET, POST"],
+    "headers": ["Authorization, Content-Type"],
+    "methodFacts": ["value.methodGet", "value.methodPost"],
+    "headerFacts": ["value.authorization", "value.contentType"],
+    "notes": []
+  },
+  {
+    "methods": [""],
+    "headers": [", ,"],
+    "methodFacts": ["value.emptyList"],
+    "headerFacts": ["value.emptyList"],
+    "notes": []
+  },
+  {
+    "methods": ["*, bad value"],
+    "headers": ["*, Authorization"],
+    "methodFacts": ["value.unassessed"],
+    "headerFacts": ["value.authorization", "value.wildcard"],
+    "notes": [
+      "cors.requestHeadersWildcardNote",
+      "cors.requestAuthorizationListed",
+      "cors.requestScopeNote"
+    ]
+  },
+  {
+    "methods": ["*"],
+    "headers": ["*, Authorization", "bad:value"],
+    "methodFacts": ["value.wildcard"],
+    "headerFacts": ["value.unassessed"],
+    "notes": ["cors.requestMethodsWildcardNote", "cors.requestScopeNote"]
+  },
+  {
+    "methods": ["\"*\""],
+    "headers": ["*, \"Authorization\""],
+    "methodFacts": ["value.unassessed"],
+    "headerFacts": ["value.unassessed"],
+    "notes": []
+  },
+  {
+    "methods": ["**"],
+    "headers": ["X-*, *-Extra"],
+    "methodFacts": ["value.otherTokens"],
+    "headerFacts": ["value.otherTokens"],
+    "notes": []
+  }
+]

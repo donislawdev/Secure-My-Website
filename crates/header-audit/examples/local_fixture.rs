@@ -42,6 +42,7 @@ fn main() -> std::io::Result<()> {
                 "Content-Security-Policy-Report-Only: script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' preview.example.test; connect-src 'none' wss://socket.example.test:8443 'future-keyword'; object-src https:; base-uri 'self'; form-action 'none'; script-src 'none'; SCRIPT-SRC; sandbox; upgrade-insecure-requests 0; require-trusted-types-for 'script' unknown; trusted-types * 'allow-duplicates' 'none'\r\n",
                 "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n",
                 "Access-Control-Expose-Headers: ETag, X-Request-ID, *, Set-Cookie\r\nETag: synthetic-private-value\r\n",
+                "Access-Control-Allow-Methods: *, PUT\r\nAccess-Control-Allow-Headers: *, Authorization\r\n",
                 "Referrer-Policy: no-referrer\r\n",
                 "Permissions-Policy: camera=(self \"https://*.video.example:8443\"), microphone=(), geolocation=self, ",
                 "usb=(), clipboard-read=*, fullscreen=self, publickey-credentials-get=self\r\n",

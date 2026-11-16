@@ -126,6 +126,18 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         ..Default::default()
     };
     r.settings = Some(ObservedSettings {
+        facts: [
+            ("fact.cors.methods", "value.wildcard"),
+            ("fact.cors.headers", "value.authorization"),
+            ("fact.cors.headers", "value.wildcard"),
+        ]
+        .map(
+            |(label_key, value_key)| header_audit::evidence::SettingFact {
+                label_key,
+                value_key,
+            },
+        )
+        .to_vec(),
         cors_exposure: Some(header_audit::CorsExposure::Names(
             (0..64)
                 .map(|i| format!("x{i:02}{}", "a".repeat(29)))
@@ -159,6 +171,8 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert!(text.contains("h310"));
             assert!(text.contains("h311"));
             assert!(text.contains(Language::Pl.text("csp.sourceScope")));
+            assert!(text.contains(Language::Pl.text("cors.requestMethodsWildcardNote")));
+            assert!(text.contains(Language::Pl.text("cors.requestHeadersWildcardNote")));
             assert!(text.contains(&"x".repeat(MAX_TOKEN_BYTES)));
         }
         if matches!(format, ReportFormat::Json) {

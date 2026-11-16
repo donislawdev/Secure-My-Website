@@ -1,4 +1,13 @@
 {
+  "cors.requestMethodsWildcard": "Allow-Methods: meaning of *",
+  "cors.requestMethodsWildcardNote": "* covers methods only when the browser request's credentials mode is not include. With include, it is literal and does not cover other methods. Safelisted GET, HEAD and POST do not need an Allow-Methods entry.",
+  "cors.requestHeadersWildcard": "Allow-Headers: meaning of *",
+  "cors.requestHeadersWildcardNote": "* covers request-header names other than Authorization only when the browser request's credentials mode is not include. With include, * is a literal header name.",
+  "cors.requestAuthorization": "Authorization and *",
+  "cors.requestAuthorizationListed": "Authorization is explicitly listed in the observed Allow-Headers. That supplies the name required for a request using this header, which * never covers. It does not prove successful CORS access or application authorization.",
+  "cors.requestAuthorizationRequired": "* never covers Authorization, even without browser credentials. A preflight response must list Authorization explicitly for a request using that header.",
+  "cors.requestScope": "Scope of request permissions",
+  "cors.requestScopeNote": "These declarations came from the audited response. A preflight may return different headers. Browser credentials mode and preflight success were not tested. Neither Allow-Credentials nor a supplied Bearer token identifies that mode.",
   "cors.exposeHeader": "Access-Control-Expose-Headers",
   "cors.expose.missing": "Not declared in this response",
   "cors.expose.invalid": "Invalid header-name list - details unavailable",

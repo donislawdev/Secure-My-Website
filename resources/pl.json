@@ -1,4 +1,13 @@
 {
+  "cors.requestMethodsWildcard": "Allow-Methods: znaczenie *",
+  "cors.requestMethodsWildcardNote": "* obejmuje metody tylko wtedy, gdy tryb poświadczeń żądania przeglądarki jest inny niż include. Przy include ma znaczenie dosłowne i nie obejmuje innych metod. Metody GET, HEAD i POST z listy bezpiecznej CORS nie wymagają wpisu w Allow-Methods.",
+  "cors.requestHeadersWildcard": "Allow-Headers: znaczenie *",
+  "cors.requestHeadersWildcardNote": "* obejmuje nazwy nagłówków żądania poza Authorization tylko wtedy, gdy tryb poświadczeń żądania przeglądarki jest inny niż include. Przy include * jest dosłowną nazwą nagłówka.",
+  "cors.requestAuthorization": "Authorization a *",
+  "cors.requestAuthorizationListed": "Authorization jest jawnie wpisane w odczytanym Allow-Headers. To wskazuje nazwę wymaganą dla żądania z tym nagłówkiem, której * nigdy nie obejmuje. Nie potwierdza to udanego dostępu CORS ani uprawnień w aplikacji.",
+  "cors.requestAuthorizationRequired": "* nigdy nie obejmuje Authorization, także bez poświadczeń przeglądarki. Odpowiedź preflight musi jawnie wymieniać Authorization dla żądania używającego tego nagłówka.",
+  "cors.requestScope": "Zakres deklarowanych zezwoleń",
+  "cors.requestScopeNote": "Te deklaracje pochodzą z badanej odpowiedzi. Preflight może zwrócić inne nagłówki. Nie badano trybu poświadczeń przeglądarki ani powodzenia preflight. Ani Allow-Credentials, ani dostarczony token Bearer nie wskazują tego trybu.",
   "cors.exposeHeader": "Access-Control-Expose-Headers",
   "cors.expose.missing": "Brak deklaracji w tej odpowiedzi",
   "cors.expose.invalid": "Niepoprawna lista nazw nagłówków - szczegóły niedostępne",

@@ -47,7 +47,7 @@ test("CORS exposure rows preserve declared names without inferring browser crede
             "cors",
             { ...settings, facts: [{ labelKey: "fact.cors.headers", valueKey: value }] },
             t,
-          ).slice(1),
+          ).filter((r) => r.key.startsWith("cors.expose")),
           rows,
         );
     }

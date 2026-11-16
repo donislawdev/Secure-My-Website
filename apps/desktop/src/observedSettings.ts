@@ -9,6 +9,7 @@ import {
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExposure.ts";
+import { corsRequestNotes } from "./corsRequestNotes.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -273,6 +274,7 @@ export function settingRows(
   compact = false,
 ) {
   const rows = settingFactRows(id, settings, t, compact);
+  if (id === "cors") rows.push(...corsRequestNotes(settings?.facts, t));
   if (id === "cors" && settings?.corsExposure)
     rows.push(...corsExposureRows(settings.corsExposure, t));
   if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));

@@ -12,7 +12,7 @@ use reqwest::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-fn report(headers: &HeaderMap, status: u16, stopped: bool) -> Report {
+pub(super) fn report(headers: &HeaderMap, status: u16, stopped: bool) -> Report {
     let url = Url::parse("https://example.test").unwrap();
     let mut settings = ObservedSettings::default();
     let findings =
