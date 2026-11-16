@@ -57,6 +57,18 @@ pub struct Policy {
         deserialize_with = "deserialize_duplicate_directives"
     )]
     pub duplicate_directives: Option<BTreeMap<String, u16>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_policy_names"
+    )]
+    pub trusted_types_policy_names: Option<Vec<String>>,
+}
+
+fn deserialize_policy_names<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<String>>, D::Error> {
+    Vec::deserialize(deserializer).map(Some)
 }
 
 fn deserialize_duplicate_directives<'de, D: serde::Deserializer<'de>>(
@@ -75,6 +87,7 @@ pub(super) struct InventoryBuilder {
     list: PolicyList,
     categories: usize,
     hosts: HostBudget,
+    names: super::trusted_policies::NameBudget,
 }
 
 impl InventoryBuilder {
@@ -83,6 +96,7 @@ impl InventoryBuilder {
             list: PolicyList::Policies(Vec::new()),
             categories: 0,
             hosts: HostBudget::default(),
+            names: super::trusted_policies::NameBudget::default(),
         }
     }
 
@@ -116,6 +130,15 @@ impl InventoryBuilder {
                     Some((super::upgrade::categories(source), Vec::new()))
                 } else if *name == "require-trusted-types-for" {
                     Some((super::trusted_types::categories(source), Vec::new()))
+                } else if *name == "trusted-types" {
+                    super::trusted_policies::project(source, &mut self.names).map(
+                        |(values, names)| {
+                            if !names.is_empty() {
+                                policy.trusted_types_policy_names = Some(names);
+                            }
+                            (values, Vec::new())
+                        },
+                    )
                 } else {
                     categories(source, &mut self.hosts)
                 };
@@ -229,7 +252,14 @@ impl PolicyList {
         let mut directives = 0;
         let mut categories = 0;
         let mut host_budget = HostBudget::default();
+        let mut name_budget = super::trusted_policies::NameBudget::default();
         for policy in policies {
+            if let Some(names) = &policy.trusted_types_policy_names
+                && (!policy.directives.contains_key("trusted-types")
+                    || names.iter().any(|n| !name_budget.accept(n)))
+            {
+                return false;
+            }
             if let Some(duplicates) = &policy.duplicate_directives {
                 for (name, count) in duplicates {
                     if *count == 0
@@ -269,6 +299,16 @@ impl PolicyList {
             }
             directives += policy.directives.len() + usize::from(policy.other_directives);
             for (name, values) in &policy.directives {
+                if name == "trusted-types" {
+                    if !super::trusted_policies::valid(
+                        values,
+                        policy.trusted_types_policy_names.as_deref(),
+                    ) {
+                        return false;
+                    }
+                    categories += values.len();
+                    continue;
+                }
                 if name == "require-trusted-types-for" {
                     if !super::trusted_types::valid(values) {
                         return false;
@@ -354,12 +394,24 @@ impl CspInventory {
                     for (name, sources) in &policy.directives {
                         if matches!(
                             name.as_str(),
-                            "sandbox" | "upgrade-insecure-requests" | "require-trusted-types-for"
+                            "sandbox"
+                                | "upgrade-insecure-requests"
+                                | "require-trusted-types-for"
+                                | "trusted-types"
                         ) {
                             let (uses, explanations) = if name == "sandbox" {
                                 super::sandbox::notes(sources, mode == "value.reportOnly")
                             } else if name == "require-trusted-types-for" {
                                 super::trusted_types::notes(sources, mode == "value.reportOnly")
+                            } else if name == "trusted-types" {
+                                super::trusted_policies::notes(
+                                    sources,
+                                    policy
+                                        .trusted_types_policy_names
+                                        .as_deref()
+                                        .unwrap_or_default(),
+                                    mode == "value.reportOnly",
+                                )
                             } else {
                                 super::upgrade::notes(sources, mode == "value.reportOnly")
                             };
@@ -369,9 +421,23 @@ impl CspInventory {
                                     .replace("{name}", name),
                                 sources
                                     .iter()
-                                    .map(|key| language.text(key))
-                                    .chain(uses.into_iter().map(t))
-                                    .chain(explanations.into_iter().map(t))
+                                    .flat_map(|key| {
+                                        if key == "value.cspPolicyNames" {
+                                            policy
+                                                .trusted_types_policy_names
+                                                .as_deref()
+                                                .unwrap_or_default()
+                                                .iter()
+                                                .map(|name| {
+                                                    t("csp.policyName").replace("{name}", name)
+                                                })
+                                                .collect()
+                                        } else {
+                                            vec![t(key).to_owned()]
+                                        }
+                                    })
+                                    .chain(uses.into_iter().map(|key| t(key).to_owned()))
+                                    .chain(explanations.into_iter().map(|key| t(key).to_owned()))
                                     .collect::<Vec<_>>()
                                     .join("\n"),
                             ));

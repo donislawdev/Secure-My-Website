@@ -1,0 +1,114 @@
+[
+  {
+    "input": "trusted-types",
+    "values": ["value.cspPolicyEmpty"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "TRUSTED-TYPES \t 'NoNe'",
+    "values": ["value.cspPolicyNone"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "trusted-types *",
+    "values": ["value.cspPolicyWildcard"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyAnyName"
+  },
+  {
+    "input": "trusted-types default Default sanitize sanitize",
+    "values": ["value.cspPolicyNames"],
+    "names": ["default", "Default", "sanitize"],
+    "duplicates": 0,
+    "summary": "csp.policyListedNames"
+  },
+  {
+    "input": "trusted-types 'allow-duplicates'",
+    "values": ["value.cspPolicyDuplicates"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "trusted-types * 'ALLOW-DUPLICATES' default",
+    "values": ["value.cspPolicyWildcard", "value.cspPolicyDuplicates", "value.cspPolicyNames"],
+    "names": ["default"],
+    "duplicates": 0,
+    "summary": "csp.policyAnyName"
+  },
+  {
+    "input": "trusted-types 'none' sanitize",
+    "values": ["value.cspPolicyNone", "value.cspPolicyNames"],
+    "names": ["sanitize"],
+    "duplicates": 0,
+    "summary": "csp.policyListedNames"
+  },
+  {
+    "input": "trusted-types 'none' *",
+    "values": ["value.cspPolicyNone", "value.cspPolicyWildcard"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyAnyName"
+  },
+  {
+    "input": "trusted-types 'none' 'allow-duplicates'",
+    "values": ["value.cspPolicyNone", "value.cspPolicyDuplicates"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "trusted-types 'none' 'none'",
+    "values": ["value.cspPolicyNone"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "trusted-types none allow-duplicates script __proto__ a-Z09#=_/@.%",
+    "values": ["value.cspPolicyNames"],
+    "names": ["none", "allow-duplicates", "script", "__proto__", "a-Z09#=_/@.%"],
+    "duplicates": 0,
+    "summary": "csp.policyListedNames"
+  },
+  {
+    "input": "trusted-types 'script' https://secret.example.test 'nonce-secret'",
+    "values": ["value.cspPolicyOther"],
+    "names": [],
+    "duplicates": 0,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "trusted-types safe 'none' 'unknown-secret'",
+    "values": ["value.cspPolicyNone", "value.cspPolicyNames", "value.cspPolicyOther"],
+    "names": ["safe"],
+    "duplicates": 0,
+    "summary": "csp.policyListedNames"
+  },
+  {
+    "input": "trusted-types; TRUSTED-TYPES *",
+    "values": ["value.cspPolicyEmpty"],
+    "names": [],
+    "duplicates": 1,
+    "summary": "csp.policyNoNames"
+  },
+  {
+    "input": "trusted-types App; trusted-types default; trusted-types *",
+    "values": ["value.cspPolicyNames"],
+    "names": ["App"],
+    "duplicates": 2,
+    "summary": "csp.policyListedNames"
+  },
+  {
+    "input": "trusted-types default Default",
+    "values": ["value.cspPolicyNames"],
+    "names": ["default", "Default"],
+    "duplicates": 0,
+    "summary": "csp.policyListedNames"
+  }
+]

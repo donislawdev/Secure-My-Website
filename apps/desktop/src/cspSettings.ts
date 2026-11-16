@@ -3,12 +3,14 @@ import { cspSourceNotes } from "./cspSelection.ts";
 import { isSandboxValues, sandboxNotes } from "./cspSandbox.ts";
 import { isUpgradeValues, upgradeNotes } from "./cspUpgrade.ts";
 import { isTrustedTypesValues, trustedTypesNotes } from "./cspTrustedTypes.ts";
+import { isPolicyName, isTrustedPolicyValues, trustedPolicyNotes } from "./cspTrustedPolicies.ts";
 
 interface Policy {
   directives: Record<string, string[]>;
   otherDirectives: boolean;
   hostSources?: Record<string, HostSource[]>;
   duplicateDirectives?: Record<string, number>;
+  trustedTypesPolicyNames?: string[];
 }
 
 interface HostSource {
@@ -53,8 +55,23 @@ function isPolicyList(list: unknown): list is PolicyList {
   let directives = 0;
   let hostCount = 0;
   let hostBytes = 0;
+  let nameCount = 0;
+  let nameBytes = 0;
   return list.policies.every((p: unknown) => {
     if (!record(p) || typeof p.otherDirectives !== "boolean" || !record(p.directives)) return false;
+    if (p.trustedTypesPolicyNames !== undefined) {
+      if (
+        !Object.hasOwn(p.directives, "trusted-types") ||
+        !Array.isArray(p.trustedTypesPolicyNames)
+      )
+        return false;
+      for (const name of p.trustedTypesPolicyNames) {
+        if (!isPolicyName(name)) return false;
+        nameCount++;
+        nameBytes += name.length;
+        if (nameCount > 64 || nameBytes > 2048) return false;
+      }
+    }
     if (p.duplicateDirectives !== undefined) {
       if (!record(p.duplicateDirectives)) return false;
       for (const [name, count] of Object.entries(p.duplicateDirectives)) {
@@ -105,6 +122,12 @@ function isPolicyList(list: unknown): list is PolicyList {
       (entries.length > 0 || p.otherDirectives) &&
       directives <= 128 &&
       entries.every(([name, values]) => {
+        if (name === "trusted-types") {
+          if (!Array.isArray(values) || !isTrustedPolicyValues(values, p.trustedTypesPolicyNames))
+            return false;
+          categories += values.length;
+          return categories <= 128;
+        }
         if (name === "require-trusted-types-for") {
           if (!Array.isArray(values) || !isTrustedTypesValues(values)) return false;
           categories += values.length;
@@ -214,16 +237,28 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
         if (
           name === "sandbox" ||
           name === "upgrade-insecure-requests" ||
-          name === "require-trusted-types-for"
+          name === "require-trusted-types-for" ||
+          name === "trusted-types"
         ) {
-          const declaration = (
-            name === "sandbox"
-              ? sandboxNotes
-              : name === "require-trusted-types-for"
-                ? trustedTypesNotes
-                : upgradeNotes
-          )(values, mode === "value.reportOnly");
-          const sources = values.map(t);
+          const declaration =
+            name === "trusted-types"
+              ? trustedPolicyNotes(
+                  values,
+                  policy.trustedTypesPolicyNames ?? [],
+                  mode === "value.reportOnly",
+                )
+              : (name === "sandbox"
+                  ? sandboxNotes
+                  : name === "require-trusted-types-for"
+                    ? trustedTypesNotes
+                    : upgradeNotes)(values, mode === "value.reportOnly");
+          const sources = values.flatMap((key) =>
+            key === "value.cspPolicyNames"
+              ? (policy.trustedTypesPolicyNames ?? []).map((name) =>
+                  t("csp.policyName").replace("{name}", name),
+                )
+              : [t(key)],
+          );
           const uses = declaration.uses.map(t);
           const explanations = declaration.explanations.map(t);
           directives.push({

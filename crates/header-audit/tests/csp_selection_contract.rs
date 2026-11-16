@@ -39,6 +39,7 @@ fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
             other_directives: false,
             host_sources: None,
             duplicate_directives: None,
+            trusted_types_policy_names: None,
         })
         .collect();
     let inventory = CspInventory {

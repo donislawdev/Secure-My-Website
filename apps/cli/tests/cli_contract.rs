@@ -4,8 +4,8 @@ use std::process::Command;
 fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n",
-        "Content-Security-Policy: default-src 'none'; sandbox allow-scripts allow-forms; upgrade-insecure-requests; require-trusted-types-for 'script'\r\n",
-        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'; form-action 'none'; sandbox; upgrade-insecure-requests 0; require-trusted-types-for 'script' unknown\r\n",
+        "Content-Security-Policy: default-src 'none'; sandbox allow-scripts allow-forms; upgrade-insecure-requests; require-trusted-types-for 'script'; trusted-types App default\r\n",
+        "Content-Security-Policy-Report-Only: object-src https:; base-uri 'self'; form-action 'none'; sandbox; upgrade-insecure-requests 0; require-trusted-types-for 'script' unknown; trusted-types * 'allow-duplicates' 'none'\r\n",
         "Content-Length: 0\r\n\r\n"
     );
     let directory = tempfile::tempdir().unwrap();
@@ -18,7 +18,11 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     assert_eq!(data["findings"].as_array().unwrap().len(), 8);
     assert_eq!(
         data["settings"]["csp"]["enforced"]["policies"][0]["directives"],
-        serde_json::json!({"default-src": ["value.cspNone"], "sandbox": ["value.sandboxForms", "value.sandboxScripts"], "upgrade-insecure-requests": ["value.cspUpgrade"], "require-trusted-types-for": ["value.cspTrustedTypesScript"]})
+        serde_json::json!({"default-src": ["value.cspNone"], "sandbox": ["value.sandboxForms", "value.sandboxScripts"], "upgrade-insecure-requests": ["value.cspUpgrade"], "require-trusted-types-for": ["value.cspTrustedTypesScript"], "trusted-types": ["value.cspPolicyNames"]})
+    );
+    assert_eq!(
+        data["settings"]["csp"]["enforced"]["policies"][0]["trustedTypesPolicyNames"],
+        serde_json::json!(["App", "default"])
     );
     std::fs::write(&path, json.stdout).unwrap();
     let reopened = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
@@ -57,10 +61,17 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
             "csp.trustedTypesRequired",
             "csp.trustedTypesReported",
             "csp.trustedTypesOther",
+            "csp.policyAnyName",
+            "csp.policyListedNames",
+            "csp.policyNoneMixed",
+            "csp.policyDuplicates",
+            "csp.policyUnique",
+            "csp.policyReportOnly",
         ] {
             assert_eq!(text.matches(t(key)).count(), 1);
         }
         assert!(!text.contains(t("csp.sandboxScriptsRestricted")));
+        assert!(text.contains(&t("csp.policyName").replace("{name}", "App")));
     }
 }
 

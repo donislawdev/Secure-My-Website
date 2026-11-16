@@ -98,6 +98,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     other_directives: false,
                     host_sources: Some(host_sources),
                     duplicate_directives: Some(Default::default()),
+                    trusted_types_policy_names: None,
                 }
             })
             .collect(),
@@ -423,45 +424,90 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         .into(),
         ..Default::default()
     };
-    let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.as_mut().unwrap().csp = Some(CspInventory {
-        enforced: Some(list.clone()),
-        report_only: Some(list),
-    });
-    for language in [Language::En, Language::Pl] {
-        for format in [ReportFormat::Json, ReportFormat::Markdown] {
-            let path = directory.path().join(format!(
-                "trusted-types-{}.{}",
-                language.text("csp.inline.scripts"),
-                format.extension()
-            ));
-            save_report_with_token(&r, format, language, &path, &token).unwrap();
-            let bytes = fs::read(path).unwrap();
-            eprintln!(
-                "Trusted Types full report: {language:?}, {format:?}, {} bytes",
-                bytes.len()
-            );
-            let text = if matches!(format, ReportFormat::Json) {
-                header_audit::import::parse_report(&bytes)
-                    .unwrap()
-                    .settings
-                    .unwrap()
-                    .display_rows("csp", language)
-                    .into_iter()
-                    .map(|(_, value)| value)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            } else {
-                String::from_utf8(bytes).unwrap().replace('\\', "")
-            };
-            for (key, count) in [
+    let creation = CspPolicy {
+        directives: [(
+            "trusted-types".to_owned(),
+            [
+                "value.cspPolicyNone",
+                "value.cspPolicyWildcard",
+                "value.cspPolicyDuplicates",
+                "value.cspPolicyNames",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+        )]
+        .into(),
+        trusted_types_policy_names: Some(vec!["a".repeat(32), "B".repeat(32)]),
+        ..Default::default()
+    };
+    for (scenario, policy, expected) in [
+        (
+            "requirements",
+            policy,
+            vec![
                 ("csp.trustedTypesRequired", 32),
                 ("csp.trustedTypesReported", 32),
                 ("csp.trustedTypesOther", 64),
                 ("csp.trustedTypesInput", 64),
                 ("csp.trustedTypesScope", 64),
-            ] {
-                assert_eq!(text.matches(language.text(key)).count(), count);
+            ],
+        ),
+        (
+            "creation",
+            creation,
+            vec![
+                ("csp.policyAnyName", 64),
+                ("csp.policyDuplicates", 64),
+                ("csp.policyReportOnly", 32),
+                ("csp.policyDefault", 64),
+                ("csp.policyNoneMixed", 64),
+                ("csp.policyScope", 64),
+            ],
+        ),
+    ] {
+        let list = PolicyList::Policies(vec![policy; 32]);
+        r.settings.as_mut().unwrap().csp = Some(CspInventory {
+            enforced: Some(list.clone()),
+            report_only: Some(list),
+        });
+        for language in [Language::En, Language::Pl] {
+            for format in [ReportFormat::Json, ReportFormat::Markdown] {
+                let path = directory.path().join(format!(
+                    "trusted-types-{scenario}-{}.{}",
+                    language.text("csp.inline.scripts"),
+                    format.extension()
+                ));
+                save_report_with_token(&r, format, language, &path, &token).unwrap();
+                let bytes = fs::read(path).unwrap();
+                eprintln!(
+                    "Trusted Types {scenario} full report: {language:?}, {format:?}, {} bytes",
+                    bytes.len()
+                );
+                let text = if matches!(format, ReportFormat::Json) {
+                    header_audit::import::parse_report(&bytes)
+                        .unwrap()
+                        .settings
+                        .unwrap()
+                        .display_rows("csp", language)
+                        .into_iter()
+                        .map(|(_, value)| value)
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                } else {
+                    String::from_utf8(bytes).unwrap().replace('\\', "")
+                };
+                for (key, count) in &expected {
+                    assert_eq!(text.matches(language.text(key)).count(), *count);
+                }
+                if scenario == "creation" {
+                    for name in ["a".repeat(32), "B".repeat(32)] {
+                        assert_eq!(
+                            text.matches(&language.text("csp.policyName").replace("{name}", &name))
+                                .count(),
+                            64
+                        );
+                    }
+                }
             }
         }
     }

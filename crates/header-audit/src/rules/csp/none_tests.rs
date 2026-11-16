@@ -138,7 +138,10 @@ fn csp_none_notes_respect_first_declarations_and_unreadable_inventory() {
                     .count(),
                 if matches!(
                     name,
-                    "sandbox" | "upgrade-insecure-requests" | "require-trusted-types-for"
+                    "sandbox"
+                        | "upgrade-insecure-requests"
+                        | "require-trusted-types-for"
+                        | "trusted-types"
                 ) {
                     0
                 } else {

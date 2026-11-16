@@ -4,6 +4,8 @@
 
 ### Breaking changes
 
+- CSP inventories can contain `trusted-types`, `value.cspPolicy*` categories and `trustedTypesPolicyNames`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations or names.
+
 - CSP inventories can contain `require-trusted-types-for` with `value.cspTrustedTypes*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
 
 - CSP inventories can contain `upgrade-insecure-requests` with `value.cspUpgrade` or `value.cspUpgradeArguments`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
@@ -17,6 +19,8 @@
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CSP details list Trusted Types policy names and explain wildcard permissions, repeated creation and mixed `'none'` entries. Report-Only remains separate. The app, CLI, Markdown and reopened JSON reports preserve the same names and explanations.
 
 - CSP details show the Trusted Types requirement, empty declarations and unrecognized tokens. Enforcement is distinguished from Report-Only. Explanations identify the covered operations and the limits of a header check. The app, CLI, Markdown and reopened JSON reports show the same details.
 
