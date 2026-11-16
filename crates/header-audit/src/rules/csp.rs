@@ -20,6 +20,9 @@ mod sandbox_tests;
 mod selection;
 #[cfg(test)]
 mod strict_dynamic_tests;
+mod trusted_types;
+#[cfg(test)]
+mod trusted_types_tests;
 #[cfg(test)]
 mod unsafe_hashes_tests;
 mod upgrade;
@@ -31,7 +34,7 @@ use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;
 const MAX_DIRECTIVES: usize = 128;
-const DIRECTIVES: [&str; 21] = [
+const DIRECTIVES: [&str; 22] = [
     "default-src",
     "script-src",
     "script-src-elem",
@@ -53,6 +56,7 @@ const DIRECTIVES: [&str; 21] = [
     "child-src",
     "sandbox",
     "upgrade-insecure-requests",
+    "require-trusted-types-for",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]

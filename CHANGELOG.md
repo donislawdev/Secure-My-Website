@@ -4,6 +4,8 @@
 
 ### Breaking changes
 
+- CSP inventories can contain `require-trusted-types-for` with `value.cspTrustedTypes*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
+
 - CSP inventories can contain `upgrade-insecure-requests` with `value.cspUpgrade` or `value.cspUpgradeArguments`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
 
 - CSP inventories can contain `sandbox` with `value.sandbox*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable, but omitted sandbox details cannot be reconstructed.
@@ -15,6 +17,8 @@
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CSP details show the Trusted Types requirement, empty declarations and unrecognized tokens. Enforcement is distinguished from Report-Only. Explanations identify the covered operations and the limits of a header check. The app, CLI, Markdown and reopened JSON reports show the same details.
 
 - CSP details show `upgrade-insecure-requests`, unexpected arguments and ignored Report-Only declarations. Explanations distinguish requested browser upgrades from HSTS, server redirects and verified HTTPS availability. These details appear in the app, CLI, Markdown and reopened JSON reports.
 
@@ -40,7 +44,7 @@
 
 - See which CSP directive supplies the source list for scripts, images, connections and other resource types. Details distinguish direct settings, fallbacks such as `default-src`, and missing source directives within each policy. The same explanations appear in the desktop app, CLI and Markdown, including for saved JSON inventories.
 
-- Markdown reports can now contain up to 256 KiB of detailed explanations. The current JSON export and import limit remains 64 KiB. Exports that exceed their limit fail without publishing a partial report.
+- Markdown reports can now contain up to 512 KiB of detailed explanations. The current JSON export and import limit remains 64 KiB. Exports that exceed their limit fail without publishing a partial report.
 
 - See concrete hosts and subdomain patterns in each CSP source directive, separately for enforcing and Report-Only policies. Reports preserve declared schemes and ports, mark omitted paths and exclude nonce values, hash payloads and reporting endpoints.
 

@@ -401,6 +401,70 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             }
         }
     }
+    // Exercise the same full report with two Trusted Types categories per policy.
+    let policy = CspPolicy {
+        directives: [
+            (
+                "require-trusted-types-for".to_owned(),
+                vec![
+                    "value.cspTrustedTypesScript".to_owned(),
+                    "value.cspTrustedTypesOther".to_owned(),
+                ],
+            ),
+            (
+                "upgrade-insecure-requests".to_owned(),
+                vec!["value.cspUpgrade".to_owned()],
+            ),
+            (
+                "sandbox".to_owned(),
+                vec!["value.sandboxAllRestrictions".to_owned()],
+            ),
+        ]
+        .into(),
+        ..Default::default()
+    };
+    let list = PolicyList::Policies(vec![policy; 32]);
+    r.settings.as_mut().unwrap().csp = Some(CspInventory {
+        enforced: Some(list.clone()),
+        report_only: Some(list),
+    });
+    for language in [Language::En, Language::Pl] {
+        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+            let path = directory.path().join(format!(
+                "trusted-types-{}.{}",
+                language.text("csp.inline.scripts"),
+                format.extension()
+            ));
+            save_report_with_token(&r, format, language, &path, &token).unwrap();
+            let bytes = fs::read(path).unwrap();
+            eprintln!(
+                "Trusted Types full report: {language:?}, {format:?}, {} bytes",
+                bytes.len()
+            );
+            let text = if matches!(format, ReportFormat::Json) {
+                header_audit::import::parse_report(&bytes)
+                    .unwrap()
+                    .settings
+                    .unwrap()
+                    .display_rows("csp", language)
+                    .into_iter()
+                    .map(|(_, value)| value)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            } else {
+                String::from_utf8(bytes).unwrap().replace('\\', "")
+            };
+            for (key, count) in [
+                ("csp.trustedTypesRequired", 32),
+                ("csp.trustedTypesReported", 32),
+                ("csp.trustedTypesOther", 64),
+                ("csp.trustedTypesInput", 64),
+                ("csp.trustedTypesScope", 64),
+            ] {
+                assert_eq!(text.matches(language.text(key)).count(), count);
+            }
+        }
+    }
 }
 
 #[test]

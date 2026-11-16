@@ -1,0 +1,67 @@
+[
+  {
+    "input": "require-trusted-types-for 'script'",
+    "values": ["value.cspTrustedTypesScript"],
+    "duplicates": 0
+  },
+  {
+    "input": "  REQUIRE-TRUSTED-TYPES-FOR \t 'script' \t ",
+    "values": ["value.cspTrustedTypesScript"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for",
+    "values": ["value.cspTrustedTypesEmpty"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for \t ",
+    "values": ["value.cspTrustedTypesEmpty"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for 'SCRIPT'",
+    "values": ["value.cspTrustedTypesOther"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for script",
+    "values": ["value.cspTrustedTypesOther"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for 'scripts'",
+    "values": ["value.cspTrustedTypesOther"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for 'none' * https://secret.example.test/private 'nonce-secret'",
+    "values": ["value.cspTrustedTypesOther"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for 'script' 'script'",
+    "values": ["value.cspTrustedTypesScript"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for 'SCRIPT' 'script' 'none' secret",
+    "values": ["value.cspTrustedTypesScript", "value.cspTrustedTypesOther"],
+    "duplicates": 0
+  },
+  {
+    "input": "require-trusted-types-for; require-trusted-types-for 'script'",
+    "values": ["value.cspTrustedTypesEmpty"],
+    "duplicates": 1
+  },
+  {
+    "input": "require-trusted-types-for 'script'; REQUIRE-TRUSTED-TYPES-FOR; require-trusted-types-for secret",
+    "values": ["value.cspTrustedTypesScript"],
+    "duplicates": 2
+  },
+  {
+    "input": "require-trusted-types-for secret; require-trusted-types-for 'script'",
+    "values": ["value.cspTrustedTypesOther"],
+    "duplicates": 1
+  }
+]

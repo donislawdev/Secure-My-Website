@@ -10,7 +10,7 @@ use std::{
 };
 use zeroize::Zeroize;
 
-const MAX_MARKDOWN_EXPORT_BYTES: usize = 262_144;
+const MAX_MARKDOWN_EXPORT_BYTES: usize = 524_288;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -344,6 +344,18 @@ fn publish_new(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn report_buffers_accept_the_exact_budget_and_reject_an_extra_byte() {
+        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+            let mut buffer = ReportBuffer::new(format);
+            let bytes = vec![b'x'; format.max_export_bytes()];
+            buffer.write_all(&bytes).unwrap();
+            assert!(buffer.write_all(b"y").is_err());
+            assert_eq!(buffer.bytes, bytes);
+            assert_eq!(buffer.write(&[]).unwrap(), 0);
+        }
+    }
 
     #[test]
     fn a_failed_writer_never_publishes_partial_contents() {

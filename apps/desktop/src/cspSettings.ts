@@ -2,6 +2,7 @@ import en from "../../../resources/en.json" with { type: "json" };
 import { cspSourceNotes } from "./cspSelection.ts";
 import { isSandboxValues, sandboxNotes } from "./cspSandbox.ts";
 import { isUpgradeValues, upgradeNotes } from "./cspUpgrade.ts";
+import { isTrustedTypesValues, trustedTypesNotes } from "./cspTrustedTypes.ts";
 
 interface Policy {
   directives: Record<string, string[]>;
@@ -104,6 +105,11 @@ function isPolicyList(list: unknown): list is PolicyList {
       (entries.length > 0 || p.otherDirectives) &&
       directives <= 128 &&
       entries.every(([name, values]) => {
+        if (name === "require-trusted-types-for") {
+          if (!Array.isArray(values) || !isTrustedTypesValues(values)) return false;
+          categories += values.length;
+          return categories <= 128;
+        }
         if (name === "upgrade-insecure-requests") {
           if (!Array.isArray(values) || !isUpgradeValues(values)) return false;
           categories += values.length;
@@ -205,11 +211,18 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
         value: value + (mode === "value.reportOnly" ? "\n" + t("csp.reportOnlyNotice") : ""),
       }));
       for (const [name, values] of Object.entries(policy.directives)) {
-        if (name === "sandbox" || name === "upgrade-insecure-requests") {
-          const declaration = (name === "sandbox" ? sandboxNotes : upgradeNotes)(
-            values,
-            mode === "value.reportOnly",
-          );
+        if (
+          name === "sandbox" ||
+          name === "upgrade-insecure-requests" ||
+          name === "require-trusted-types-for"
+        ) {
+          const declaration = (
+            name === "sandbox"
+              ? sandboxNotes
+              : name === "require-trusted-types-for"
+                ? trustedTypesNotes
+                : upgradeNotes
+          )(values, mode === "value.reportOnly");
           const sources = values.map(t);
           const uses = declaration.uses.map(t);
           const explanations = declaration.explanations.map(t);
