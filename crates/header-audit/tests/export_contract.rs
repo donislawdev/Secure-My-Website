@@ -126,6 +126,11 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         ..Default::default()
     };
     r.settings = Some(ObservedSettings {
+        cors_exposure: Some(header_audit::CorsExposure::Names(
+            (0..64)
+                .map(|i| format!("x{i:02}{}", "a".repeat(29)))
+                .collect(),
+        )),
         permission_policies: Some(PermissionPolicies {
             enforced: PermissionPolicy::Parsed(permission_features.clone()),
             report_only: PermissionPolicy::Parsed(permission_features),
@@ -161,6 +166,10 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert!(bytes.len() <= 65_536);
             assert_eq!(bytes.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
+            assert_eq!(
+                reopened.settings.as_ref().unwrap().cors_exposure,
+                r.settings.as_ref().unwrap().cors_exposure
+            );
             assert_eq!(
                 reopened.settings.as_ref().unwrap().permission_policies,
                 r.settings.as_ref().unwrap().permission_policies

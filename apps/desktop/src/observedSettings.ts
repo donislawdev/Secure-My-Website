@@ -8,6 +8,7 @@ import {
 } from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
+import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExposure.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -25,6 +26,7 @@ export interface ObservedSettings {
     sanCounts: { dns: number; ip: number } | null;
   } | null;
   corsOrigin?: string | null;
+  corsExposure?: CorsExposure | null;
   facts?: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
@@ -192,6 +194,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
       (isPermissionPolicies(s.permissionPolicies) && s.permissions === undefined)) &&
     (s.permissions === undefined || isPermissions(s.permissions)) &&
     (s.csp === undefined || isCspInventory(s.csp)) &&
+    (s.corsExposure == null || isCorsExposure(s.corsExposure)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -270,6 +273,8 @@ export function settingRows(
   compact = false,
 ) {
   const rows = settingFactRows(id, settings, t, compact);
+  if (id === "cors" && settings?.corsExposure)
+    rows.push(...corsExposureRows(settings.corsExposure, t));
   if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));
   return rows;
 }

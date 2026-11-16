@@ -1,5 +1,9 @@
 //! Observed CORS declarations, without Origin probes or a browser access test.
 
+pub(crate) mod exposure;
+#[cfg(test)]
+mod exposure_tests;
+
 use super::finding;
 use crate::evidence::SettingFact;
 use crate::{Finding, Status};
@@ -24,27 +28,31 @@ const HEADERS: &[(&str, &str)] = &[
     ("*", "value.wildcard"),
 ];
 
-// Header names can contain internal identifiers. Only report reviewed names and
-// the presence of other tokens. A bad suffix invalidates the whole observation.
+enum TokenError {
+    Invalid,
+    Limited,
+}
+
+// Consumers must discard partial observations on failure, including a bad suffix.
 fn tokens<'a>(
     headers: &'a HeaderMap,
     name: &str,
     mut visit: impl FnMut(&'a str),
-) -> Result<bool, ()> {
+) -> Result<bool, TokenError> {
     let mut segments = 0;
     let mut any = false;
     for value in headers.get_all(name) {
-        for item in value.to_str().map_err(|_| ())?.split(',') {
+        for item in value.to_str().map_err(|_| TokenError::Invalid)?.split(',') {
             segments += 1;
             if segments > 64 {
-                return Err(());
+                return Err(TokenError::Limited);
             }
             let token = item.trim_matches([' ', '\t']);
             if token.is_empty() {
                 continue;
             }
             if !super::content_type::token(token).1.is_empty() {
-                return Err(());
+                return Err(TokenError::Invalid);
             }
             any = true;
             visit(token);
@@ -59,6 +67,7 @@ pub(super) fn collect_facts(headers: &HeaderMap, out: &mut Vec<SettingFact>) {
         "access-control-allow-credentials",
         "access-control-allow-methods",
         "access-control-allow-headers",
+        "access-control-expose-headers",
         "vary",
     ]
     .iter()
@@ -73,13 +82,15 @@ pub(super) fn collect_facts(headers: &HeaderMap, out: &mut Vec<SettingFact>) {
         wildcard |= token == "*";
     });
     let value = match vary {
-        Err(()) => "value.unassessed",
+        Err(_) => "value.unassessed",
         Ok(_) if !headers.contains_key("vary") => "value.undeclared",
         Ok(_) if wildcard => "value.varyAll",
         Ok(_) if origin => "value.varyOrigin",
         Ok(_) => "value.originNotListed",
     };
     out.push(SettingFact::new("fact.cors.vary", value));
+    // Request-header names keep their existing closed projection. Exposed
+    // response-header names are recorded separately by CorsExposure.
     for (field, label, known, case_sensitive) in [
         (
             "access-control-allow-methods",
@@ -124,7 +135,7 @@ pub(super) fn collect_facts(headers: &HeaderMap, out: &mut Vec<SettingFact>) {
                 out.push(SettingFact::new(label, "value.undeclared"))
             }
             Ok(false) => out.push(SettingFact::new(label, "value.emptyList")),
-            Err(()) => out.push(SettingFact::new(label, "value.unassessed")),
+            Err(_) => out.push(SettingFact::new(label, "value.unassessed")),
         }
     }
 }
@@ -157,6 +168,7 @@ pub(crate) fn supported_origin(value: &str) -> bool {
 }
 
 pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettings) -> Finding {
+    settings.cors_exposure = Some(exposure::CorsExposure::inspect(headers));
     let (Ok(origin), Ok(credentials)) = (
         field(headers, "access-control-allow-origin"),
         field(headers, "access-control-allow-credentials"),

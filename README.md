@@ -157,7 +157,7 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 | Referrer-Policy | Last recognized value in a supported fallback list, potential cross-origin path disclosure, and the standard default when the header is missing. |
 | Frame protection | Enforcing frame-ancestors, X-Frame-Options, and conflicts between simple same-origin and deny declarations. |
 | Permissions-Policy | Read enforcing and Report-Only allowlists side by side for the camera, microphone and geolocation. See the declared HTTP(S) origins, subdomain patterns, `self`, wildcard (`*`) and empty lists (`()`). Each header has its own read status. Expand the row to read long lists. CLI, JSON and Markdown preserve both modes. |
-| CORS | Exact supported allow-origin, credentials, Vary coverage and common method/header names. Custom entries are marked separately. A preflight can receive different headers. |
+| CORS | Exact supported allow-origin, credentials, Vary coverage and common method/request-header names. Expose-Headers lists declared response-header names and explains wildcard and cookie restrictions. A preflight can receive different headers. |
 
 ### HTML check applicability
 
@@ -239,7 +239,13 @@ The audit distinguishes wildcard, literal `null` and a single canonical HTTP(S) 
 
 Interpretation follows the [Fetch CORS rules](https://fetch.spec.whatwg.org/#cors-check). In particular, wildcard plus credentials is not evidence of data exposure. The literal `null` can represent distinct [opaque origins](https://html.spec.whatwg.org/multipage/browsers.html#concept-origin-opaque), so it does not identify one trusted site. Present configurations stay review findings, not a security pass.
 
-Origin parsing supports canonical HTTP(S) origins up to 4096 bytes, with no wildcard host patterns. Other representations remain unassessed. No raw CORS values are included in reports. The JSON shape stays at schema 3 and the current reader retains earlier resource keys. Older readers may reject reports containing the new keys. Opening a saved report preserves its assessment instead of running the new rules.
+Origin parsing supports canonical HTTP(S) origins up to 4096 bytes, with no wildcard host patterns. Other representations remain unassessed. Reports retain supported origins and declared exposed response-header names, but not raw CORS fields or response-header values. The JSON shape stays at schema 3 and the current reader retains earlier resource keys. Older readers may reject reports containing new message keys. Opening a saved report preserves its assessment instead of running the new rules.
+
+`Access-Control-Expose-Headers` details distinguish a missing field, an empty list, invalid syntax and an inspection limit. Repeated fields are combined, names are lowercased and duplicate names are removed. The table lists custom names as well as standard names. These names may identify an application and are included in exports. Values of the named headers, including cookies, are not copied by this observation.
+
+The `*` declaration covers response-header names only when the browser request's credentials mode is not `include`. With `include`, it is a literal header name. The inspector does not infer this mode from `Access-Control-Allow-Credentials` or its own authentication setting. `Set-Cookie` and `Set-Cookie2` remain hidden from scripts even if named or covered by `*`. The standard CORS-exposed response headers (`Cache-Control`, `Content-Language`, `Content-Length`, `Content-Type`, `Expires`, `Last-Modified`, `Pragma`) do not require Expose-Headers. All of these rules still depend on successful CORS access. This audit records declarations and does not test script access. See the [Fetch response-header rules](https://fetch.spec.whatwg.org/#http-access-control-expose-headers).
+
+Optional JSON `settings.corsExposure` is `"missing"`, `"invalid"`, `"limited"` or `{"names": [...]}`. An empty names array records a present empty list. Missing or null observations in earlier reports are not reconstructed. Earlier readers may ignore this additional field. Imported names must be unique lowercase ASCII HTTP header names, with at most 64 names and 2048 bytes in total. Live inspection also limits comma-separated segments to 64, including empty and duplicate entries. Invalid syntax or a limit discards the whole list, with no partial names presented as complete. Stopped redirects and 304 responses do not produce this observation.
 
 ## Code layout
 

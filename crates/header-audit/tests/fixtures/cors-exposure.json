@@ -1,0 +1,37 @@
+[
+  { "fields": [], "expected": "missing" },
+  { "fields": [""], "expected": { "names": [] } },
+  { "fields": [" , \t,", ""], "expected": { "names": [] } },
+  { "fields": ["ETag, X-Request-ID"], "expected": { "names": ["etag", "x-request-id"] } },
+  {
+    "fields": ["ETag, etag", "X-Request-ID, ETAG"],
+    "expected": { "names": ["etag", "x-request-id"] }
+  },
+  { "fields": ["*"], "expected": { "names": ["*"] } },
+  { "fields": ["*, X-Total-Count, *"], "expected": { "names": ["*", "x-total-count"] } },
+  { "fields": ["Set-Cookie, SET-COOKIE2"], "expected": { "names": ["set-cookie", "set-cookie2"] } },
+  {
+    "fields": [
+      "Cache-Control, Content-Language, Content-Length, Content-Type, Expires, Last-Modified, Pragma"
+    ],
+    "expected": {
+      "names": [
+        "cache-control",
+        "content-language",
+        "content-length",
+        "content-type",
+        "expires",
+        "last-modified",
+        "pragma"
+      ]
+    }
+  },
+  {
+    "fields": ["__proto__, constructor, !#$%&'*+-.^_`|~"],
+    "expected": { "names": ["__proto__", "constructor", "!#$%&'*+-.^_`|~"] }
+  },
+  { "fields": ["ETag, invalid name"], "expected": "invalid" },
+  { "fields": ["ETag", "\"x-secret\""], "expected": "invalid" },
+  { "fields": ["X-Secret: value"], "expected": "invalid" },
+  { "fields": ["X-Header;bad"], "expected": "invalid" }
+]

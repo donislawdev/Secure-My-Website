@@ -20,6 +20,8 @@
 
 ### Changes
 
+- CORS details show the response-header names declared by Access-Control-Expose-Headers, including custom names. Explanations distinguish wildcard behavior from browser credential settings and identify cookie headers that remain hidden from scripts. The app, CLI, Markdown and reopened JSON reports preserve these details without copying response-header values.
+
 - CSP details list Trusted Types policy names and explain wildcard permissions, repeated creation and mixed `'none'` entries. Report-Only remains separate. The app, CLI, Markdown and reopened JSON reports preserve the same names and explanations.
 
 - CSP details show the Trusted Types requirement, empty declarations and unrecognized tokens. Enforcement is distinguished from Report-Only. Explanations identify the covered operations and the limits of a header check. The app, CLI, Markdown and reopened JSON reports show the same details.

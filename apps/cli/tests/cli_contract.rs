@@ -1197,6 +1197,50 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
 }
 
 #[test]
+fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
+    let response = concat!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n",
+        "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Credentials: true\r\n",
+        "Access-Control-Expose-Headers: ETag, *, Set-Cookie\r\n",
+        "Access-Control-Expose-Headers: etag, X-Request-ID\r\n",
+        "ETag: secret-response-value\r\nSet-Cookie: session=secret-response-value\r\nContent-Length: 0\r\n\r\n",
+    );
+    let json = audited_response(&["--json"], None, response);
+    assert_eq!(json.status.code(), Some(1));
+    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(
+        data["settings"]["corsExposure"],
+        serde_json::json!({"names":["etag","*","set-cookie","x-request-id"]})
+    );
+    assert_eq!(
+        data["findings"][7]["detailKey"],
+        "detail.corsWildcardCredentials"
+    );
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("exposure.json");
+    std::fs::write(&path, json.stdout).unwrap();
+    let offline = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
+    assert_eq!(offline.status.code(), Some(1));
+    for result in [
+        offline,
+        audited_response(&[], None, response),
+        audited_response(&["--markdown"], None, response),
+    ] {
+        assert!(result.stderr.is_empty());
+        let text = String::from_utf8(result.stdout).unwrap().replace('\\', "");
+        assert!(text.contains("etag, *, set-cookie, x-request-id"));
+        assert!(!text.contains("secret-response-value"));
+        for key in [
+            "cors.exposeWildcardNote",
+            "cors.exposeForbiddenNote",
+            "cors.exposeScope",
+        ] {
+            assert!(text.contains(header_audit::text::Language::En.text(key)));
+        }
+    }
+}
+
+#[test]
 fn guidance_is_available_in_every_cli_format_without_exposing_response_values() {
     for (response, expected_key, expected_text) in [
         (

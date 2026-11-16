@@ -20,6 +20,7 @@ use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry}
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
+pub use rules::cors::exposure::CorsExposure;
 pub use rules::csp::inventory::{
     CspInventory, HostSource as CspHostSource, Policy as CspPolicy, PolicyList,
 };
@@ -86,6 +87,8 @@ pub struct ObservedSettings {
     pub permissions: Option<evidence::Permissions>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub csp: Option<CspInventory>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cors_exposure: Option<CorsExposure>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
     pub facts: Vec<evidence::SettingFact>,

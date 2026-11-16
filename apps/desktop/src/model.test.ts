@@ -20,6 +20,11 @@ import "./cspUnsafeHashes.test.ts";
 import "./cspCompilation.test.ts";
 import "./cspPresentation.test.ts";
 import "./cspUrlAssessment.test.ts";
+import "./cspSandbox.test.ts";
+import "./cspUpgrade.test.ts";
+import "./cspTrustedTypes.test.ts";
+import "./cspTrustedPolicies.test.ts";
+import "./corsExposure.test.ts";
 
 test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
   const policy = (sources: unknown) => ({

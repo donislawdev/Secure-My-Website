@@ -67,6 +67,9 @@ impl ObservedSettings {
                 if let Some(origin) = &self.cors_origin {
                     rows.push(("finding.corsOrigin", origin.clone()));
                 }
+                if let Some(exposure) = &self.cors_exposure {
+                    rows.extend(exposure.rows(language));
+                }
             }
             "https" => {
                 if let Some(cert) = &self.certificate {

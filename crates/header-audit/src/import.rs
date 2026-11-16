@@ -54,6 +54,7 @@ struct InputSettings {
     csp: Option<crate::CspInventory>,
     certificate: Option<CertificateSummary>,
     cors_origin: Option<String>,
+    cors_exposure: Option<crate::CorsExposure>,
     facts: Vec<InputFact>,
     hsts: Option<ObservedHsts>,
     nosniff: Option<String>,
@@ -70,6 +71,10 @@ struct InputFact {
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self
+                .cors_exposure
+                .as_ref()
+                .is_some_and(|exposure| !exposure.valid())
             || self.permission_policies.as_ref().is_some_and(|policies| {
                 !policies.valid()
                     || self.permissions.is_some()
@@ -136,6 +141,7 @@ impl InputSettings {
             facts,
             certificate: self.certificate,
             cors_origin: self.cors_origin,
+            cors_exposure: self.cors_exposure,
             hsts: self.hsts,
             nosniff: select(
                 self.nosniff,
