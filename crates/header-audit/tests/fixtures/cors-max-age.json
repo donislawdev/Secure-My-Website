@@ -1,0 +1,23 @@
+[
+  { "fields": [], "expected": "missing" },
+  { "fields": ["600"], "expected": { "seconds": "600" } },
+  { "fields": ["0"], "expected": { "seconds": "0" } },
+  { "fields": ["000"], "expected": { "seconds": "0" } },
+  { "fields": [" \t00060\t "], "expected": { "seconds": "60" } },
+  { "fields": ["9007199254740993"], "expected": { "seconds": "9007199254740993" } },
+  { "fields": ["18446744073709551615"], "expected": { "seconds": "18446744073709551615" } },
+  { "fields": ["18446744073709551616"], "expected": "exceedsRange" },
+  { "fields": [""], "expected": "invalid" },
+  { "fields": [" \t "], "expected": "invalid" },
+  { "fields": ["-1"], "expected": "invalid" },
+  { "fields": ["+60"], "expected": "invalid" },
+  { "fields": ["60.0"], "expected": "invalid" },
+  { "fields": ["1e3"], "expected": "invalid" },
+  { "fields": ["\"60\""], "expected": "invalid" },
+  { "fields": ["6 0"], "expected": "invalid" },
+  { "fields": ["60, 60"], "expected": "invalid" },
+  { "fields": ["600secret"], "expected": "invalid" },
+  { "fields": ["600", "600"], "expected": "repeated" },
+  { "fields": ["", "600"], "expected": "repeated" },
+  { "fields": ["600", "0"], "expected": "repeated" }
+]

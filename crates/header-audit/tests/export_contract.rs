@@ -138,6 +138,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         )
     };
     r.settings = Some(ObservedSettings {
+        cors_max_age: Some(header_audit::CorsMaxAge::Seconds(u64::MAX.to_string())),
         cors_requests: Some(header_audit::CorsRequestLists {
             methods: request_names(),
             headers: request_names(),

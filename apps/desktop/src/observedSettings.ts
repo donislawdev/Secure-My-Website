@@ -11,6 +11,8 @@ import en from "../../../resources/en.json" with { type: "json" };
 import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExposure.ts";
 import { corsRequestNotes } from "./corsRequestNotes.ts";
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
+import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
+import { isDecimalSeconds } from "./decimalSeconds.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -30,6 +32,7 @@ export interface ObservedSettings {
   corsOrigin?: string | null;
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
+  corsMaxAge?: CorsMaxAge | null;
   facts?: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
@@ -144,13 +147,7 @@ function isHsts(value: unknown): value is HstsSettings {
   if (typeof value !== "object" || value === null) return false;
   const h = value as Record<string, unknown>;
   const age = h.maxAgeSeconds;
-  return (
-    typeof h.includeSubdomains === "boolean" &&
-    (age === null ||
-      (typeof age === "string" &&
-        /^(?:0|[1-9][0-9]{0,19})$/.test(age) &&
-        (age.length < 20 || age <= "18446744073709551615")))
-  );
+  return typeof h.includeSubdomains === "boolean" && (age === null || isDecimalSeconds(age));
 }
 
 function isCertificate(value: unknown): boolean {
@@ -199,6 +196,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.csp === undefined || isCspInventory(s.csp)) &&
     (s.corsExposure == null || isCorsExposure(s.corsExposure)) &&
     (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
+    (s.corsMaxAge == null || isCorsMaxAge(s.corsMaxAge)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -287,6 +285,7 @@ export function settingRows(
     );
   if (id === "cors" && settings?.corsExposure)
     rows.push(...corsExposureRows(settings.corsExposure, t));
+  if (id === "cors" && settings?.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
   if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));
   return rows;
 }

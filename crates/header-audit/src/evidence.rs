@@ -3,6 +3,13 @@ use crate::{ObservedSettings, text::Language};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::OnceLock};
 
+pub(crate) fn valid_seconds(value: &str) -> bool {
+    value.len() <= 20
+        && value
+            .parse::<u64>()
+            .is_ok_and(|seconds| seconds.to_string() == value)
+}
+
 impl ObservedSettings {
     pub fn display_rows(&self, check: &str, language: Language) -> Vec<(String, String)> {
         if check == "permissions"
@@ -112,6 +119,9 @@ impl ObservedSettings {
             }
         }
         if check == "cors" {
+            if let Some(age) = &self.cors_max_age {
+                rows.extend(age.rows(language));
+            }
             if let Some(lists) = &self.cors_requests {
                 rows.extend(lists.rows(language));
             } else {

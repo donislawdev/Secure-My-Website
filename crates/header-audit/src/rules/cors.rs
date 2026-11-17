@@ -3,6 +3,9 @@
 pub(crate) mod exposure;
 #[cfg(test)]
 mod exposure_tests;
+pub(crate) mod max_age;
+#[cfg(test)]
+mod max_age_tests;
 pub(crate) mod request_lists;
 #[cfg(test)]
 mod request_lists_tests;
@@ -58,6 +61,7 @@ pub(super) fn collect_facts(headers: &HeaderMap, out: &mut Vec<SettingFact>) {
         "access-control-allow-methods",
         "access-control-allow-headers",
         "access-control-expose-headers",
+        "access-control-max-age",
         "vary",
     ]
     .iter()
@@ -109,6 +113,7 @@ pub(crate) fn supported_origin(value: &str) -> bool {
 }
 
 pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettings) -> Finding {
+    settings.cors_max_age = Some(max_age::CorsMaxAge::inspect(headers));
     settings.cors_exposure = Some(exposure::CorsExposure::inspect(
         headers,
         "access-control-expose-headers",

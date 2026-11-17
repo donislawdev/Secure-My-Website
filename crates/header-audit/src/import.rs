@@ -56,6 +56,7 @@ struct InputSettings {
     cors_origin: Option<String>,
     cors_exposure: Option<crate::CorsExposure>,
     cors_requests: Option<crate::CorsRequestLists>,
+    cors_max_age: Option<crate::CorsMaxAge>,
     facts: Vec<InputFact>,
     hsts: Option<ObservedHsts>,
     nosniff: Option<String>,
@@ -72,6 +73,7 @@ struct InputFact {
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self.cors_max_age.as_ref().is_some_and(|age| !age.valid())
             || self
                 .cors_exposure
                 .as_ref()
@@ -108,7 +110,7 @@ impl InputSettings {
                 .hsts
                 .as_ref()
                 .and_then(|h| h.max_age_seconds.as_ref())
-                .is_some_and(|s| !s.parse::<u64>().is_ok_and(|age| age.to_string() == *s))
+                .is_some_and(|s| !crate::evidence::valid_seconds(s))
             || self
                 .cors_origin
                 .as_ref()
@@ -153,6 +155,7 @@ impl InputSettings {
             cors_origin: self.cors_origin,
             cors_exposure: self.cors_exposure,
             cors_requests: self.cors_requests,
+            cors_max_age: self.cors_max_age,
             hsts: self.hsts,
             nosniff: select(
                 self.nosniff,

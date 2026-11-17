@@ -1204,11 +1204,16 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
         "Access-Control-Allow-Methods: *, PUT, PROPFIND, get\r\nAccess-Control-Allow-Headers: *, Authorization, X-CSRF-Token\r\n",
         "Access-Control-Expose-Headers: ETag, *, Set-Cookie\r\n",
         "Access-Control-Expose-Headers: etag, X-Request-ID\r\n",
+        "Access-Control-Max-Age: 9007199254740993\r\n",
         "ETag: secret-response-value\r\nSet-Cookie: session=secret-response-value\r\nContent-Length: 0\r\n\r\n",
     );
     let json = audited_response(&["--json"], None, response);
     assert_eq!(json.status.code(), Some(1));
     let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(
+        data["settings"]["corsMaxAge"],
+        serde_json::json!({"seconds":"9007199254740993"})
+    );
     assert_eq!(
         data["settings"]["corsExposure"],
         serde_json::json!({"names":["etag","*","set-cookie","x-request-id"]})
@@ -1237,6 +1242,8 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
         assert!(result.stderr.is_empty());
         let text = String::from_utf8(result.stdout).unwrap().replace('\\', "");
         assert!(text.contains("etag, *, set-cookie, x-request-id"));
+        assert!(text.contains("9007199254740993"));
+        assert!(text.contains(header_audit::text::Language::En.text("cors.maxAgeScope")));
         assert!(text.contains("*, PUT, PROPFIND, get"));
         assert!(text.contains("*, authorization, x-csrf-token"));
         assert!(!text.contains("secret-response-value"));
