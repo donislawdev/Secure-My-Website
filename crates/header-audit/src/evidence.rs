@@ -68,7 +68,7 @@ impl ObservedSettings {
                     rows.push(("finding.corsOrigin", origin.clone()));
                 }
                 if let Some(exposure) = &self.cors_exposure {
-                    rows.extend(exposure.rows(language));
+                    rows.extend(exposure.exposure_rows(language));
                 }
             }
             "https" => {
@@ -112,10 +112,14 @@ impl ObservedSettings {
             }
         }
         if check == "cors" {
-            rows.extend(crate::rules::cors::request_notes::rows(
-                &self.facts,
-                language,
-            ));
+            if let Some(lists) = &self.cors_requests {
+                rows.extend(lists.rows(language));
+            } else {
+                rows.extend(crate::rules::cors::request_notes::rows(
+                    &self.facts,
+                    language,
+                ));
+            }
         }
         rows
     }

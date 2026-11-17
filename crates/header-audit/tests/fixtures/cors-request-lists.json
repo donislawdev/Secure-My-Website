@@ -1,0 +1,73 @@
+[
+  { "methods": [], "headers": [], "expected": { "methods": "missing", "headers": "missing" } },
+  {
+    "methods": [""],
+    "headers": [", ,"],
+    "expected": { "methods": { "names": [] }, "headers": { "names": [] } }
+  },
+  {
+    "methods": ["GET, get, PROPFIND, get"],
+    "headers": ["Authorization, X-Request-ID, authorization", "X-CUSTOM, x-request-id"],
+    "expected": {
+      "methods": { "names": ["GET", "get", "PROPFIND"] },
+      "headers": { "names": ["authorization", "x-request-id", "x-custom"] }
+    }
+  },
+  {
+    "methods": [" *, PUT,", "PUT, PATCH"],
+    "headers": ["*, X-Csrf-Token", "AUTHORIZATION"],
+    "expected": {
+      "methods": { "names": ["*", "PUT", "PATCH"] },
+      "headers": { "names": ["*", "x-csrf-token", "authorization"] }
+    }
+  },
+  {
+    "methods": ["CUSTOM-READ"],
+    "headers": [],
+    "expected": { "methods": { "names": ["CUSTOM-READ"] }, "headers": "missing" }
+  },
+  {
+    "methods": [],
+    "headers": ["X-Custom"],
+    "expected": { "methods": "missing", "headers": { "names": ["x-custom"] } }
+  },
+  {
+    "methods": ["*, bad value"],
+    "headers": ["Authorization, Bad:Name"],
+    "expected": { "methods": "invalid", "headers": "invalid" }
+  },
+  {
+    "methods": ["GET", "bad;value"],
+    "headers": ["X-Good", "\"X-Bad\""],
+    "expected": { "methods": "invalid", "headers": "invalid" }
+  },
+  {
+    "methods": ["*", "GET"],
+    "headers": ["X-*"],
+    "expected": { "methods": { "names": ["*", "GET"] }, "headers": { "names": ["x-*"] } }
+  },
+  {
+    "methods": ["__proto__, constructor"],
+    "headers": ["__proto__, constructor"],
+    "expected": {
+      "methods": { "names": ["__proto__", "constructor"] },
+      "headers": { "names": ["__proto__", "constructor"] }
+    }
+  },
+  {
+    "methods": ["M!#$%&'*+-.^_`|~"],
+    "headers": ["X!#$%&'*+-.^_`|~"],
+    "expected": {
+      "methods": { "names": ["M!#$%&'*+-.^_`|~"] },
+      "headers": { "names": ["x!#$%&'*+-.^_`|~"] }
+    }
+  },
+  {
+    "methods": ["\tGET , , HEAD\t"],
+    "headers": ["\tX-Custom , , ACCEPT\t"],
+    "expected": {
+      "methods": { "names": ["GET", "HEAD"] },
+      "headers": { "names": ["x-custom", "accept"] }
+    }
+  }
+]

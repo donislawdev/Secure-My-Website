@@ -1,4 +1,8 @@
 {
+  "cors.listMissing": "Brak deklaracji w tej odpowiedzi",
+  "cors.listInvalid": "Błędna lista - nazwy niedostępne",
+  "cors.listLimited": "Osiągnięto limit analizy - nazwy niedostępne",
+  "cors.listEmpty": "Pusta lista",
   "cors.requestMethodsWildcard": "Allow-Methods: znaczenie *",
   "cors.requestMethodsWildcardNote": "* obejmuje metody tylko wtedy, gdy tryb poświadczeń żądania przeglądarki jest inny niż include. Przy include ma znaczenie dosłowne i nie obejmuje innych metod. Metody GET, HEAD i POST z listy bezpiecznej CORS nie wymagają wpisu w Allow-Methods.",
   "cors.requestHeadersWildcard": "Allow-Headers: znaczenie *",

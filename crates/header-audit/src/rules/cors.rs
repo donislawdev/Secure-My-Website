@@ -3,9 +3,13 @@
 pub(crate) mod exposure;
 #[cfg(test)]
 mod exposure_tests;
+pub(crate) mod request_lists;
+#[cfg(test)]
+mod request_lists_tests;
 pub(crate) mod request_notes;
 #[cfg(test)]
 mod request_notes_tests;
+pub(crate) mod token_list;
 
 use super::finding;
 use crate::evidence::SettingFact;
@@ -13,23 +17,6 @@ use crate::{Finding, Status};
 use reqwest::{Url, header::HeaderMap};
 
 const MAX_ORIGIN_BYTES: usize = 4096;
-
-const METHODS: &[(&str, &str)] = &[
-    ("GET", "value.methodGet"),
-    ("HEAD", "value.methodHead"),
-    ("POST", "value.methodPost"),
-    ("PUT", "value.methodPut"),
-    ("PATCH", "value.methodPatch"),
-    ("DELETE", "value.methodDelete"),
-    ("OPTIONS", "value.methodOptions"),
-    ("*", "value.wildcard"),
-];
-const HEADERS: &[(&str, &str)] = &[
-    ("Authorization", "value.authorization"),
-    ("Content-Type", "value.contentType"),
-    ("Accept", "value.accept"),
-    ("*", "value.wildcard"),
-];
 
 enum TokenError {
     Invalid,
@@ -92,55 +79,6 @@ pub(super) fn collect_facts(headers: &HeaderMap, out: &mut Vec<SettingFact>) {
         Ok(_) => "value.originNotListed",
     };
     out.push(SettingFact::new("fact.cors.vary", value));
-    // Request-header names keep their existing closed projection. Exposed
-    // response-header names are recorded separately by CorsExposure.
-    for (field, label, known, case_sensitive) in [
-        (
-            "access-control-allow-methods",
-            "fact.cors.methods",
-            METHODS,
-            true,
-        ),
-        (
-            "access-control-allow-headers",
-            "fact.cors.headers",
-            HEADERS,
-            false,
-        ),
-    ] {
-        let mut matched = 0u16;
-        let mut other = false;
-        let valid = tokens(headers, field, |token| {
-            if let Some(index) = known.iter().position(|(name, _)| {
-                if case_sensitive {
-                    token == *name
-                } else {
-                    token.eq_ignore_ascii_case(name)
-                }
-            }) {
-                matched |= 1 << index;
-            } else {
-                other = true;
-            }
-        });
-        match valid {
-            Ok(true) => {
-                for (index, (_, key)) in known.iter().enumerate() {
-                    if matched & (1 << index) != 0 {
-                        out.push(SettingFact::new(label, key));
-                    }
-                }
-                if other {
-                    out.push(SettingFact::new(label, "value.otherTokens"));
-                }
-            }
-            Ok(false) if !headers.contains_key(field) => {
-                out.push(SettingFact::new(label, "value.undeclared"))
-            }
-            Ok(false) => out.push(SettingFact::new(label, "value.emptyList")),
-            Err(_) => out.push(SettingFact::new(label, "value.unassessed")),
-        }
-    }
 }
 
 // Preserve missing versus empty and reject repeated fields instead of picking one.
@@ -171,7 +109,12 @@ pub(crate) fn supported_origin(value: &str) -> bool {
 }
 
 pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettings) -> Finding {
-    settings.cors_exposure = Some(exposure::CorsExposure::inspect(headers));
+    settings.cors_exposure = Some(exposure::CorsExposure::inspect(
+        headers,
+        "access-control-expose-headers",
+        false,
+    ));
+    settings.cors_requests = Some(request_lists::CorsRequestLists::inspect(headers));
     let (Ok(origin), Ok(credentials)) = (
         field(headers, "access-control-allow-origin"),
         field(headers, "access-control-allow-credentials"),

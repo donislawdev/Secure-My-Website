@@ -34,21 +34,26 @@ fn cors_request_wildcards_survive_saved_reports_without_implying_browser_access(
                 headers.append(field, HeaderValue::from_str(value).unwrap());
             }
         }
-        let original = report(&headers, 200, false);
-        let facts = &original.settings.as_ref().unwrap().facts;
+        let modern = report(&headers, 200, false);
+        let mut saved = serde_json::to_value(&modern).unwrap();
+        saved["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("corsRequests");
+        saved["settings"]["facts"] = serde_json::json!([]);
         for (label, expected) in [
             ("fact.cors.methods", &case.method_facts),
             ("fact.cors.headers", &case.header_facts),
         ] {
-            assert_eq!(
-                facts
-                    .iter()
-                    .filter(|f| f.label_key == label)
-                    .map(|f| f.value_key)
-                    .collect::<Vec<_>>(),
-                *expected
-            );
+            for value in expected {
+                saved["settings"]["facts"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(serde_json::json!({"labelKey":label, "valueKey":value}));
+            }
         }
+        let original = parse_report(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        let facts = &original.settings.as_ref().unwrap().facts;
         let bytes = render_report(&original, ReportFormat::Json, Language::En).unwrap();
         let reopened = parse_report(&bytes).unwrap();
         assert_eq!(reopened.findings, original.findings);
@@ -61,6 +66,27 @@ fn cors_request_wildcards_survive_saved_reports_without_implying_browser_access(
                     .map(|(_, value)| value.as_str())
                     .collect::<Vec<_>>(),
                 expected
+            );
+            let current = modern
+                .settings
+                .as_ref()
+                .unwrap()
+                .cors_requests
+                .as_ref()
+                .unwrap()
+                .rows(language);
+            let current_notes: Vec<_> = current
+                .iter()
+                .filter(|(key, _)| key.starts_with("cors.request"))
+                .map(|(_, v)| v.as_str())
+                .collect();
+            assert_eq!(
+                current_notes,
+                if expected.is_empty() {
+                    vec![language.text("cors.requestScopeNote")]
+                } else {
+                    expected
+                }
             );
             let display = reopened
                 .settings
@@ -87,8 +113,8 @@ fn cors_request_wildcards_survive_saved_reports_without_implying_browser_access(
             );
             let changed = report(&headers, 200, false);
             assert_eq!(
-                request_notes::rows(&changed.settings.unwrap().facts, Language::En),
-                request_notes::rows(facts, Language::En)
+                changed.settings.unwrap().cors_requests,
+                modern.settings.as_ref().unwrap().cors_requests
             );
         }
     }
@@ -104,7 +130,15 @@ fn cors_request_wildcards_discard_invalid_partial_and_conflicting_observations()
         let boundary = std::iter::repeat_n("*", 64).collect::<Vec<_>>().join(",");
         headers.insert(field, HeaderValue::from_str(&boundary).unwrap());
         let good = report(&headers, 200, false);
-        assert!(!request_notes::rows(&good.settings.unwrap().facts, Language::En).is_empty());
+        assert!(
+            good.settings
+                .unwrap()
+                .cors_requests
+                .unwrap()
+                .rows(Language::En)
+                .iter()
+                .any(|(k, _)| k.ends_with("Wildcard"))
+        );
         for value in [
             HeaderValue::from_str(&(boundary + ",*")).unwrap(),
             HeaderValue::from_bytes(b"*, bad-\xff").unwrap(),
@@ -112,9 +146,13 @@ fn cors_request_wildcards_discard_invalid_partial_and_conflicting_observations()
         ] {
             headers.insert(field, value);
             let bad = report(&headers, 200, false);
-            let facts = &bad.settings.unwrap().facts;
-            assert!(facts.contains(&SettingFact::new(label, "value.unassessed")));
-            assert!(request_notes::rows(facts, Language::En).is_empty());
+            let lists = bad.settings.unwrap().cors_requests.unwrap();
+            assert!(
+                !lists
+                    .rows(Language::En)
+                    .iter()
+                    .any(|(k, _)| k.ends_with("Wildcard"))
+            );
         }
         for value in ["value.unassessed", "value.undeclared", "value.emptyList"] {
             let facts = [
@@ -126,11 +164,11 @@ fn cors_request_wildcards_discard_invalid_partial_and_conflicting_observations()
         headers.insert(field, HeaderValue::from_static("*"));
         for (status, stopped) in [(304, false), (302, true)] {
             assert!(
-                request_notes::rows(
-                    &report(&headers, status, stopped).settings.unwrap().facts,
-                    Language::En
-                )
-                .is_empty()
+                report(&headers, status, stopped)
+                    .settings
+                    .unwrap()
+                    .cors_requests
+                    .is_none()
             );
         }
     }

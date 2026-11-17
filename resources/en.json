@@ -1,4 +1,8 @@
 {
+  "cors.listMissing": "Not declared in this response",
+  "cors.listInvalid": "Invalid list - names unavailable",
+  "cors.listLimited": "Inspection limit reached - names unavailable",
+  "cors.listEmpty": "Empty list",
   "cors.requestMethodsWildcard": "Allow-Methods: meaning of *",
   "cors.requestMethodsWildcardNote": "* covers methods only when the browser request's credentials mode is not include. With include, it is literal and does not cover other methods. Safelisted GET, HEAD and POST do not need an Allow-Methods entry.",
   "cors.requestHeadersWildcard": "Allow-Headers: meaning of *",

@@ -4,6 +4,8 @@
 
 ### Breaking changes
 
+- New reports store full CORS method and request-header lists in `settings.corsRequests` instead of the former fact categories. Older readers may omit these details. Current readers still open older reports, but reject files containing both representations.
+
 - CSP inventories can contain `trusted-types`, `value.cspPolicy*` categories and `trustedTypesPolicyNames`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations or names.
 
 - CSP inventories can contain `require-trusted-types-for` with `value.cspTrustedTypes*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
@@ -19,6 +21,8 @@
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- CORS details show all declared methods and request-header names, including custom entries such as PROPFIND and X-CSRF-Token. Method names retain their case. Missing, empty, invalid and limited lists are distinguished in the app, CLI, Markdown and reopened JSON reports.
 
 - CORS details explain wildcard method and request-header declarations, including the explicit Authorization entry required even with `*`. The app, CLI, Markdown and reopened JSON reports distinguish these declarations from verified browser access.
 

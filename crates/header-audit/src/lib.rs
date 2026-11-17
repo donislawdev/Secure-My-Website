@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
 pub use rules::cors::exposure::CorsExposure;
+pub use rules::cors::{request_lists::CorsRequestLists, token_list::CorsTokenList};
 pub use rules::csp::inventory::{
     CspInventory, HostSource as CspHostSource, Policy as CspPolicy, PolicyList,
 };
@@ -89,6 +90,8 @@ pub struct ObservedSettings {
     pub csp: Option<CspInventory>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cors_exposure: Option<CorsExposure>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cors_requests: Option<CorsRequestLists>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
     pub facts: Vec<evidence::SettingFact>,

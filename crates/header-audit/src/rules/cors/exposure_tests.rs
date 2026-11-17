@@ -75,7 +75,7 @@ fn cors_exposure_declarations_survive_reports_without_copying_response_values() 
             .cors_exposure
             .as_ref()
             .unwrap();
-        assert!(exposure.valid());
+        assert!(exposure.valid(false));
         for language in [Language::En, Language::Pl] {
             let rows = reopened
                 .settings
@@ -88,7 +88,7 @@ fn cors_exposure_declarations_survive_reports_without_copying_response_values() 
             .unwrap()
             .replace('\\', "")
             .replace("&amp;", "&");
-            for (label, value) in exposure.rows(language) {
+            for (label, value) in exposure.exposure_rows(language) {
                 assert_ne!(language.text(label), label);
                 assert!(rows.contains(&(language.text(label).to_owned(), value.clone())));
                 assert!(text.contains(&value), "missing row {label}: {value}");

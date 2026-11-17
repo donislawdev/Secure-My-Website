@@ -125,19 +125,23 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         },
         ..Default::default()
     };
-    r.settings = Some(ObservedSettings {
-        facts: [
-            ("fact.cors.methods", "value.wildcard"),
-            ("fact.cors.headers", "value.authorization"),
-            ("fact.cors.headers", "value.wildcard"),
-        ]
-        .map(
-            |(label_key, value_key)| header_audit::evidence::SettingFact {
-                label_key,
-                value_key,
-            },
+    let request_names = || {
+        header_audit::CorsTokenList::Names(
+            (0..64)
+                .map(|i| match i {
+                    0 => "*".to_owned(),
+                    1 => "authorization".to_owned(),
+                    63 => format!("x{i:02}{}", "a".repeat(79)),
+                    _ => format!("x{i:02}{}", "a".repeat(29)),
+                })
+                .collect(),
         )
-        .to_vec(),
+    };
+    r.settings = Some(ObservedSettings {
+        cors_requests: Some(header_audit::CorsRequestLists {
+            methods: request_names(),
+            headers: request_names(),
+        }),
         cors_exposure: Some(header_audit::CorsExposure::Names(
             (0..64)
                 .map(|i| format!("x{i:02}{}", "a".repeat(29)))
@@ -180,6 +184,10 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert!(bytes.len() <= 65_536);
             assert_eq!(bytes.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
+            assert_eq!(
+                reopened.settings.as_ref().unwrap().cors_requests,
+                r.settings.as_ref().unwrap().cors_requests
+            );
             assert_eq!(
                 reopened.settings.as_ref().unwrap().cors_exposure,
                 r.settings.as_ref().unwrap().cors_exposure

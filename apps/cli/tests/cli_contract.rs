@@ -1201,7 +1201,7 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
     let response = concat!(
         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n",
         "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Credentials: true\r\n",
-        "Access-Control-Allow-Methods: *, PUT\r\nAccess-Control-Allow-Headers: *, Authorization\r\n",
+        "Access-Control-Allow-Methods: *, PUT, PROPFIND, get\r\nAccess-Control-Allow-Headers: *, Authorization, X-CSRF-Token\r\n",
         "Access-Control-Expose-Headers: ETag, *, Set-Cookie\r\n",
         "Access-Control-Expose-Headers: etag, X-Request-ID\r\n",
         "ETag: secret-response-value\r\nSet-Cookie: session=secret-response-value\r\nContent-Length: 0\r\n\r\n",
@@ -1212,6 +1212,13 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
     assert_eq!(
         data["settings"]["corsExposure"],
         serde_json::json!({"names":["etag","*","set-cookie","x-request-id"]})
+    );
+    assert_eq!(
+        data["settings"]["corsRequests"],
+        serde_json::json!({
+            "methods":{"names":["*","PUT","PROPFIND","get"]},
+            "headers":{"names":["*","authorization","x-csrf-token"]}
+        })
     );
     assert_eq!(
         data["findings"][7]["detailKey"],
@@ -1230,6 +1237,8 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
         assert!(result.stderr.is_empty());
         let text = String::from_utf8(result.stdout).unwrap().replace('\\', "");
         assert!(text.contains("etag, *, set-cookie, x-request-id"));
+        assert!(text.contains("*, PUT, PROPFIND, get"));
+        assert!(text.contains("*, authorization, x-csrf-token"));
         assert!(!text.contains("secret-response-value"));
         for key in [
             "cors.exposeWildcardNote",

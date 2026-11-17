@@ -55,6 +55,7 @@ struct InputSettings {
     certificate: Option<CertificateSummary>,
     cors_origin: Option<String>,
     cors_exposure: Option<crate::CorsExposure>,
+    cors_requests: Option<crate::CorsRequestLists>,
     facts: Vec<InputFact>,
     hsts: Option<ObservedHsts>,
     nosniff: Option<String>,
@@ -74,7 +75,16 @@ impl InputSettings {
             || self
                 .cors_exposure
                 .as_ref()
-                .is_some_and(|exposure| !exposure.valid())
+                .is_some_and(|exposure| !exposure.valid(false))
+            || self.cors_requests.as_ref().is_some_and(|lists| {
+                !lists.valid()
+                    || self.facts.iter().any(|f| {
+                        matches!(
+                            f.label_key.as_str(),
+                            "fact.cors.methods" | "fact.cors.headers"
+                        )
+                    })
+            })
             || self.permission_policies.as_ref().is_some_and(|policies| {
                 !policies.valid()
                     || self.permissions.is_some()
@@ -142,6 +152,7 @@ impl InputSettings {
             certificate: self.certificate,
             cors_origin: self.cors_origin,
             cors_exposure: self.cors_exposure,
+            cors_requests: self.cors_requests,
             hsts: self.hsts,
             nosniff: select(
                 self.nosniff,

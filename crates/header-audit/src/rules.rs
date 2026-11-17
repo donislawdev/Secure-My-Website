@@ -432,7 +432,7 @@ mod tests {
     }
 
     #[test]
-    fn cors_lists_are_bounded_case_aware_and_never_echo_custom_names() {
+    fn cors_lists_preserve_custom_names_without_copying_header_values() {
         let fields = [
             ("vary", "Accept"),
             ("vary", "oRIgin"),
@@ -441,6 +441,7 @@ mod tests {
                 "access-control-allow-headers",
                 "aUThOrIzAtIoN, x-private-canary",
             ),
+            ("x-private-canary", "secret-value-canary"),
         ];
         let (results, s) = inspect(&fields, 200, false);
         assert_eq!(results[7].detail_key, "detail.corsMissing");
@@ -450,21 +451,18 @@ mod tests {
             .filter(|f| f.belongs_to("cors"))
             .map(|f| f.value_key)
             .collect();
+        assert_eq!(values, ["value.varyOrigin"]);
         assert_eq!(
-            values,
-            [
-                "value.varyOrigin",
-                "value.methodGet",
-                "value.methodPatch",
-                "value.otherTokens",
-                "value.authorization",
-                "value.otherTokens"
-            ]
+            serde_json::to_value(s.cors_requests.as_ref().unwrap()).unwrap(),
+            serde_json::json!({
+                "methods":{"names":["GET","get","PATCH"]},
+                "headers":{"names":["authorization","x-private-canary"]}
+            })
         );
         assert!(
             !serde_json::to_string(&s)
                 .unwrap()
-                .contains("private-canary")
+                .contains("secret-value-canary")
         );
         for (vary, expected) in [
             ("*, Origin", "value.varyAll"),

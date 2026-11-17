@@ -157,7 +157,7 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 | Referrer-Policy | Last recognized value in a supported fallback list, potential cross-origin path disclosure, and the standard default when the header is missing. |
 | Frame protection | Enforcing frame-ancestors, X-Frame-Options, and conflicts between simple same-origin and deny declarations. |
 | Permissions-Policy | Read enforcing and Report-Only allowlists side by side for the camera, microphone and geolocation. See the declared HTTP(S) origins, subdomain patterns, `self`, wildcard (`*`) and empty lists (`()`). Each header has its own read status. Expand the row to read long lists. CLI, JSON and Markdown preserve both modes. |
-| CORS | Exact supported allow-origin, credentials, Vary coverage and common method/request-header names. Expose-Headers lists declared response-header names and explains wildcard and cookie restrictions. A preflight can receive different headers. |
+| CORS | Exact supported allow-origin, credentials, Vary coverage and complete declared method/request-header lists, including custom names. Expose-Headers lists declared response-header names and explains wildcard and cookie restrictions. A preflight can receive different headers. |
 
 ### HTML check applicability
 
@@ -248,6 +248,10 @@ Origin parsing supports canonical HTTP(S) origins up to 4096 bytes, with no wild
 The `*` declaration covers response-header names only when the browser request's credentials mode is not `include`. With `include`, it is a literal header name. The inspector does not infer this mode from `Access-Control-Allow-Credentials` or its own authentication setting. `Set-Cookie` and `Set-Cookie2` remain hidden from scripts even if named or covered by `*`. The standard CORS-exposed response headers (`Cache-Control`, `Content-Language`, `Content-Length`, `Content-Type`, `Expires`, `Last-Modified`, `Pragma`) do not require Expose-Headers. All of these rules still depend on successful CORS access. This audit records declarations and does not test script access. See the [Fetch response-header rules](https://fetch.spec.whatwg.org/#http-access-control-expose-headers).
 
 Optional JSON `settings.corsExposure` is `"missing"`, `"invalid"`, `"limited"` or `{"names": [...]}`. An empty names array records a present empty list. Missing or null observations in earlier reports are not reconstructed. Earlier readers may ignore this additional field. Imported names must be unique lowercase ASCII HTTP header names, with at most 64 names and 2048 bytes in total. Live inspection also limits comma-separated segments to 64, including empty and duplicate entries. Invalid syntax or a limit discards the whole list, with no partial names presented as complete. Stopped redirects and 304 responses do not produce this observation.
+
+Optional `settings.corsRequests` contains `methods` and `headers`, each using the same state or names shape. Method names preserve case, so `GET` and `get` remain distinct. Request-header names are lowercase and compared without regard to case. Both lists include custom names, preserve first occurrence order and use the same per-list budgets as Expose-Headers. Values of the named request headers are not collected. These are declarations from the audited response, not proof that a method works or a preflight succeeds.
+
+New reports replace the former `fact.cors.methods` and `fact.cors.headers` categories with `corsRequests`. Older readers may omit these lists. Current readers still display older reports from their saved categories, without inventing missing names. A report combining `corsRequests` with either former category is rejected as conflicting evidence. The JSON schema version stays at 3 during the developer preview.
 
 ## Code layout
 

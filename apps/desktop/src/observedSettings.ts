@@ -10,6 +10,7 @@ import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSett
 import en from "../../../resources/en.json" with { type: "json" };
 import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExposure.ts";
 import { corsRequestNotes } from "./corsRequestNotes.ts";
+import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -28,6 +29,7 @@ export interface ObservedSettings {
   } | null;
   corsOrigin?: string | null;
   corsExposure?: CorsExposure | null;
+  corsRequests?: CorsRequestLists | null;
   facts?: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
@@ -196,6 +198,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.permissions === undefined || isPermissions(s.permissions)) &&
     (s.csp === undefined || isCspInventory(s.csp)) &&
     (s.corsExposure == null || isCorsExposure(s.corsExposure)) &&
+    (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -211,6 +214,8 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
             "labelKey" in f &&
             typeof f.labelKey === "string" &&
             f.labelKey.startsWith("fact.") &&
+            (s.corsRequests == null ||
+              !["fact.cors.methods", "fact.cors.headers"].includes(f.labelKey)) &&
             ((s.permissions === undefined && s.permissionPolicies === undefined) ||
               !f.labelKey.startsWith("fact.permissions.")) &&
             Object.hasOwn(en, f.labelKey) &&
@@ -274,7 +279,12 @@ export function settingRows(
   compact = false,
 ) {
   const rows = settingFactRows(id, settings, t, compact);
-  if (id === "cors") rows.push(...corsRequestNotes(settings?.facts, t));
+  if (id === "cors")
+    rows.push(
+      ...(settings?.corsRequests
+        ? corsRequestRows(settings.corsRequests, t)
+        : corsRequestNotes(settings?.facts, t)),
+    );
   if (id === "cors" && settings?.corsExposure)
     rows.push(...corsExposureRows(settings.corsExposure, t));
   if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));
