@@ -29,6 +29,69 @@ import "./corsExposure.test.ts";
 import "./corsRequestNotes.test.ts";
 import "./corsRequests.test.ts";
 
+test("Content-Type appears beside nosniff and survives report validation in both languages", () => {
+  const finding: Finding = {
+    id: "nosniff",
+    status: "pass",
+    titleKey: "check.nosniff",
+    detailKey: "detail.nosniff",
+    guidanceKey: "guidance.nosniff",
+  };
+  const settings = { hsts: null, framing: null, nosniff: null };
+  const accepts = (contentType: unknown) =>
+    isReport({ ...report(), settings: { ...settings, contentType } });
+  for (const bad of [
+    "other",
+    1,
+    {},
+    { mediaType: 42 },
+    ...[
+      "TEXT/html",
+      "text/html; x=private",
+      "text/html\n",
+      "a/b/c",
+      "/html",
+      "x/" + "x".repeat(254),
+    ].map((mediaType) => ({ mediaType })),
+  ])
+    assert.equal(accepts(bad), false);
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => {
+      assert.ok(Object.hasOwn(dictionary, key));
+      return (dictionary as Record<string, string>)[key]!;
+    };
+    for (const name of [
+      "application/json",
+      "application/vnd.example+json",
+      "x/$&",
+      "x/" + "x".repeat(253),
+    ]) {
+      const data = { ...settings, contentType: { mediaType: name } };
+      assert.ok(accepts(data.contentType));
+      assert.ok(observedSetting(finding, data, t).includes(name));
+      assert.ok(observedSetting(finding, data, t).includes(t("observed.nosniff")));
+      assert.equal(settingRows("nosniff", data, t)[0]?.value, name);
+    }
+    for (const [state, key] of [
+      ["missing", "observed.absent"],
+      ["repeated", "observed.repeated"],
+      ["unsupported", "contentType.unsupported"],
+      ["limited", "contentType.limited"],
+    ] as const) {
+      assert.ok(accepts(state));
+      assert.equal(
+        settingRows("nosniff", { ...settings, contentType: state }, t)[0]?.value,
+        t(key),
+      );
+    }
+    for (const contentType of [null, undefined]) {
+      assert.ok(accepts(contentType));
+      const legacy = contentType === null ? { ...settings, contentType } : settings;
+      assert.deepEqual(settingRows("nosniff", legacy, t), []);
+    }
+  }
+});
+
 test("CSP host details validate saved projections and preserve policy scope in both languages", () => {
   const policy = (sources: unknown) => ({
     directives: { "img-src": ["value.cspHosts"] },

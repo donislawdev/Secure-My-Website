@@ -58,6 +58,9 @@ impl ObservedSettings {
                 }
             }
             "nosniff" => {
+                if let Some(declared) = &self.content_type {
+                    rows.push(("contentType.label", declared.display(language)));
+                }
                 if let Some(key) = self.nosniff {
                     rows.push(("finding.observed", t(key).to_owned()));
                 }

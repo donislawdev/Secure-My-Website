@@ -1374,30 +1374,34 @@ fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
 
 #[test]
 fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
-    for (response, status, detail, explanation) in [
+    for (response, status, detail, explanation, declaration) in [
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Private-Value: private-canary\r\n\r\n",
             "review",
             "detail.contentTypeUncertain",
             "Check the response type manually",
+            serde_json::json!("missing"),
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json\r\nContent-Type: text/html\r\n\r\n",
             "review",
             "detail.contentTypeUncertain",
             "Check the response type manually",
+            serde_json::json!("repeated"),
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json; x=private-canary, text/html\r\n\r\n",
             "review",
             "detail.contentTypeUncertain",
             "Check the response type manually",
+            serde_json::json!("unsupported"),
         ),
         (
-            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json; x=\"private-canary, text/html\"\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: Application/JSON; x=\"private-canary, text/html\"\r\n\r\n",
             "notApplicable",
             "detail.documentOnly",
             "The response declares a different media type",
+            serde_json::json!({"mediaType": "application/json"}),
         ),
     ] {
         for args in [vec![], vec!["--json"], vec!["--markdown"]] {
@@ -1409,6 +1413,7 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
             assert!(!text.contains("canary"));
             if args.contains(&"--json") {
                 let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(report["settings"]["contentType"], declaration);
                 assert_eq!(report["schemaVersion"], 3);
                 let findings = report["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), 8);
@@ -1419,6 +1424,14 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
                 }
             } else {
                 assert_eq!(text.matches(explanation).count(), 4, "{args:?}");
+                if declaration.is_object() {
+                    let expected = if args.contains(&"--markdown") {
+                        r"| application\/json |"
+                    } else {
+                        "Declared Content-Type (type/subtype): application/json"
+                    };
+                    assert!(text.contains(expected), "{args:?}");
+                }
             }
         }
     }

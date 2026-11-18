@@ -60,6 +60,7 @@ struct InputSettings {
     facts: Vec<InputFact>,
     hsts: Option<ObservedHsts>,
     nosniff: Option<String>,
+    content_type: Option<crate::DeclaredContentType>,
     framing: Option<String>,
 }
 
@@ -73,6 +74,10 @@ struct InputFact {
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self
+                .content_type
+                .as_ref()
+                .is_some_and(|declared| !declared.valid())
             || self.cors_max_age.as_ref().is_some_and(|age| !age.valid())
             || self
                 .cors_exposure
@@ -156,6 +161,7 @@ impl InputSettings {
             cors_exposure: self.cors_exposure,
             cors_requests: self.cors_requests,
             cors_max_age: self.cors_max_age,
+            content_type: self.content_type,
             hsts: self.hsts,
             nosniff: select(
                 self.nosniff,

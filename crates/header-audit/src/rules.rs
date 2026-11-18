@@ -5,7 +5,7 @@ use crate::{
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
-mod content_type;
+pub(crate) mod content_type;
 pub(crate) mod cors;
 pub(crate) mod csp;
 mod framing;
@@ -98,7 +98,8 @@ pub(super) fn evaluate_chain(
         results.extend(policy_checks.map(|id| finding(id, Status::Review, "detail.notModified")));
         return Ok(results);
     }
-    let document = content_type::DocumentType::from_response(status, headers);
+    let (document, declared) = content_type::DocumentType::inspect(status, headers);
+    settings.content_type = Some(declared);
     let policies = match document {
         content_type::DocumentType::Html => csp::inspect(headers, settings),
         _ => Ok(csp::Inspection::EMPTY),
@@ -244,6 +245,61 @@ mod tests {
         let findings =
             evaluate_chain(&url, &url, status, &headers, stopped, &mut settings).unwrap();
         (findings, settings)
+    }
+
+    #[test]
+    fn declared_content_type_preserves_scope_and_handles_the_display_limit() {
+        use crate::DeclaredContentType;
+        let exact = format!("x/{}", "a".repeat(253));
+        let long = format!("{exact}b");
+        for (field, status, stopped, expected, csp_detail) in [
+            (
+                exact.as_str(),
+                200,
+                false,
+                Some(DeclaredContentType::MediaType(exact.clone())),
+                "detail.documentOnly",
+            ),
+            (
+                long.as_str(),
+                200,
+                false,
+                Some(DeclaredContentType::Limited),
+                "detail.documentOnly",
+            ),
+            (
+                "text/*",
+                200,
+                false,
+                Some(DeclaredContentType::MediaType("text/*".into())),
+                "detail.contentTypeUncertain",
+            ),
+            (
+                "Text/HTML; x=private-canary",
+                204,
+                false,
+                Some(DeclaredContentType::MediaType("text/html".into())),
+                "detail.noDocument",
+            ),
+            (
+                "application/json",
+                205,
+                false,
+                Some(DeclaredContentType::MediaType("application/json".into())),
+                "detail.noDocument",
+            ),
+            ("text/html", 304, false, None, "detail.notModified"),
+            ("text/html", 302, true, None, "detail.redirectStopped"),
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert("content-type", HeaderValue::from_str(field).unwrap());
+            let url = Url::parse("https://example.test").unwrap();
+            let mut settings = ObservedSettings::default();
+            let findings =
+                evaluate_chain(&url, &url, status, &headers, stopped, &mut settings).unwrap();
+            assert_eq!(settings.content_type, expected);
+            assert_eq!(findings[2].detail_key, csp_detail);
+        }
     }
 
     #[test]

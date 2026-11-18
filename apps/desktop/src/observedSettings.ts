@@ -13,6 +13,7 @@ import { corsRequestNotes } from "./corsRequestNotes.ts";
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
+import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -33,6 +34,7 @@ export interface ObservedSettings {
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
   corsMaxAge?: CorsMaxAge | null;
+  contentType?: DeclaredContentType | null;
   facts?: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
@@ -197,6 +199,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.corsExposure == null || isCorsExposure(s.corsExposure)) &&
     (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
     (s.corsMaxAge == null || isCorsMaxAge(s.corsMaxAge)) &&
+    (s.contentType == null || isDeclaredContentType(s.contentType)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -242,6 +245,8 @@ export function settingFactRows(
   if (id === "permissions" && settings?.permissions)
     return permissionRows(settings.permissions, t, compact);
   const rows = new Map<string, string[]>();
+  if (id === "nosniff" && settings?.contentType)
+    rows.set("contentType.label", [contentTypeText(settings.contentType, t)]);
   for (const { labelKey, valueKey } of settings?.facts ?? []) {
     if (!labelKey.startsWith(`fact.${id}.`)) continue;
     const values = rows.get(labelKey) ?? [];
@@ -319,7 +324,15 @@ export function observedSetting(
         t(settings.hsts.includeSubdomains ? "observed.included" : "observed.omitted"),
       );
   }
-  if (finding.id === "nosniff" && settings?.nosniff) return t(settings.nosniff);
+  if (finding.id === "nosniff") {
+    const setting = t(settings?.nosniff ?? finding.detailKey.replace(/^detail\./, "observed."));
+    const type = settings?.contentType;
+    return type && typeof type === "object"
+      ? t("contentType.summary")
+          .replace("{setting}", () => setting)
+          .replace("{type}", () => type.mediaType)
+      : setting;
+  }
   if (finding.id === "framing" && settings?.framing) return t(settings.framing);
   return t(finding.detailKey.replace(/^detail\./, "observed."));
 }

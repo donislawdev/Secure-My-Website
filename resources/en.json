@@ -1,4 +1,8 @@
 {
+  "contentType.label": "Declared Content-Type (type/subtype)",
+  "contentType.unsupported": "Unrecognized declaration",
+  "contentType.limited": "Type/subtype exceeds the display limit",
+  "contentType.summary": "{setting} · Content-Type: {type}",
   "cors.maxAge": "Access-Control-Max-Age",
   "cors.maxAgeSeconds": "Declared preflight cache lifetime: {seconds} s",
   "cors.maxAge.missing": "Not declared in this response",

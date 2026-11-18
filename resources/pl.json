@@ -1,4 +1,8 @@
 {
+  "contentType.label": "Deklarowany Content-Type (typ/podtyp)",
+  "contentType.unsupported": "Nierozpoznana deklaracja",
+  "contentType.limited": "Nazwa typu i podtypu przekracza limit wyświetlania",
+  "contentType.summary": "{setting} · Content-Type: {type}",
   "cors.maxAge": "Access-Control-Max-Age",
   "cors.maxAgeSeconds": "{seconds} s zadeklarowane dla pamięci preflight",
   "cors.maxAge.missing": "Brak deklaracji w tej odpowiedzi",

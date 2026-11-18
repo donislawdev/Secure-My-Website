@@ -20,6 +20,7 @@ use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry}
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
+pub use rules::content_type::DeclaredContentType;
 pub use rules::cors::exposure::CorsExposure;
 pub use rules::cors::max_age::CorsMaxAge;
 pub use rules::cors::{request_lists::CorsRequestLists, token_list::CorsTokenList};
@@ -100,6 +101,8 @@ pub struct ObservedSettings {
     pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<DeclaredContentType>,
     pub framing: Option<&'static str>,
 }
 

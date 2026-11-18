@@ -22,6 +22,8 @@
 
 ### Changes
 
+- The desktop results table shows the declared media type beside nosniff. The CLI and saved reports also show whether Content-Type was missing, repeated or unreadable.
+
 - CORS details show the declared preflight cache lifetime from `Access-Control-Max-Age`, including zero, invalid syntax, repeated fields and values beyond the inspection range. JSON preserves the observation when reopened. Explanations distinguish the declaration from actual browser caching.
 
 - CORS details show all declared methods and request-header names, including custom entries such as PROPFIND and X-CSRF-Token. Method names retain their case. Missing, empty, invalid and limited lists are distinguished in the app, CLI, Markdown and reopened JSON reports.

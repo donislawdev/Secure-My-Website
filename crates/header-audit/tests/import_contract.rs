@@ -35,6 +35,51 @@ fn parse(value: &Value) -> Result<Report, ImportError> {
 }
 
 #[test]
+fn content_type_import_accepts_only_bounded_canonical_media_types() {
+    let mut sample = value();
+    sample["settings"] = json!({"facts":[]});
+    assert!(
+        parse(&sample)
+            .unwrap()
+            .settings
+            .unwrap()
+            .content_type
+            .is_none()
+    );
+    for name in [
+        "text/html",
+        "application/vnd.example+json",
+        "x/$&",
+        &format!("a/{}", "b".repeat(253)),
+    ] {
+        sample["settings"]["contentType"] = json!({"mediaType":name});
+        let report = parse(&sample).unwrap();
+        for language in [Language::En, Language::Pl] {
+            assert!(
+                report
+                    .settings
+                    .as_ref()
+                    .unwrap()
+                    .display_rows("nosniff", language)
+                    .contains(&(language.text("contentType.label").into(), name.into()))
+            );
+        }
+    }
+    for name in [
+        "Text/html",
+        "text/html; note=secret",
+        "text/* ",
+        "a/b\n",
+        "a/b/c",
+        "report",
+        &format!("a/{}", "b".repeat(254)),
+    ] {
+        sample["settings"]["contentType"] = json!({"mediaType":name});
+        assert!(parse(&sample).is_err(), "{name:?}");
+    }
+}
+
+#[test]
 fn csp_duplicate_counts_validate_presence_types_and_shared_directive_budget() {
     let policy = json!({"directives":{"script-src":["value.cspSelf"]},"otherDirectives":false});
     let wrap = |policies: Value| {

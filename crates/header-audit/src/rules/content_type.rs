@@ -1,5 +1,43 @@
 use super::{Finding, Status, finding};
 use reqwest::header::HeaderMap;
+use serde::{Deserialize, Serialize};
+
+const MAX_MEDIA_TYPE_BYTES: usize = 255;
+
+/// The declared type and subtype of a response. Header parameters are omitted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DeclaredContentType {
+    Missing,
+    Repeated,
+    Unsupported,
+    Limited,
+    MediaType(String),
+}
+
+impl DeclaredContentType {
+    pub(crate) fn valid(&self) -> bool {
+        match self {
+            Self::MediaType(name) => {
+                name.len() <= MAX_MEDIA_TYPE_BYTES
+                    && !name.bytes().any(|b| b.is_ascii_uppercase())
+                    && media_type(name) == Some(name.as_str())
+            }
+            _ => true,
+        }
+    }
+
+    pub(crate) fn display(&self, language: crate::text::Language) -> String {
+        let key = match self {
+            Self::Missing => "observed.absent",
+            Self::Repeated => "observed.repeated",
+            Self::Unsupported => "contentType.unsupported",
+            Self::Limited => "contentType.limited",
+            Self::MediaType(name) => return name.clone(),
+        };
+        language.text(key).to_owned()
+    }
+}
 
 /// Whether this response supplies a document within the HTML check scope.
 #[derive(Clone, Copy)]
@@ -11,20 +49,33 @@ pub(super) enum DocumentType {
 }
 
 impl DocumentType {
-    pub(super) fn from_response(status: u16, headers: &HeaderMap) -> Self {
-        if matches!(status, 204 | 205) {
-            return Self::NoDocument;
-        }
+    pub(super) fn inspect(status: u16, headers: &HeaderMap) -> (Self, DeclaredContentType) {
+        use DeclaredContentType as Declared;
         let mut values = headers.get_all("content-type").iter();
-        let Some(value) = values.next() else {
-            return Self::Unknown;
+        let (document, declared) = match (values.next(), values.next()) {
+            (None, _) => (Self::Unknown, Declared::Missing),
+            (Some(_), Some(_)) => (Self::Unknown, Declared::Repeated),
+            (Some(field), None) => match field.to_str().ok().and_then(media_type) {
+                Some(essence) => {
+                    let declared = if essence.len() <= MAX_MEDIA_TYPE_BYTES {
+                        Declared::MediaType(essence.to_ascii_lowercase())
+                    } else {
+                        Declared::Limited
+                    };
+                    (Self::classify(essence), declared)
+                }
+                None => (Self::Unknown, Declared::Unsupported),
+            },
         };
-        if values.next().is_some() {
-            return Self::Unknown;
-        }
-        let Some(essence) = value.to_str().ok().and_then(media_type) else {
-            return Self::Unknown;
+        let document = if matches!(status, 204 | 205) {
+            Self::NoDocument
+        } else {
+            document
         };
+        (document, declared)
+    }
+
+    fn classify(essence: &str) -> Self {
         if essence.contains('*')
             || essence.eq_ignore_ascii_case("unknown/unknown")
             || essence.eq_ignore_ascii_case("application/unknown")
