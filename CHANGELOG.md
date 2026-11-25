@@ -10,6 +10,8 @@
 
 - New cookies check. Every `Set-Cookie` field of the audit's responses, redirects included, is listed with Secure, HttpOnly, SameSite, where the browser sends it and how long it lives. When browsers would ignore a cookie, the report says why. Cookie values are never recorded. A cookie warning makes the CLI exit with code `1`, like any other warning.
 
+- New software disclosure check. Response headers that name the server software, its version or a component behind it, such as `Server`, `X-Powered-By` or tracing and cache headers from the OWASP Secure Headers Project list, are listed from every response of the audit, redirects included. A version calls for review but never makes the CLI exit with `1`, because a version alone does not prove a flaw. Values are kept only for headers that name software, up to 256 characters. Markdown and HTML reports now also explain what the cookie and software checks cover when they found nothing.
+
 - JSON reports and the report reader now allow up to 128 KiB, so the largest audit still saves as JSON.
 
 - The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.

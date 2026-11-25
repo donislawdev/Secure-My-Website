@@ -92,6 +92,56 @@ fn largest_cookie_inventory() -> header_audit::CookieInventory {
     }
 }
 
+/// Every record at the report budget: values that JSON escapes to twice
+/// their length, then the longest component names.
+fn largest_disclosure_inventory() -> header_audit::DisclosureInventory {
+    use header_audit::{DisclosureInventory, DisclosureRecord, DisclosureReveals};
+    let mut records: Vec<_> = (0..8)
+        .map(|i| DisclosureRecord {
+            header: "OracleCommerceCloud-Version".into(),
+            value: Some(format!("{i}{}", "\"".repeat(255))),
+            reveals: DisclosureReveals::Version,
+            final_response: false,
+        })
+        .collect();
+    records.extend(
+        [
+            "X-Kubernetes-PF-PriorityLevel-UID",
+            "X-Kubernetes-PF-FlowSchema-UI",
+            "X-Datadog-Sampling-Priority",
+            "X-Envoy-Upstream-Service-Time",
+            "X-Atmosphere-tracking-id",
+            "X-Atmosphere-first-request",
+            "X-Envoy-External-Address",
+            "X-Envoy-Original-Dst-Host",
+            "X-Kong-Third-Party-Latency",
+            "X-Kong-Response-Latency",
+            "X-Kong-Upstream-Latency",
+            "X-Kong-Upstream-Status",
+            "X-OneAgent-JS-Injection",
+            "X-Litespeed-Cache-Control",
+            "X-Kong-Client-Latency",
+            "X-Datadog-Parent-Id",
+        ]
+        .map(|header| DisclosureRecord {
+            header: header.into(),
+            value: None,
+            reveals: DisclosureReveals::Component,
+            final_response: false,
+        }),
+    );
+    let text: usize = records
+        .iter()
+        .filter_map(|r| r.value.as_ref())
+        .map(String::len)
+        .sum();
+    assert_eq!((records.len(), text), (24, 2048));
+    DisclosureInventory {
+        observed: 768,
+        records,
+    }
+}
+
 #[test]
 fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
     let url = Url::parse("https://www.example.test/").unwrap();
@@ -280,6 +330,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             san_names: vec![name; 32],
         }),
         cookies: Some(largest_cookie_inventory()),
+        disclosure: Some(largest_disclosure_inventory()),
         ..Default::default()
     };
     let token = BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap();
@@ -314,6 +365,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert_eq!(compact.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
             assert_eq!(reopened.settings.cookies, r.settings.cookies);
+            assert_eq!(reopened.settings.disclosure, r.settings.disclosure);
             assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
             assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
             assert_eq!(
@@ -759,6 +811,13 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
                 .join(" ")
         };
         assert!(words(&failure).contains(&words(language.text("app.statusNotice"))));
+        // A scope note stays even when a check found nothing to list.
+        let html = String::from_utf8(render_report(&report, ReportFormat::Html, language).unwrap())
+            .unwrap();
+        for key in ["disclosure.scope", "cookie.scope"] {
+            assert!(words(&text).contains(&words(language.text(key))), "{key}");
+            assert!(words(&html).contains(&words(language.text(key))), "{key}");
+        }
         for key in [
             "app.redirectNotice",
             "app.scope",

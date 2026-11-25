@@ -26,6 +26,8 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.cookiesRejected" => "guidance.cookiesRejected",
         "detail.cookiesUnencrypted" => "guidance.cookiesUnencrypted",
         "detail.cookiesReview" => "guidance.cookiesReview",
+        "detail.disclosureNone" => "guidance.disclosureNone",
+        "detail.disclosureSoftware" => "guidance.disclosureSoftware",
         _ => match id {
             "https" => "guidance.https",
             "hsts" => "guidance.hsts",
@@ -36,6 +38,7 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
             "permissions" => "guidance.permissions",
             "cors" => "guidance.cors",
             "cookies" => "guidance.cookies",
+            "disclosure" => "guidance.disclosure",
             _ => "guidance.review",
         },
     }

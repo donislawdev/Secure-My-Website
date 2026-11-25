@@ -4,7 +4,7 @@ A free, open-source desktop app and CLI for a focused audit of HTTP response hea
 
 ## What works today
 
-Enter an HTTP or HTTPS address and inspect nine checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS signals and cookies. The desktop app has a dark interface in English and Polish. Results show problems first, with one counter per result that filters the list. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
+Enter an HTTP or HTTPS address and inspect ten checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS signals, cookies and software disclosure. The desktop app has a dark interface in English and Polish. Results show problems first, with one counter per result that filters the list. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
 
 This is a **developer preview**. It inspects headers from one response and optionally sends a manually supplied Bearer token. It does not execute JavaScript, perform browser login or crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review. Missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
@@ -56,7 +56,7 @@ In a terminal, the text view lists the response facts in a column and the checks
 
 ### Filter findings by status
 
-In the desktop results, select a counter such as **Attention needed** to show only those checks. Select it again or select **All checks** to return to the full list. A counter with no checks cannot be selected. A new report starts with all checks visible. The bar under the counters and saved reports always cover all nine checks.
+In the desktop results, select a counter such as **Attention needed** to show only those checks. Select it again or select **All checks** to return to the full list. A counter with no checks cannot be selected. A new report starts with all checks visible. The bar under the counters and saved reports always cover all ten checks.
 
 For CLI text output, add `--status warning` to a URL or to `--report PATH`. Other choices are `pass`, `review`, `info` and `not-applicable`. The filtered view shows the number of matches and the warning count for the full report. Even with zero matches, exit code 1 means the report contains warnings. JSON, Markdown and dry runs do not accept a status filter.
 
@@ -78,7 +78,7 @@ The comparison works offline. It matches checks by ID and shows changes in the o
 
 Before interpreting a difference, check which page, account and rule version each audit used. The files omit those details. For example, a 403 response after a deployment can have different headers from the page that previously returned 200. With `--compare`, exit code `0` means both files were compared successfully, including when differences or warnings are present. Exit code `2` means the comparison failed. Comparison writes text to stdout and errors to stderr.
 
-The reader accepts ordinary UTF-8 JSON files up to 128 KiB, with an optional UTF-8 BOM. It checks the supported schema, nine unique known findings, resource keys, integer ranges and a canonical HTTP(S) origin without credentials, paths, queries or fragments. Missing fields, duplicate known fields, unsupported versions and invalid values are rejected. Unknown fields are ignored for display. Loaded reports cannot be exported by the app, so unsupported fields are not silently discarded during a rewrite. Keep the original file. No report history is stored automatically.
+The reader accepts ordinary UTF-8 JSON files up to 128 KiB, with an optional UTF-8 BOM. It checks the supported schema, ten unique known findings, resource keys, integer ranges and a canonical HTTP(S) origin without credentials, paths, queries or fragments. Missing fields, duplicate known fields, unsupported versions and invalid values are rejected. Unknown fields are ignored for display. Loaded reports cannot be exported by the app, so unsupported fields are not silently discarded during a rewrite. Keep the original file. No report history is stored automatically.
 
 Use files in a directory you control. Reads are bounded even if a file grows, but filesystem operations have no deadline and are not isolated from another process changing the file during opening. A network-mounted file may involve filesystem traffic even though the app makes no HTTP request.
 
@@ -95,7 +95,7 @@ The second command audits the site, then prints the comparison with the baseline
 
 The baseline is read before the token and before any request, so a missing or invalid file stops the run with exit code `2` and nothing is sent. To keep the new report as well, add a format and a file, for example `--json --output current.json`. The comparison still goes to stdout. To compare two files you already have, run `secure-my-website --report current.json --baseline baseline.json`.
 
-The comparison works per check, not per value. A second rejected cookie with the same explanation as the first is not a new warning. Read the changed checks and the current report before you accept a run, and save a new baseline when you accept the current state. Reports saved before the cookies check did not record cookies, so any cookie warning counts as new against them.
+The comparison works per check, not per value. A second rejected cookie with the same explanation as the first is not a new warning. Read the changed checks and the current report before you accept a run, and save a new baseline when you accept the current state.
 
 In the desktop app, select **Compare with a saved report** after an audit. The saved report is shown first and this audit second, and each check with a warning the saved report did not have is marked **New warning**. After opening a report from a file, **Compare with another report** keeps the order in which you chose the files.
 
@@ -109,7 +109,7 @@ In the CLI, combine `--output PATH` with `--json`, `--markdown` or `--html`. The
 
 Existing files, directories and links are never replaced. A report is prepared in memory within the current output limits: 128 KiB for JSON, 512 KiB for Markdown and 1 MiB for HTML, including an explicitly included token. Markdown and HTML have larger budgets for translated explanations and HTML also carries its stylesheet. These are bounds for the current report, not a permanent cap on future audit features. The report is written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
 
-JSON reports use schema version `3`. Until the first release, the JSON format can still change in incompatible ways without a new schema version, and a report saved by an earlier development build may not open. Save a new report with the current build. Ignore unrecognized fields. `authentication: "none" | "bearer"` describes how the request was sent, not whether the token was accepted. JSON contains message keys, while HTML and Markdown include readable guidance without requiring the application's resources. Neither is a machine import format, and their layout can change between versions. Use JSON for automation. Reports retain warnings, review findings, stopped redirects and response status. The response origin, certificate, CSP, CORS and Permissions-Policy settings and cookie names and domains can identify private hosts. Request paths, queries, fragments, raw headers and cookie values are omitted. A Bearer token is included only when explicitly selected for a file export. Different paths can produce reports with the same origin. Review exports before sharing them.
+JSON reports use schema version `3`. Until the first release, the JSON format can still change in incompatible ways without a new schema version, and a report saved by an earlier development build may not open. Save a new report with the current build. Ignore unrecognized fields. `authentication: "none" | "bearer"` describes how the request was sent, not whether the token was accepted. JSON contains message keys, while HTML and Markdown include readable guidance without requiring the application's resources. Neither is a machine import format, and their layout can change between versions. Use JSON for automation. Reports retain warnings, review findings, stopped redirects and response status. The response origin, certificate, CSP, CORS and Permissions-Policy settings, cookie names and domains and software names in headers can identify private hosts. Request paths, queries, fragments, cookie values and other raw header values are omitted. A Bearer token is included only when explicitly selected for a file export. Different paths can produce reports with the same origin. Review exports before sharing them.
 
 ## Audit with a Bearer token
 
@@ -145,10 +145,10 @@ Append `/no-content` to see the four HTML checks marked as not applicable on a 2
 - No credentials unless an explicit Bearer token is provided. No cookies, environment/system proxy, automatic retries, JavaScript, third-party assets or telemetry.
 - TLS certificate verification stays enabled. There is no option to disable it.
 - An anonymous audit follows at most five redirects in total, within the same origin or from default HTTP to default HTTPS on the same host. Other hosts/ports and HTTPS downgrades are not followed. Bearer requests follow no redirects.
-- If the audit starts with HTTP and reaches HTTPS, the transport check warns about the first unencrypted request. The other checks use the last response received. Starting directly at the HTTPS address lets you check that entry point separately.
+- If the audit starts with HTTP and reaches HTTPS, the transport check warns about the first unencrypted request. The other checks use the last response received, except cookies and software disclosure, which read every response of the audit. Starting directly at the HTTPS address lets you check that entry point separately.
 - A redirect back to a URL already requested in the same audit stops the chain before another GET. The comparison includes the path and query and ignores the fragment. The desktop and CLI distinguish a repeated address from a chain that exceeds the redirect limit.
 - A 15-second request-chain budget, five-second connection timeout, 128 header fields, 64 KiB total header names/values and 16 KiB per value. Application header limits do not claim to bound earlier allocations inside the HTTP library or total process RAM.
-- Reports include the origin, HTTP status, response protocol, HTTP/3 test outcome, counters and findings. They omit paths, queries, fragments, raw headers and cookie values. No scan history is saved.
+- Reports include the origin, HTTP status, response protocol, HTTP/3 test outcome, counters and findings. They omit paths, queries, fragments, cookie values and raw header values other than software names. No scan history is saved.
 
 ### Read the protocol results
 
@@ -181,6 +181,7 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 | Permissions-Policy | Read enforcing and Report-Only allowlists side by side for the camera, microphone and geolocation. See the declared HTTP(S) origins, subdomain patterns, `self`, wildcard (`*`) and empty lists (`()`). Each header has its own read status. Expand the row to read long lists. CLI, JSON and Markdown preserve both modes. |
 | Cookies | Every Set-Cookie field of the audit's responses, redirects included, in the order received: name, whether it arrived over HTTPS, Secure, HttpOnly, SameSite, whether Domain shares it with subdomains, whether it is limited to one path, its lifetime, and whether browsers ignore or remove it. Cookie values are never recorded. |
 | CORS | Exact supported allow-origin, credentials, Vary coverage and complete declared method/request-header lists, including custom names. Expose-Headers lists declared response-header names and explains wildcard and cookie restrictions. Max-Age shows the declared preflight cache lifetime. A preflight can receive different headers. |
+| Software disclosure | Response headers that name the server software, its version or a component behind it, from every response of the audit. Values are shown for headers that name software, such as `Server: nginx/1.24.0`. Other headers only show that they were sent. |
 
 ### HTML check applicability
 
@@ -292,6 +293,18 @@ The cookies check reads every `Set-Cookie` field of the audit's responses, inclu
 A cookie warning makes the CLI exit with code `1`, like any other warning. Lifetimes over 400 days are shown as the 400 days browsers keep. Unreadable `Expires` or `Max-Age` values are noted, because browsers ignore them. The audit does not use the public suffix list, so a `Domain` such as `co.uk` is shown as shared with subdomains. `Partitioned` and `Priority` are not assessed.
 
 Optional JSON `settings.cookies` has `observed`, the number of fields seen, and `records`, the first 24 fields in the order received within 2048 bytes of names and domains. Every field still counts toward the result. A record keeps the name when it is printable ASCII of up to 64 bytes, the channel, the effect (`session`, `persistent` with `seconds`, `removal` or `rejected`), `secure`, `httpOnly`, `sameSite`, the matching `domain`, whether the path is the root, its status and a list of note keys. Values, paths and unmatched domains are never kept.
+
+### Software disclosure
+
+The software disclosure check looks for the response headers that the [OWASP Secure Headers Project](https://owasp.org/www-project-secure-headers/) recommends removing, such as `Server`, `X-Powered-By` and `X-AspNet-Version`, in every response of the audit, redirects included. [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.4) asks servers not to send needlessly detailed `Server` values.
+
+- **Review** when a header shows a version, such as `nginx/1.24.0` or `PHP/8.3.6`. A version helps others look up known flaws, but it does not prove one, because fixes are often applied without changing the version. Hiding it does not fix anything either, so the check never warns and never changes the CLI exit code.
+- **Information** when headers only name software, such as `Server: cloudflare`, or show that a component such as a proxy, cache or monitoring agent is in use.
+- **Passed** when none of these headers is sent. Error pages and page content can still name the software, and they are not checked. To see the headers of an error page, inspect an address that returns one.
+
+A header that names software keeps its value when it is printable ASCII of up to 256 bytes. Longer values and other characters are counted but not shown. Other headers, such as tracing, cache and backend headers, keep only their name, because their values can contain internal host names, addresses or paths. The same header with the same value is listed once, and a header sent only by a redirect is marked. `Via` is not checked, because HTTP requires proxies to send it.
+
+Optional JSON `settings.disclosure` has `observed`, the number of distinct headers seen, and `records`, the first 24 in the order seen within 2048 bytes of values. Every header still counts toward the result. A record has the `header` name as the OWASP list spells it, the `value` or `null`, what it `reveals` (`version`, `software` or `component`) and `finalResponse`, which is `false` when only a redirect sent it.
 
 ## Code layout
 

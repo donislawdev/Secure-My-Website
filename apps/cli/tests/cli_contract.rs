@@ -598,7 +598,7 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
         }
     }
     let changed = check(&second);
-    assert!(changed.contains("Checks with differences: 3 of 9"));
+    assert!(changed.contains("Checks with differences: 3 of 10"));
     assert!(!changed.contains("New warnings:"));
     assert_eq!(changed.matches("Next step:").count(), 6);
     let titles: Vec<_> = ["check.https", "check.hsts", "check.csp"]
@@ -744,7 +744,7 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     assert!(tagged.ends_with(&tag), "{tagged}");
     assert_eq!(stdout.matches(&tag).count(), 1);
     assert!(stdout.contains(&summary(1)) && stdout.contains(&repeated));
-    assert!(stdout.contains("Checks with differences: 1 of 9"));
+    assert!(stdout.contains("Checks with differences: 1 of 10"));
     let saved = std::fs::read(current).unwrap();
     assert!(!String::from_utf8_lossy(&saved).contains("private-canary"));
 
@@ -1084,11 +1084,16 @@ fn redirect_loops_report_a_safe_error_and_do_not_publish_partial_results() {
 
 #[test]
 fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
-    let output = audited_output(&["--status", "pass"], None);
+    // A named server keeps the disclosure check informational, so no check passes.
+    let output = audited_response(
+        &["--status", "pass"],
+        None,
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nServer: fixture\r\nContent-Length: 0\r\n\r\n",
+    );
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("Passed - showing 0 of 9 checks."));
+    assert!(text.contains("Passed - showing 0 of 10 checks."));
     assert!(!text.contains("Warnings in the full report: 0."));
     assert!(text.contains("Warnings in the full report:"));
     assert!(!text.contains("Next step"));
@@ -1114,6 +1119,7 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
         "warning",
         "info",
         "review",
+        "notApplicable",
     ]) {
         finding["status"] = status.into();
     }
@@ -1154,7 +1160,7 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
         assert_eq!(rows, expected);
         assert!(text.starts_with("Saved report - read only."));
         assert!(text.contains(&format!(
-            "showing {} of 9 checks. Warnings in the full report: 2.",
+            "showing {} of 10 checks. Warnings in the full report: 2.",
             rows.len()
         )));
         assert_eq!(text.matches("Next step").count(), rows.len());
@@ -1172,7 +1178,7 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
     assert!(
         String::from_utf8(empty.stdout)
             .unwrap()
-            .contains("showing 0 of 9 checks. Warnings in the full report: 0.")
+            .contains("showing 0 of 10 checks. Warnings in the full report: 0.")
     );
 }
 

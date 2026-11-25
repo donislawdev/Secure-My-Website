@@ -277,19 +277,23 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
             Some(cookies) => cookies.summary_rows(language),
             None => evidence(report, finding, language),
         };
-        if !rows.is_empty() {
+        let note = evidence_note(finding, &rows);
+        if !rows.is_empty() || note.is_some() {
             out.push_str("<div><h3>");
             text(&mut out, t("finding.seen"));
-            out.push_str("</h3><dl class=\"evidence\">\n");
-            for (label, value) in &rows {
-                out.push_str("<div><dt>");
-                text(&mut out, label);
-                out.push_str("</dt><dd>");
-                text(&mut out, value);
-                out.push_str("</dd></div>\n");
+            out.push_str("</h3>");
+            if !rows.is_empty() {
+                out.push_str("<dl class=\"evidence\">\n");
+                for (label, value) in &rows {
+                    out.push_str("<div><dt>");
+                    text(&mut out, label);
+                    out.push_str("</dt><dd>");
+                    text(&mut out, value);
+                    out.push_str("</dd></div>\n");
+                }
+                out.push_str("</dl>");
             }
-            out.push_str("</dl>");
-            if let Some(note) = evidence_note(finding, &rows) {
+            if let Some(note) = note {
                 out.push_str("<p class=\"note\">");
                 text(&mut out, t(note));
                 out.push_str("</p>");

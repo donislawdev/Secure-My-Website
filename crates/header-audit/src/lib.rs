@@ -32,11 +32,12 @@ pub use rules::cors::{request_lists::CorsRequestLists, token_list::CorsTokenList
 pub use rules::csp::inventory::{
     CspInventory, HostSource as CspHostSource, Policy as CspPolicy, PolicyList,
 };
+pub use rules::disclosure::{DisclosureInventory, DisclosureRecord, Reveals as DisclosureReveals};
 pub use rules::evaluate;
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 9] = [
+pub const CHECK_IDS: [&str; 10] = [
     "https",
     "hsts",
     "csp",
@@ -46,6 +47,7 @@ pub const CHECK_IDS: [&str; 9] = [
     "permissions",
     "cors",
     "cookies",
+    "disclosure",
 ];
 
 pub const MAX_FIELDS: usize = 128;
@@ -121,6 +123,9 @@ pub struct ObservedSettings {
     /// Absent when no response of the audit set a cookie.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cookies: Option<CookieInventory>,
+    /// Absent when no response of the audit sent an inspected header.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disclosure: Option<DisclosureInventory>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -362,7 +367,7 @@ fn collect(
     }
     // At most MAX_REDIRECTS previous request targets, local to this audit.
     let mut previous_targets = Vec::new();
-    let mut cookies = rules::cookies::Collector::default();
+    let mut chain = rules::Chain::default();
     loop {
         let remaining = DEADLINE
             .checked_sub(start.elapsed())
@@ -390,7 +395,7 @@ fn collect(
             if previous_targets.len() == MAX_REDIRECTS {
                 return Err(AuditError::RedirectLimit);
             }
-            cookies.observe(&target, response.headers());
+            chain.observe_redirect(&target, response.headers());
             previous_targets.push(target);
             target = next;
             continue;
@@ -405,7 +410,7 @@ fn collect(
             response.headers(),
             redirects,
             &mut settings,
-            cookies,
+            chain,
         )?;
         if target.scheme() == "https" {
             certificate::observe(

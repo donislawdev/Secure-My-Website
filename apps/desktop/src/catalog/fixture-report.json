@@ -289,6 +289,53 @@
           "notes": ["sharedWithSubdomains"]
         }
       ]
+    },
+    "disclosure": {
+      "observed": 8,
+      "records": [
+        {
+          "header": "Server",
+          "value": "Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13 mod_fcgid/2.3.9 PHP/8.3.6",
+          "reveals": "version",
+          "finalResponse": false
+        },
+        {
+          "header": "Server",
+          "value": "cloudflare",
+          "reveals": "software",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Powered-By",
+          "value": "Express",
+          "reveals": "software",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Generator",
+          "value": null,
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-CMS",
+          "value": "Build-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+          "reveals": "software",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kubernetes-PF-PriorityLevel-UID",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Envoy-Upstream-Service-Time",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": true
+        }
+      ]
     }
   },
   "schemaVersion": 3,
@@ -364,6 +411,13 @@
       "titleKey": "check.cookies",
       "detailKey": "detail.cookiesRejected",
       "guidanceKey": "guidance.cookiesRejected"
+    },
+    {
+      "id": "disclosure",
+      "status": "review",
+      "titleKey": "check.disclosure",
+      "detailKey": "detail.disclosureVersion",
+      "guidanceKey": "guidance.disclosure"
     }
   ]
 }

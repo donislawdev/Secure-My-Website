@@ -14,6 +14,7 @@ export const checkIds = [
   "permissions",
   "cors",
   "cookies",
+  "disclosure",
 ] as const;
 const findingIds: readonly string[] = checkIds;
 

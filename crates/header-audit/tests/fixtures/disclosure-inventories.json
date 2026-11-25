@@ -1,0 +1,1090 @@
+[
+  {
+    "name": "version and a redirect-only component",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "withheld software values may repeat",
+    "inventory": {
+      "observed": 2,
+      "records": [
+        {
+          "header": "Server",
+          "value": null,
+          "reveals": "software",
+          "finalResponse": true
+        },
+        {
+          "header": "Server",
+          "value": null,
+          "reveals": "version",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "a missing value means none",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "reveals": "software",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "unrecognized fields are ignored",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true,
+          "note": "ignored"
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "observed 0",
+    "inventory": {
+      "observed": 0,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "observed 769",
+    "inventory": {
+      "observed": 769,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "observed 1.5",
+    "inventory": {
+      "observed": 1.5,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "observed -1",
+    "inventory": {
+      "observed": -1,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "observed '3'",
+    "inventory": {
+      "observed": "3",
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "observed below the listed records",
+    "inventory": {
+      "observed": 1,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "no records",
+    "inventory": {
+      "observed": 3,
+      "records": []
+    },
+    "valid": false
+  },
+  {
+    "name": "records not a list",
+    "inventory": {
+      "observed": 3,
+      "records": {}
+    },
+    "valid": false
+  },
+  {
+    "name": "header 'X-Backend-Server'",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "X-Backend-Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "header 'server'",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "header ''",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "header 7",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": 7,
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "no header",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "component with a value",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": "internal-host",
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "component revealing software",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "software",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "software revealing a component",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "component",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown reveal",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "unknown",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value terminal control",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "\u001b[2J",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value leading space",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": " nginx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value trailing space",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx ",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value empty value",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value 257 characters",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value outside ASCII",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "café",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "value number",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": 7,
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "final response as text",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": "true"
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "no final response",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version"
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "repeated software value",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        },
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "repeated component",
+    "inventory": {
+      "observed": 3,
+      "records": [
+        {
+          "header": "Server",
+          "value": "nginx/1.24.0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": false
+        },
+        {
+          "header": "X-Kong-Request-Id",
+          "value": null,
+          "reveals": "component",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "values over 2048 bytes",
+    "inventory": {
+      "observed": 9,
+      "records": [
+        {
+          "header": "X-Framework",
+          "value": "0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "2xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "3xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "4xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "6xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "7xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "8xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "values at 2048 bytes",
+    "inventory": {
+      "observed": 9,
+      "records": [
+        {
+          "header": "X-Framework",
+          "value": "0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "2xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "3xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "4xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "5xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "6xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "7xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "reveals": "version",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "25 records",
+    "inventory": {
+      "observed": 25,
+      "records": [
+        {
+          "header": "X-Framework",
+          "value": "0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "1",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "2",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "3",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "4",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "5",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "6",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "7",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "8",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "9",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "10",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "11",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "12",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "13",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "14",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "15",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "16",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "17",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "18",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "19",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "20",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "21",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "22",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "23",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "24",
+          "reveals": "version",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": false
+  },
+  {
+    "name": "24 records",
+    "inventory": {
+      "observed": 768,
+      "records": [
+        {
+          "header": "X-Framework",
+          "value": "0",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "1",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "2",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "3",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "4",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "5",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "6",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "7",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "8",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "9",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "10",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "11",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "12",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "13",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "14",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "15",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "16",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "17",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "18",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "19",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "20",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "21",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "22",
+          "reveals": "version",
+          "finalResponse": true
+        },
+        {
+          "header": "X-Framework",
+          "value": "23",
+          "reveals": "version",
+          "finalResponse": true
+        }
+      ]
+    },
+    "valid": true
+  }
+]

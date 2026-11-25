@@ -1,6 +1,8 @@
 import { permissionPolicyTable, type PermissionPolicies } from "../permissionSettings.ts";
 import type { Translate } from "../i18n.ts";
-import "../ui/table.css";
+import { DataTable } from "../ui/DataTable";
+
+const columns = ["permissions.feature", "permissions.enforced", "permissions.reportOnly"];
 
 /** Every listed browser feature with its enforced and Report-Only declarations. */
 export function PermissionEvidence({
@@ -11,32 +13,14 @@ export function PermissionEvidence({
   t: Translate;
 }) {
   return (
-    <div className="table-frame">
-      <table className="table">
-        <caption>{t("check.permissions")}</caption>
-        <thead>
-          <tr>
-            {["permissions.feature", "permissions.enforced", "permissions.reportOnly"].map(
-              (key) => (
-                <th key={key} scope="col">
-                  {t(key)}
-                </th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {permissionPolicyTable(settings, t, false).map((row) => (
-            <tr key={row.key}>
-              <th scope="row">
-                <code>{row.label}</code>
-              </th>
-              <td>{row.enforced}</td>
-              <td>{row.reportOnly}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      caption={t("check.permissions")}
+      columns={columns.map((key) => ({ label: t(key) }))}
+      rows={permissionPolicyTable(settings, t, false).map((row) => ({
+        key: row.key,
+        label: <code>{row.label}</code>,
+        cells: [row.enforced, row.reportOnly],
+      }))}
+    />
   );
 }

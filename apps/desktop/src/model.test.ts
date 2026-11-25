@@ -37,6 +37,7 @@ import "./corsRequests.test.ts";
 import "./viewConventions.test.ts";
 import "./themeContrast.test.ts";
 import "./cookies.test.ts";
+import "./disclosure.test.ts";
 
 const noSettings = { hsts: null, nosniff: null, framing: null, facts: [] };
 /** A parsed permission policy lists every catalog feature. */
@@ -721,7 +722,7 @@ test("the status counts include every finding and keep empty categories visible"
   assert.deepEqual(countFindingsByStatus(input.findings), {
     pass: 2,
     warning: 2,
-    review: 4,
+    review: 5,
     info: 0,
     notApplicable: 1,
   });

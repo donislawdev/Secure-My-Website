@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Facts } from "../ui/Facts";
 import { CheckRow } from "./CheckRow";
 import { CookieEvidence } from "./CookieEvidence";
+import { DisclosureEvidence } from "./DisclosureEvidence";
 import { CspEvidence } from "./CspEvidence";
 import { PermissionEvidence } from "./PermissionEvidence";
 import { byPriority } from "./status.ts";
 import type { Finding, StatusFilter } from "../model.ts";
 import type { Translate } from "../i18n.ts";
 import {
+  evidenceNote,
   observedSetting,
   settingFactRows,
   settingRows,
@@ -88,6 +90,7 @@ function CheckDetails({
   const permissionPolicies = finding.id === "permissions" ? settings.permissionPolicies : undefined;
   const csp = finding.id === "csp" ? settings.csp : undefined;
   const cookies = finding.id === "cookies" ? settings.cookies : undefined;
+  const disclosure = finding.id === "disclosure" ? settings.disclosure : undefined;
   const rows = permissionPolicies
     ? []
     : (csp ? settingFactRows : settingRows)(finding.id, settings, t);
@@ -95,6 +98,7 @@ function CheckDetails({
     { key: "state", label: t("finding.state"), value: t(settingState(finding, settings)) },
     ...rows,
   ];
+  const note = evidenceNote(finding.id, rows.length);
   return (
     <>
       <section className="check__section">
@@ -104,10 +108,8 @@ function CheckDetails({
         {permissionPolicies && <p className="check__note">{t("permissions.scope")}</p>}
         {csp && <CspEvidence inventory={csp} t={t} />}
         {cookies && <CookieEvidence inventory={cookies} t={t} />}
-        {cookies && <p className="check__note">{t("cookie.scope")}</p>}
-        {finding.id === "cors" && rows.length > 0 && (
-          <p className="check__note">{t("finding.corsDeclarations")}</p>
-        )}
+        {disclosure && <DisclosureEvidence inventory={disclosure} t={t} />}
+        {note && <p className="check__note">{t(note)}</p>}
       </section>
       <div className="check__explain">
         <section className="check__section">

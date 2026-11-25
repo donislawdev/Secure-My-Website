@@ -96,7 +96,11 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
         check(&result, "nosniff", Status::Warning, "guidance.nosniff");
         let stopped = findings("https://example.test", &fields, true);
         check(&stopped, "https", Status::Pass, "guidance.https");
-        for f in stopped.iter().skip(1).filter(|f| f.id != "cookies") {
+        for f in stopped
+            .iter()
+            .skip(1)
+            .filter(|f| !matches!(f.id, "cookies" | "disclosure"))
+        {
             check(&stopped, f.id, Status::Review, "guidance.redirect");
         }
         check(
@@ -104,6 +108,12 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
             "cookies",
             Status::NotApplicable,
             "guidance.cookiesNone",
+        );
+        check(
+            &stopped,
+            "disclosure",
+            Status::Pass,
+            "guidance.disclosureNone",
         );
     }
 }

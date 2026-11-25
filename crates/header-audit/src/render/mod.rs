@@ -203,6 +203,7 @@ pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'s
     match finding.id {
         "cors" if !rows.is_empty() => Some("finding.corsDeclarations"),
         "cookies" => Some("cookie.scope"),
+        "disclosure" => Some("disclosure.scope"),
         _ => None,
     }
 }

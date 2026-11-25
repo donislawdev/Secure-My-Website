@@ -88,22 +88,29 @@ const fixedReport: Report = {
     }
   }),
 };
-/** A saved report that set no cookies, opened read only. */
-const { cookies: _none, ...settingsWithoutCookies } = liveReport.settings;
+/** A saved report that set no cookies and named no software, opened read only. */
+const {
+  cookies: _noCookies,
+  disclosure: _noDisclosure,
+  ...settingsWithoutLists
+} = liveReport.settings;
+const emptyLists: Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKey">> = {
+  cookies: {
+    status: "notApplicable",
+    detailKey: "detail.cookiesNone",
+    guidanceKey: "guidance.cookiesNone",
+  },
+  disclosure: {
+    status: "pass",
+    detailKey: "detail.disclosureNone",
+    guidanceKey: "guidance.disclosureNone",
+  },
+};
 const savedReport: Report = {
   ...fixedReport,
   redirectStopped: true,
-  settings: settingsWithoutCookies,
-  findings: fixedReport.findings.map((finding) =>
-    finding.id === "cookies"
-      ? {
-          ...finding,
-          status: "notApplicable",
-          detailKey: "detail.cookiesNone",
-          guidanceKey: "guidance.cookiesNone",
-        }
-      : finding,
-  ),
+  settings: settingsWithoutLists,
+  findings: fixedReport.findings.map((finding) => ({ ...finding, ...emptyLists[finding.id] })),
 };
 
 /** Fixture pairs. In the app the engine decides which warnings are new. */

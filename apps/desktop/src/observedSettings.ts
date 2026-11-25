@@ -8,6 +8,7 @@ import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
 import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
+import { disclosureRows, isDisclosureInventory, type DisclosureInventory } from "./disclosure.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -33,6 +34,7 @@ export interface ObservedSettings {
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
   framing: "observed.xfoDeny" | "observed.xfoSameOrigin" | null;
   cookies?: CookieInventory;
+  disclosure?: DisclosureInventory;
 }
 
 export function settingState(finding: Finding, settings: ObservedSettings): string {
@@ -47,6 +49,7 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.corsMissing":
     case "detail.hstsMissing":
     case "detail.cookiesNone":
+    case "detail.disclosureNone":
       return "state.absent";
     case "detail.nosniffMissing":
       if (settings.nosniff === "observed.absent") return "state.absent";
@@ -137,6 +140,8 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.cookiesUnencrypted":
     case "detail.cookiesReview":
     case "detail.cookiesRemoval":
+    case "detail.disclosureVersion":
+    case "detail.disclosureSoftware":
       return "state.present";
     default:
       return "state.unknown";
@@ -205,6 +210,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.corsMaxAge == null || isCorsMaxAge(s.corsMaxAge)) &&
     (s.contentType == null || isDeclaredContentType(s.contentType)) &&
     (s.cookies === undefined || isCookieInventory(s.cookies)) &&
+    (s.disclosure === undefined || isDisclosureInventory(s.disclosure)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -282,7 +288,23 @@ export function settingRows(id: string, settings: ObservedSettings, t: (key: str
   if (id === "cors" && settings.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
   if (id === "csp" && settings.csp) rows.push(...cspRows(settings.csp, t));
   if (id === "cookies" && settings.cookies) rows.push(...cookieRows(settings.cookies, t));
+  if (id === "disclosure" && settings.disclosure)
+    rows.push(...disclosureRows(settings.disclosure, t));
   return rows;
+}
+
+/** A note that qualifies the evidence of a check. Mirrors evidence_note in Rust. */
+export function evidenceNote(id: string, rows: number): string | undefined {
+  switch (id) {
+    case "cors":
+      return rows > 0 ? "finding.corsDeclarations" : undefined;
+    case "cookies":
+      return "cookie.scope";
+    case "disclosure":
+      return "disclosure.scope";
+    default:
+      return undefined;
+  }
 }
 
 export function observedSetting(

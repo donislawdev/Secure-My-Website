@@ -63,6 +63,7 @@ struct InputSettings {
     content_type: Option<crate::DeclaredContentType>,
     framing: Option<String>,
     cookies: Option<crate::CookieInventory>,
+    disclosure: Option<crate::DisclosureInventory>,
 }
 
 #[derive(Deserialize)]
@@ -86,6 +87,10 @@ impl InputSettings {
                 .cookies
                 .as_ref()
                 .is_some_and(|cookies| !cookies.valid())
+            || self
+                .disclosure
+                .as_ref()
+                .is_some_and(|disclosure| !disclosure.valid())
             || self
                 .content_type
                 .as_ref()
@@ -171,6 +176,7 @@ impl InputSettings {
                 &["observed.xfoDeny", "observed.xfoSameOrigin"],
             )?,
             cookies: self.cookies,
+            disclosure: self.disclosure,
         })
     }
 }

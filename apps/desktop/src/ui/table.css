@@ -33,6 +33,7 @@
 
 .table thead th {
   border-top: none;
+  overflow-wrap: normal;
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
   font-weight: var(--weight-bold);
@@ -45,6 +46,11 @@
 .table--data tbody th,
 .table--data td {
   font-family: var(--font-data);
+}
+
+/* A cell of short words, such as states, that must not break inside a word. */
+.table__words {
+  overflow-wrap: normal;
 }
 
 .table__list {

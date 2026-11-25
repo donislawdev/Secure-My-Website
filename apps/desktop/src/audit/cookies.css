@@ -1,6 +1,5 @@
-/* Column names and short values keep whole words. Only the name and the
-   domain are long data without spaces, so only they may break anywhere. */
-.cookie-table thead th,
+/* Short values keep whole words. Only the name and the domain are long data
+   without spaces, so only they may break anywhere. */
 .cookie-table td {
   overflow-wrap: normal;
 }

@@ -384,7 +384,7 @@ fn exported_reports_open_without_reassessing_or_reordering_findings() {
     extended["findings"][0]["unrecognized"] = json!("private-canary");
     extended["findings"].as_array_mut().unwrap().reverse();
     let parsed = parse(&extended).unwrap();
-    assert_eq!(parsed.findings[0].id, "cookies");
+    assert_eq!(parsed.findings[0].id, "disclosure");
     assert!(
         !serde_json::to_string(&parsed)
             .unwrap()
@@ -514,6 +514,46 @@ fn cookie_inventories_open_only_in_shapes_an_audit_produces() {
         .unwrap()
         .remove("httpOnly");
     assert_eq!(parse(&missing).unwrap_err(), ImportError::Invalid);
+}
+
+#[test]
+fn disclosure_inventories_open_only_in_shapes_an_audit_produces() {
+    let mut input = value();
+    input["settings"] = json!({"facts": [], "disclosure": {"observed": 3, "records": [
+        {"header": "Server", "value": "nginx/1.24.0", "reveals": "version", "finalResponse": true},
+        {"header": "X-Kong-Request-Id", "value": null, "reveals": "component", "finalResponse": false}
+    ]}});
+    let report = parse(&input).unwrap();
+    let rows = report.settings.display_rows("disclosure", Language::Pl);
+    let t = |key| Language::Pl.text(key);
+    assert_eq!(rows[0], (t("disclosure.fields").to_owned(), "3".to_owned()));
+    assert_eq!(
+        rows[1],
+        (t("disclosure.omitted").to_owned(), "1".to_owned())
+    );
+    assert_eq!(
+        rows[3].1,
+        [
+            t("disclosure.valueNotKept"),
+            t("disclosure.component"),
+            t("disclosure.redirectOnly")
+        ]
+        .join("\n")
+    );
+    // The desktop app checks the same cases in disclosure.test.ts.
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/disclosure-inventories.json")).unwrap();
+    assert!(cases.iter().filter(|c| c["valid"] == false).count() >= 30);
+    for case in &cases {
+        let mut input = value();
+        input["settings"] = json!({"facts": [], "disclosure": case["inventory"]});
+        assert_eq!(
+            parse(&input).is_ok(),
+            case["valid"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
 }
 
 #[test]

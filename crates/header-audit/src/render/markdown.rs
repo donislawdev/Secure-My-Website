@@ -122,7 +122,8 @@ pub(crate) fn render(report: &Report, language: Language, out: &mut impl Write) 
         text(out, t(finding.status.key()))?;
         writeln!(out)?;
         let rows = evidence(report, finding, language);
-        if !rows.is_empty() {
+        let note = evidence_note(finding, &rows);
+        if !rows.is_empty() || note.is_some() {
             write!(out, "\n**")?;
             text(out, t("finding.seen"))?;
             write!(out, "**\n\n")?;
@@ -144,8 +145,10 @@ pub(crate) fn render(report: &Report, language: Language, out: &mut impl Write) 
                     }
                 }
             }
-            if let Some(note) = evidence_note(finding, &rows) {
-                writeln!(out)?;
+            if let Some(note) = note {
+                if !rows.is_empty() {
+                    writeln!(out)?;
+                }
                 text(out, t(note))?;
                 writeln!(out)?;
             }

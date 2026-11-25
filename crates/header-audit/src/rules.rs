@@ -9,6 +9,7 @@ pub(crate) mod content_type;
 pub(crate) mod cookies;
 pub(crate) mod cors;
 pub(crate) mod csp;
+pub(crate) mod disclosure;
 mod framing;
 mod guidance;
 mod permissions;
@@ -24,6 +25,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "framing" => "check.framing",
         "permissions" => "check.permissions",
         "cookies" => "check.cookies",
+        "disclosure" => "check.disclosure",
         _ => "check.cors",
     };
     Finding {
@@ -77,13 +79,29 @@ pub(super) fn evaluate_chain(
         headers,
         redirect_stopped,
         settings,
-        cookies::Collector::default(),
+        Chain::default(),
     )
 }
 
-/// The final response, with the cookies already collected from earlier
-/// responses of the same audit. Browsers store cookies from every response,
-/// so the cookies check covers all of them, whatever the status.
+/// What the checks collect from every response of one audit, redirects
+/// included. Browsers store cookies from each of them, and each one shows its
+/// headers to anyone who requests it, whatever the status.
+#[derive(Default)]
+pub(crate) struct Chain {
+    cookies: cookies::Collector,
+    disclosure: disclosure::Collector,
+}
+
+impl Chain {
+    /// A redirect the audit followed.
+    pub(crate) fn observe_redirect(&mut self, url: &Url, headers: &HeaderMap) {
+        self.cookies.observe(url, headers);
+        self.disclosure.observe(headers, false);
+    }
+}
+
+/// The final response, with what the chain already collected from earlier
+/// responses of the same audit.
 pub(super) fn evaluate_response(
     entry: &Url,
     response_url: &Url,
@@ -91,7 +109,7 @@ pub(super) fn evaluate_response(
     headers: &HeaderMap,
     redirect_stopped: bool,
     settings: &mut ObservedSettings,
-    mut cookies: cookies::Collector,
+    mut chain: Chain,
 ) -> Result<Vec<Finding>, AuditError> {
     let mut results = evaluate_policies(
         entry,
@@ -101,8 +119,10 @@ pub(super) fn evaluate_response(
         redirect_stopped,
         settings,
     )?;
-    cookies.observe(response_url, headers);
-    results.push(cookies.finish(settings));
+    chain.cookies.observe(response_url, headers);
+    chain.disclosure.observe(headers, true);
+    results.push(chain.cookies.finish(settings));
+    results.push(chain.disclosure.finish(settings));
     Ok(results)
 }
 

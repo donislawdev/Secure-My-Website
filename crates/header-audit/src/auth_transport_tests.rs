@@ -418,7 +418,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                 report
                     .findings
                     .iter()
-                    .filter(|f| !matches!(f.id, "https" | "cookies"))
+                    .filter(|f| !matches!(f.id, "https" | "cookies" | "disclosure"))
                     .all(|f| f.detail_key == "detail.redirectStopped")
             );
         } else {
