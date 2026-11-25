@@ -21,7 +21,7 @@ export function ResultHeader({
     {
       key: "protocol",
       label: t("protocol.response"),
-      value: report.httpVersion ?? t("protocol.unrecorded"),
+      value: report.httpVersion ?? t("protocol.unknown"),
       data: report.httpVersion !== undefined,
     },
     { key: "http3", label: t("result.http3"), value: t(probeResultKey(report.http3Probe)) },

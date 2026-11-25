@@ -1,15 +1,8 @@
 import type { Finding } from "./model.ts";
-import {
-  isPermissions,
-  permissionRows,
-  type Permissions,
-  isPermissionPolicies,
-  type PermissionPolicies,
-} from "./permissionSettings.ts";
+import { isPermissionPolicies, type PermissionPolicies } from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExposure.ts";
-import { corsRequestNotes } from "./corsRequestNotes.ts";
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
@@ -23,11 +16,10 @@ interface HstsSettings {
 
 export interface ObservedSettings {
   permissionPolicies?: PermissionPolicies;
-  permissions?: Permissions;
   csp?: CspInventory;
   certificate?: {
     expiresUtc: string;
-    sanNames?: string[];
+    sanNames: string[];
     issuerCommonName: string | null;
     sanCounts: { dns: number; ip: number } | null;
   } | null;
@@ -36,14 +28,14 @@ export interface ObservedSettings {
   corsRequests?: CorsRequestLists | null;
   corsMaxAge?: CorsMaxAge | null;
   contentType?: DeclaredContentType | null;
-  facts?: { labelKey: string; valueKey: string }[];
+  facts: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
   framing: "observed.xfoDeny" | "observed.xfoSameOrigin" | null;
   cookies?: CookieInventory;
 }
 
-export function settingState(finding: Finding, settings: ObservedSettings | null): string {
+export function settingState(finding: Finding, settings: ObservedSettings): string {
   switch (finding.detailKey) {
     case "detail.https":
     case "detail.cleartext":
@@ -57,10 +49,10 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.cookiesNone":
       return "state.absent";
     case "detail.nosniffMissing":
-      if (settings?.nosniff === "observed.absent") return "state.absent";
+      if (settings.nosniff === "observed.absent") return "state.absent";
       if (
-        settings?.nosniff === "observed.nosniffInvalid" ||
-        settings?.nosniff === "observed.repeated"
+        settings.nosniff === "observed.nosniffInvalid" ||
+        settings.nosniff === "observed.repeated"
       )
         return "state.invalid";
       return "state.unknown";
@@ -74,7 +66,6 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.noDocument":
     case "detail.documentOnly":
     case "detail.redirectStopped":
-    case "detail.cookiesNotRecorded":
       return "state.skipped";
     case "detail.contentTypeUncertain":
     case "detail.hstsUncertain":
@@ -83,7 +74,7 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.notModified":
       return "state.unknown";
     case "detail.framingMissing": {
-      const xfo = settings?.facts?.find((fact) => fact.labelKey === "fact.framing.xfo");
+      const xfo = settings.facts.find((fact) => fact.labelKey === "fact.framing.xfo");
       if (xfo?.valueKey === "value.undeclared") return "state.absent";
       if (xfo?.valueKey === "value.unsupportedXfo") return "state.invalid";
       return "state.unknown";
@@ -91,7 +82,6 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.hsts":
     case "detail.hstsPreloadRequirements":
     case "detail.hstsLimited":
-    case "detail.cspPresent":
     case "detail.cspEmpty":
     case "detail.cspNoScriptPolicy":
     case "detail.cspScriptPartial":
@@ -130,7 +120,6 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.permissionsUnassessed":
     case "detail.permissionsReportOnly":
     case "detail.permissionsReportIssue":
-    case "detail.corsPresent":
     case "detail.corsWildcardCredentials":
     case "detail.corsWildcard":
     case "detail.corsNull":
@@ -169,12 +158,11 @@ function isCertificate(value: unknown): boolean {
     typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 65536;
   return (
     typeof cert.expiresUtc === "string" &&
-    (cert.sanNames === undefined ||
-      (Array.isArray(cert.sanNames) &&
-        cert.sanNames.length <= 32 &&
-        cert.sanNames.every(
-          (v: unknown) => typeof v === "string" && /^[a-z0-9*.:\-]{1,253}$/i.test(v),
-        ))) &&
+    Array.isArray(cert.sanNames) &&
+    cert.sanNames.length <= 32 &&
+    cert.sanNames.every(
+      (v: unknown) => typeof v === "string" && /^[a-z0-9*.:\-]{1,253}$/i.test(v),
+    ) &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(cert.expiresUtc) &&
     (cert.issuerCommonName === null ||
       (typeof cert.issuerCommonName === "string" &&
@@ -197,13 +185,20 @@ function isWebOrigin(value: string): boolean {
   }
 }
 
+/** Permissions and CORS request lists have structured fields, never facts. */
+function isStructuredLabel(label: string) {
+  return (
+    label.startsWith("fact.permissions.") ||
+    label === "fact.cors.methods" ||
+    label === "fact.cors.headers"
+  );
+}
+
 export function isObservedSettings(value: unknown): value is ObservedSettings {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Record<string, unknown>;
   return (
-    (s.permissionPolicies === undefined ||
-      (isPermissionPolicies(s.permissionPolicies) && s.permissions === undefined)) &&
-    (s.permissions === undefined || isPermissions(s.permissions)) &&
+    (s.permissionPolicies === undefined || isPermissionPolicies(s.permissionPolicies)) &&
     (s.csp === undefined || isCspInventory(s.csp)) &&
     (s.corsExposure == null || isCorsExposure(s.corsExposure)) &&
     (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
@@ -215,26 +210,22 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
         s.corsOrigin.length <= 4096 &&
         isWebOrigin(s.corsOrigin))) &&
     (s.certificate == null || isCertificate(s.certificate)) &&
-    (s.facts === undefined ||
-      (Array.isArray(s.facts) &&
-        s.facts.length <= 200 &&
-        s.facts.every(
-          (f: unknown) =>
-            typeof f === "object" &&
-            f !== null &&
-            "labelKey" in f &&
-            typeof f.labelKey === "string" &&
-            f.labelKey.startsWith("fact.") &&
-            (s.corsRequests == null ||
-              !["fact.cors.methods", "fact.cors.headers"].includes(f.labelKey)) &&
-            ((s.permissions === undefined && s.permissionPolicies === undefined) ||
-              !f.labelKey.startsWith("fact.permissions.")) &&
-            Object.hasOwn(en, f.labelKey) &&
-            "valueKey" in f &&
-            typeof f.valueKey === "string" &&
-            f.valueKey.startsWith("value.") &&
-            Object.hasOwn(en, f.valueKey),
-        ))) &&
+    Array.isArray(s.facts) &&
+    s.facts.length <= 200 &&
+    s.facts.every(
+      (f: unknown) =>
+        typeof f === "object" &&
+        f !== null &&
+        "labelKey" in f &&
+        typeof f.labelKey === "string" &&
+        f.labelKey.startsWith("fact.") &&
+        !isStructuredLabel(f.labelKey) &&
+        Object.hasOwn(en, f.labelKey) &&
+        "valueKey" in f &&
+        typeof f.valueKey === "string" &&
+        f.valueKey.startsWith("value.") &&
+        Object.hasOwn(en, f.valueKey),
+    ) &&
     (s.hsts === null || isHsts(s.hsts)) &&
     (s.nosniff === null ||
       s.nosniff === "observed.absent" ||
@@ -248,26 +239,23 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
 
 export function settingFactRows(
   id: string,
-  settings: ObservedSettings | null,
+  settings: ObservedSettings,
   t: (key: string) => string,
-  compact = false,
 ) {
-  if (id === "permissions" && settings?.permissions)
-    return permissionRows(settings.permissions, t, compact);
   const rows = new Map<string, string[]>();
-  if (id === "nosniff" && settings?.contentType)
+  if (id === "nosniff" && settings.contentType)
     rows.set("contentType.label", [contentTypeText(settings.contentType, t)]);
-  for (const { labelKey, valueKey } of settings?.facts ?? []) {
+  for (const { labelKey, valueKey } of settings.facts) {
     if (!labelKey.startsWith(`fact.${id}.`)) continue;
     const values = rows.get(labelKey) ?? [];
     values.push(t(valueKey));
     rows.set(labelKey, values);
   }
-  if (id === "cors" && settings?.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
-  if (id === "https" && settings?.certificate) {
+  if (id === "cors" && settings.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
+  if (id === "https" && settings.certificate) {
     const c = settings.certificate;
     rows.set("cert.expires", [c.expiresUtc]);
-    if (c.sanNames?.length) rows.set("cert.sanList", c.sanNames);
+    if (c.sanNames.length) rows.set("cert.sanList", c.sanNames);
     rows.set("cert.issuer", [c.issuerCommonName ?? t("value.unassessed")]);
     rows.set("cert.san", [
       c.sanCounts
@@ -285,33 +273,24 @@ export function settingFactRows(
   return result;
 }
 
-export function settingRows(
-  id: string,
-  settings: ObservedSettings | null,
-  t: (key: string) => string,
-  compact = false,
-) {
-  const rows = settingFactRows(id, settings, t, compact);
-  if (id === "cors")
-    rows.push(
-      ...(settings?.corsRequests
-        ? corsRequestRows(settings.corsRequests, t)
-        : corsRequestNotes(settings?.facts, t)),
-    );
-  if (id === "cors" && settings?.corsExposure)
+export function settingRows(id: string, settings: ObservedSettings, t: (key: string) => string) {
+  const rows = settingFactRows(id, settings, t);
+  if (id === "cors" && settings.corsRequests)
+    rows.push(...corsRequestRows(settings.corsRequests, t));
+  if (id === "cors" && settings.corsExposure)
     rows.push(...corsExposureRows(settings.corsExposure, t));
-  if (id === "cors" && settings?.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
-  if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));
-  if (id === "cookies" && settings?.cookies) rows.push(...cookieRows(settings.cookies, t));
+  if (id === "cors" && settings.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
+  if (id === "csp" && settings.csp) rows.push(...cspRows(settings.csp, t));
+  if (id === "cookies" && settings.cookies) rows.push(...cookieRows(settings.cookies, t));
   return rows;
 }
 
 export function observedSetting(
   finding: Finding,
-  settings: ObservedSettings | null,
+  settings: ObservedSettings,
   t: (key: string) => string,
 ): string {
-  if (finding.id === "csp" && settings?.csp) {
+  if (finding.id === "csp" && settings.csp) {
     const counts = cspCounts(settings.csp, t);
     return typeof settings.csp.enforced === "object" && settings.csp.enforced.policies.length === 1
       ? t("csp.singleSummary")
@@ -320,14 +299,14 @@ export function observedSetting(
       : counts;
   }
   if (finding.detailKey === "detail.https" || finding.detailKey === "detail.httpsAfterHttp") {
-    const version = settings?.facts?.find((fact) => fact.labelKey === "fact.https.tls")?.valueKey;
+    const version = settings.facts.find((fact) => fact.labelKey === "fact.https.tls")?.valueKey;
     if (version && ["value.tls10", "value.tls11", "value.tls12", "value.tls13"].includes(version)) {
       return t("observed.transportWithTls")
         .replace("{transport}", t(finding.detailKey.replace("detail.", "observed.")))
         .replace("{version}", t(version));
     }
   }
-  if (finding.id === "hsts" && settings?.hsts) {
+  if (finding.id === "hsts" && settings.hsts) {
     return t("observed.hstsSettings")
       .replace("{seconds}", settings.hsts.maxAgeSeconds ?? t("observed.ageOverflow"))
       .replace(
@@ -336,14 +315,14 @@ export function observedSetting(
       );
   }
   if (finding.id === "nosniff") {
-    const setting = t(settings?.nosniff ?? finding.detailKey.replace(/^detail\./, "observed."));
-    const type = settings?.contentType;
+    const setting = t(settings.nosniff ?? finding.detailKey.replace(/^detail\./, "observed."));
+    const type = settings.contentType;
     return type && typeof type === "object"
       ? t("contentType.summary")
           .replace("{setting}", () => setting)
           .replace("{type}", () => type.mediaType)
       : setting;
   }
-  if (finding.id === "framing" && settings?.framing) return t(settings.framing);
+  if (finding.id === "framing" && settings.framing) return t(settings.framing);
   return t(finding.detailKey.replace(/^detail\./, "observed."));
 }

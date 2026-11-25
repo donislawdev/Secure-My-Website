@@ -43,20 +43,11 @@ pub enum PolicyList {
 pub struct Policy {
     pub directives: BTreeMap<String, Vec<String>>,
     pub other_directives: bool,
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "deserialize_host_sources"
-    )]
-    pub host_sources: Option<BTreeMap<String, Vec<HostSource>>>,
+    /// Recognized hosts by directive. An empty map means none were recognized.
+    pub host_sources: BTreeMap<String, Vec<HostSource>>,
     /// Counts after the first declaration, for recognized directives only.
-    /// None means unrecorded, while an empty map means checked without repeats.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "deserialize_duplicate_directives"
-    )]
-    pub duplicate_directives: Option<BTreeMap<String, u16>>,
+    /// An empty map means no recognized directive was repeated.
+    pub duplicate_directives: BTreeMap<String, u16>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -69,18 +60,6 @@ fn deserialize_policy_names<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<String>>, D::Error> {
     Vec::deserialize(deserializer).map(Some)
-}
-
-fn deserialize_duplicate_directives<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<BTreeMap<String, u16>>, D::Error> {
-    BTreeMap::deserialize(deserializer).map(Some)
-}
-
-fn deserialize_host_sources<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<BTreeMap<String, Vec<HostSource>>>, D::Error> {
-    BTreeMap::deserialize(deserializer).map(Some)
 }
 
 pub(super) struct InventoryBuilder {
@@ -111,15 +90,12 @@ impl InventoryBuilder {
         };
         let mut policy = Policy {
             other_directives,
-            host_sources: Some(BTreeMap::new()),
-            duplicate_directives: Some(
-                DIRECTIVES
-                    .iter()
-                    .zip(duplicates)
-                    .filter(|(_, count)| **count > 0)
-                    .map(|(name, count)| ((*name).to_owned(), *count))
-                    .collect(),
-            ),
+            duplicate_directives: DIRECTIVES
+                .iter()
+                .zip(duplicates)
+                .filter(|(_, count)| **count > 0)
+                .map(|(name, count)| ((*name).to_owned(), *count))
+                .collect(),
             ..Policy::default()
         };
         for (name, source) in DIRECTIVES.iter().zip(sources) {
@@ -153,11 +129,7 @@ impl InventoryBuilder {
                 }
                 policy.directives.insert((*name).to_owned(), values);
                 if !hosts.is_empty() {
-                    policy
-                        .host_sources
-                        .as_mut()
-                        .unwrap()
-                        .insert((*name).to_owned(), hosts);
+                    policy.host_sources.insert((*name).to_owned(), hosts);
                 }
             }
         }
@@ -260,37 +232,33 @@ impl PolicyList {
             {
                 return false;
             }
-            if let Some(duplicates) = &policy.duplicate_directives {
-                for (name, count) in duplicates {
-                    if *count == 0
-                        || usize::from(*count) >= MAX_DIRECTIVES
-                        || !policy.directives.contains_key(name)
-                    {
-                        return false;
-                    }
-                    directives += usize::from(*count);
-                    if directives > MAX_DIRECTIVES {
-                        return false;
-                    }
+            for (name, count) in &policy.duplicate_directives {
+                if *count == 0
+                    || usize::from(*count) >= MAX_DIRECTIVES
+                    || !policy.directives.contains_key(name)
+                {
+                    return false;
+                }
+                directives += usize::from(*count);
+                if directives > MAX_DIRECTIVES {
+                    return false;
                 }
             }
-            if let Some(hosts) = &policy.host_sources {
-                for (name, sources) in hosts {
-                    if sources.is_empty()
-                        || !policy
-                            .directives
-                            .get(name)
-                            .is_some_and(|v| v.iter().any(|k| k == "value.cspHosts"))
+            for (name, sources) in &policy.host_sources {
+                if sources.is_empty()
+                    || !policy
+                        .directives
+                        .get(name)
+                        .is_some_and(|v| v.iter().any(|k| k == "value.cspHosts"))
+                {
+                    return false;
+                }
+                for (i, host) in sources.iter().enumerate() {
+                    if !host_budget.accept(&host.source)
+                        || sources[..i].contains(host)
+                        || !host.valid()
                     {
                         return false;
-                    }
-                    for (i, host) in sources.iter().enumerate() {
-                        if !host_budget.accept(&host.source)
-                            || sources[..i].contains(host)
-                            || !host.valid()
-                        {
-                            return false;
-                        }
                     }
                 }
             }
@@ -334,10 +302,7 @@ impl PolicyList {
                     || values.is_empty()
                     || values.len() > TOKENS.len() + 4
                     || (values.iter().any(|v| v == "value.cspHosts")
-                        && !policy
-                            .host_sources
-                            .as_ref()
-                            .is_some_and(|h| h.contains_key(name)))
+                        && !policy.host_sources.contains_key(name))
                 {
                     return false;
                 }
@@ -453,8 +418,7 @@ impl CspInventory {
                                     if key == "value.cspHosts" {
                                         policy
                                             .host_sources
-                                            .as_ref()
-                                            .and_then(|h| h.get(name))
+                                            .get(name)
                                             .map(|hosts| {
                                                 hosts
                                                     .iter()
@@ -490,10 +454,11 @@ impl CspInventory {
                     if let Some(contexts) = notes.absent {
                         rows.push((t("csp.sourceAbsent").replace("{policy}", &label), contexts));
                     }
-                    let repeats = match &policy.duplicate_directives {
-                        None => t("csp.duplicatesUnrecorded").to_owned(),
-                        Some(counts) if counts.is_empty() => t("csp.duplicatesNone").to_owned(),
-                        Some(counts) => counts
+                    let counts = &policy.duplicate_directives;
+                    let repeats = if counts.is_empty() {
+                        t("csp.duplicatesNone").to_owned()
+                    } else {
+                        counts
                             .iter()
                             .map(|(name, count)| {
                                 t("csp.duplicateCount")
@@ -501,7 +466,7 @@ impl CspInventory {
                                     .replace("{count}", &count.to_string())
                             })
                             .collect::<Vec<_>>()
-                            .join(", "),
+                            .join(", ")
                     };
                     rows.push((
                         t("csp.duplicatesLabel").replace("{policy}", &label),
@@ -526,7 +491,7 @@ impl CspInventory {
                 t("csp.duplicatesScope").to_owned(),
             ));
         }
-        if [&self.enforced, &self.report_only].into_iter().any(|list| matches!(list, Some(PolicyList::Policies(policies)) if policies.iter().any(|p| p.host_sources.as_ref().is_some_and(|h| !h.is_empty())))) {
+        if [&self.enforced, &self.report_only].into_iter().any(|list| matches!(list, Some(PolicyList::Policies(policies)) if policies.iter().any(|p| !p.host_sources.is_empty()))) {
             rows.push((t("csp.hostScopeLabel").to_owned(), t("csp.hostScope").to_owned()));
         }
     }

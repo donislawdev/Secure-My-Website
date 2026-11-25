@@ -6,7 +6,12 @@ import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
 const name = "require-trusted-types-for";
-const policy = (values: string[]) => ({ directives: { [name]: values }, otherDirectives: false });
+const policy = (values: string[]) => ({
+  directives: { [name]: values },
+  otherDirectives: false,
+  hostSources: {},
+  duplicateDirectives: {},
+});
 
 test("Trusted Types details distinguish recognized groups, errors and Report-Only", () => {
   for (const dictionary of [en, pl]) {
@@ -68,7 +73,12 @@ test("Trusted Types imports reject impossible categories and retain limits and m
       isCspInventory({
         enforced: {
           policies: [
-            { directives: { [other]: ["value.cspTrustedTypesScript"] }, otherDirectives: false },
+            {
+              directives: { [other]: ["value.cspTrustedTypesScript"] },
+              otherDirectives: false,
+              hostSources: {},
+              duplicateDirectives: {},
+            },
           ],
         },
       }),
@@ -91,7 +101,16 @@ test("Trusted Types imports reject impossible categories and retain limits and m
     "limit",
     "unsupported",
     { policies: [] },
-    { policies: [{ directives: { "default-src": ["value.cspNone"] }, otherDirectives: true }] },
+    {
+      policies: [
+        {
+          directives: { "default-src": ["value.cspNone"] },
+          otherDirectives: true,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+      ],
+    },
   ]) {
     const old = { enforced: list };
     assert.ok(isCspInventory(old));
@@ -106,6 +125,8 @@ test("Trusted Types imports reject impossible categories and retain limits and m
           "script-src": ["value.cspSelf"],
         },
         otherDirectives: false,
+        hostSources: {},
+        duplicateDirectives: {},
       })),
     },
   };

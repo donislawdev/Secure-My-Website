@@ -23,7 +23,6 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.corsWildcardCredentials" => "guidance.corsWildcardCredentials",
         "detail.corsNull" | "detail.corsNullCredentials" => "guidance.corsNull",
         "detail.cookiesNone" => "guidance.cookiesNone",
-        "detail.cookiesNotRecorded" => "guidance.cookiesNotRecorded",
         "detail.cookiesRejected" => "guidance.cookiesRejected",
         "detail.cookiesUnencrypted" => "guidance.cookiesUnencrypted",
         "detail.cookiesReview" => "guidance.cookiesReview",

@@ -24,7 +24,7 @@ struct Case {
 }
 
 #[test]
-fn csp_unsafe_hashes_keeps_limits_and_unrecorded_categories_explicit() {
+fn csp_unsafe_hashes_keeps_limits_and_rejects_unknown_categories() {
     let full = ["default-src 'self' 'unsafe-inline' 'unsafe-hashes' 'sha256-YQ=='"; 32].join(",");
     for (input, available) in [
         (full.clone(), true),
@@ -68,7 +68,7 @@ fn csp_unsafe_hashes_keeps_limits_and_unrecorded_categories_explicit() {
         vec!["value.cspUnsafeHashes", "value.cspUnsafeHashes"],
         vec!["value.cspUnsafeHashesFuture"],
     ] {
-        let csp: CspInventory = serde_json::from_value(serde_json::json!({"enforced":{"policies":[{"directives":{"script-src":values},"otherDirectives":false}]}})).unwrap();
+        let csp: CspInventory = serde_json::from_value(serde_json::json!({"enforced":{"policies":[{"directives":{"script-src":values},"otherDirectives":false,"hostSources":{},"duplicateDirectives":{}}]}})).unwrap();
         if values[0] == "value.otherExpressions" {
             assert!(csp.valid());
             let mut rows = Vec::new();
@@ -107,10 +107,10 @@ fn csp_unsafe_hashes_notes_survive_parsing_and_saved_reports() {
             case.input
         );
         let report = crate::Report {
-            settings: Some(settings),
+            settings,
             schema_version: 3,
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -135,11 +135,7 @@ fn csp_unsafe_hashes_notes_survive_parsing_and_saved_reports() {
         let reopened = parse_report(&json).unwrap();
         assert_eq!(report.findings, reopened.findings);
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("csp", language);
+            let rows = reopened.settings.display_rows("csp", language);
             let md = String::from_utf8(
                 crate::export::render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )

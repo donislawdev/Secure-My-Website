@@ -18,13 +18,23 @@ test("CSP inline explanations follow the selected list without merging permissio
     const prefix = t("csp.inlineOverride").split("{contexts}")[0]!;
     assert.notEqual(prefix, "csp.inlineOverride");
     for (const c of cases as InlineCase[]) {
-      const policy = { directives: c.directives, otherDirectives: false };
+      const policy = {
+        directives: c.directives,
+        otherDirectives: false,
+        hostSources: {},
+        duplicateDirectives: {},
+      };
       const inventory: unknown = JSON.parse(
         JSON.stringify({
           enforced: {
             policies: [
               policy,
-              { directives: { "script-src": ["value.cspInline"] }, otherDirectives: false },
+              {
+                directives: { "script-src": ["value.cspInline"] },
+                otherDirectives: false,
+                hostSources: {},
+                duplicateDirectives: {},
+              },
             ],
           },
           reportOnly: { policies: [policy] },
@@ -64,10 +74,24 @@ test("CSP inline explanations follow the selected list without merging permissio
     }
     const isolated = {
       enforced: {
-        policies: [{ directives: { "script-src": ["value.cspInline"] }, otherDirectives: false }],
+        policies: [
+          {
+            directives: { "script-src": ["value.cspInline"] },
+            otherDirectives: false,
+            hostSources: {},
+            duplicateDirectives: {},
+          },
+        ],
       },
       reportOnly: {
-        policies: [{ directives: { "script-src": ["value.cspNonce"] }, otherDirectives: false }],
+        policies: [
+          {
+            directives: { "script-src": ["value.cspNonce"] },
+            otherDirectives: false,
+            hostSources: {},
+            duplicateDirectives: {},
+          },
+        ],
       },
     };
     assert.ok(isCspInventory(isolated));

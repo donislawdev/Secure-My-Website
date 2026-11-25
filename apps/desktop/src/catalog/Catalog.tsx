@@ -88,19 +88,19 @@ const fixedReport: Report = {
     }
   }),
 };
-/** A report saved before the cookies check existed, as the reader opens it. */
-const { cookies: _unrecorded, ...legacySettings } = liveReport.settings!;
+/** A saved report that set no cookies, opened read only. */
+const { cookies: _none, ...settingsWithoutCookies } = liveReport.settings;
 const savedReport: Report = {
   ...fixedReport,
   redirectStopped: true,
-  settings: legacySettings,
+  settings: settingsWithoutCookies,
   findings: fixedReport.findings.map((finding) =>
     finding.id === "cookies"
       ? {
           ...finding,
           status: "notApplicable",
-          detailKey: "detail.cookiesNotRecorded",
-          guidanceKey: "guidance.cookiesNotRecorded",
+          detailKey: "detail.cookiesNone",
+          guidanceKey: "guidance.cookiesNone",
         }
       : finding,
   ),

@@ -34,7 +34,7 @@ fn cors_max_age_preserves_declarations_across_json_text_and_markdown() {
         assert_eq!(value["settings"]["corsMaxAge"], case.expected);
         let reopened = parse_report(&encoded).unwrap();
         assert_eq!(reopened.findings, r.findings);
-        let settings = reopened.settings.as_ref().unwrap();
+        let settings = &reopened.settings;
         let age = settings.cors_max_age.as_ref().unwrap();
         for language in [Language::En, Language::Pl] {
             let rows = settings.display_rows("cors", language);
@@ -75,7 +75,7 @@ fn cors_max_age_handles_long_values_and_response_scope_without_guessing() {
             HeaderValue::from_str(&value).unwrap(),
         );
         assert_eq!(
-            report(&headers, 200, false).settings.unwrap().cors_max_age,
+            report(&headers, 200, false).settings.cors_max_age,
             Some(expected)
         );
     }
@@ -85,17 +85,14 @@ fn cors_max_age_handles_long_values_and_response_scope_without_guessing() {
         HeaderValue::from_bytes(&[0xff]).unwrap(),
     );
     assert_eq!(
-        report(&headers, 200, false).settings.unwrap().cors_max_age,
+        report(&headers, 200, false).settings.cors_max_age,
         Some(CorsMaxAge::Invalid)
     );
     headers.insert("access-control-max-age", HeaderValue::from_static("600"));
     headers.insert("content-type", HeaderValue::from_static("application/json"));
     for (status, stopped) in [(200, false), (401, false), (403, false), (500, false)] {
         assert_eq!(
-            report(&headers, status, stopped)
-                .settings
-                .unwrap()
-                .cors_max_age,
+            report(&headers, status, stopped).settings.cors_max_age,
             Some(CorsMaxAge::Seconds("600".into()))
         );
     }
@@ -103,7 +100,6 @@ fn cors_max_age_handles_long_values_and_response_scope_without_guessing() {
         assert!(
             report(&headers, status, stopped)
                 .settings
-                .unwrap()
                 .cors_max_age
                 .is_none()
         );
@@ -153,7 +149,7 @@ fn cors_max_age_import_rejects_misleading_numbers_and_preserves_unknown_observat
                 .remove("corsMaxAge");
         }
         let reopened = parse_report(&serde_json::to_vec(&value).unwrap()).unwrap();
-        let settings = reopened.settings.unwrap();
+        let settings = reopened.settings;
         assert!(settings.cors_max_age.is_none());
         assert!(
             !settings

@@ -8,8 +8,10 @@ import { isPolicyName, isTrustedPolicyValues, trustedPolicyNotes } from "./cspTr
 interface Policy {
   directives: Record<string, string[]>;
   otherDirectives: boolean;
-  hostSources?: Record<string, HostSource[]>;
-  duplicateDirectives?: Record<string, number>;
+  /** Recognized hosts by directive. Empty when none were recognized. */
+  hostSources: Record<string, HostSource[]>;
+  /** Repeats after the first declaration. Empty when nothing was repeated. */
+  duplicateDirectives: Record<string, number>;
   trustedTypesPolicyNames?: string[];
 }
 
@@ -72,48 +74,43 @@ function isPolicyList(list: unknown): list is PolicyList {
         if (nameCount > 64 || nameBytes > 2048) return false;
       }
     }
-    if (p.duplicateDirectives !== undefined) {
-      if (!record(p.duplicateDirectives)) return false;
-      for (const [name, count] of Object.entries(p.duplicateDirectives)) {
-        if (
-          !Object.hasOwn(p.directives, name) ||
-          typeof count !== "number" ||
-          !Number.isInteger(count) ||
-          count < 1 ||
-          count >= 128
-        )
-          return false;
-        directives += count;
-        if (directives > 128) return false;
-      }
+    if (!record(p.duplicateDirectives) || !record(p.hostSources)) return false;
+    for (const [name, count] of Object.entries(p.duplicateDirectives)) {
+      if (
+        !Object.hasOwn(p.directives, name) ||
+        typeof count !== "number" ||
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count >= 128
+      )
+        return false;
+      directives += count;
+      if (directives > 128) return false;
     }
-    if (p.hostSources !== undefined) {
-      if (!record(p.hostSources)) return false;
-      for (const [name, sources] of Object.entries(p.hostSources)) {
+    for (const [name, sources] of Object.entries(p.hostSources)) {
+      if (
+        !Object.hasOwn(p.directives, name) ||
+        !Array.isArray(p.directives[name]) ||
+        !p.directives[name].includes("value.cspHosts") ||
+        !Array.isArray(sources) ||
+        !sources.length
+      )
+        return false;
+      const seen = new Set<string>();
+      for (const host of sources) {
         if (
-          !Object.hasOwn(p.directives, name) ||
-          !Array.isArray(p.directives[name]) ||
-          !p.directives[name].includes("value.cspHosts") ||
-          !Array.isArray(sources) ||
-          !sources.length
+          !record(host) ||
+          typeof host.source !== "string" ||
+          typeof host.pathOmitted !== "boolean"
         )
           return false;
-        const seen = new Set<string>();
-        for (const host of sources) {
-          if (
-            !record(host) ||
-            typeof host.source !== "string" ||
-            typeof host.pathOmitted !== "boolean"
-          )
-            return false;
-          hostCount++;
-          hostBytes += host.source.length;
-          if (hostCount > 64 || hostBytes > 2048 || !isHostSource(host.source, host.pathOmitted))
-            return false;
-          const key = `${host.source}/${host.pathOmitted}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-        }
+        hostCount++;
+        hostBytes += host.source.length;
+        if (hostCount > 64 || hostBytes > 2048 || !isHostSource(host.source, host.pathOmitted))
+          return false;
+        const key = `${host.source}/${host.pathOmitted}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
       }
     }
     const entries = Object.entries(p.directives);
@@ -276,7 +273,7 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
         }
         const sources = values.flatMap((key) =>
           key === "value.cspHosts"
-            ? (policy.hostSources?.[name]?.map((host) =>
+            ? (policy.hostSources[name]?.map((host) =>
                 host.pathOmitted
                   ? t("csp.hostPathOmitted").replace("{source}", host.source)
                   : host.source,
@@ -309,18 +306,14 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
         key: `${key}.duplicates`,
         label: t("csp.duplicatesLabel").replace("{policy}", label),
         value:
-          repeats === undefined
-            ? t("csp.duplicatesUnrecorded")
-            : Object.keys(repeats).length === 0
-              ? t("csp.duplicatesNone")
-              : Object.entries(repeats)
-                  .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-                  .map(([name, count]) =>
-                    t("csp.duplicateCount")
-                      .replace("{name}", name)
-                      .replace("{count}", String(count)),
-                  )
-                  .join(", "),
+          Object.keys(repeats).length === 0
+            ? t("csp.duplicatesNone")
+            : Object.entries(repeats)
+                .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+                .map(([name, count]) =>
+                  t("csp.duplicateCount").replace("{name}", name).replace("{count}", String(count)),
+                )
+                .join(", "),
       });
       return { key, label, directives, facts };
     });
@@ -350,8 +343,7 @@ export function cspDetails(inventory: CspInventory, t: (key: string) => string):
   if (
     [inventory.enforced, inventory.reportOnly].some(
       (list) =>
-        typeof list === "object" &&
-        list.policies.some((p) => p.hostSources && Object.keys(p.hostSources).length),
+        typeof list === "object" && list.policies.some((p) => Object.keys(p.hostSources).length),
     )
   ) {
     scope.push({ key: "csp.hostScope", label: t("csp.hostScopeLabel"), value: t("csp.hostScope") });

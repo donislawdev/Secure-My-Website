@@ -19,9 +19,9 @@ pub(super) fn report(headers: &HeaderMap, status: u16, stopped: bool) -> Report 
         crate::rules::evaluate_chain(&url, &url, status, headers, stopped, &mut settings).unwrap();
     Report {
         schema_version: 3,
-        settings: Some(settings),
+        settings,
         http_version: None,
-        http3_probe: None,
+        http3_probe: crate::protocol::Http3Probe::NotTested,
         authentication: RequestAuthentication::None,
         origin: url.origin().ascii_serialization(),
         http_status: status,
@@ -68,20 +68,10 @@ fn cors_exposure_declarations_survive_reports_without_copying_response_values() 
         assert!(!String::from_utf8_lossy(&encoded).contains("secret"));
         let reopened = parse_report(&encoded).unwrap();
         assert_eq!(reopened.findings, r.findings);
-        let exposure = reopened
-            .settings
-            .as_ref()
-            .unwrap()
-            .cors_exposure
-            .as_ref()
-            .unwrap();
+        let exposure = reopened.settings.cors_exposure.as_ref().unwrap();
         assert!(exposure.valid(false));
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("cors", language);
+            let rows = reopened.settings.display_rows("cors", language);
             let text = String::from_utf8(
                 render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )
@@ -116,11 +106,7 @@ fn cors_exposure_declarations_survive_reports_without_copying_response_values() 
                 );
             }
             assert_eq!(
-                report(&fields, 200, false)
-                    .settings
-                    .unwrap()
-                    .cors_exposure
-                    .as_ref(),
+                report(&fields, 200, false).settings.cors_exposure.as_ref(),
                 Some(exposure)
             );
         }
@@ -148,7 +134,7 @@ fn cors_exposure_obeys_response_scope_and_never_truncates_invalid_or_limited_lis
         ("a".repeat(2049), CorsExposure::Limited),
     ] {
         let r = report(&headers(&[value]), 200, false);
-        assert_eq!(r.settings.as_ref().unwrap().cors_exposure, Some(expected));
+        assert_eq!(r.settings.cors_exposure, Some(expected));
         assert!(
             parse_report(&render_report(&r, ReportFormat::Json, Language::En).unwrap()).is_ok()
         );
@@ -159,16 +145,13 @@ fn cors_exposure_obeys_response_scope_and_never_truncates_invalid_or_limited_lis
         HeaderValue::from_bytes(b"x-\xff").unwrap(),
     );
     assert_eq!(
-        report(&fields, 200, false).settings.unwrap().cors_exposure,
+        report(&fields, 200, false).settings.cors_exposure,
         Some(CorsExposure::Invalid)
     );
     let fields = headers(&["*".into()]);
     for status in [200, 204, 401, 403, 500] {
         assert_eq!(
-            report(&fields, status, false)
-                .settings
-                .unwrap()
-                .cors_exposure,
+            report(&fields, status, false).settings.cors_exposure,
             Some(CorsExposure::Names(vec!["*".into()]))
         );
     }
@@ -176,7 +159,6 @@ fn cors_exposure_obeys_response_scope_and_never_truncates_invalid_or_limited_lis
         assert!(
             report(&fields, status, stopped)
                 .settings
-                .unwrap()
                 .cors_exposure
                 .is_none()
         );
@@ -228,6 +210,6 @@ fn cors_exposure_import_rejects_inconsistent_names_and_preserves_missing_observa
         .as_object_mut()
         .unwrap()
         .remove("corsExposure");
-    let legacy = parse(&value).unwrap();
-    assert!(legacy.settings.unwrap().cors_exposure.is_none());
+    let absent = parse(&value).unwrap();
+    assert!(absent.settings.cors_exposure.is_none());
 }

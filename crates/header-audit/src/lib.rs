@@ -79,13 +79,12 @@ pub struct Finding {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub settings: Option<ObservedSettings>,
+    pub settings: ObservedSettings,
     pub schema_version: u8,
+    /// None for a protocol version this build does not name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_version: Option<protocol::HttpVersion>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub http3_probe: Option<protocol::Http3Probe>,
+    pub http3_probe: protocol::Http3Probe,
     /// Credential mode of the request, not proof of identity or authorization.
     pub authentication: RequestAuthentication,
     /// Origin only. Paths, queries, fragments and raw header values are omitted.
@@ -103,9 +102,6 @@ pub struct Report {
 pub struct ObservedSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub permission_policies: Option<evidence::PermissionPolicies>,
-    /// Earlier schema 3 reports recorded only parsed enforcing settings.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub permissions: Option<evidence::Permissions>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub csp: Option<CspInventory>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -313,7 +309,7 @@ pub fn inspect(
         failure
     })?;
     if probe_http3 {
-        audit.http3_probe = Some(protocol::probe_origin(&audit.origin));
+        audit.http3_probe = protocol::probe_origin(&audit.origin);
     }
     Ok(audit)
 }
@@ -418,10 +414,10 @@ fn collect(
             );
         }
         let report = Report {
-            settings: Some(settings),
+            settings,
             schema_version: 3,
             http_version: protocol::HttpVersion::from_response(response.version()),
-            http3_probe: Some(protocol::Http3Probe::NotTested),
+            http3_probe: protocol::Http3Probe::NotTested,
             authentication,
             origin: target.origin().ascii_serialization(),
             http_status: status,

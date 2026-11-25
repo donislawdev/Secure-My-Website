@@ -57,10 +57,10 @@ fn csp_none_notes_survive_parsing_reopening_and_markdown_without_claiming_permis
             serde_json::json!(case.values)
         );
         let report = Report {
-            settings: Some(observed),
+            settings: observed,
             schema_version: 3,
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -85,11 +85,7 @@ fn csp_none_notes_survive_parsing_reopening_and_markdown_without_claiming_permis
         let reopened = parse_report(&bytes).unwrap();
         assert_eq!(reopened.findings, report.findings);
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("csp", language);
+            let rows = reopened.settings.display_rows("csp", language);
             for key in ["csp.noneMixed", "csp.noneUnrecognized"] {
                 let text = language.text(key);
                 assert_ne!(text, key);

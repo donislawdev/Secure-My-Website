@@ -31,7 +31,6 @@ pub struct CertificateSummary {
     pub issuer_common_name: Option<String>,
     /// None means the extension could not be interpreted.
     pub san_counts: Option<SanCounts>,
-    #[serde(default)]
     pub san_names: Vec<String>,
 }
 

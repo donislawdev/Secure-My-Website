@@ -70,10 +70,10 @@ fn csp_trusted_policies_survive_saved_reports_with_case_sensitive_names_and_inde
             );
         }
         let r = crate::Report {
-            settings: Some(settings),
+            settings,
             schema_version: 3,
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -94,11 +94,7 @@ fn csp_trusted_policies_survive_saved_reports_with_case_sensitive_names_and_inde
         let reopened = parse_report(&json).unwrap();
         assert_eq!(reopened.findings, r.findings);
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("csp", language);
+            let rows = reopened.settings.display_rows("csp", language);
             let md = String::from_utf8(
                 render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )
@@ -224,7 +220,7 @@ fn csp_trusted_policy_names_are_bounded_before_copying_and_invalid_imports_are_r
             serde_json::json!(["Report"])
         );
     }
-    let valid_json = serde_json::json!({"enforced":{"policies":[{"directives":{"trusted-types":["value.cspPolicyNames"]},"otherDirectives":false,"trustedTypesPolicyNames":["App","app"]}]}});
+    let valid_json = serde_json::json!({"enforced":{"policies":[{"directives":{"trusted-types":["value.cspPolicyNames"]},"otherDirectives":false,"hostSources":{},"duplicateDirectives":{},"trustedTypesPolicyNames":["App","app"]}]}});
     let good: CspInventory = serde_json::from_value(valid_json.clone()).unwrap();
     assert!(good.valid());
     for names in [

@@ -72,14 +72,6 @@ impl ObservedSettings {
                     rows.push(("finding.observed", t(key).to_owned()));
                 }
             }
-            "permissions" => {
-                if let Some(permissions) = &self.permissions {
-                    return permissions
-                        .features()
-                        .map(|(label, scope)| (label, scope.display(language)))
-                        .collect();
-                }
-            }
             "cors" => {
                 if let Some(origin) = &self.cors_origin {
                     rows.push(("finding.corsOrigin", origin.clone()));
@@ -134,11 +126,6 @@ impl ObservedSettings {
             }
             if let Some(lists) = &self.cors_requests {
                 rows.extend(lists.rows(language));
-            } else {
-                rows.extend(crate::rules::cors::request_notes::rows(
-                    &self.facts,
-                    language,
-                ));
             }
         }
         rows
@@ -194,8 +181,7 @@ pub struct Permissions {
     pub camera: PermissionScope,
     pub microphone: PermissionScope,
     pub geolocation: PermissionScope,
-    /// Absent entries were not inspected by the report producer.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// Every feature of the inspection catalog, in its order.
     pub additional: BTreeMap<String, PermissionScope>,
 }
 

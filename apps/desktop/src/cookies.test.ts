@@ -43,7 +43,7 @@ test("saved cookie inventories open only in shapes the Rust reader accepts", () 
   const valid = { observed: 2, records: [record()] };
   assert.equal(isCookieInventory(valid), true);
   assert.equal(
-    isObservedSettings({ hsts: null, nosniff: null, framing: null, cookies: valid }),
+    isObservedSettings({ hsts: null, nosniff: null, framing: null, cookies: valid, facts: [] }),
     true,
   );
   const rejected = record({ effect: "rejected", notes: ["rejectedDomain"], status: "warning" });
@@ -105,7 +105,6 @@ test("every cookie detail, note and state has text in both languages", () => {
   const details = [
     "cookies",
     "cookiesNone",
-    "cookiesNotRecorded",
     "cookiesRejected",
     "cookiesUnencrypted",
     "cookiesReview",
@@ -117,7 +116,6 @@ test("every cookie detail, note and state has text in both languages", () => {
       ...cookieNotes.map((note) => `cookie.${note}`),
       "guidance.cookies",
       "guidance.cookiesNone",
-      "guidance.cookiesNotRecorded",
       "guidance.cookiesRejected",
       "guidance.cookiesUnencrypted",
       "guidance.cookiesReview",
@@ -131,18 +129,16 @@ test("every cookie detail, note and state has text in both languages", () => {
     detailKey: "detail.cookiesRejected",
     guidanceKey: "guidance.cookiesRejected",
   };
-  assert.equal(settingState(finding, null), "state.present");
-  assert.equal(settingState({ ...finding, detailKey: "detail.cookiesNone" }, null), "state.absent");
-  assert.equal(
-    settingState({ ...finding, detailKey: "detail.cookiesNotRecorded" }, null),
-    "state.skipped",
-  );
+  const none: ObservedSettings = { hsts: null, nosniff: null, framing: null, facts: [] };
+  assert.equal(settingState(finding, none), "state.present");
+  assert.equal(settingState({ ...finding, detailKey: "detail.cookiesNone" }, none), "state.absent");
   const t = translators[0]!;
   const settings: ObservedSettings = {
     hsts: null,
     nosniff: null,
     framing: null,
     cookies: { observed: 1, records: [record()] },
+    facts: [],
   };
   assert.deepEqual(
     settingRows("cookies", settings, t).map((row) => row.label),

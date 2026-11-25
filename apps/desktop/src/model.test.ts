@@ -38,6 +38,12 @@ import "./viewConventions.test.ts";
 import "./themeContrast.test.ts";
 import "./cookies.test.ts";
 
+const noSettings = { hsts: null, nosniff: null, framing: null, facts: [] };
+/** A parsed permission policy lists every catalog feature. */
+const undeclaredFeatures = Object.fromEntries(
+  permissionFeatures.map((f) => [f.name, "undeclared" as const]),
+);
+
 test("Content-Type appears beside nosniff and survives report validation in both languages", () => {
   const finding: Finding = {
     id: "nosniff",
@@ -46,7 +52,7 @@ test("Content-Type appears beside nosniff and survives report validation in both
     detailKey: "detail.nosniff",
     guidanceKey: "guidance.nosniff",
   };
-  const settings = { hsts: null, framing: null, nosniff: null };
+  const settings = { hsts: null, framing: null, nosniff: null, facts: [] };
   const accepts = (contentType: unknown) =>
     isReport({ ...report(), settings: { ...settings, contentType } });
   for (const bad of [
@@ -95,8 +101,8 @@ test("Content-Type appears beside nosniff and survives report validation in both
     }
     for (const contentType of [null, undefined]) {
       assert.ok(accepts(contentType));
-      const legacy = contentType === null ? { ...settings, contentType } : settings;
-      assert.deepEqual(settingRows("nosniff", legacy, t), []);
+      const unobserved = contentType === null ? { ...settings, contentType } : settings;
+      assert.deepEqual(settingRows("nosniff", unobserved, t), []);
     }
   }
 });
@@ -106,6 +112,7 @@ test("CSP host details validate saved projections and preserve policy scope in b
     directives: { "img-src": ["value.cspHosts"] },
     otherDirectives: false,
     hostSources: { "img-src": sources },
+    duplicateDirectives: {},
   });
   const wrap = (p: unknown) => ({
     ...report(),
@@ -137,17 +144,29 @@ test("CSP host details validate saved projections and preserve policy scope in b
     assert.equal(isReport(wrap(policy(sources))), false);
   }
   for (const bad of [
-    { directives: { "img-src": ["value.cspHosts"] }, otherDirectives: false },
+    {
+      directives: { "img-src": ["value.cspHosts"] },
+      otherDirectives: false,
+      hostSources: {},
+      duplicateDirectives: {},
+    },
     {
       directives: { "img-src": ["value.cspSelf"] },
       hostSources: { "img-src": [host("host.test")] },
       otherDirectives: false,
+      duplicateDirectives: {},
     },
-    { directives: { "img-src": ["value.cspSelf"] }, hostSources: null, otherDirectives: false },
+    {
+      directives: { "img-src": ["value.cspSelf"] },
+      hostSources: null,
+      otherDirectives: false,
+      duplicateDirectives: {},
+    },
     {
       directives: { "img-src": ["value.cspHosts"] },
       hostSources: { "report-uri": [host("host.test")] },
       otherDirectives: false,
+      duplicateDirectives: {},
     },
   ])
     assert.equal(isReport(wrap(bad)), false);
@@ -202,6 +221,7 @@ test("CSP host details validate saved projections and preserve policy scope in b
             directives: { "img-src": ["value.cspSelf", "value.cspHosts"] },
             otherDirectives: false,
             hostSources: { "img-src": [host("https://*.images.test:*", true)] },
+            duplicateDirectives: {},
           },
         ],
       },
@@ -211,10 +231,12 @@ test("CSP host details validate saved projections and preserve policy scope in b
             directives: { "img-src": ["value.cspHosts"] },
             otherDirectives: false,
             hostSources: { "img-src": [host("cdn.test")] },
+            duplicateDirectives: {},
           },
         ],
       },
     },
+    facts: [],
   };
   assert.ok(isReport({ ...report(), settings }));
   for (const dictionary of [en, pl]) {
@@ -238,6 +260,8 @@ test("CSP details keep repeated directive names separate across policies and mod
   const policy = (source: string) => ({
     directives: { "script-src": [source] },
     otherDirectives: false,
+    hostSources: {},
+    duplicateDirectives: {},
   });
   const settings = {
     hsts: null,
@@ -247,6 +271,7 @@ test("CSP details keep repeated directive names separate across policies and mod
       enforced: { policies: [policy("value.cspSelf"), policy("value.cspNone")] },
       reportOnly: { policies: [policy("value.cspNonce")] },
     },
+    facts: [],
   };
   assert.ok(isReport({ ...sample, settings }));
   for (const dictionary of [en, pl]) {
@@ -294,7 +319,7 @@ test("the transport row shows the recorded TLS version and preserves the HTTP up
     for (const key of ["https", "httpsAfterHttp"]) {
       const finding: Finding = { ...sample.findings[0]!, detailKey: `detail.${key}` };
       assert.equal(observedSetting(finding, settings, t), `${t(`observed.${key}`)} · TLS 1.2`);
-      assert.equal(observedSetting(finding, null, t), t(`observed.${key}`));
+      assert.equal(observedSetting(finding, noSettings, t), t(`observed.${key}`));
     }
   }
 });
@@ -314,12 +339,13 @@ test("quick settings cover every recorded detail in both languages and keep exac
         hsts: { maxAgeSeconds: "18446744073709551615", includeSubdomains: true },
         nosniff: null,
         framing: null,
+        facts: [],
       },
     };
     assert.ok(isReport(result));
     const finding = { ...result.findings[1]!, detailKey: "detail.hsts" };
     assert.ok(observedSetting(finding, result.settings, t).includes("18446744073709551615"));
-    assert.equal(observedSetting(finding, null, t), "max-age > 0");
+    assert.equal(observedSetting(finding, noSettings, t), "max-age > 0");
     for (const value of ["18446744073709551616", "-1", "secret-canary", 31536000]) {
       assert.equal(
         isReport({
@@ -339,18 +365,11 @@ test("quick settings cover every recorded detail in both languages and keep exac
   }
 });
 
-test("saved feature settings and origin are available in both languages", () => {
-  const settings = {
-    hsts: null,
-    framing: null,
-    nosniff: null,
-    corsOrigin: "https://client.test",
-    facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.emptyAllowlist" }],
-  };
+test("the saved CORS origin is available in both languages", () => {
+  const settings = { ...noSettings, corsOrigin: "https://client.test" };
   assert.ok(isReport({ ...report(), settings }));
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
-    assert.equal(settingRows("permissions", settings, t)[0]?.value, t("value.emptyAllowlist"));
     assert.equal(settingRows("cors", settings, t)[0]?.value, "https://client.test");
   }
   assert.equal(
@@ -372,19 +391,27 @@ test("saved feature settings and origin are available in both languages", () => 
 test("permission rows distinguish declarations and expand long origin lists in both languages", () => {
   const origins = ["https://*.video.example:8443", "http://[::1]", "https://meet.example"];
   const sources = { includesSelf: true, origins, unrecognized: true };
-  const permissions = {
+  const parsed = {
     camera: { sources },
     microphone: "empty",
     geolocation: "undeclared",
+    additional: undeclaredFeatures,
   } as const;
-  const settings = { permissions, hsts: null, framing: null, nosniff: null };
-  assert.ok(isReport({ ...report(), settings }));
+  const policies = (camera: unknown): unknown => ({
+    enforced: { parsed: { ...parsed, camera } },
+    reportOnly: "missing",
+  });
+  const accepts = (camera: unknown) =>
+    isReport({ ...report(), settings: { ...noSettings, permissionPolicies: policies(camera) } });
+  assert.ok(accepts({ sources }));
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
-    const summary = settingRows("permissions", settings, t, true);
-    const full = settingRows("permissions", settings, t);
+    const table = (camera: unknown, compact: boolean) =>
+      permissionPolicyTable(policies(camera) as PermissionPolicies, t, compact);
+    const summary = table({ sources }, true);
+    const full = table({ sources }, false);
     assert.equal(
-      summary[0]?.value,
+      summary[1]?.enforced,
       [
         t("permissions.self"),
         t("permissions.originCount").replace("{count}", "3"),
@@ -392,24 +419,14 @@ test("permission rows distinguish declarations and expand long origin lists in b
       ].join(", "),
     );
     assert.equal(
-      full[0]?.value,
+      full[1]?.enforced,
       [t("permissions.self"), ...origins, t("permissions.unrecognized")].join("\n"),
     );
-    assert.equal(full[1]?.value, t("value.emptyAllowlist"));
-    assert.equal(full[2]?.value, t("value.undeclared"));
-    const short = {
-      ...settings,
-      permissions: {
-        ...permissions,
-        camera: { sources: { ...sources, origins: origins.slice(0, 2) } },
-      },
-    };
-    assert.ok(
-      settingRows("permissions", short, t, true)[0]?.value.includes(origins.slice(0, 2).join(", ")),
-    );
+    assert.equal(full[2]?.enforced, t("permissions.empty"));
+    assert.equal(full[3]?.enforced, t("value.undeclared"));
+    const short = { sources: { ...sources, origins: origins.slice(0, 2) } };
+    assert.ok(table(short, true)[1]?.enforced.includes(origins.slice(0, 2).join(", ")));
   }
-  const accepts = (camera: unknown) =>
-    isReport({ ...report(), settings: { ...settings, permissions: { ...permissions, camera } } });
   for (const invalid of [
     "https://u:secret@host.test",
     "https://a.test/?token",
@@ -432,11 +449,12 @@ test("permission rows distinguish declarations and expand long origin lists in b
     }),
     false,
   );
+  // Permissions have a structured field and are never stored as facts.
   assert.equal(
     isReport({
       ...report(),
       settings: {
-        ...settings,
+        ...noSettings,
         facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.undeclared" }],
       },
     }),
@@ -446,9 +464,14 @@ test("permission rows distinguish declarations and expand long origin lists in b
 
 test("permission policy columns keep reporting separate from enforcement and retain partial results", () => {
   const sample = report();
-  const base = { hsts: null, framing: null, nosniff: null };
+  const base = { hsts: null, framing: null, nosniff: null, facts: [] };
   const declared = {
-    parsed: { camera: "empty", microphone: "anyOrigin", geolocation: "undeclared" },
+    parsed: {
+      camera: "empty",
+      microphone: "anyOrigin",
+      geolocation: "undeclared",
+      additional: undeclaredFeatures,
+    },
   } as const;
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
@@ -472,7 +495,7 @@ test("permission policy columns keep reporting separate from enforcement and ret
     const keys = permissionPolicyTable({ enforced: declared, reportOnly: declared }, t, false).map(
       (r) => r.key,
     );
-    assert.equal(new Set(keys).size, 4);
+    assert.equal(new Set(keys).size, 4 + permissionFeatures.length);
   }
   for (const invalid of [
     { enforced: "missing" },
@@ -498,24 +521,20 @@ test("permission policy columns keep reporting separate from enforcement and ret
       isReport({ ...sample, settings: { ...base, permissionPolicies: invalid } }),
       false,
     );
-  for (const legacy of [
-    { permissions: declared.parsed },
-    { facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.anyOrigin" }] },
-  ])
-    assert.equal(
-      isReport({
-        ...sample,
-        settings: {
-          ...base,
-          ...legacy,
-          permissionPolicies: { enforced: declared, reportOnly: "missing" },
-        },
-      }),
-      false,
-    );
+  assert.equal(
+    isReport({
+      ...sample,
+      settings: {
+        ...base,
+        facts: [{ labelKey: "fact.permissions.camera", valueKey: "value.anyOrigin" }],
+        permissionPolicies: { enforced: declared, reportOnly: "missing" },
+      },
+    }),
+    false,
+  );
 });
 
-test("additional permission features preserve coverage and align different policy columns", () => {
+test("additional permission features cover the catalog and align different policy columns", () => {
   const base = { camera: "undeclared", microphone: "empty", geolocation: "selfOnly" } as const;
   const sample = report();
   const accepts = (additional: unknown) =>
@@ -529,22 +548,25 @@ test("additional permission features preserve coverage and align different polic
           enforced: { parsed: { ...base, additional } },
           reportOnly: "missing",
         },
+        facts: [],
       },
     });
+  const withCatalog = (changes: Record<string, unknown>) => ({ ...undeclaredFeatures, ...changes });
   assert.equal(permissionFeatures.length, 20);
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
-    const additional = Object.fromEntries(
-      permissionFeatures.map((f) => [f.name, "undeclared" as const]),
-    );
+    const additional = undeclaredFeatures;
     for (const feature of permissionFeatures) {
       assert.notEqual(t(feature.labelKey), feature.labelKey);
-      assert.ok(accepts({ [feature.name]: "empty" }));
+      assert.ok(accepts(withCatalog({ [feature.name]: "empty" })));
     }
     const policies: PermissionPolicies = {
       enforced: { parsed: { ...base, additional: { ...additional, usb: "anyOrigin" } } },
       reportOnly: {
-        parsed: { ...base, additional: { "display-capture": "empty", usb: "selfOnly" } },
+        parsed: {
+          ...base,
+          additional: { ...additional, "display-capture": "empty", usb: "selfOnly" },
+        },
       },
     };
     const full = permissionPolicyTable(policies, t, false);
@@ -555,7 +577,7 @@ test("additional permission features preserve coverage and align different polic
     assert.equal(full.find((r) => r.key === "permissions.usb")?.reportOnly, t("value.selfOnly"));
     assert.equal(
       full.find((r) => r.key === "permissions.bluetooth")?.reportOnly,
-      t("permissions.notRecorded"),
+      t("value.undeclared"),
     );
     assert.equal(
       brief.find((r) => r.key === "permissions.displayCapture")?.reportOnly,
@@ -565,22 +587,22 @@ test("additional permission features preserve coverage and align different polic
       hiddenPermissionFeatures(policies, t),
       t("permissions.hiddenFeatures").replace("{count}", "18"),
     );
-    const old: PermissionPolicies = { enforced: { parsed: base }, reportOnly: "missing" };
-    assert.equal(permissionPolicyTable(old, t, false).length, 4);
-    assert.equal(hiddenPermissionFeatures(old, t), "");
   }
+  const { usb: _usb, ...incomplete } = undeclaredFeatures;
   for (const additional of [
     null,
     [],
-    { USB: "empty" },
-    { camera: "empty" },
-    { privateCanary: "empty" },
-    { usb: "invalid" },
-    {
+    {},
+    incomplete,
+    withCatalog({ USB: "empty" }),
+    withCatalog({ camera: "empty" }),
+    withCatalog({ privateCanary: "empty" }),
+    withCatalog({ usb: "invalid" }),
+    withCatalog({
       usb: {
         sources: { includesSelf: false, unrecognized: false, origins: ["https://x.test/?secret"] },
       },
-    },
+    }),
   ]) {
     assert.equal(accepts(additional), false);
   }
@@ -591,8 +613,8 @@ test("additional permission features preserve coverage and align different polic
       origins: Array.from({ length: 100 }, (_, i) => `https://long-host-${i}.example`),
     },
   };
-  assert.ok(accepts({ usb: sources }));
-  assert.equal(accepts({ usb: sources, hid: sources }), false);
+  assert.ok(accepts(withCatalog({ usb: sources })));
+  assert.equal(accepts(withCatalog({ usb: sources, hid: sources })), false);
 });
 
 test("the protocol of an observed response stays independent of a separate HTTP/3 result", () => {
@@ -604,13 +626,13 @@ test("the protocol of an observed response stays independent of a separate HTTP/
   assert.equal(isReport({ ...input, http3Probe: "unsupported" }), false);
   assert.ok(isReport(input));
   const check = { ...input.findings[3]!, detailKey: "detail.nosniffMissing" };
-  assert.equal(settingState(check, null), "state.unknown");
+  assert.equal(settingState(check, noSettings), "state.unknown");
   assert.equal(
-    settingState(check, { nosniff: "observed.absent", framing: null, hsts: null }),
+    settingState(check, { nosniff: "observed.absent", framing: null, hsts: null, facts: [] }),
     "state.absent",
   );
   assert.equal(
-    settingState(check, { nosniff: "observed.repeated", framing: null, hsts: null }),
+    settingState(check, { nosniff: "observed.repeated", framing: null, hsts: null, facts: [] }),
     "state.invalid",
   );
 });
@@ -663,6 +685,8 @@ test("comparison accepts matched check IDs and rejects invalid response contexts
 function report() {
   return {
     schemaVersion: 3,
+    settings: noSettings,
+    http3Probe: "notTested",
     authentication: "none",
     origin: "https://example.test",
     httpStatus: 200,
@@ -718,9 +742,8 @@ test("the desktop does not reinterpret old or future report schemas", () => {
   }
 });
 
-test("the desktop accepts detailed CORS findings and keeps legacy reports readable", () => {
+test("the desktop accepts detailed CORS findings", () => {
   for (const [detailKey, guidanceKey] of [
-    ["detail.corsPresent", "guidance.cors"],
     ["detail.corsExplicitCredentials", "guidance.cors"],
     ["detail.corsUncertain", "guidance.corsInspect"],
     ["detail.corsNullCredentials", "guidance.corsNull"],
@@ -733,9 +756,8 @@ test("the desktop accepts detailed CORS findings and keeps legacy reports readab
   }
 });
 
-test("the desktop accepts detailed CSP findings and preserves legacy report keys", () => {
+test("the desktop accepts detailed CSP findings", () => {
   for (const [detailKey, guidanceKey] of [
-    ["detail.cspPresent", "guidance.csp"],
     ["detail.cspScriptSources", "guidance.csp"],
     ["detail.cspScriptPartial", "guidance.csp"],
     ["detail.cspNoScriptPolicy", "guidance.csp"],

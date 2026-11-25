@@ -270,8 +270,8 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
         // Cookies get a table across the card. Their grid holds only the totals.
         let cookies = report
             .settings
+            .cookies
             .as_ref()
-            .and_then(|settings| settings.cookies.as_ref())
             .filter(|_| finding.id == "cookies");
         let rows = match cookies {
             Some(cookies) => cookies.summary_rows(language),

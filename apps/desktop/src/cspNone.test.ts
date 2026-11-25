@@ -9,24 +9,25 @@ test("CSP none explanations use saved categories within each directive and polic
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases) {
-      // Existing reports need no new field to explain a mixed source list.
       const policy = {
         directives: { "script-src": c.values, "img-src": ["value.cspNone"] },
         otherDirectives: false,
-        ...(c.values.includes("value.cspHosts")
-          ? {
-              hostSources: {
-                "script-src": [{ source: "https://example.test", pathOmitted: true }],
-              },
-            }
-          : {}),
+        hostSources: c.values.includes("value.cspHosts")
+          ? { "script-src": [{ source: "https://example.test", pathOmitted: true }] }
+          : {},
+        duplicateDirectives: {},
       };
       const inventory: unknown = JSON.parse(
         JSON.stringify({
           enforced: {
             policies: [
               policy,
-              { directives: { "script-src": ["value.cspNone"] }, otherDirectives: false },
+              {
+                directives: { "script-src": ["value.cspNone"] },
+                otherDirectives: false,
+                hostSources: {},
+                duplicateDirectives: {},
+              },
             ],
           },
           reportOnly: { policies: [policy] },

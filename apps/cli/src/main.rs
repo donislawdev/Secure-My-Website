@@ -190,7 +190,7 @@ fn run() -> Result<u8, &'static str> {
                 err,
                 "{}: {}",
                 t("protocol.initialProbe"),
-                t(header_audit::protocol::probe_key(Some(probe)))
+                t(header_audit::protocol::probe_key(probe))
             )
             .map_err(|_| "error.output")?;
             return Ok(2);

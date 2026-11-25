@@ -75,10 +75,10 @@ fn csp_sandbox_survives_json_and_markdown_with_independent_modes() {
             );
         }
         let report = crate::Report {
-            settings: Some(settings),
+            settings,
             schema_version: 3,
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -99,11 +99,7 @@ fn csp_sandbox_survives_json_and_markdown_with_independent_modes() {
         let reopened = parse_report(&json).unwrap();
         assert_eq!(report.findings, reopened.findings);
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("csp", language);
+            let rows = reopened.settings.display_rows("csp", language);
             let md = String::from_utf8(
                 render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )
@@ -165,7 +161,7 @@ fn csp_sandbox_survives_json_and_markdown_with_independent_modes() {
 #[test]
 fn csp_sandbox_import_and_scan_enforce_limits_and_category_kinds() {
     let inventory = |name: &str, values: Vec<&str>| -> CspInventory {
-        serde_json::from_value(serde_json::json!({"enforced":{"policies":[{"directives":{name:values},"otherDirectives":false}]}})).unwrap()
+        serde_json::from_value(serde_json::json!({"enforced":{"policies":[{"directives":{name:values},"otherDirectives":false,"hostSources":{},"duplicateDirectives":{}}]}})).unwrap()
     };
     assert!(inventory("sandbox", vec!["value.sandboxScripts"]).valid());
     for (name, values) in [

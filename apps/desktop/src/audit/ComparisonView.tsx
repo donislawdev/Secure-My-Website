@@ -21,7 +21,7 @@ function contextFacts(value: ResponseContext, t: Translate) {
     {
       key: "protocol",
       label: t("protocol.response"),
-      value: value.httpVersion ?? t("protocol.unrecorded"),
+      value: value.httpVersion ?? t("protocol.unknown"),
     },
     { key: "access", label: t("auth.mode"), value: t(`auth.${value.authentication}`) },
     { key: "redirects", label: t("app.redirects"), value: String(value.redirectsFollowed) },

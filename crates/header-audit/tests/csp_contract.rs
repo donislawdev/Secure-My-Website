@@ -305,9 +305,9 @@ fn csp_details_are_redacted_translated_and_readable_without_reassessment() {
     ]);
     let report = Report {
         schema_version: 3,
-        settings: None,
+        settings: Default::default(),
         http_version: None,
-        http3_probe: None,
+        http3_probe: header_audit::protocol::Http3Probe::NotTested,
         authentication: header_audit::auth::RequestAuthentication::None,
         origin: "https://example.test".to_owned(),
         http_status: 200,
@@ -335,14 +335,4 @@ fn csp_details_are_redacted_translated_and_readable_without_reassessment() {
             }
         }
     }
-    let mut legacy = serde_json::to_value(&report).unwrap();
-    legacy["findings"][2]["detailKey"] = "detail.cspPresent".into();
-    legacy["findings"][2]["guidanceKey"] = "guidance.csp".into();
-    assert_eq!(
-        parse_report(&serde_json::to_vec(&legacy).unwrap())
-            .unwrap()
-            .findings[2]
-            .detail_key,
-        "detail.cspPresent"
-    );
 }

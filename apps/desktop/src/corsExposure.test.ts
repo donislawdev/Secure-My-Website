@@ -10,6 +10,7 @@ const wrap = (corsExposure: unknown) => ({
   nosniff: null,
   framing: null,
   corsExposure,
+  facts: [],
 });
 
 test("CORS exposure rows preserve declared names without inferring browser credentials mode", () => {

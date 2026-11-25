@@ -222,7 +222,7 @@ fn context_facts(context: &ResponseContext) -> Vec<(&'static str, String)> {
             context
                 .http_version
                 .map(|version| version.label())
-                .unwrap_or(t("protocol.unrecorded"))
+                .unwrap_or(t("protocol.unknown"))
                 .to_owned(),
         ),
         (t("auth.mode"), t(context.authentication.key()).to_owned()),

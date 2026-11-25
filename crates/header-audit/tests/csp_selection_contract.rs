@@ -37,8 +37,8 @@ fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
         .map(|case| CspPolicy {
             directives: case.directives.clone(),
             other_directives: false,
-            host_sources: None,
-            duplicate_directives: None,
+            host_sources: Default::default(),
+            duplicate_directives: Default::default(),
             trusted_types_policy_names: None,
         })
         .collect();

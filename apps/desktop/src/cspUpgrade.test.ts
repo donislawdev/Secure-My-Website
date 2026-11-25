@@ -6,7 +6,12 @@ import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
 const name = "upgrade-insecure-requests";
-const policy = (value: string) => ({ directives: { [name]: [value] }, otherDirectives: false });
+const policy = (value: string) => ({
+  directives: { [name]: [value] },
+  otherDirectives: false,
+  hostSources: {},
+  duplicateDirectives: {},
+});
 
 test("CSP upgrades distinguish declaration, unexpected arguments and ignored Report-Only", () => {
   for (const dictionary of [en, pl]) {
@@ -80,7 +85,14 @@ test("CSP upgrade imports reject cross-kind values without inventing missing dec
     assert.equal(
       isCspInventory({
         enforced: {
-          policies: [{ directives: { [other]: ["value.cspUpgrade"] }, otherDirectives: false }],
+          policies: [
+            {
+              directives: { [other]: ["value.cspUpgrade"] },
+              otherDirectives: false,
+              hostSources: {},
+              duplicateDirectives: {},
+            },
+          ],
         },
       }),
       false,
@@ -89,7 +101,16 @@ test("CSP upgrade imports reject cross-kind values without inventing missing dec
     "limit",
     "unsupported",
     { policies: [] },
-    { policies: [{ directives: { "default-src": ["value.cspNone"] }, otherDirectives: true }] },
+    {
+      policies: [
+        {
+          directives: { "default-src": ["value.cspNone"] },
+          otherDirectives: true,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+      ],
+    },
   ]) {
     const old = { enforced: list };
     assert.ok(isCspInventory(old));
@@ -105,6 +126,8 @@ test("CSP upgrade imports reject cross-kind values without inventing missing dec
           "object-src": ["value.cspNone"],
         },
         otherDirectives: false,
+        hostSources: {},
+        duplicateDirectives: {},
       })),
     },
   };

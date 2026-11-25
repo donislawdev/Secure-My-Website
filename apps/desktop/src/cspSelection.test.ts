@@ -24,7 +24,12 @@ const contexts = [
 ] as const;
 
 test("CSP source selection uses the first present directive in each independent policy", () => {
-  const policies = cases.map((c) => ({ directives: c.directives, otherDirectives: false }));
+  const policies = cases.map((c) => ({
+    directives: c.directives,
+    otherDirectives: false,
+    hostSources: {},
+    duplicateDirectives: {},
+  }));
   const inventory: unknown = JSON.parse(
     JSON.stringify({
       enforced: { policies },

@@ -5,7 +5,13 @@ import cases from "../../../crates/header-audit/tests/fixtures/cors-max-age.json
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
-const wrap = (corsMaxAge: unknown) => ({ hsts: null, nosniff: null, framing: null, corsMaxAge });
+const wrap = (corsMaxAge: unknown) => ({
+  hsts: null,
+  nosniff: null,
+  framing: null,
+  corsMaxAge,
+  facts: [],
+});
 
 test("CORS max-age preserves exact seconds and explicit uncertainty in both languages", () => {
   for (const dictionary of [en, pl]) {

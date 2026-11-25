@@ -41,10 +41,10 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
             serde_json::to_value(&case.directives).unwrap()
         );
         let report = crate::Report {
-            settings: Some(settings),
+            settings,
             schema_version: 3,
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -64,11 +64,7 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
         let reopened = parse_report(&json).unwrap();
         assert_eq!(report.findings, reopened.findings);
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("csp", language);
+            let rows = reopened.settings.display_rows("csp", language);
             let markdown = String::from_utf8(
                 crate::export::render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )

@@ -27,10 +27,19 @@ test("CSP compilation categories preserve limits and independent modes", () => {
           "default-src": ["value.cspSelf", "value.cspNone", "value.cspInline", "value.cspWasmEval"],
         },
         otherDirectives: false,
+        hostSources: {},
+        duplicateDirectives: {},
       })),
     },
     reportOnly: {
-      policies: [{ directives: { "script-src": ["value.cspEval"] }, otherDirectives: false }],
+      policies: [
+        {
+          directives: { "script-src": ["value.cspEval"] },
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+      ],
     },
   };
   assert.ok(isCspInventory(full));
@@ -44,7 +53,16 @@ test("CSP compilation categories preserve limits and independent modes", () => {
   for (const values of [["value.cspWasmEval", "value.cspWasmEval"], ["value.cspWasmEvalFuture"]]) {
     assert.equal(
       isCspInventory({
-        enforced: { policies: [{ directives: { "script-src": values }, otherDirectives: false }] },
+        enforced: {
+          policies: [
+            {
+              directives: { "script-src": values },
+              otherDirectives: false,
+              hostSources: {},
+              duplicateDirectives: {},
+            },
+          ],
+        },
       }),
       false,
     );
@@ -57,8 +75,18 @@ test("CSP compilation details separate JavaScript and Wasm without mixing source
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases as Case[]) {
       const policies = [
-        { directives: c.directives, otherDirectives: false },
-        { directives: { "script-src": ["value.cspNone"] }, otherDirectives: false },
+        {
+          directives: c.directives,
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+        {
+          directives: { "script-src": ["value.cspNone"] },
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
       ];
       const inventory: unknown = JSON.parse(
         JSON.stringify({ enforced: { policies }, reportOnly: { policies } }),
@@ -92,7 +120,12 @@ test("CSP compilation details separate JavaScript and Wasm without mixing source
       { policies: [] },
       {
         policies: [
-          { directives: { "script-src": ["value.otherExpressions"] }, otherDirectives: false },
+          {
+            directives: { "script-src": ["value.otherExpressions"] },
+            otherDirectives: false,
+            hostSources: {},
+            duplicateDirectives: {},
+          },
         ],
       },
     ]) {

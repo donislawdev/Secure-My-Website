@@ -12,9 +12,9 @@ fn report() -> Report {
     let url = Url::parse("https://example.test").unwrap();
     Report {
         schema_version: 3,
-        settings: None,
+        settings: Default::default(),
         http_version: None,
-        http3_probe: None,
+        http3_probe: header_audit::protocol::Http3Probe::NotTested,
         authentication: RequestAuthentication::None,
         origin: url.origin().ascii_serialization(),
         http_status: 200,
@@ -34,18 +34,21 @@ fn parse(value: &Value) -> Result<Report, ImportError> {
     parse_report(&serde_json::to_vec(value).unwrap())
 }
 
+/// A parsed permission policy lists every feature of the catalog.
+fn parsed_features(camera: Value, microphone: Value, geolocation: Value) -> Value {
+    let additional: serde_json::Map<String, Value> =
+        header_audit::evidence::additional_permission_features()
+            .iter()
+            .map(|feature| (feature.name.clone(), json!("undeclared")))
+            .collect();
+    json!({"camera":camera, "microphone":microphone, "geolocation":geolocation, "additional":additional})
+}
+
 #[test]
 fn content_type_import_accepts_only_bounded_canonical_media_types() {
     let mut sample = value();
     sample["settings"] = json!({"facts":[]});
-    assert!(
-        parse(&sample)
-            .unwrap()
-            .settings
-            .unwrap()
-            .content_type
-            .is_none()
-    );
+    assert!(parse(&sample).unwrap().settings.content_type.is_none());
     for name in [
         "text/html",
         "application/vnd.example+json",
@@ -58,8 +61,6 @@ fn content_type_import_accepts_only_bounded_canonical_media_types() {
             assert!(
                 report
                     .settings
-                    .as_ref()
-                    .unwrap()
                     .display_rows("nosniff", language)
                     .contains(&(language.text("contentType.label").into(), name.into()))
             );
@@ -81,7 +82,7 @@ fn content_type_import_accepts_only_bounded_canonical_media_types() {
 
 #[test]
 fn csp_duplicate_counts_validate_presence_types_and_shared_directive_budget() {
-    let policy = json!({"directives":{"script-src":["value.cspSelf"]},"otherDirectives":false});
+    let policy = json!({"directives":{"script-src":["value.cspSelf"]},"otherDirectives":false,"hostSources":{}});
     let wrap = |policies: Value| {
         let mut r = value();
         r["settings"] = json!({"facts":[],"csp":{"enforced":{"policies":policies}}});
@@ -109,20 +110,15 @@ fn csp_duplicate_counts_validate_presence_types_and_shared_directive_budget() {
                 p
             );
             for language in [Language::En, Language::Pl] {
-                let rows = report
-                    .settings
-                    .as_ref()
-                    .unwrap()
-                    .display_rows("csp", language);
-                let expected = match p.get("duplicateDirectives") {
-                    None => language.text("csp.duplicatesUnrecorded").to_owned(),
-                    Some(counts) if counts.as_object().unwrap().is_empty() => {
-                        language.text("csp.duplicatesNone").to_owned()
-                    }
-                    Some(counts) => language
+                let rows = report.settings.display_rows("csp", language);
+                let counts = &p["duplicateDirectives"];
+                let expected = if counts.as_object().unwrap().is_empty() {
+                    language.text("csp.duplicatesNone").to_owned()
+                } else {
+                    language
                         .text("csp.duplicateCount")
                         .replace("{name}", "script-src")
-                        .replace("{count}", &counts["script-src"].to_string()),
+                        .replace("{count}", &counts["script-src"].to_string())
                 };
                 assert!(rows.iter().any(|(_, v)| *v == expected));
                 let markdown = String::from_utf8(
@@ -146,7 +142,7 @@ fn csp_duplicate_counts_validate_presence_types_and_shared_directive_budget() {
 }
 
 #[test]
-fn csp_hosts_validate_projection_consistency_and_limits_without_changing_older_reports() {
+fn csp_hosts_validate_projection_consistency_and_limits() {
     let wrap = |policy: Value| {
         let mut r = value();
         r["settings"] = json!({"facts":[], "csp":{"enforced":{"policies":[policy]}}});
@@ -155,7 +151,7 @@ fn csp_hosts_validate_projection_consistency_and_limits_without_changing_older_r
     let policy = |sources: Value| {
         json!({
             "directives":{"img-src":["value.cspHosts"]}, "otherDirectives":false,
-            "hostSources":{"img-src":sources}
+            "hostSources":{"img-src":sources}, "duplicateDirectives":{}
         })
     };
     let host = |source: &str| json!({"source":source,"pathOmitted":false});
@@ -194,19 +190,20 @@ fn csp_hosts_validate_projection_consistency_and_limits_without_changing_older_r
     }
     let base = policy(json!([host("host.test")]));
     for bad in [
-        json!({"directives":{"img-src":["value.cspHosts"]},"otherDirectives":false}),
-        json!({"directives":{"img-src":["value.cspSelf"]},"hostSources":{"img-src":[host("host.test")]},"otherDirectives":false}),
-        json!({"directives":{"img-src":["value.cspSelf"]},"hostSources":null,"otherDirectives":false}),
-        json!({"directives":{"img-src":["value.cspHosts"]},"hostSources":{"report-uri":[host("host.test")]},"otherDirectives":false}),
+        json!({"directives":{"img-src":["value.cspHosts"]},"hostSources":{}}),
+        json!({"directives":{"img-src":["value.cspSelf"]},"hostSources":{"img-src":[host("host.test")]}}),
+        json!({"directives":{"img-src":["value.cspSelf"]},"hostSources":null}),
+        json!({"directives":{"img-src":["value.cspSelf"]}}),
+        json!({"directives":{"img-src":["value.cspHosts"]},"hostSources":{"report-uri":[host("host.test")]}}),
     ] {
+        let mut bad = bad;
+        bad["otherDirectives"] = false.into();
+        bad["duplicateDirectives"] = json!({});
         assert_eq!(parse(&wrap(bad)).unwrap_err(), ImportError::Invalid);
     }
-    let legacy =
-        json!({"directives":{"img-src":["value.otherExpressions"]},"otherDirectives":false});
-    assert!(parse(&wrap(legacy.clone())).is_ok());
-    let mut checked_empty = legacy;
-    checked_empty["hostSources"] = json!({});
-    assert!(parse(&wrap(checked_empty)).is_ok());
+    let none_recognized = json!({"directives":{"img-src":["value.otherExpressions"]},
+        "otherDirectives":false,"hostSources":{},"duplicateDirectives":{}});
+    assert!(parse(&wrap(none_recognized)).is_ok());
     for (count, accepted) in [(64, true), (65, false)] {
         let sources: Vec<_> = (0..count).map(|i| host(&format!("h{i}.test"))).collect();
         assert_eq!(parse(&wrap(policy(json!(sources)))).is_ok(), accepted);
@@ -237,8 +234,9 @@ fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
         json!({"corsOrigin":"https://client.test/?secret"}),
         json!({"hsts":{"maxAgeSeconds":"18446744073709551616","includeSubdomains":true}}),
         json!({"certificate":{"expiresUtc":"private-canary","sanNames":[]}}),
-        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":"bad\ntext"}}),
+        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":[],"issuerCommonName":"bad\ntext"}}),
         json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":["x.test/path"]}}),
+        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":null,"sanCounts":null}}),
     ] {
         let mut input = r.clone();
         input["settings"]
@@ -250,13 +248,15 @@ fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
 }
 
 #[test]
-fn permission_sources_reject_impossible_lists_and_conflicting_legacy_facts() {
+fn permission_sources_reject_impossible_lists_and_permission_facts() {
     let mut input = value();
-    input["settings"] = json!({"facts":[], "permissions": {
-        "camera":{"sources":{"includesSelf":true,"unrecognized":true,"origins":[]}},
-        "microphone":"anyOrigin", "geolocation":"selfOnly"
+    let camera = json!({"sources":{"includesSelf":true,"unrecognized":true,"origins":[]}});
+    input["settings"] = json!({"facts":[], "permissionPolicies": {
+        "enforced": {"parsed": parsed_features(camera, json!("anyOrigin"), json!("selfOnly"))},
+        "reportOnly": "missing"
     }});
     assert!(parse(&input).is_ok());
+    let sources = "/settings/permissionPolicies/enforced/parsed/camera/sources";
     for origins in [
         vec!["https://*.127.0.0.1".to_owned()],
         vec!["https://example.test/".to_owned()],
@@ -266,24 +266,26 @@ fn permission_sources_reject_impossible_lists_and_conflicting_legacy_facts() {
             .collect(),
     ] {
         let mut invalid = input.clone();
-        invalid["settings"]["permissions"]["camera"]["sources"]["origins"] = json!(origins);
+        invalid.pointer_mut(sources).unwrap()["origins"] = json!(origins);
         assert_eq!(parse(&invalid).unwrap_err(), ImportError::Invalid);
     }
     let mut invalid = input.clone();
-    invalid["settings"]["permissions"]["camera"]["sources"]["unrecognized"] = false.into();
+    invalid.pointer_mut(sources).unwrap()["unrecognized"] = false.into();
     assert_eq!(parse(&invalid).unwrap_err(), ImportError::Invalid);
+    // Permissions have a structured field and are never stored as facts.
     input["settings"]["facts"] =
         json!([{"labelKey":"fact.permissions.camera","valueKey":"value.anyOrigin"}]);
     assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid);
 }
 
 #[test]
-fn additional_permission_settings_preserve_coverage_and_share_the_origin_budget() {
+fn additional_permission_settings_cover_the_catalog_and_share_the_origin_budget() {
     let mut input = value();
+    let mut features = parsed_features(json!("undeclared"), json!("empty"), json!("selfOnly"));
+    features["additional"]["usb"] = json!("empty");
+    features["additional"]["clipboard-read"] = json!("anyOrigin");
     input["settings"] = json!({"facts":[], "permissionPolicies": {
-        "enforced":{"parsed":{"camera":"undeclared", "microphone":"empty", "geolocation":"selfOnly",
-            "additional":{"usb":"empty", "clipboard-read":"anyOrigin"}}},
-        "reportOnly":"missing"
+        "enforced":{"parsed":features}, "reportOnly":"missing"
     }});
     let report = parse(&input).unwrap();
     let exported = render_report(&report, ReportFormat::Json, Language::En).unwrap();
@@ -292,31 +294,45 @@ fn additional_permission_settings_preserve_coverage_and_share_the_origin_budget(
         roundtrip["settings"]["permissionPolicies"],
         input["settings"]["permissionPolicies"]
     );
-    for invalid in [
-        json!({"unknown-private-canary":"empty"}),
-        json!({"camera":"empty"}),
-        json!({"USB":"empty"}),
-        json!({"usb":"private-canary"}),
-        json!({"usb":{"sources":{"includesSelf":false,"unrecognized":false,"origins":["https://x.test/?secret"]}}}),
-        json!(null),
-        json!([]),
+    let additional = "/settings/permissionPolicies/enforced/parsed/additional";
+    for (name, invalid) in [
+        ("unknown-private-canary", json!("empty")),
+        ("camera", json!("empty")),
+        ("USB", json!("empty")),
+        ("usb", json!("private-canary")),
+        (
+            "usb",
+            json!({"sources":{"includesSelf":false,"unrecognized":false,"origins":["https://x.test/?secret"]}}),
+        ),
     ] {
         let mut broken = input.clone();
-        broken["settings"]["permissionPolicies"]["enforced"]["parsed"]["additional"] = invalid;
+        broken.pointer_mut(additional).unwrap()[name] = invalid;
+        assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid, "{name}");
+    }
+    for invalid in [json!(null), json!([]), json!({})] {
+        let mut broken = input.clone();
+        *broken.pointer_mut(additional).unwrap() = invalid;
         assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
     }
+    let mut short = input.clone();
+    short
+        .pointer_mut(additional)
+        .unwrap()
+        .as_object_mut()
+        .unwrap()
+        .remove("usb");
+    assert_eq!(parse(&short).unwrap_err(), ImportError::Invalid);
     let sources = json!({"sources":{"includesSelf":false,"unrecognized":false,
         "origins":(0..100).map(|i|format!("https://long-host-{i}.example")).collect::<Vec<_>>()}});
-    input["settings"]["permissionPolicies"]["enforced"]["parsed"]["additional"] =
-        json!({"usb":sources});
+    input.pointer_mut(additional).unwrap()["usb"] = sources.clone();
     assert!(parse(&input).is_ok());
     input["settings"]["permissionPolicies"]["enforced"]["parsed"]["camera"] = sources;
     assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid);
 }
 
 #[test]
-fn permission_policy_modes_validate_independently_and_reject_conflicting_representations() {
-    let features = json!({"camera":"empty", "microphone":"selfOnly", "geolocation":"undeclared"});
+fn permission_policy_modes_validate_independently() {
+    let features = parsed_features(json!("empty"), json!("selfOnly"), json!("undeclared"));
     let mut input = value();
     input["settings"] = json!({"facts":[], "permissionPolicies": {
         "enforced":"missing", "reportOnly":{"parsed":features}
@@ -336,32 +352,22 @@ fn permission_policy_modes_validate_independently_and_reject_conflicting_represe
                 parse_report(&rendered)
                     .unwrap()
                     .settings
-                    .unwrap()
                     .permission_policies,
-                report.settings.unwrap().permission_policies
+                report.settings.permission_policies
             );
         }
+        let mut credentials = features.clone();
+        credentials["camera"] = json!({"sources":{"includesSelf":false,"unrecognized":false,"origins":["https://user:secret@host.test"]}});
         for invalid in [
             json!("private-canary"),
             json!(null),
             json!({"parsed":{}}),
-            json!({"parsed":{"camera":{"sources":{"includesSelf":false,"unrecognized":false,"origins":["https://user:secret@host.test"]}},"microphone":"empty","geolocation":"empty"}}),
+            json!({"parsed":credentials}),
         ] {
             let mut broken = input.clone();
             broken["settings"]["permissionPolicies"][mode] = invalid;
             assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
         }
-    }
-    for legacy in [
-        json!({"permissions":features}),
-        json!({"facts":[{"labelKey":"fact.permissions.camera","valueKey":"value.anyOrigin"}]}),
-    ] {
-        let mut broken = input.clone();
-        broken["settings"]
-            .as_object_mut()
-            .unwrap()
-            .extend(legacy.as_object().unwrap().clone());
-        assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
     }
 }
 
@@ -444,42 +450,18 @@ fn only_supported_complete_reports_and_unique_known_findings_are_accepted() {
 }
 
 #[test]
-fn reports_saved_before_the_cookies_check_open_with_it_marked_as_not_recorded() {
-    let mut legacy = value();
-    legacy["findings"]
+fn reports_need_every_check_exactly_once() {
+    let mut missing = value();
+    missing["findings"]
         .as_array_mut()
         .unwrap()
         .retain(|f| f["id"] != "cookies");
-    let report = parse(&legacy).unwrap();
-    assert_eq!(report.findings.len(), header_audit::CHECK_IDS.len());
-    let cookies = report.findings.last().unwrap();
-    assert_eq!(
-        (
-            cookies.id,
-            cookies.status,
-            cookies.detail_key,
-            cookies.guidance_key
-        ),
-        (
-            "cookies",
-            header_audit::Status::NotApplicable,
-            "detail.cookiesNotRecorded",
-            "guidance.cookiesNotRecorded"
-        )
-    );
-    // An older report cannot carry cookies, and a current one needs every check.
-    let mut mixed = legacy.clone();
-    mixed["settings"] = json!({"facts": [], "cookies": {"observed": 1, "records": []}});
-    assert_eq!(parse(&mixed).unwrap_err(), ImportError::Invalid);
+    assert_eq!(parse(&missing).unwrap_err(), ImportError::Invalid);
     for replaced in [0, 7] {
         let mut wrong = value();
         wrong["findings"][replaced] = wrong["findings"][8].clone();
-        wrong["findings"].as_array_mut().unwrap().pop();
         assert_eq!(parse(&wrong).unwrap_err(), ImportError::Invalid);
     }
-    let mut short = legacy.clone();
-    short["findings"].as_array_mut().unwrap().pop();
-    assert_eq!(parse(&short).unwrap_err(), ImportError::Invalid);
     let mut long = value();
     let extra = long["findings"][0].clone();
     long["findings"].as_array_mut().unwrap().push(extra);
@@ -496,13 +478,9 @@ fn cookie_inventories_open_only_in_shapes_an_audit_produces() {
     let mut input = value();
     input["settings"] = json!({"facts": [], "cookies": {"observed": 2, "records": [record]}});
     let report = parse(&input).unwrap();
-    let cookies = report.settings.as_ref().unwrap().cookies.as_ref().unwrap();
+    let cookies = report.settings.cookies.as_ref().unwrap();
     assert_eq!(cookies.records[0].name.as_deref(), Some("__Host-sid"));
-    let rows = report
-        .settings
-        .as_ref()
-        .unwrap()
-        .display_rows("cookies", Language::Pl);
+    let rows = report.settings.display_rows("cookies", Language::Pl);
     assert_eq!(rows[1].1, "1");
     for (field, invalid) in [
         ("name", json!("a\u{1b}[2J")),

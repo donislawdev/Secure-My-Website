@@ -60,10 +60,10 @@ fn csp_trusted_types_survive_json_and_markdown_without_retaining_other_tokens() 
             );
         }
         let report = crate::Report {
-            settings: Some(settings),
+            settings,
             schema_version: 3,
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -92,11 +92,7 @@ fn csp_trusted_types_survive_json_and_markdown_without_retaining_other_tokens() 
             .iter()
             .any(|v| v == "value.cspTrustedTypesOther");
         for language in [Language::En, Language::Pl] {
-            let rows = reopened
-                .settings
-                .as_ref()
-                .unwrap()
-                .display_rows("csp", language);
+            let rows = reopened.settings.display_rows("csp", language);
             let md = String::from_utf8(
                 render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )
@@ -135,7 +131,7 @@ fn csp_trusted_types_survive_json_and_markdown_without_retaining_other_tokens() 
 #[test]
 fn csp_trusted_types_validate_imports_and_bound_each_mode_independently() {
     let inventory = |name: &str, values: Vec<&str>| -> CspInventory {
-        serde_json::from_value(serde_json::json!({"enforced":{"policies":[{"directives":{name:values},"otherDirectives":false}]}})).unwrap()
+        serde_json::from_value(serde_json::json!({"enforced":{"policies":[{"directives":{name:values},"otherDirectives":false,"hostSources":{},"duplicateDirectives":{}}]}})).unwrap()
     };
     let name = "require-trusted-types-for";
     assert!(inventory(name, vec!["value.cspTrustedTypesScript"]).valid());
@@ -156,13 +152,13 @@ fn csp_trusted_types_validate_imports_and_bound_each_mode_independently() {
     }
     let mut bad = inventory(name, vec!["value.cspTrustedTypesScript"]);
     if let Some(PolicyList::Policies(policies)) = &mut bad.enforced {
-        policies[0].host_sources = Some(std::collections::BTreeMap::from([(
+        policies[0].host_sources = std::collections::BTreeMap::from([(
             name.to_owned(),
             vec![inventory::HostSource {
                 source: "secret.example.test".into(),
                 path_omitted: false,
             }],
-        )]));
+        )]);
     }
     assert!(!bad.valid());
     let full = ["default-src 'none';script-src 'self';require-trusted-types-for 'script' unknown";

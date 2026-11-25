@@ -53,8 +53,7 @@ pub struct ReportComparison {
 }
 
 /// A warning is new unless the earlier report warned about the same check for the same
-/// reason. A different explanation is a different problem. A check the earlier report did
-/// not record cannot accept a warning, so the result errs toward reporting it.
+/// reason. A different explanation is a different problem.
 fn is_new_warning(earlier: &Finding, later: &Finding) -> bool {
     later.status == Status::Warning
         && !(earlier.status == Status::Warning && earlier.detail_key == later.detail_key)
@@ -118,9 +117,9 @@ mod tests {
     fn report(findings: Vec<Finding>) -> Report {
         Report {
             schema_version: 3,
-            settings: None,
+            settings: Default::default(),
             http_version: None,
-            http3_probe: None,
+            http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
@@ -140,7 +139,7 @@ mod tests {
             w("a", "detail.same"),
             w("b", "detail.old"),
             finding("c", Pass, "detail.ok"),
-            finding("d", NotApplicable, "detail.cookiesNotRecorded"),
+            finding("d", NotApplicable, "detail.cookiesNone"),
             w("e", "detail.fixed"),
             finding("f", Review, "detail.look"),
         ]);

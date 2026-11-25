@@ -10,6 +10,7 @@ const wrap = (corsRequests: unknown) => ({
   nosniff: null,
   framing: null,
   corsRequests,
+  facts: [],
 });
 
 test("CORS request lists preserve exact methods and normalized header names in both languages", () => {
@@ -41,7 +42,7 @@ test("CORS request lists preserve exact methods and normalized header names in b
   }
 });
 
-test("CORS request list imports reject invalid names, limits and competing legacy facts", () => {
+test("CORS request list imports reject invalid names, limits and list facts", () => {
   const good = {
     methods: { names: ["GET", "get"] },
     headers: { names: ["x-custom", "authorization"] },
@@ -67,10 +68,11 @@ test("CORS request list imports reject invalid names, limits and competing legac
   assert.equal(isObservedSettings(wrap({ ...good, headers: { names: ["X-Custom"] } })), false);
   for (const partial of [{}, { methods: "missing" }, { headers: "missing" }])
     assert.equal(isObservedSettings(wrap(partial)), false);
+  // The lists have a structured field and are never stored as facts.
   for (const labelKey of ["fact.cors.methods", "fact.cors.headers"]) {
-    const legacy = { ...wrap(undefined), facts: [{ labelKey, valueKey: "value.wildcard" }] };
-    assert.ok(isObservedSettings(legacy));
-    assert.equal(isObservedSettings({ ...legacy, corsRequests: good }), false);
+    const facts = [{ labelKey, valueKey: "value.wildcard" }];
+    assert.equal(isObservedSettings({ ...wrap(undefined), facts }), false);
+    assert.equal(isObservedSettings({ ...wrap(good), facts }), false);
   }
   const names = Array.from(
     { length: 64 },

@@ -1,103 +1,92 @@
 [
-  { "methods": [], "headers": [], "methodFacts": [], "headerFacts": [], "notes": [] },
+  {
+    "methods": [],
+    "headers": [],
+    "lists": {"methods": "missing", "headers": "missing"},
+    "notes": []
+  },
   {
     "methods": ["*"],
     "headers": [],
-    "methodFacts": ["value.wildcard"],
-    "headerFacts": ["value.undeclared"],
-    "notes": ["cors.requestMethodsWildcardNote", "cors.requestScopeNote"]
+    "lists": {"methods": {"names": ["*"]}, "headers": "missing"},
+    "notes": ["cors.requestMethodsWildcardNote"]
   },
   {
     "methods": [],
     "headers": ["*"],
-    "methodFacts": ["value.undeclared"],
-    "headerFacts": ["value.wildcard"],
+    "lists": {"methods": "missing", "headers": {"names": ["*"]}},
     "notes": [
       "cors.requestHeadersWildcardNote",
-      "cors.requestAuthorizationRequired",
-      "cors.requestScopeNote"
+      "cors.requestAuthorizationRequired"
     ]
   },
   {
     "methods": ["*, PUT"],
     "headers": ["*, aUtHoRiZaTiOn"],
-    "methodFacts": ["value.methodPut", "value.wildcard"],
-    "headerFacts": ["value.authorization", "value.wildcard"],
+    "lists": {"methods": {"names": ["*", "PUT"]}, "headers": {"names": ["*", "authorization"]}},
     "notes": [
       "cors.requestMethodsWildcardNote",
       "cors.requestHeadersWildcardNote",
-      "cors.requestAuthorizationListed",
-      "cors.requestScopeNote"
+      "cors.requestAuthorizationListed"
     ]
   },
   {
     "methods": [", *,", "GET, *"],
     "headers": ["*,", "AUTHORIZATION, authorization"],
-    "methodFacts": ["value.methodGet", "value.wildcard"],
-    "headerFacts": ["value.authorization", "value.wildcard"],
+    "lists": {"methods": {"names": ["*", "GET"]}, "headers": {"names": ["*", "authorization"]}},
     "notes": [
       "cors.requestMethodsWildcardNote",
       "cors.requestHeadersWildcardNote",
-      "cors.requestAuthorizationListed",
-      "cors.requestScopeNote"
+      "cors.requestAuthorizationListed"
     ]
   },
   {
     "methods": ["*, get, CUSTOM"],
     "headers": ["*, X-Custom, Authorization-Extra"],
-    "methodFacts": ["value.wildcard", "value.otherTokens"],
-    "headerFacts": ["value.wildcard", "value.otherTokens"],
+    "lists": {"methods": {"names": ["*", "get", "CUSTOM"]}, "headers": {"names": ["*", "x-custom", "authorization-extra"]}},
     "notes": [
       "cors.requestMethodsWildcardNote",
       "cors.requestHeadersWildcardNote",
-      "cors.requestAuthorizationRequired",
-      "cors.requestScopeNote"
+      "cors.requestAuthorizationRequired"
     ]
   },
   {
     "methods": ["GET, POST"],
     "headers": ["Authorization, Content-Type"],
-    "methodFacts": ["value.methodGet", "value.methodPost"],
-    "headerFacts": ["value.authorization", "value.contentType"],
+    "lists": {"methods": {"names": ["GET", "POST"]}, "headers": {"names": ["authorization", "content-type"]}},
     "notes": []
   },
   {
     "methods": [""],
     "headers": [", ,"],
-    "methodFacts": ["value.emptyList"],
-    "headerFacts": ["value.emptyList"],
+    "lists": {"methods": {"names": []}, "headers": {"names": []}},
     "notes": []
   },
   {
     "methods": ["*, bad value"],
     "headers": ["*, Authorization"],
-    "methodFacts": ["value.unassessed"],
-    "headerFacts": ["value.authorization", "value.wildcard"],
+    "lists": {"methods": "invalid", "headers": {"names": ["*", "authorization"]}},
     "notes": [
       "cors.requestHeadersWildcardNote",
-      "cors.requestAuthorizationListed",
-      "cors.requestScopeNote"
+      "cors.requestAuthorizationListed"
     ]
   },
   {
     "methods": ["*"],
     "headers": ["*, Authorization", "bad:value"],
-    "methodFacts": ["value.wildcard"],
-    "headerFacts": ["value.unassessed"],
-    "notes": ["cors.requestMethodsWildcardNote", "cors.requestScopeNote"]
+    "lists": {"methods": {"names": ["*"]}, "headers": "invalid"},
+    "notes": ["cors.requestMethodsWildcardNote"]
   },
   {
     "methods": ["\"*\""],
     "headers": ["*, \"Authorization\""],
-    "methodFacts": ["value.unassessed"],
-    "headerFacts": ["value.unassessed"],
+    "lists": {"methods": "invalid", "headers": "invalid"},
     "notes": []
   },
   {
     "methods": ["**"],
     "headers": ["X-*, *-Extra"],
-    "methodFacts": ["value.otherTokens"],
-    "headerFacts": ["value.otherTokens"],
+    "lists": {"methods": {"names": ["**"]}, "headers": {"names": ["x-*", "*-extra"]}},
     "notes": []
   }
 ]

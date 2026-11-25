@@ -17,7 +17,8 @@ interface SourceList {
 
 type Scope = keyof typeof labels | { sources: SourceList };
 export type Permissions = Record<(typeof features)[number], Scope> & {
-  additional?: Record<string, Scope>;
+  /** Every feature of the inspection catalog, declared or not. */
+  additional: Record<string, Scope>;
 };
 
 const policyStates = {
@@ -62,8 +63,9 @@ export function permissionPolicyTable(
   ];
   const left = new Map(enforced.map((row) => [row.key, row]));
   const right = new Map(reported.map((row) => [row.key, row]));
+  // A parsed policy has every row, so only a policy state can fill a gap.
   const fallback = (policy: PermissionPolicy) =>
-    t(typeof policy === "string" ? policyStates[policy] : "permissions.notRecorded");
+    typeof policy === "string" ? t(policyStates[policy]) : "";
   return keys
     .flatMap((key) => {
       const a = left.get(key);
@@ -83,8 +85,6 @@ export function permissionPolicyTable(
       if (!compact) return true;
       const feature = additionalFeatures.find((f) => f.labelKey === row.key);
       if (!feature) return true;
-      // Hide only explicit observations of an undeclared feature. Missing data
-      // in an older report must never be described as an absent declaration.
       return additionalScopes(settings, feature.name).some(isDeclared);
     });
 }
@@ -99,7 +99,7 @@ export function hiddenPermissionFeatures(settings: PermissionPolicies, t: (key: 
 
 function additionalScopes(settings: PermissionPolicies, name: string) {
   return [settings.enforced, settings.reportOnly].map((policy) =>
-    typeof policy === "string" ? undefined : policy.parsed.additional?.[name],
+    typeof policy === "string" ? undefined : policy.parsed.additional[name],
   );
 }
 
@@ -142,15 +142,13 @@ export function isPermissions(value: unknown): value is Permissions {
   if (!record(value)) return false;
   const additional = value.additional;
   if (
-    additional !== undefined &&
-    (!record(additional) ||
-      Object.keys(additional).some(
-        (name) => !additionalFeatures.some((feature) => feature.name === name),
-      ))
+    !record(additional) ||
+    Object.keys(additional).length !== additionalFeatures.length ||
+    additionalFeatures.some((feature) => !Object.hasOwn(additional, feature.name))
   )
     return false;
   let remaining = 4096;
-  const scopes = [...features.map((name) => value[name]), ...Object.values(additional ?? {})];
+  const scopes = [...features.map((name) => value[name]), ...Object.values(additional)];
   return scopes.every((scope) => {
     if (typeof scope === "string") return Object.hasOwn(labels, scope);
     if (!record(scope) || !record(scope.sources)) return false;
@@ -178,10 +176,10 @@ export function permissionRows(
 ) {
   const entries = [
     ...features.map((name) => ({ key: `fact.permissions.${name}`, scope: settings[name] })),
-    ...additionalFeatures.flatMap((feature) => {
-      const scope = settings.additional?.[feature.name];
-      return scope === undefined ? [] : [{ key: feature.labelKey, scope }];
-    }),
+    ...additionalFeatures.map((feature) => ({
+      key: feature.labelKey,
+      scope: settings.additional[feature.name]!,
+    })),
   ];
   return entries.map(({ key, scope }) => {
     if (typeof scope === "string")

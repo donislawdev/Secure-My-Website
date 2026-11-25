@@ -5,11 +5,17 @@ import cases from "../../../crates/header-audit/tests/fixtures/csp-duplicate-cou
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
-const policy = { directives: { "script-src": ["value.cspSelf"] }, otherDirectives: false };
+const policy = {
+  directives: { "script-src": ["value.cspSelf"] },
+  otherDirectives: false,
+  hostSources: {},
+  duplicateDirectives: {},
+};
 
 test("CSP duplicate counts validate types, presence and a shared budget", () => {
+  const { duplicateDirectives: _, ...withoutCounts } = policy;
   for (const c of cases) {
-    const p = { ...policy, ...("counts" in c ? { duplicateDirectives: c.counts } : {}) };
+    const p = "counts" in c ? { ...policy, duplicateDirectives: c.counts } : withoutCounts;
     const inventory = { enforced: { policies: [p] } };
     assert.equal(isCspInventory(inventory), c.valid, c.name);
   }
@@ -25,7 +31,7 @@ test("CSP duplicate counts validate types, presence and a shared budget", () => 
   );
 });
 
-test("CSP duplicate rows distinguish checked, repeated and unrecorded policies", () => {
+test("CSP duplicate rows distinguish policies with and without repeats", () => {
   const inventory: unknown = JSON.parse(
     JSON.stringify({
       enforced: {
@@ -36,7 +42,6 @@ test("CSP duplicate rows distinguish checked, repeated and unrecorded policies",
             duplicateDirectives: { "script-src": 2, "img-src": 1 },
           },
           { ...policy, duplicateDirectives: {} },
-          policy,
         ],
       },
       reportOnly: { policies: [{ ...policy, duplicateDirectives: { "script-src": 3 } }] },
@@ -50,15 +55,10 @@ test("CSP duplicate rows distinguish checked, repeated and unrecorded policies",
     const duplicates = rows.filter((r) => r.key.endsWith(".duplicates"));
     assert.deepEqual(
       duplicates.map((r) => r.value),
-      [
-        "img-src: 1, script-src: 2",
-        t("csp.duplicatesNone"),
-        t("csp.duplicatesUnrecorded"),
-        "script-src: 3",
-      ],
+      ["img-src: 1, script-src: 2", t("csp.duplicatesNone"), "script-src: 3"],
     );
     assert.equal(
-      duplicates[3]!.label,
+      duplicates[2]!.label,
       t("csp.duplicatesLabel").replace(
         "{policy}",
         t("csp.policy").replace("{mode}", t("value.reportOnly")).replace("{number}", "1"),

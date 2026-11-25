@@ -171,11 +171,13 @@ fn canonical_source(source: &str) -> Option<String> {
 
 impl Permissions {
     pub(crate) fn valid(&self) -> bool {
-        if self.additional.keys().any(|name| {
-            !additional_permission_features()
+        // A parsed policy records every catalog feature, declared or not.
+        let catalog = additional_permission_features();
+        if self.additional.len() != catalog.len()
+            || catalog
                 .iter()
-                .any(|f| f.name == *name)
-        }) {
+                .any(|f| !self.additional.contains_key(&f.name))
+        {
             return false;
         }
         let mut remaining = MAX_POLICY_BYTES;

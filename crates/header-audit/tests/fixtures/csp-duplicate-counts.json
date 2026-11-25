@@ -1,5 +1,5 @@
 [
-  { "name": "not recorded", "valid": true },
+  { "name": "missing map", "valid": false },
   { "name": "checked without repeats", "counts": {}, "valid": true },
   { "name": "one repeat", "counts": { "script-src": 1 }, "valid": true },
   { "name": "all remaining directive slots", "counts": { "script-src": 127 }, "valid": true },

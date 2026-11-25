@@ -9,7 +9,6 @@ mod max_age_tests;
 pub(crate) mod request_lists;
 #[cfg(test)]
 mod request_lists_tests;
-pub(crate) mod request_notes;
 #[cfg(test)]
 mod request_notes_tests;
 pub(crate) mod token_list;

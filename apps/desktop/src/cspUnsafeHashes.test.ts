@@ -22,8 +22,18 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases as Case[]) {
       const policies = [
-        { directives: c.directives, otherDirectives: false },
-        { directives: { "default-src": ["value.cspHash"] }, otherDirectives: false },
+        {
+          directives: c.directives,
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+        {
+          directives: { "default-src": ["value.cspHash"] },
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
       ];
       const inventory: unknown = JSON.parse(
         JSON.stringify({ enforced: { policies }, reportOnly: { policies } }),
@@ -72,6 +82,8 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
           {
             directives: { "script-src": ["value.otherExpressions", "value.cspHash"] },
             otherDirectives: false,
+            hostSources: {},
+            duplicateDirectives: {},
           },
         ],
       },
@@ -92,6 +104,8 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
             ],
           },
           otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
         })),
       },
     };
@@ -105,7 +119,14 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
       assert.equal(
         isCspInventory({
           enforced: {
-            policies: [{ directives: { "script-src": values }, otherDirectives: false }],
+            policies: [
+              {
+                directives: { "script-src": values },
+                otherDirectives: false,
+                hostSources: {},
+                duplicateDirectives: {},
+              },
+            ],
           },
         }),
         false,

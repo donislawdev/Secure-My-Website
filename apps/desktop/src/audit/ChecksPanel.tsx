@@ -20,7 +20,7 @@ export function ChecksPanel({
   t,
 }: {
   findings: readonly Finding[];
-  settings: ObservedSettings | null;
+  settings: ObservedSettings;
   filter: StatusFilter;
   onFilter: (filter: StatusFilter) => void;
   t: Translate;

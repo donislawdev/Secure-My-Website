@@ -48,7 +48,7 @@ export function CheckList({
   t,
 }: {
   findings: readonly Finding[];
-  settings: ObservedSettings | null;
+  settings: ObservedSettings;
   open: ReadonlySet<string>;
   onToggle: (id: string) => void;
   t: Translate;
@@ -82,16 +82,15 @@ function CheckDetails({
   t,
 }: {
   finding: Finding;
-  settings: ObservedSettings | null;
+  settings: ObservedSettings;
   t: Translate;
 }) {
-  const permissionPolicies =
-    finding.id === "permissions" ? settings?.permissionPolicies : undefined;
-  const csp = finding.id === "csp" ? settings?.csp : undefined;
-  const cookies = finding.id === "cookies" ? settings?.cookies : undefined;
+  const permissionPolicies = finding.id === "permissions" ? settings.permissionPolicies : undefined;
+  const csp = finding.id === "csp" ? settings.csp : undefined;
+  const cookies = finding.id === "cookies" ? settings.cookies : undefined;
   const rows = permissionPolicies
     ? []
-    : (csp ? settingFactRows : settingRows)(finding.id, settings, t, false);
+    : (csp ? settingFactRows : settingRows)(finding.id, settings, t);
   const facts = [
     { key: "state", label: t("finding.state"), value: t(settingState(finding, settings)) },
     ...rows,

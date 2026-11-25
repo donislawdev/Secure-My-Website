@@ -250,9 +250,9 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
         let fields = headers(origin, credentials);
         let report = Report {
             schema_version: 3,
-            settings: None,
+            settings: Default::default(),
             http_version: None,
-            http3_probe: None,
+            http3_probe: header_audit::protocol::Http3Probe::NotTested,
             authentication: header_audit::auth::RequestAuthentication::None,
             origin: "https://example.test".to_owned(),
             http_status: 200,
@@ -297,15 +297,5 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
                 }
             }
         }
-        let mut legacy = serde_json::to_value(&report).unwrap();
-        legacy["findings"][7]["detailKey"] = "detail.corsPresent".into();
-        legacy["findings"][7]["guidanceKey"] = "guidance.cors".into();
-        assert_eq!(
-            parse_report(&serde_json::to_vec(&legacy).unwrap())
-                .unwrap()
-                .findings[7]
-                .detail_key,
-            "detail.corsPresent"
-        );
     }
 }

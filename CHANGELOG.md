@@ -2,31 +2,13 @@
 
 ## Unreleased
 
-### Breaking changes
-
-- Reports have a ninth finding, `cookies`, and an optional `settings.cookies` object. Readers that expect eight findings must accept nine. Reports saved earlier still open, with the cookies check marked as not recorded. A cookie warning makes the CLI exit with code `1`, so a site that exited with `0` before can now exit with `1`.
-
-- New reports store full CORS method and request-header lists in `settings.corsRequests` instead of the former fact categories. Older readers may omit these details. Current readers still open older reports, but reject files containing both representations.
-
-- CSP inventories can contain `trusted-types`, `value.cspPolicy*` categories and `trustedTypesPolicyNames`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations or names.
-
-- CSP inventories can contain `require-trusted-types-for` with `value.cspTrustedTypes*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
-
-- CSP inventories can contain `upgrade-insecure-requests` with `value.cspUpgrade` or `value.cspUpgradeArguments`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations.
-
-- CSP inventories can contain `sandbox` with `value.sandbox*` categories. Older readers may reject these reports. Earlier schema 3 reports remain readable, but omitted sandbox details cannot be reconstructed.
-
-- CSP inventories can contain `value.cspWasmEval` for `wasm-unsafe-eval`. Older readers may reject this category. Earlier schema 3 reports remain readable.
-
-- CSP inventories can contain the new `value.cspUnsafeHashes` category. Older readers may reject reports with this category. The current reader still opens earlier schema 3 reports.
-
-- New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
-
 ### Changes
+
+- JSON reports use schema version 3. Until the first release, the format can change in incompatible ways without a new schema version, and reports saved by an earlier development build may not open.
 
 - Compare an audit with a baseline. `--baseline PATH` compares a new audit, or a report opened with `--report`, with a report saved earlier. The CLI exits with `1` only when a check has a warning the baseline did not have with the same explanation, so a CI job can fail on new problems while known ones are tracked. A missing or invalid baseline stops the run before any request. In the desktop app, an audit result can be compared with a saved report, and every comparison marks new warnings.
 
-- New cookies check. Every `Set-Cookie` field of the audit's responses, redirects included, is listed with Secure, HttpOnly, SameSite, where the browser sends it and how long it lives. When browsers would ignore a cookie, the report says why. Cookie values are never recorded.
+- New cookies check. Every `Set-Cookie` field of the audit's responses, redirects included, is listed with Secure, HttpOnly, SameSite, where the browser sends it and how long it lives. When browsers would ignore a cookie, the report says why. Cookie values are never recorded. A cookie warning makes the CLI exit with code `1`, like any other warning.
 
 - JSON reports and the report reader now allow up to 128 KiB, so the largest audit still saves as JSON.
 
@@ -64,7 +46,7 @@
 
 - CSP details distinguish JavaScript string compilation from WebAssembly permission. They identify the applicable directive, explain overlapping keywords and flag keywords placed in other lists. GUI, CLI, Markdown and reopened JSON reports show these details without claiming that code execution was tested.
 
-- CSP details recognize `unsafe-hashes` and explain its role for event handlers and style attributes. Notes identify missing hash sources and broader `unsafe-inline` permission without claiming that page content was checked. GUI, CLI and Markdown show the details, and JSON retains the new category. Older readers may reject this category.
+- CSP details recognize `unsafe-hashes` and explain its role for event handlers and style attributes. Notes identify missing hash sources and broader `unsafe-inline` permission without claiming that page content was checked. GUI, CLI and Markdown show the details, and JSON retains the new category.
 
 - CSP details explain how `strict-dynamic` changes script source checks, dynamic script loading and event handlers. A separate note identifies lists without a recognized nonce or hash. These notes are available in the desktop app, CLI and Markdown, including reopened JSON reports.
 
@@ -72,7 +54,7 @@
 
 - CSP details now explain when `'none'` appears alongside other source expressions, so a mixed list is not mistaken for a complete block. Unrecognized expressions remain explicitly unassessed. Explanations appear beside each affected directive in the desktop app, CLI and Markdown, including reopened JSON reports.
 
-- See ignored repetitions of recognized CSP directives in each enforcing and Report-Only policy. Counts identify the repeated names while the displayed settings keep the first declaration. JSON reports retain these details for reopening, and earlier reports show when counts were not recorded.
+- See ignored repetitions of recognized CSP directives in each enforcing and Report-Only policy. Counts identify the repeated names while the displayed settings keep the first declaration. JSON reports retain these details for reopening.
 
 - See which CSP directive supplies the source list for scripts, images, connections and other resource types. Details distinguish direct settings, fallbacks such as `default-src`, and missing source directives within each policy. The same explanations appear in the desktop app, CLI and Markdown, including for saved JSON inventories.
 
@@ -80,7 +62,7 @@
 
 - See concrete hosts and subdomain patterns in each CSP source directive, separately for enforcing and Report-Only policies. Reports preserve declared schemes and ports, mark omitted paths and exclude nonce values, hash payloads and reporting endpoints.
 
-- Inspect 23 Permissions-Policy features in both enforcing and Report-Only headers, including clipboard access, screen capture, devices, sensors, payments and WebAuthn. See declared settings immediately and expand the row for every checked feature. JSON, Markdown and CLI reports keep the same details. Older reports retain their original coverage.
+- Inspect 23 Permissions-Policy features in both enforcing and Report-Only headers, including clipboard access, screen capture, devices, sensors, payments and WebAuthn. See declared settings immediately and expand the row for every checked feature. JSON, Markdown and CLI reports keep the same details.
 
 - Compare enforcing and Report-Only Permissions-Policy settings side by side. Each mode shows its own missing, unreadable or oversized header status, and saved reports retain both. Large JSON exports use compact formatting to keep the full report within the file limit.
 
@@ -98,19 +80,19 @@
 - See the observed setting and assessment for each check before expanding it. Live audits show the HSTS duration and subdomain flag, recognized frame restrictions and missing, invalid or repeated nosniff fields. Saved reports show the settings supported by the recorded findings.
 - Compare two saved JSON reports offline in the desktop app or with `--report first.json --compare second.json`. See which checks changed, along with each response's origin, HTTP status, authentication mode and redirect count. A completed comparison returns exit code 0 even when findings differ.
 - CLI text reports now explain when the server returned a non-success status and its headers may differ from the intended page. The notice is also visible with a status filter and when opening a saved report.
-- Skip the four HTML checks on HTTP 204 and 205. On HTTP 304, mark document policies, nosniff and CORS for review because the audit lacks the stored response. Older schema 3 readers may not recognize the new finding messages.
-- Warn when the first request used HTTP even if a later redirect reached verified HTTPS. The transport finding and its next step appear in the desktop app, CLI and reports. Older readers may not recognize the new schema 3 message keys.
+- Skip the four HTML checks on HTTP 204 and 205. On HTTP 304, mark document policies, nosniff and CORS for review because the audit lacks the stored response.
+- Warn when the first request used HTTP even if a later redirect reached verified HTTPS. The transport finding and its next step appear in the desktop app, CLI and reports.
 - Stop before repeating a GET in an anonymous redirect chain and explain the repeated address separately from the five-redirect limit. Redirect destinations must resolve to HTTP or HTTPS without credentials.
 - Filter live and saved findings by status in the desktop app and CLI text output. The filtered list shows how many checks match and how many warnings the full report contains. Exports and CLI exit codes use the complete report.
-- Explain CSP script declarations in GUI, CLI and reports, including empty policies, directive fallbacks, unsafe keywords, multiple policies and unassessed input. Share bounded CSP parsing with frame protection without changing its results. Present policies still require review, and raw policy values remain excluded. JSON stays at schema 3 with additional resource keys that older readers may not recognize.
-- Explain observed CORS origin and credentials declarations, including wildcard, null, explicit origins and ambiguous fields, with targeted next steps in GUI, CLI and reports. No Origin probes or browser access tests are performed. The report shape remains schema 3, with additional resource keys that older readers may not recognize.
+- Explain CSP script declarations in GUI, CLI and reports, including empty policies, directive fallbacks, unsafe keywords, multiple policies and unassessed input. Share bounded CSP parsing with frame protection without changing its results. Present policies still require review, and raw policy values remain excluded.
+- Explain observed CORS origin and credentials declarations, including wildcard, null, explicit origins and ambiguous fields, with targeted next steps in GUI, CLI and reports. No Origin probes or browser access tests are performed.
 - Open saved schema 3 JSON reports in the desktop app or with CLI `--report PATH`, without HTTP requests or token input. Validate files within the JSON size limit, mark results as saved and read only, and preserve the previous desktop result when opening fails or is cancelled. Loaded reports cannot be exported.
 - Add a manual next step to every finding in the desktop app, CLI and Markdown reports. Explain how to resolve missing evidence before giving configuration advice. Guidance uses the shared English/Polish resources and does not perform automatic repairs or additional requests.
 - Report missing, repeated or unsupported Content-Type declarations as unassessed review findings for HTML checks, instead of treating missing evidence as not applicable. Preserve checks for declared HTML and skip HTML-only checks for other supported media types.
 - Interpret Referrer-Policy fallback lists and explain all eight standard policies. Warn about policies that permit cross-origin path/query disclosure, and distinguish repeated, unrecognized or unsupported fields from an absent header.
 - Inspect enforcing CSP frame-ancestors before X-Frame-Options, including multiple policies, duplicate directives and bounded parsing. Unrelated CSP no longer hides missing frame protection, and X-Frame-Options no longer produces a positive result when an overriding CSP source list needs review.
 - Add explicit Bearer authentication in the desktop form and CLI `--bearer-stdin`, with HTTPS required, no redirects and bounded token input.
-- Use JSON schema version 2 with the request authentication mode. Explain HTTP 401/403 without treating a successful status as proof of authentication.
+- Record the request authentication mode in JSON reports. Explain HTTP 401/403 without treating a successful status as proof of authentication.
 - Keep tokens out of reports and settings, clear the desktop token field at submission, and test the credential boundary against local HTTPS fixtures.
 - Export the last desktop audit to JSON or Markdown through a system file dialog, with English/Polish report text and no repeat request.
 - Add CLI Markdown output, file exports and a no-request `--dry-run` preview. Preserve existing files and keep partial writes out of the destination filename.

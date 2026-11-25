@@ -114,7 +114,7 @@ pub fn response_facts(report: &Report, language: Language) -> Vec<Fact> {
             value: report
                 .http_version
                 .map(|version| version.label())
-                .unwrap_or(t("protocol.unrecorded"))
+                .unwrap_or(t("protocol.unknown"))
                 .to_owned(),
             data: report.http_version.is_some(),
         },
@@ -195,18 +195,14 @@ pub fn notices(report: &Report, language: Language) -> Vec<Notice> {
 
 /// What was seen for one check, as label and value pairs. A value can span lines.
 pub fn evidence(report: &Report, finding: &Finding, language: Language) -> Vec<(String, String)> {
-    report
-        .settings
-        .as_ref()
-        .map(|settings| settings.display_rows(finding.id, language))
-        .unwrap_or_default()
+    report.settings.display_rows(finding.id, language)
 }
 
 /// A note that qualifies the evidence of a check, when it has one.
 pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'static str> {
     match finding.id {
         "cors" if !rows.is_empty() => Some("finding.corsDeclarations"),
-        "cookies" if finding.detail_key != "detail.cookiesNotRecorded" => Some("cookie.scope"),
+        "cookies" => Some("cookie.scope"),
         _ => None,
     }
 }

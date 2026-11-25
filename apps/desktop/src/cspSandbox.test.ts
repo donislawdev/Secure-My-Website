@@ -29,6 +29,7 @@ test("CSP sandbox distinguishes declared exceptions, restrictions and ignored Re
         directives: { sandbox: c.values },
         otherDirectives: false,
         duplicateDirectives: c.duplicates ? { sandbox: c.duplicates } : {},
+        hostSources: {},
       };
       const inventory: unknown = JSON.parse(
         JSON.stringify({ enforced: { policies: [policy] }, reportOnly: { policies: [policy] } }),
@@ -69,7 +70,16 @@ test("CSP sandbox distinguishes declared exceptions, restrictions and ignored Re
 
 test("CSP sandbox import rejects cross-kind categories and keeps missing observations unknown", () => {
   const inventory = (name: string, values: string[]) => ({
-    enforced: { policies: [{ directives: { [name]: values }, otherDirectives: false }] },
+    enforced: {
+      policies: [
+        {
+          directives: { [name]: values },
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+      ],
+    },
   });
   for (const [name, values] of [
     ["sandbox", ["value.cspSelf"]],
@@ -86,10 +96,10 @@ test("CSP sandbox import rejects cross-kind categories and keeps missing observa
   const bad = structuredClone(valid);
   bad.enforced.policies[0]!.directives.sandbox = ["value.cspSelf"];
   assert.equal(isCspInventory(bad), false);
-  const legacy = inventory("default-src", ["value.cspNone"]);
-  assert.ok(isCspInventory(legacy));
+  const withoutSandbox = inventory("default-src", ["value.cspNone"]);
+  assert.ok(isCspInventory(withoutSandbox));
   const t = (key: string) => (en as Record<string, string>)[key] ?? key;
-  assert.ok(cspRows(legacy, t).every((r) => !r.key.endsWith(".sandbox")));
+  assert.ok(cspRows(withoutSandbox, t).every((r) => !r.key.endsWith(".sandbox")));
   const full = {
     enforced: {
       policies: Array.from({ length: 32 }, () => ({
@@ -102,6 +112,8 @@ test("CSP sandbox import rejects cross-kind categories and keeps missing observa
           ],
         },
         otherDirectives: false,
+        hostSources: {},
+        duplicateDirectives: {},
       })),
     },
   };

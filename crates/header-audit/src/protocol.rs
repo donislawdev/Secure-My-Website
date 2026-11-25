@@ -57,14 +57,13 @@ pub enum Http3Probe {
     RequiresHttps,
 }
 
-pub fn probe_key(result: Option<Http3Probe>) -> &'static str {
+pub fn probe_key(result: Http3Probe) -> &'static str {
     match result {
-        None => "protocol.unrecorded",
-        Some(Http3Probe::NotTested) => "protocol.notTested",
-        Some(Http3Probe::Confirmed) => "protocol.confirmed",
-        Some(Http3Probe::Unconfirmed) => "protocol.unconfirmed",
-        Some(Http3Probe::TimedOut) => "protocol.timeout",
-        Some(Http3Probe::RequiresHttps) => "protocol.requiresHttps",
+        Http3Probe::NotTested => "protocol.notTested",
+        Http3Probe::Confirmed => "protocol.confirmed",
+        Http3Probe::Unconfirmed => "protocol.unconfirmed",
+        Http3Probe::TimedOut => "protocol.timeout",
+        Http3Probe::RequiresHttps => "protocol.requiresHttps",
     }
 }
 

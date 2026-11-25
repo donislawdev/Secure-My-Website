@@ -9,7 +9,8 @@ test("CSP URL assessments preserve source selection and policy boundaries in sav
   const policies = cases.map((c) => ({
     directives: c.directives,
     otherDirectives: c.otherDirectives ?? false,
-    hostSources: c.hostSources,
+    hostSources: c.hostSources ?? {},
+    duplicateDirectives: {},
   }));
   const inventory: unknown = JSON.parse(
     JSON.stringify({
@@ -57,7 +58,12 @@ test("CSP URL assessments do not invent restrictions for unavailable data", () =
     assert.ok(isCspInventory(inventory));
     assert.equal(cspRows(inventory, (key) => key).length, 1);
   }
-  const policy = { directives: { "default-src": ["value.cspNone"] }, otherDirectives: false };
+  const policy = {
+    directives: { "default-src": ["value.cspNone"] },
+    otherDirectives: false,
+    hostSources: {},
+    duplicateDirectives: {},
+  };
   const policies = Array.from({ length: 32 }, () => policy);
   const inventory = { enforced: { policies }, reportOnly: { policies } };
   assert.ok(isCspInventory(inventory));

@@ -492,16 +492,20 @@ fn response_protocol_and_optional_probe_survive_export_and_offline_viewing() {
                 .unwrap()
         };
         assert_eq!(fact(&text, "Response protocol"), version);
-        let object = report.as_object_mut().unwrap();
-        object.remove("httpVersion");
-        object.remove("http3Probe");
-        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
-        let old = String::from_utf8(view(&open).stdout).unwrap();
-        assert_eq!(fact(&old, "Response protocol"), "Not recorded");
-        assert_eq!(fact(&old, "HTTP/3"), "Not recorded");
         let rejected = view(&["--report", open[1], "--probe-http3"]);
         assert!(rejected.stdout.is_empty());
         assert_eq!(rejected.status.code(), Some(2));
+        // A version this build does not name is reported as such. The probe result is required.
+        let object = report.as_object_mut().unwrap();
+        object.remove("httpVersion");
+        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+        let unnamed = String::from_utf8(view(&open).stdout).unwrap();
+        assert_eq!(fact(&unnamed, "Response protocol"), "Unrecognized version");
+        report.as_object_mut().unwrap().remove("http3Probe");
+        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+        let incomplete = view(&open);
+        assert!(incomplete.stdout.is_empty());
+        assert_eq!(incomplete.status.code(), Some(2));
     }
 }
 
@@ -856,12 +860,12 @@ fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
     trap.set_nonblocking(true).unwrap();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("private-path-canary.json");
-    let findings = ["https", "hsts", "csp", "nosniff", "referrer", "framing", "permissions", "cors"]
+    let findings = header_audit::CHECK_IDS
         .map(|id| serde_json::json!({"id":id, "titleKey":format!("check.{id}"),
             "status":"review", "detailKey":"detail.redirectStopped", "guidanceKey":"guidance.redirect"}));
     let mut value = serde_json::json!({
-        "schemaVersion": 3, "authentication": "bearer",
-        "origin": format!("https://{}", trap.local_addr().unwrap()),
+        "schemaVersion": 3, "authentication": "bearer", "settings": {"facts": []},
+        "origin": format!("https://{}", trap.local_addr().unwrap()), "http3Probe": "notTested",
         "httpStatus": 200, "redirectsFollowed": 0, "redirectStopped": false,
         "headerCount": 0, "elapsedMs": 0, "unknownToken": "private-token-canary",
         "findings": findings

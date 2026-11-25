@@ -33,10 +33,10 @@ impl ImportError {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InputReport {
-    settings: Option<InputSettings>,
+    settings: InputSettings,
     schema_version: u8,
     http_version: Option<crate::protocol::HttpVersion>,
-    http3_probe: Option<crate::protocol::Http3Probe>,
+    http3_probe: crate::protocol::Http3Probe,
     authentication: RequestAuthentication,
     origin: String,
     http_status: u16,
@@ -51,7 +51,6 @@ struct InputReport {
 #[serde(rename_all = "camelCase")]
 struct InputSettings {
     permission_policies: Option<crate::evidence::PermissionPolicies>,
-    permissions: Option<crate::evidence::Permissions>,
     csp: Option<crate::CspInventory>,
     certificate: Option<CertificateSummary>,
     cors_origin: Option<String>,
@@ -73,9 +72,16 @@ struct InputFact {
     value_key: String,
 }
 
+/// Permissions and CORS request lists have structured fields, never facts.
+fn structured_label(label: &str) -> bool {
+    label.starts_with("fact.permissions.")
+        || matches!(label, "fact.cors.methods" | "fact.cors.headers")
+}
+
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self.facts.iter().any(|f| structured_label(&f.label_key))
             || self
                 .cookies
                 .as_ref()
@@ -89,30 +95,14 @@ impl InputSettings {
                 .cors_exposure
                 .as_ref()
                 .is_some_and(|exposure| !exposure.valid(false))
-            || self.cors_requests.as_ref().is_some_and(|lists| {
-                !lists.valid()
-                    || self.facts.iter().any(|f| {
-                        matches!(
-                            f.label_key.as_str(),
-                            "fact.cors.methods" | "fact.cors.headers"
-                        )
-                    })
-            })
-            || self.permission_policies.as_ref().is_some_and(|policies| {
-                !policies.valid()
-                    || self.permissions.is_some()
-                    || self
-                        .facts
-                        .iter()
-                        .any(|f| f.label_key.starts_with("fact.permissions."))
-            })
-            || self.permissions.as_ref().is_some_and(|p| {
-                !p.valid()
-                    || self
-                        .facts
-                        .iter()
-                        .any(|f| f.label_key.starts_with("fact.permissions."))
-            })
+            || self
+                .cors_requests
+                .as_ref()
+                .is_some_and(|lists| !lists.valid())
+            || self
+                .permission_policies
+                .as_ref()
+                .is_some_and(|policies| !policies.valid())
             || self
                 .csp
                 .as_ref()
@@ -159,7 +149,6 @@ impl InputSettings {
         }
         Ok(ObservedSettings {
             permission_policies: self.permission_policies,
-            permissions: self.permissions,
             csp: self.csp,
             facts,
             certificate: self.certificate,
@@ -243,11 +232,11 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
     let origin = Url::parse(&input.origin).map_err(|_| ImportError::Invalid)?;
     use crate::protocol::Http3Probe;
     let valid_probe = match input.http3_probe {
-        Some(Http3Probe::RequiresHttps) => origin.scheme() == "http",
-        Some(Http3Probe::Confirmed | Http3Probe::TimedOut | Http3Probe::Unconfirmed) => {
+        Http3Probe::RequiresHttps => origin.scheme() == "http",
+        Http3Probe::Confirmed | Http3Probe::TimedOut | Http3Probe::Unconfirmed => {
             origin.scheme() == "https"
         }
-        Some(Http3Probe::NotTested) | None => true,
+        Http3Probe::NotTested => true,
     };
     if !matches!(origin.scheme(), "http" | "https")
         || !valid_probe
@@ -257,9 +246,7 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
     {
         return Err(ImportError::Invalid);
     }
-    // Reports saved before the cookies check have the other eight checks.
-    let legacy = input.findings.len() == crate::CHECK_IDS.len() - 1;
-    if !legacy && input.findings.len() != crate::CHECK_IDS.len() {
+    if input.findings.len() != crate::CHECK_IDS.len() {
         return Err(ImportError::Invalid);
     }
     let mut findings: Vec<Finding> = Vec::with_capacity(crate::CHECK_IDS.len());
@@ -271,7 +258,6 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
         if id != item.id
             || findings.iter().any(|finding| finding.id == id)
             || !crate::CHECK_IDS.contains(&id)
-            || (legacy && id == "cookies")
         {
             return Err(ImportError::Invalid);
         }
@@ -284,22 +270,8 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
                 .ok_or(ImportError::Invalid)?,
         });
     }
-    let settings = input.settings.map(InputSettings::validate).transpose()?;
-    if legacy {
-        // Say that the check did not exist yet, without inventing what it would have seen.
-        if settings.as_ref().is_some_and(|s| s.cookies.is_some()) {
-            return Err(ImportError::Invalid);
-        }
-        findings.push(Finding {
-            id: "cookies",
-            status: Status::NotApplicable,
-            title_key: "check.cookies",
-            detail_key: "detail.cookiesNotRecorded",
-            guidance_key: "guidance.cookiesNotRecorded",
-        });
-    }
     Ok(Report {
-        settings,
+        settings: input.settings.validate()?,
         schema_version: input.schema_version,
         http_version: input.http_version,
         http3_probe: input.http3_probe,

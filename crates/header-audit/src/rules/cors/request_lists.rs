@@ -1,5 +1,5 @@
 use super::token_list::CorsTokenList;
-use crate::{evidence::SettingFact, text::Language};
+use crate::text::Language;
 use reqwest::header::HeaderMap;
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,6 @@ impl CorsRequestLists {
 
     pub(crate) fn rows(&self, language: Language) -> Vec<(&'static str, String)> {
         let mut rows = Vec::new();
-        let mut notes = Vec::new();
         for (label, list) in [
             ("fact.cors.methods", &self.methods),
             ("fact.cors.headers", &self.headers),
@@ -40,27 +39,40 @@ impl CorsRequestLists {
                     .to_owned(),
             };
             rows.push((label, value));
-            // Only the two tokens used by the existing interpretation are
-            // projected transiently. The full lists remain the saved evidence.
-            if let CorsTokenList::Names(names) = list {
-                for (name, key) in [
-                    ("*", "value.wildcard"),
-                    ("authorization", "value.authorization"),
-                ] {
-                    if names.iter().any(|n| n == name) {
-                        notes.push(SettingFact::new(label, key));
-                    }
-                }
-            }
         }
-        let explanations = super::request_notes::rows(&notes, language);
-        if explanations.is_empty() {
+        rows.extend(self.notes(language));
+        rows.push((
+            "cors.requestScope",
+            language.text("cors.requestScopeNote").to_owned(),
+        ));
+        rows
+    }
+
+    /// Explains wildcards, which Fetch ignores for requests with credentials.
+    /// A wildcard never covers Authorization, so the note says whether it is listed.
+    pub(crate) fn notes(&self, language: Language) -> Vec<(&'static str, String)> {
+        let lists = |list: &CorsTokenList, name: &str| matches!(list, CorsTokenList::Names(names) if names.iter().any(|n| n == name));
+        let t = |key| language.text(key).to_owned();
+        let mut rows = Vec::new();
+        if lists(&self.methods, "*") {
             rows.push((
-                "cors.requestScope",
-                language.text("cors.requestScopeNote").to_owned(),
+                "cors.requestMethodsWildcard",
+                t("cors.requestMethodsWildcardNote"),
             ));
-        } else {
-            rows.extend(explanations);
+        }
+        if lists(&self.headers, "*") {
+            rows.push((
+                "cors.requestHeadersWildcard",
+                t("cors.requestHeadersWildcardNote"),
+            ));
+            rows.push((
+                "cors.requestAuthorization",
+                t(if lists(&self.headers, "authorization") {
+                    "cors.requestAuthorizationListed"
+                } else {
+                    "cors.requestAuthorizationRequired"
+                }),
+            ));
         }
         rows
     }

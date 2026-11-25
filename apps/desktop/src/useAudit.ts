@@ -50,7 +50,7 @@ export function useAudit(exporting: boolean) {
       const pending = invoke<unknown>("audit_url", { url, bearerToken, probeHttp3 });
       bearerToken = null;
       const result = await pending;
-      if (!isReport(result) || !result.settings) throw "error.response";
+      if (!isReport(result)) throw "error.response";
       setReport(result);
       setResultId((id) => id + 1);
       setStatusFilter("all");

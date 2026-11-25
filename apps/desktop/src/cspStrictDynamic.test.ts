@@ -21,13 +21,23 @@ test("CSP strict-dynamic explanations stay within selected script lists and poli
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases as Case[]) {
-      const policy = { directives: c.directives, otherDirectives: false };
+      const policy = {
+        directives: c.directives,
+        otherDirectives: false,
+        hostSources: {},
+        duplicateDirectives: {},
+      };
       const inventory: unknown = JSON.parse(
         JSON.stringify({
           enforced: {
             policies: [
               policy,
-              { directives: { "script-src": ["value.cspNonce"] }, otherDirectives: false },
+              {
+                directives: { "script-src": ["value.cspNonce"] },
+                otherDirectives: false,
+                hostSources: {},
+                duplicateDirectives: {},
+              },
             ],
           },
           reportOnly: { policies: [policy] },
@@ -65,11 +75,23 @@ test("CSP strict-dynamic explanations stay within selected script lists and poli
     const separated = {
       enforced: {
         policies: [
-          { directives: { "script-src": ["value.cspStrictDynamic"] }, otherDirectives: false },
+          {
+            directives: { "script-src": ["value.cspStrictDynamic"] },
+            otherDirectives: false,
+            hostSources: {},
+            duplicateDirectives: {},
+          },
         ],
       },
       reportOnly: {
-        policies: [{ directives: { "script-src": ["value.cspNonce"] }, otherDirectives: false }],
+        policies: [
+          {
+            directives: { "script-src": ["value.cspNonce"] },
+            otherDirectives: false,
+            hostSources: {},
+            duplicateDirectives: {},
+          },
+        ],
       },
     };
     assert.ok(isCspInventory(separated));

@@ -29,7 +29,14 @@ test("CSP table separates declarations, selection and explanations without losin
       ],
     },
     reportOnly: {
-      policies: [{ directives: { "script-src": ["value.cspEval"] }, otherDirectives: false }],
+      policies: [
+        {
+          directives: { "script-src": ["value.cspEval"] },
+          otherDirectives: false,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+      ],
     },
   };
   for (const dictionary of [en, pl]) {
@@ -65,7 +72,7 @@ test("CSP table separates declarations, selection and explanations without losin
     const reported = details.modes[1]!.policies[0]!;
     assert.deepEqual(reported.directives[0]!.sources, [t("value.cspEval")]);
     assert.ok(reported.directives[0]!.explanations.includes(t("csp.evalBroad")));
-    assert.ok(reported.facts.some((f) => f.value === t("csp.duplicatesUnrecorded")));
+    assert.ok(reported.facts.some((f) => f.value === t("csp.duplicatesNone")));
     assert.ok(enforced.facts.some((f) => f.value === t("csp.otherDirectives")));
     assert.ok(enforced.facts.some((f) => f.value === "script-src: 2"));
     assert.equal(details.scope.length, 4);
@@ -96,7 +103,13 @@ test("CSP table keeps unavailable, empty, other-only and maximum saved policies 
     assert.deepEqual(details.scope, []);
   }
   const otherOnly = cspDetails(
-    { reportOnly: { policies: [{ directives: {}, otherDirectives: true }] } },
+    {
+      reportOnly: {
+        policies: [
+          { directives: {}, otherDirectives: true, hostSources: {}, duplicateDirectives: {} },
+        ],
+      },
+    },
     t,
   );
   assert.equal(otherOnly.modes.length, 1);
@@ -115,6 +128,8 @@ test("CSP table keeps unavailable, empty, other-only and maximum saved policies 
       ],
     },
     otherDirectives: false,
+    hostSources: {},
+    duplicateDirectives: {},
   };
   const policies = Array.from({ length: 32 }, () => policy);
   const inventory: CspInventory = { enforced: { policies }, reportOnly: { policies } };

@@ -9,6 +9,8 @@ const policy = (values: string[], names: string[] = []) => ({
   directives: { "trusted-types": values },
   otherDirectives: false,
   ...(names.length ? { trustedTypesPolicyNames: names } : {}),
+  hostSources: {},
+  duplicateDirectives: {},
 });
 
 test("Trusted policy details retain names and distinguish creation rules in each mode", () => {
@@ -88,6 +90,8 @@ test("Trusted policy imports reject inconsistent names and enforce the shared na
         directives: { "default-src": ["value.cspNone"] },
         otherDirectives: false,
         trustedTypesPolicyNames: ["App"],
+        hostSources: {},
+        duplicateDirectives: {},
       }),
     ),
     false,
@@ -116,7 +120,16 @@ test("Trusted policy imports reject inconsistent names and enforce the shared na
     "limit",
     "unsupported",
     { policies: [] },
-    { policies: [{ directives: { "default-src": ["value.cspNone"] }, otherDirectives: true }] },
+    {
+      policies: [
+        {
+          directives: { "default-src": ["value.cspNone"] },
+          otherDirectives: true,
+          hostSources: {},
+          duplicateDirectives: {},
+        },
+      ],
+    },
   ]) {
     const old = { enforced: list };
     assert.ok(isCspInventory(old));

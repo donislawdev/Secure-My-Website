@@ -51,7 +51,7 @@ export function AuditScreen({
           <ResultHeader report={report} imported={imported} t={t} />
           <ChecksPanel
             findings={report.findings}
-            settings={report.settings ?? null}
+            settings={report.settings}
             filter={audit.statusFilter}
             onFilter={audit.setStatusFilter}
             t={t}

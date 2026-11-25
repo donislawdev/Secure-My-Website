@@ -34,6 +34,7 @@ export interface Finding {
   guidanceKey: string;
 }
 export interface ResponseContext {
+  /** Absent for a protocol version the engine does not name. */
   httpVersion?: "HTTP/0.9" | "HTTP/1.0" | "HTTP/1.1" | "HTTP/2" | "HTTP/3";
   authentication: "none" | "bearer";
   origin: string;
@@ -42,16 +43,16 @@ export interface ResponseContext {
   redirectStopped: boolean;
 }
 export interface Report extends ResponseContext {
-  settings?: ObservedSettings;
+  settings: ObservedSettings;
   schemaVersion: 3;
-  http3Probe?: "notTested" | "confirmed" | "unconfirmed" | "timedOut" | "requiresHttps";
+  http3Probe: "notTested" | "confirmed" | "unconfirmed" | "timedOut" | "requiresHttps";
   headerCount: number;
   elapsedMs: number;
   findings: Finding[];
 }
 
 export function probeResultKey(value: Report["http3Probe"]): string {
-  return value === "timedOut" ? "protocol.timeout" : `protocol.${value ?? "unrecorded"}`;
+  return value === "timedOut" ? "protocol.timeout" : `protocol.${value}`;
 }
 
 export function countFindingsByStatus(findings: readonly Finding[]): Record<FindingStatus, number> {
@@ -107,9 +108,8 @@ export function isReport(r: unknown): r is Report {
   if (!isRecord(r) || !isResponseContext(r)) return false;
   return (
     r.schemaVersion === 3 &&
-    (r.settings === undefined || isObservedSettings(r.settings)) &&
-    (r.http3Probe === undefined ||
-      r.http3Probe === "notTested" ||
+    isObservedSettings(r.settings) &&
+    (r.http3Probe === "notTested" ||
       (r.http3Probe === "requiresHttps"
         ? r.origin.startsWith("http:")
         : r.origin.startsWith("https:") &&

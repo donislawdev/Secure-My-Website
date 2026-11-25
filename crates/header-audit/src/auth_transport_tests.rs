@@ -76,16 +76,12 @@ fn https_audit_reports_http2_selected_by_alpn() {
         report.http_version,
         Some(crate::protocol::HttpVersion::Http2)
     );
-    assert_eq!(
-        report.http3_probe,
-        Some(crate::protocol::Http3Probe::NotTested)
-    );
+    assert_eq!(report.http3_probe, crate::protocol::Http3Probe::NotTested);
     let json = render_report(&report, ReportFormat::Json, Language::En).unwrap();
     let imported = crate::import::parse_report(&json).unwrap();
     assert!(
         imported
             .settings
-            .unwrap()
             .rows("https", Language::En)
             .contains(&("fact.https.tls", "TLS 1.2".into()))
     );
@@ -249,8 +245,6 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
         assert!(
             report
                 .settings
-                .as_ref()
-                .unwrap()
                 .rows("https", Language::En)
                 .contains(&("fact.https.tls", "TLS 1.3".into()))
         );
@@ -387,7 +381,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         let result = collect(entry, None, client, Instant::now());
         worker.join().unwrap();
         let report = result.unwrap();
-        let settings = report.settings.as_ref().unwrap();
+        let settings = &report.settings;
         assert_eq!(settings.hsts.is_some(), !stopped);
         let cert = settings.certificate.as_ref().expect("TLS peer metadata");
         assert_eq!(

@@ -19,9 +19,9 @@ fn report() -> Report {
     let url = Url::parse("https://example.test/private-path?token=private-canary").unwrap();
     Report {
         schema_version: 3,
-        settings: None,
+        settings: Default::default(),
         http_version: None,
-        http3_probe: None,
+        http3_probe: header_audit::protocol::Http3Probe::NotTested,
         authentication: header_audit::auth::RequestAuthentication::None,
         origin: url.origin().ascii_serialization(),
         http_status: 200,
@@ -122,7 +122,7 @@ fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
         status,
         notes,
     };
-    report.settings = Some(ObservedSettings {
+    report.settings = ObservedSettings {
         cookies: Some(CookieInventory {
             observed: 2,
             records: vec![
@@ -140,7 +140,7 @@ fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
             ],
         }),
         ..Default::default()
-    });
+    };
     let html = String::from_utf8(render_report(&report, ReportFormat::Html, Language::En).unwrap())
         .unwrap();
     assert!(html.contains("<table class=\"overview cookies\">"));
@@ -213,8 +213,8 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 CspPolicy {
                     directives,
                     other_directives: false,
-                    host_sources: Some(host_sources),
-                    duplicate_directives: Some(Default::default()),
+                    host_sources,
+                    duplicate_directives: Default::default(),
                     trusted_types_policy_names: None,
                 }
             })
@@ -254,7 +254,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 .collect(),
         )
     };
-    r.settings = Some(ObservedSettings {
+    r.settings = ObservedSettings {
         cors_max_age: Some(header_audit::CorsMaxAge::Seconds(u64::MAX.to_string())),
         cors_requests: Some(header_audit::CorsRequestLists {
             methods: request_names(),
@@ -281,7 +281,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         }),
         cookies: Some(largest_cookie_inventory()),
         ..Default::default()
-    });
+    };
     let token = BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap();
     let directory = tempfile::tempdir().unwrap();
     for format in [ReportFormat::Json, ReportFormat::Markdown] {
@@ -313,35 +313,22 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert!(compact.len() <= header_audit::import::MAX_IMPORT_BYTES);
             assert_eq!(compact.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
+            assert_eq!(reopened.settings.cookies, r.settings.cookies);
+            assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
+            assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
             assert_eq!(
-                reopened.settings.as_ref().unwrap().cookies,
-                r.settings.as_ref().unwrap().cookies
+                reopened.settings.permission_policies,
+                r.settings.permission_policies
             );
             assert_eq!(
-                reopened.settings.as_ref().unwrap().cors_requests,
-                r.settings.as_ref().unwrap().cors_requests
-            );
-            assert_eq!(
-                reopened.settings.as_ref().unwrap().cors_exposure,
-                r.settings.as_ref().unwrap().cors_exposure
-            );
-            assert_eq!(
-                reopened.settings.as_ref().unwrap().permission_policies,
-                r.settings.as_ref().unwrap().permission_policies
-            );
-            assert_eq!(
-                reopened
-                    .settings
-                    .unwrap()
-                    .display_rows("csp", Language::Pl)
-                    .len(),
+                reopened.settings.display_rows("csp", Language::Pl).len(),
                 580
             );
         }
     }
     // Keep the category budget at 128 per mode while exercising 64 mixed lists per mode
     // alongside the same certificate, permission inventories and opted-in token.
-    let inventory = r.settings.as_mut().unwrap().csp.as_mut().unwrap();
+    let inventory = r.settings.csp.as_mut().unwrap();
     for list in [&mut inventory.enforced, &mut inventory.report_only] {
         let Some(PolicyList::Policies(policies)) = list else {
             panic!("missing fixture policies")
@@ -349,7 +336,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         for policy in policies {
             policy
                 .directives
-                .retain(|name, _| policy.host_sources.as_ref().unwrap().contains_key(name));
+                .retain(|name, _| policy.host_sources.contains_key(name));
             for values in policy.directives.values_mut() {
                 values.push("value.cspNone".to_owned());
             }
@@ -362,7 +349,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
         if matches!(format, ReportFormat::Json) {
             let reopened = load_report(&path).unwrap();
-            let rows = reopened.settings.unwrap().display_rows("csp", Language::Pl);
+            let rows = reopened.settings.display_rows("csp", Language::Pl);
             assert_eq!(
                 rows.iter()
                     .filter(|(_, value)| value.contains(Language::Pl.text("csp.noneMixed")))
@@ -394,7 +381,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         ..Default::default()
     };
     let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.as_mut().unwrap().csp = Some(CspInventory {
+    r.settings.csp = Some(CspInventory {
         enforced: Some(list.clone()),
         report_only: Some(list),
     });
@@ -411,7 +398,6 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 header_audit::import::parse_report(&bytes)
                     .unwrap()
                     .settings
-                    .unwrap()
                     .display_rows("csp", language)
                     .into_iter()
                     .map(|(_, v)| v)
@@ -465,7 +451,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         ..Default::default()
     };
     let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.as_mut().unwrap().csp = Some(CspInventory {
+    r.settings.csp = Some(CspInventory {
         enforced: Some(list.clone()),
         report_only: Some(list),
     });
@@ -482,7 +468,6 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 header_audit::import::parse_report(&bytes)
                     .unwrap()
                     .settings
-                    .unwrap()
                     .display_rows("csp", language)
                     .into_iter()
                     .map(|(_, v)| v)
@@ -525,7 +510,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         ..Default::default()
     };
     let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.as_mut().unwrap().csp = Some(CspInventory {
+    r.settings.csp = Some(CspInventory {
         enforced: Some(list.clone()),
         report_only: Some(list),
     });
@@ -542,7 +527,6 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 header_audit::import::parse_report(&bytes)
                     .unwrap()
                     .settings
-                    .unwrap()
                     .display_rows("csp", language)
                     .into_iter()
                     .map(|(_, value)| value)
@@ -630,7 +614,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         ),
     ] {
         let list = PolicyList::Policies(vec![policy; 32]);
-        r.settings.as_mut().unwrap().csp = Some(CspInventory {
+        r.settings.csp = Some(CspInventory {
             enforced: Some(list.clone()),
             report_only: Some(list),
         });
@@ -651,7 +635,6 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     header_audit::import::parse_report(&bytes)
                         .unwrap()
                         .settings
-                        .unwrap()
                         .display_rows("csp", language)
                         .into_iter()
                         .map(|(_, value)| value)
@@ -691,17 +674,17 @@ fn bearer_file_opt_in_is_per_export_and_import_never_restores_credentials() {
     assert!(save_report_with_token(&r, ReportFormat::Json, Language::En, &path, &token).is_err());
     assert!(!path.exists());
     r.authentication = RequestAuthentication::Bearer;
-    r.settings = Some(header_audit::ObservedSettings {
+    r.settings = header_audit::ObservedSettings {
         cors_origin: Some("https://client.test".into()),
         ..Default::default()
-    });
+    };
     save_report_with_token(&r, ReportFormat::Json, Language::En, &path, &token).unwrap();
     let bytes = fs::read(&path).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(json["bearerToken"], "test-export.fixture_token");
     let reopened = parse_report(&bytes).unwrap();
     assert_eq!(
-        reopened.settings.as_ref().unwrap().cors_origin.as_deref(),
+        reopened.settings.cors_origin.as_deref(),
         Some("https://client.test")
     );
     let md = temp.path().join("opt-in.md");

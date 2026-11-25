@@ -135,9 +135,9 @@ mod tests {
     fn report() -> Report {
         Report {
             schema_version: 3,
-            settings: None,
+            settings: Default::default(),
             http_version: None,
-            http3_probe: None,
+            http3_probe: header_audit::protocol::Http3Probe::NotTested,
             authentication: header_audit::auth::RequestAuthentication::None,
             origin: "https://example.test".into(),
             http_status: 200,
