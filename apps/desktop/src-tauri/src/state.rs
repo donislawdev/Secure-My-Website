@@ -1,4 +1,8 @@
-use header_audit::{Report, auth::BearerToken};
+use header_audit::{
+    Report,
+    auth::BearerToken,
+    comparison::{ReportComparison, compare},
+};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
@@ -100,15 +104,28 @@ impl ApplicationState {
         })
     }
 
-    pub fn begin_comparison(&self) -> Result<(OperationGuard, Report), &'static str> {
+    /// The shown result and whether it was opened from a file rather than audited.
+    pub fn begin_comparison(&self) -> Result<(OperationGuard, Report, bool), &'static str> {
         let guard = self.begin()?;
         let stored = self.0.report.lock().map_err(|_| "error.worker")?;
-        let first = stored
-            .as_ref()
-            .filter(|value| value.read_only)
-            .ok_or("error.compareSource")?;
-        Ok((guard, first.report.clone()))
+        let current = stored.as_ref().ok_or("error.compareSource")?;
+        Ok((guard, current.report.clone(), current.read_only))
     }
+}
+
+/// An opened report stays first. After an audit the chosen saved report goes first, like a
+/// CLI baseline, so a new warning means the same in the app and in the CLI.
+pub fn compare_with_shown(
+    shown: &Report,
+    opened: bool,
+    chosen: &Report,
+) -> Result<ReportComparison, &'static str> {
+    let (first, second) = if opened {
+        (shown, chosen)
+    } else {
+        (chosen, shown)
+    };
+    compare(first, second).map_err(|e| e.key())
 }
 
 #[cfg(test)]
@@ -149,15 +166,20 @@ mod tests {
         assert!(matches!(state.begin_import(), Err("error.busy")));
         drop(open); // Cancelled dialog or rejected file, without a replacement.
         assert!(state.begin_export(false).is_ok());
-        assert!(matches!(
-            state.begin_comparison(),
-            Err("error.compareSource")
-        ));
+        // An audit result can be compared too, as the newer side.
+        let (comparison, audited, opened) = state.begin_comparison().unwrap();
+        assert_eq!(
+            (audited.origin.as_str(), opened),
+            ("https://example.test", false)
+        );
+        assert!(matches!(state.begin_audit(), Err("error.busy")));
+        drop(comparison);
         let open = state.begin_import().unwrap();
         state.complete_import(&report()).unwrap();
         drop(open);
-        let (comparison, first) = state.begin_comparison().unwrap();
+        let (comparison, first, opened) = state.begin_comparison().unwrap();
         assert_eq!(first.origin, "https://example.test");
+        assert!(opened);
         assert!(matches!(state.begin_import(), Err("error.busy")));
         assert!(matches!(state.begin_audit(), Err("error.busy")));
         drop(comparison);
@@ -218,5 +240,40 @@ mod tests {
         drop(state.begin_audit().unwrap());
         assert!(matches!(state.begin_export(false), Err("error.noReport")));
         assert!(state.begin_audit().is_ok());
+    }
+
+    #[test]
+    fn a_saved_report_is_the_baseline_for_an_audit_but_not_for_an_opened_file() {
+        use header_audit::{Finding, Status};
+        let with = |status| Report {
+            findings: vec![Finding {
+                id: "csp",
+                status,
+                title_key: "check.csp",
+                detail_key: "detail.cspMissing",
+                guidance_key: "guidance.csp",
+            }],
+            ..report()
+        };
+        let (warned, passed) = (with(Status::Warning), with(Status::Pass));
+        // After an audit that warns, the chosen file is the older side.
+        let audit = compare_with_shown(&warned, false, &passed).unwrap();
+        assert_eq!(
+            (audit.first.origin.as_str(), audit.new_warnings),
+            ("https://example.test", 1)
+        );
+        assert_eq!(audit.changes[0].second.status, Status::Warning);
+        // An opened file that warns stays first, so the chosen file adds nothing new.
+        let opened = compare_with_shown(&warned, true, &passed).unwrap();
+        assert_eq!(opened.new_warnings, 0);
+        assert_eq!(opened.changes[0].first.status, Status::Warning);
+        let shorter = Report {
+            findings: vec![],
+            ..report()
+        };
+        assert!(matches!(
+            compare_with_shown(&warned, false, &shorter),
+            Err("error.importInvalid")
+        ));
     }
 }

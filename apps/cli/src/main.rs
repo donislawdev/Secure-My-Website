@@ -5,7 +5,7 @@ use header_audit::{
     Status,
     auth::BearerToken,
     export::{ReportFormat, render_report, save_report, save_report_with_token},
-    render::terminal::{Style, write_comparison, write_report},
+    render::terminal::{ComparisonSides, Style, write_comparison, write_report},
     text::{Language, english as t},
 };
 use std::{
@@ -24,6 +24,7 @@ fn run() -> Result<u8, &'static str> {
     let mut output_path = None;
     let mut report_path = None;
     let mut comparison_path = None;
+    let mut baseline_path = None;
     let mut status_filter = None;
     let mut dry_run = false;
     let mut bearer_stdin = false;
@@ -66,11 +67,11 @@ fn run() -> Result<u8, &'static str> {
                 return Err("error.arguments");
             }
             output_path = Some(PathBuf::from(path));
-        } else if matches!(arg, "--report" | "--compare") {
-            let slot = if arg == "--report" {
-                &mut report_path
-            } else {
-                &mut comparison_path
+        } else if matches!(arg, "--report" | "--compare" | "--baseline") {
+            let slot = match arg {
+                "--report" => &mut report_path,
+                "--compare" => &mut comparison_path,
+                _ => &mut baseline_path,
             };
             let path = arguments.next().ok_or("error.arguments")?;
             if slot.is_some() || path.is_empty() || path.as_encoded_bytes().starts_with(b"-") {
@@ -96,6 +97,19 @@ fn run() -> Result<u8, &'static str> {
     if comparison_path.is_some() && (report_path.is_none() || status_filter.is_some()) {
         return Err("error.arguments");
     }
+    if baseline_path.is_some() && (comparison_path.is_some() || status_filter.is_some()) {
+        return Err("error.arguments");
+    }
+    // The comparison takes stdout, so a report in a file format needs a file of its own.
+    if baseline_path.is_some()
+        && report_path.is_none()
+        && format.is_some()
+        && output_path
+            .as_ref()
+            .is_none_or(|path| path.as_os_str() == "-")
+    {
+        return Err("error.baselineOutput");
+    }
     if let Some(path) = report_path {
         if target.is_some() || bearer_stdin || probe_http3 || format.is_some() || dry_run {
             return Err("error.arguments");
@@ -103,15 +117,12 @@ fn run() -> Result<u8, &'static str> {
         let report = header_audit::import::load_report(&path).map_err(|e| e.key())?;
         if let Some(second_path) = comparison_path {
             let second = header_audit::import::load_report(&second_path).map_err(|e| e.key())?;
-            let result =
-                header_audit::comparison::compare(&report, &second).map_err(|e| e.key())?;
-            write_comparison(
-                &mut io::stdout().lock(),
-                &result,
-                Style::new(color_output()),
-            )
-            .map_err(|_| "error.output")?;
-            return Ok(0);
+            return print_comparison(&report, &second, ComparisonSides::Files);
+        }
+        if let Some(baseline_path) = baseline_path {
+            let baseline =
+                header_audit::import::load_report(&baseline_path).map_err(|e| e.key())?;
+            return print_comparison(&baseline, &report, ComparisonSides::SavedBaseline);
         }
         return print_report(&report, true, status_filter);
     }
@@ -120,6 +131,11 @@ fn run() -> Result<u8, &'static str> {
     if bearer_stdin && parsed_target.scheme() != "https" {
         return Err("error.bearerHttps");
     }
+    // Read before the token and the network, so a missing or invalid baseline costs nothing.
+    let baseline = baseline_path
+        .as_ref()
+        .map(|path| header_audit::import::load_report(path).map_err(|e| e.key()))
+        .transpose()?;
     if dry_run {
         let path = output_path.as_ref().ok_or("error.arguments")?;
         let format = format.ok_or("error.arguments")?;
@@ -144,6 +160,11 @@ fn run() -> Result<u8, &'static str> {
         if include_token {
             writeln!(io::stdout().lock(), "{}", t("export.includeToken"))
                 .map_err(|_| "error.output")?;
+        }
+        if let Some(path) = &baseline_path {
+            let line =
+                t("cli.dryRunBaseline").replace("{path}", &format!("{:?}", path.as_os_str()));
+            writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
         }
         return Ok(0);
     }
@@ -176,7 +197,10 @@ fn run() -> Result<u8, &'static str> {
         }
     };
     let Some(format) = format else {
-        return print_report(&report, false, status_filter);
+        return match &baseline {
+            Some(baseline) => print_comparison(baseline, &report, ComparisonSides::AuditBaseline),
+            None => print_report(&report, false, status_filter),
+        };
     };
     let code = u8::from(warning_count(&report) > 0);
     if let Some(path) = output_path.filter(|p| p.as_os_str() != "-") {
@@ -193,7 +217,10 @@ fn run() -> Result<u8, &'static str> {
         }
         .map_err(|e| e.key())?;
         writeln!(io::stderr().lock(), "{}", t("export.saved")).map_err(|_| "error.output")?;
-        return Ok(code);
+        return match &baseline {
+            Some(baseline) => print_comparison(baseline, &report, ComparisonSides::AuditBaseline),
+            None => Ok(code),
+        };
     }
     let bytes = render_report(&report, format, Language::En).map_err(|e| e.key())?;
     io::stdout()
@@ -209,6 +236,26 @@ fn warning_count(report: &header_audit::Report) -> usize {
         .iter()
         .filter(|f| f.status == Status::Warning)
         .count()
+}
+
+/// Exit 0 for a comparison of two files. Against a baseline, exit 1 for any new warning.
+fn print_comparison(
+    first: &header_audit::Report,
+    second: &header_audit::Report,
+    sides: ComparisonSides,
+) -> Result<u8, &'static str> {
+    let result = header_audit::comparison::compare(first, second).map_err(|e| e.key())?;
+    write_comparison(
+        &mut io::stdout().lock(),
+        &result,
+        sides,
+        Style::new(color_output()),
+    )
+    .map_err(|_| "error.output")?;
+    Ok(match sides {
+        ComparisonSides::Files => 0,
+        _ => u8::from(result.new_warnings > 0),
+    })
 }
 
 fn print_report(

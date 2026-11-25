@@ -17,3 +17,9 @@
   background: var(--color-accent-tint);
   color: var(--color-accent-ink);
 }
+
+.tag--caution {
+  border-color: var(--color-warning-edge);
+  background: var(--color-warning-tint);
+  color: var(--color-warning);
+}

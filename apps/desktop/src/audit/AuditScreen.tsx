@@ -34,7 +34,12 @@ export function AuditScreen({
       {busy && <WaitingResult opening={audit.opening} t={t} />}
       {error && !busy && <FailedResult error={error} probeKey={audit.initialProbeKey} t={t} />}
       {comparison && !busy ? (
-        <ComparisonView result={comparison} onBack={audit.closeComparison} t={t} />
+        <ComparisonView
+          result={comparison}
+          sides={audit.comparisonSides}
+          onBack={audit.closeComparison}
+          t={t}
+        />
       ) : report && !busy ? (
         <div
           className="result-stack result-stack--revealed"

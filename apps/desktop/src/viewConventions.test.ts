@@ -19,6 +19,7 @@ import { checkIds, statuses } from "./model.ts";
 import { cookieNotes, sameSiteKeys } from "./cookies.ts";
 import { languages } from "./i18n.ts";
 import { reportFormats } from "./exportFormats.ts";
+import { comparisonText } from "./comparisonSides.ts";
 
 const source = fileURLToPath(new URL(".", import.meta.url));
 
@@ -134,7 +135,7 @@ test("keys built at run time exist for every value they can take", () => {
     ...Object.values(sameSiteKeys),
     ...languages.map((language) => `language.${language}`),
     ...reportFormats.map((format) => `export.${format}`),
-    ...["first", "second"].map((side) => `compare.${side}`),
+    ...Object.values(comparisonText).flatMap((text) => Object.values(text)),
     ...["none", "bearer"].map((mode) => `auth.${mode}`),
   ];
   assert.deepEqual(

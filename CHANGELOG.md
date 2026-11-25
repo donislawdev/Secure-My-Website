@@ -24,6 +24,8 @@
 
 ### Changes
 
+- Compare an audit with a baseline. `--baseline PATH` compares a new audit, or a report opened with `--report`, with a report saved earlier. The CLI exits with `1` only when a check has a warning the baseline did not have with the same explanation, so a CI job can fail on new problems while known ones are tracked. A missing or invalid baseline stops the run before any request. In the desktop app, an audit result can be compared with a saved report, and every comparison marks new warnings.
+
 - New cookies check. Every `Set-Cookie` field of the audit's responses, redirects included, is listed with Secure, HttpOnly, SameSite, where the browser sends it and how long it lives. When browsers would ignore a cookie, the report says why. Cookie values are never recorded.
 
 - JSON reports and the report reader now allow up to 128 KiB, so the largest audit still saves as JSON.

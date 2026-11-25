@@ -617,11 +617,32 @@ test("the protocol of an observed response stays independent of a separate HTTP/
 
 test("comparison accepts matched check IDs and rejects invalid response contexts and pairs", () => {
   const first = report();
-  const pair = { first: first.findings[0], second: first.findings[0] };
-  const result = { first, second: first, changes: [pair], contextDiffers: false };
+  const pair = { first: first.findings[0], second: first.findings[0], newWarning: false };
+  const result = {
+    first,
+    second: first,
+    changes: [pair],
+    contextDiffers: false,
+    compared: checkIds.length,
+    newWarnings: 0,
+    repeatedWarnings: 0,
+  };
   assert.ok(isReportComparison(result));
   assert.ok(isReportComparison({ ...result, changes: [] }));
   assert.equal(isReportComparison({ ...result, changes: [pair, pair] }), false);
+  const warned = { ...pair, second: { ...pair.second!, status: "warning" }, newWarning: true };
+  assert.ok(isReportComparison({ ...result, changes: [warned], newWarnings: 1 }));
+  assert.ok(isReportComparison({ ...result, repeatedWarnings: checkIds.length }));
+  for (const broken of [
+    { changes: [warned] },
+    { changes: [{ ...pair, newWarning: true }], newWarnings: 1 },
+    { changes: [{ first: pair.first, second: pair.second }] },
+    { compared: 8 },
+    { repeatedWarnings: -1 },
+    { repeatedWarnings: 0.5 },
+    { changes: [warned], newWarnings: 1, repeatedWarnings: checkIds.length },
+  ])
+    assert.equal(isReportComparison({ ...result, ...broken }), false, JSON.stringify(broken));
   assert.equal(
     isReportComparison({ ...result, changes: [{ ...pair, second: first.findings[1] }] }),
     false,

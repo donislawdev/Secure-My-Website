@@ -106,15 +106,28 @@ const savedReport: Report = {
   ),
 };
 
-const comparison: ReportComparison = {
-  first: liveReport,
-  second: fixedReport,
-  contextDiffers: true,
-  changes: liveReport.findings.flatMap((first) => {
-    const second = fixedReport.findings.find((f) => f.id === first.id);
-    return second && second.status !== first.status ? [{ first, second }] : [];
-  }),
-};
+/** Fixture pairs. In the app the engine decides which warnings are new. */
+function comparisonOf(older: Report, newer: Report): ReportComparison {
+  const changes = older.findings.flatMap((first) => {
+    const second = newer.findings.find((f) => f.id === first.id);
+    if (!second || second.status === first.status) return [];
+    return [{ first, second, newWarning: second.status === "warning" }];
+  });
+  const warnings = newer.findings.filter((f) => f.status === "warning").length;
+  const newWarnings = changes.filter((c) => c.newWarning).length;
+  return {
+    first: older,
+    second: newer,
+    contextDiffers: true,
+    compared: older.findings.length,
+    changes,
+    newWarnings,
+    repeatedWarnings: warnings - newWarnings,
+  };
+}
+
+const comparison = comparisonOf(liveReport, fixedReport);
+const auditComparison = comparisonOf(fixedReport, liveReport);
 
 function longest(dictionary: Record<string, string>, prefix: string): string {
   return Object.entries(dictionary)
@@ -140,6 +153,7 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     report: null,
     resultId: 0,
     comparison: null,
+    comparisonSides: "saved",
     closeComparison: noop,
     statusFilter: "all",
     setStatusFilter: noop,
@@ -386,6 +400,7 @@ export default function Catalog() {
         <Row>
           <Tag tone="accent">{t("result.tagLive")}</Tag>
           <Tag>{t("result.tagFile")}</Tag>
+          <Tag tone="caution">{t("compare.newWarning")}</Tag>
         </Row>
         <Facts
           layout="strip"
@@ -474,7 +489,10 @@ export default function Catalog() {
         <InteractiveResult report={savedReport} imported t={t} language={language} />
       </Scene>
       <Scene name="Screen: comparison of two saved reports" t={t} language={language}>
-        <ComparisonView result={comparison} onBack={noop} t={t} />
+        <ComparisonView result={comparison} sides="files" onBack={noop} t={t} />
+      </Scene>
+      <Scene name="Screen: audit compared with a saved report" t={t} language={language}>
+        <ComparisonView result={auditComparison} sides="saved" onBack={noop} t={t} />
       </Scene>
       <Scene name="Screen: about" t={t} language={language}>
         <AboutScreen version={__APP_VERSION__} t={t} />

@@ -5,6 +5,7 @@ import { AppBar, Page } from "./shell/AppBar";
 import { Button } from "./ui/Button";
 import { useAudit } from "./useAudit";
 import { translator, type Language } from "./i18n.ts";
+import { comparisonText } from "./comparisonSides.ts";
 
 export function App() {
   const [language, setLanguage] = useState<Language>("en");
@@ -32,14 +33,14 @@ export function App() {
         >
           {t("import.title")}
         </Button>
-        {audit.imported && !audit.comparison && (
+        {audit.report && !audit.comparison && (
           <Button
             variant="quiet"
             icon="compare"
             disabled={locked}
             onClick={() => void audit.openReport(language, "compare")}
           >
-            {t("compare.action")}
+            {t(comparisonText[audit.comparisonSides].action)}
           </Button>
         )}
         <Button variant="quiet" icon="info" disabled={locked} onClick={() => setScreen("about")}>

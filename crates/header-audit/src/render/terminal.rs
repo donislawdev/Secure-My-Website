@@ -239,19 +239,81 @@ fn context_facts(context: &ResponseContext) -> Vec<(&'static str, String)> {
     ]
 }
 
-/// Two saved reports: their contexts side by side, then only the checks that differ.
+/// What a comparison puts side by side, which names its columns and says what the
+/// exit code means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ComparisonSides {
+    /// Two saved reports in the order they were chosen.
+    Files,
+    /// A saved baseline, then a saved current report.
+    SavedBaseline,
+    /// A saved baseline, then the audit that has just run.
+    AuditBaseline,
+}
+
+impl ComparisonSides {
+    /// Title, notice, first column and second column.
+    fn keys(self) -> [&'static str; 4] {
+        match self {
+            Self::Files => [
+                "compare.title",
+                "import.notice",
+                "compare.first",
+                "compare.second",
+            ],
+            Self::SavedBaseline => [
+                "compare.baselineTitle",
+                "import.notice",
+                "compare.baseline",
+                "compare.currentReport",
+            ],
+            Self::AuditBaseline => [
+                "compare.baselineTitle",
+                "compare.baselineNotice",
+                "compare.baseline",
+                "compare.thisAudit",
+            ],
+        }
+    }
+}
+
+/// Two reports: their contexts side by side, then only the checks that differ. Against a
+/// baseline, a closing summary says how many warnings are new and how many it already had.
 pub fn write_comparison(
     out: &mut impl Write,
     result: &ReportComparison,
+    sides: ComparisonSides,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
-    style.strong(out, t("compare.title"))?;
+    let [title, notice, first_side, second_side] = sides.keys();
+    style.strong(out, t(title))?;
     writeln!(out)?;
-    style.muted(out, t("import.notice"))?;
+    style.muted(out, t(notice))?;
     writeln!(out)?;
     style.muted(out, t("compare.scope"))?;
     write!(out, "\n\n")?;
+    write_contexts(out, result, [t(first_side), t(second_side)], style)?;
+    writeln!(out)?;
+    if result.changes.is_empty() {
+        plain(out, t("compare.noChanges"))?;
+        writeln!(out)?;
+    } else {
+        write_changes(out, result, [first_side, second_side], style)?;
+    }
+    if sides != ComparisonSides::Files {
+        write_baseline_summary(out, result, style)?;
+    }
+    Ok(())
+}
+
+fn write_contexts(
+    out: &mut impl Write,
+    result: &ReportComparison,
+    names: [&str; 2],
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
     let first = context_facts(&result.first);
     let second = context_facts(&result.second);
     let labels = first
@@ -263,14 +325,14 @@ pub fn write_comparison(
     let values = first
         .iter()
         .map(|(_, value)| width(value))
-        .chain([width(t("compare.first"))])
+        .chain([width(names[0])])
         .max()
         .unwrap_or(0)
         + 2;
     write!(out, "  {}", " ".repeat(labels))?;
-    style.strong(out, t("compare.first"))?;
-    write!(out, "{}", " ".repeat(values - width(t("compare.first"))))?;
-    style.strong(out, t("compare.second"))?;
+    style.strong(out, names[0])?;
+    write!(out, "{}", " ".repeat(values - width(names[0])))?;
+    style.strong(out, names[1])?;
     writeln!(out)?;
     for ((label, one), (_, two)) in first.iter().zip(&second) {
         write!(out, "  ")?;
@@ -288,14 +350,21 @@ pub fn write_comparison(
         plain(out, t("compare.differentContext"))?;
         writeln!(out)?;
     }
-    writeln!(out)?;
-    if result.changes.is_empty() {
-        plain(out, t("compare.noChanges"))?;
-        return writeln!(out);
-    }
+    Ok(())
+}
+
+fn write_changes(
+    out: &mut impl Write,
+    result: &ReportComparison,
+    sides: [&'static str; 2],
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
     style.strong(
         out,
-        &t("compare.changed").replace("{count}", &result.changes.len().to_string()),
+        &t("compare.changed")
+            .replace("{count}", &result.changes.len().to_string())
+            .replace("{total}", &result.compared.to_string()),
     )?;
     writeln!(out)?;
     for change in &result.changes {
@@ -309,11 +378,12 @@ pub fn write_comparison(
             change.second.status,
             &status_label(change.second.status),
         )?;
+        if change.new_warning {
+            style.muted(out, "  |  ")?;
+            style.status(out, Status::Warning, t("compare.newWarning"))?;
+        }
         writeln!(out)?;
-        for (key, finding) in [
-            ("compare.first", &change.first),
-            ("compare.second", &change.second),
-        ] {
+        for (key, finding) in sides.into_iter().zip([&change.first, &change.second]) {
             write!(out, "{INDENT}")?;
             style.muted(out, &format!("{}:", t(key)))?;
             write!(out, " ")?;
@@ -323,6 +393,38 @@ pub fn write_comparison(
             write!(out, " ")?;
             lines(out, t(finding.guidance_key), INDENT.len() * 2)?;
         }
+    }
+    Ok(())
+}
+
+/// The gate result in words: a new warning fails it, a warning the baseline had does not.
+fn write_baseline_summary(
+    out: &mut impl Write,
+    result: &ReportComparison,
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
+    writeln!(out)?;
+    let status = if result.new_warnings > 0 {
+        Status::Warning
+    } else {
+        Status::Pass
+    };
+    style.status(out, status, &status_mark(status).text)?;
+    write!(out, " ")?;
+    style.strong(
+        out,
+        &t("compare.newWarnings").replace("{count}", &result.new_warnings.to_string()),
+    )?;
+    writeln!(out)?;
+    if result.repeated_warnings > 0 {
+        write!(out, "  ")?;
+        lines(
+            out,
+            &t("compare.repeatedWarnings")
+                .replace("{count}", &result.repeated_warnings.to_string()),
+            2,
+        )?;
     }
     Ok(())
 }

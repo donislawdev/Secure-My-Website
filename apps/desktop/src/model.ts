@@ -128,26 +128,50 @@ export function isReport(r: unknown): r is Report {
   );
 }
 
+export interface FindingChange {
+  first: Finding;
+  second: Finding;
+  /** Decided by the engine: the second report warns where the first had no such warning. */
+  newWarning: boolean;
+}
+
 export interface ReportComparison {
   first: ResponseContext;
   second: ResponseContext;
   contextDiffers: boolean;
-  changes: { first: Finding; second: Finding }[];
+  compared: number;
+  changes: FindingChange[];
+  newWarnings: number;
+  repeatedWarnings: number;
+}
+
+function isFindingChange(c: unknown): c is FindingChange {
+  return (
+    isRecord(c) &&
+    isFinding(c.first) &&
+    isFinding(c.second) &&
+    c.first.id === c.second.id &&
+    typeof c.newWarning === "boolean" &&
+    (!c.newWarning || c.second.status === "warning")
+  );
 }
 
 export function isReportComparison(r: unknown): r is ReportComparison {
+  if (!isRecord(r) || !Array.isArray(r.changes) || !r.changes.every(isFindingChange)) return false;
+  const changes: FindingChange[] = r.changes;
+  const fresh = changes.filter((c) => c.newWarning).length;
   return (
-    isRecord(r) &&
     isResponseContext(r.first) &&
     isResponseContext(r.second) &&
     typeof r.contextDiffers === "boolean" &&
-    Array.isArray(r.changes) &&
-    r.changes.length <= findingIds.length &&
-    r.changes.every(
-      (c: unknown) =>
-        isRecord(c) && isFinding(c.first) && isFinding(c.second) && c.first.id === c.second.id,
-    ) &&
-    new Set(r.changes.map((c) => c.first.id)).size === r.changes.length
+    r.compared === findingIds.length &&
+    changes.length <= findingIds.length &&
+    new Set(changes.map((c) => c.first.id)).size === changes.length &&
+    r.newWarnings === fresh &&
+    typeof r.repeatedWarnings === "number" &&
+    Number.isInteger(r.repeatedWarnings) &&
+    r.repeatedWarnings >= 0 &&
+    r.repeatedWarnings + fresh <= findingIds.length
   );
 }
 

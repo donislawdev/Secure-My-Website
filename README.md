@@ -50,13 +50,13 @@ cargo run --locked -p secure-my-website-cli -- --report report.json --status war
 cargo run --locked -p secure-my-website-cli -- --help
 ```
 
-Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/file/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
+Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/file/output failure. Review/information findings alone do not change exit code `0`. With `--baseline`, exit code `1` means a new warning instead, as described in [Compare an audit with a baseline](#compare-an-audit-with-a-baseline). A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
 
 In a terminal, the text view lists the response facts in a column and the checks with problems first. Each result has a glyph and a word: ▲ Attention needed, ◆ Review, i Information, ✓ Passed and - Not applicable. Colour is added only when the output is a terminal that shows it and `NO_COLOR` is not set. On Windows that means a console where colour codes are already turned on, such as PowerShell 7 or Windows Terminal. The program reads the console mode and never changes it. Piped and redirected output never contains colour codes.
 
 ### Filter findings by status
 
-In the desktop results, select a counter such as **Attention needed** to show only those checks. Select it again or select **All checks** to return to the full list. A counter with no checks cannot be selected. A new report starts with all checks visible. The bar under the counters and saved reports always cover all eight checks.
+In the desktop results, select a counter such as **Attention needed** to show only those checks. Select it again or select **All checks** to return to the full list. A counter with no checks cannot be selected. A new report starts with all checks visible. The bar under the counters and saved reports always cover all nine checks.
 
 For CLI text output, add `--status warning` to a URL or to `--report PATH`. Other choices are `pass`, `review`, `info` and `not-applicable`. The filtered view shows the number of matches and the warning count for the full report. Even with zero matches, exit code 1 means the report contains warnings. JSON, Markdown and dry runs do not accept a status filter.
 
@@ -74,13 +74,30 @@ Open the first file in the desktop app, then select **Compare with another repor
 secure-my-website --report first.json --compare second.json
 ```
 
-The comparison works offline. It matches checks by ID and shows changes in the order of the first file. A change in the explanation or next step appears even when the status stays the same. Each file's response origin, HTTP status, authentication mode and redirects are shown separately. Timings, header counts and unrecognized fields are excluded from the comparison.
+The comparison works offline. It matches checks by ID and shows changes in the order of the first file. A change in the explanation or next step appears even when the status stays the same. Each file's response origin, HTTP status, authentication mode and redirects are shown separately. Timings, header counts and unrecognized fields are excluded from the comparison. A check that warns in the second file without the same warning in the first is marked **New warning**.
 
-Before interpreting a difference, check which page, account and rule version each audit used. The files omit those details. For example, a 403 response after a deployment can have different headers from the page that previously returned 200. In comparison mode, exit code `0` means both files were compared successfully, including when differences or warnings are present. Exit code `2` means the comparison failed. Comparison writes text to stdout and errors to stderr.
+Before interpreting a difference, check which page, account and rule version each audit used. The files omit those details. For example, a 403 response after a deployment can have different headers from the page that previously returned 200. With `--compare`, exit code `0` means both files were compared successfully, including when differences or warnings are present. Exit code `2` means the comparison failed. Comparison writes text to stdout and errors to stderr.
 
 The reader accepts ordinary UTF-8 JSON files up to 128 KiB, with an optional UTF-8 BOM. It checks the supported schema, nine unique known findings (eight in reports saved before the cookies check, which then shows as not recorded), resource keys, integer ranges and a canonical HTTP(S) origin without credentials, paths, queries or fragments. Missing fields, duplicate known fields, unsupported versions and invalid values are rejected. Unknown fields are ignored for display. Loaded reports cannot be exported by the app, so unsupported fields are not silently discarded during a rewrite. Keep the original file. No report history is stored automatically, and versions 1 or 2 are not migrated.
 
 Use files in a directory you control. Reads are bounded even if a file grows, but filesystem operations have no deadline and are not isolated from another process changing the file during opening. A network-mounted file may involve filesystem traffic even though the app makes no HTTP request.
+
+### Compare an audit with a baseline
+
+A baseline is a report you saved earlier, for example from the last release. Comparing a new audit with it shows what changed and lets a CI job fail only when a warning is new:
+
+```sh
+secure-my-website https://example.com --json --output baseline.json
+secure-my-website https://example.com --baseline baseline.json
+```
+
+The second command audits the site, then prints the comparison with the baseline instead of the full report. Exit code `0` means no new warnings, `1` means at least one, and `2` means the baseline or the audit failed. Warnings the baseline already had are counted in the output but keep exit code `0`. A warning is new when the baseline has no warning for that check with the same explanation. A different explanation, or a check the baseline did not record, counts as new.
+
+The baseline is read before the token and before any request, so a missing or invalid file stops the run with exit code `2` and nothing is sent. To keep the new report as well, add a format and a file, for example `--json --output current.json`. The comparison still goes to stdout. To compare two files you already have, run `secure-my-website --report current.json --baseline baseline.json`.
+
+The comparison works per check, not per value. A second rejected cookie with the same explanation as the first is not a new warning. Read the changed checks and the current report before you accept a run, and save a new baseline when you accept the current state. Reports saved before the cookies check did not record cookies, so any cookie warning counts as new against them.
+
+In the desktop app, select **Compare with a saved report** after an audit. The saved report is shown first and this audit second, and each check with a warning the saved report did not have is marked **New warning**. After opening a report from a file, **Compare with another report** keeps the order in which you chose the files.
 
 ## Save a report
 

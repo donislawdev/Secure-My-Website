@@ -75,6 +75,7 @@ both("text colours are readable on every surface they are drawn on", () => {
   for (const status of ["pass", "warning", "review", "info", "not-applicable", "error"])
     check(status, ["sunken", "page", "surface", "raised"], 4.5);
   check("error", ["error-tint"], 4.5);
+  check("warning", ["warning-tint"], 4.5);
   check("ink", ["warning-tint", "error-tint"], 4.5);
   check("on-accent", ["accent", "accent-hovered", "accent-pressed"], 4.5);
 });

@@ -79,15 +79,18 @@ async fn compare_report(
     state: State<'_, ApplicationState>,
     language: Language,
 ) -> Result<Option<header_audit::comparison::ReportComparison>, &'static str> {
-    let (guard, first) = state.begin_comparison()?;
+    let (guard, current, opened) = state.begin_comparison()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let Some(second) = pick_report(&window, language, "compare.action")? else {
+        let title = if opened {
+            "compare.action"
+        } else {
+            "compare.savedAction"
+        };
+        let Some(chosen) = pick_report(&window, language, title)? else {
             return Ok(None);
         };
-        header_audit::comparison::compare(&first, &second)
-            .map(Some)
-            .map_err(|e| e.key())
+        state::compare_with_shown(&current, opened, &chosen).map(Some)
     })
     .await
     .map_err(|_| "error.worker")?

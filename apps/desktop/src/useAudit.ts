@@ -5,6 +5,7 @@ import en from "../../../resources/en.json";
 import { isReport, isReportComparison, probeResultKey } from "./model";
 import type { Report, ReportComparison, StatusFilter } from "./model";
 import type { Language } from "./i18n.ts";
+import { comparisonSides } from "./comparisonSides.ts";
 
 export type Authentication = "none" | "bearer";
 
@@ -128,6 +129,7 @@ export function useAudit(exporting: boolean) {
     report,
     resultId,
     comparison,
+    comparisonSides: comparisonSides(imported),
     closeComparison: () => setComparison(null),
     statusFilter,
     setStatusFilter,
