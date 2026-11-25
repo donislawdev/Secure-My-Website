@@ -3,7 +3,8 @@ import { isObservedSettings, type ObservedSettings } from "./observedSettings.ts
 export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
 export type FindingStatus = (typeof statuses)[number];
 export type StatusFilter = "all" | FindingStatus;
-const findingIds = [
+/** Every check of an audit, in the order the audit reports them. Mirrors CHECK_IDS in Rust. */
+export const checkIds = [
   "https",
   "hsts",
   "csp",
@@ -12,7 +13,9 @@ const findingIds = [
   "framing",
   "permissions",
   "cors",
-];
+  "cookies",
+] as const;
+const findingIds: readonly string[] = checkIds;
 
 function isOrigin(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 4096) return false;
@@ -119,9 +122,9 @@ export function isReport(r: unknown): r is Report {
     Number.isSafeInteger(r.elapsedMs) &&
     r.elapsedMs >= 0 &&
     Array.isArray(r.findings) &&
-    r.findings.length === 8 &&
+    r.findings.length === checkIds.length &&
     r.findings.every(isFinding) &&
-    new Set(r.findings.map((f) => f.id)).size === 8
+    new Set(r.findings.map((f) => f.id)).size === checkIds.length
   );
 }
 

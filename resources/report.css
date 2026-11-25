@@ -234,6 +234,32 @@ a {
   font-size: var(--text-caption);
 }
 
+/* The cookies of a response: a table across the card that scrolls on its own
+   when the page is narrower than its columns. */
+.table-scroll {
+  margin-top: var(--space-5);
+  overflow-x: auto;
+}
+
+.cookies tbody th {
+  overflow-wrap: anywhere;
+}
+
+.cookies td {
+  vertical-align: top;
+}
+
+/* Notes continue the row above them, so they have no line of their own. */
+.cookies__notes td {
+  padding-top: var(--space-0);
+  border-top: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}
+
+.cookies__notes ul {
+  padding-inline-start: var(--space-4);
+}
 .result {
   display: inline-flex;
   align-items: center;

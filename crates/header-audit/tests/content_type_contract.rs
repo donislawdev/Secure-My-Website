@@ -30,7 +30,7 @@ fn findings(headers: &HeaderMap) -> Vec<Finding> {
 
 fn assert_document_results(headers: &HeaderMap, status: Status, detail: &str) {
     let result = findings(headers);
-    assert_eq!(result.len(), 8);
+    assert_eq!(result.len(), header_audit::CHECK_IDS.len());
     for id in DOCUMENT_CHECKS {
         let finding = result.iter().find(|finding| finding.id == id).unwrap();
         assert_eq!(finding.status, status, "{id}");
@@ -224,8 +224,9 @@ fn a_stopped_redirect_stays_unassessed_regardless_of_content_type() {
             true,
         )
         .unwrap();
-        assert_eq!(result.len(), 8);
-        for finding in &result[1..] {
+        assert_eq!(result.len(), header_audit::CHECK_IDS.len());
+        // Browsers keep cookies from a redirect, so that check still applies.
+        for finding in result[1..].iter().filter(|f| f.id != "cookies") {
             assert_eq!(finding.status, Status::Review);
             assert_eq!(finding.detail_key, "detail.redirectStopped");
         }
@@ -246,7 +247,7 @@ fn no_content_and_reset_content_skip_only_document_checks() {
             fields.insert("access-control-allow-origin", HeaderValue::from_static("*"));
             let result = evaluate(&url, code, &fields, false).unwrap();
             let ordinary = evaluate(&url, 200, &fields, false).unwrap();
-            assert_eq!(result.len(), 8);
+            assert_eq!(result.len(), header_audit::CHECK_IDS.len());
             for (f, control) in result.iter().zip(&ordinary) {
                 assert_eq!(f.id, control.id);
                 if DOCUMENT_CHECKS.contains(&f.id) {
@@ -293,11 +294,12 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
         (&populated, Status::Pass),
     ] {
         let result = evaluate(&url, 304, fields, false).unwrap();
-        assert_eq!(result.len(), 8);
+        assert_eq!(result.len(), header_audit::CHECK_IDS.len());
         for f in &result {
             match f.id {
                 "https" => assert_eq!(f.status, Status::Pass),
                 "hsts" => assert_eq!(f.status, hsts),
+                "cookies" => assert_eq!(f.detail_key, "detail.cookiesNone"),
                 _ => assert_eq!(
                     (f.status, f.detail_key, f.guidance_key),
                     (Status::Review, "detail.notModified", "guidance.notModified"),

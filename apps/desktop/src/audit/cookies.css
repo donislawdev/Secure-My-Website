@@ -1,0 +1,22 @@
+/* Column names and short values keep whole words. Only the name and the
+   domain are long data without spaces, so only they may break anywhere. */
+.cookie-table thead th,
+.cookie-table td {
+  overflow-wrap: normal;
+}
+
+.cookie-table .cookie-table__name,
+.cookie-table .cookie-table__scope {
+  overflow-wrap: anywhere;
+}
+
+/* The notes belong to the row above them, so they continue it without a line. */
+.cookie-table__notes td {
+  padding-top: var(--space-0);
+  border-top: none;
+  color: var(--color-ink-muted);
+}
+
+.cookie-table__notes li + li {
+  margin-top: var(--space-1);
+}

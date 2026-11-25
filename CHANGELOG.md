@@ -4,6 +4,8 @@
 
 ### Breaking changes
 
+- Reports have a ninth finding, `cookies`, and an optional `settings.cookies` object. Readers that expect eight findings must accept nine. Reports saved earlier still open, with the cookies check marked as not recorded. A cookie warning makes the CLI exit with code `1`, so a site that exited with `0` before can now exit with `1`.
+
 - New reports store full CORS method and request-header lists in `settings.corsRequests` instead of the former fact categories. Older readers may omit these details. Current readers still open older reports, but reject files containing both representations.
 
 - CSP inventories can contain `trusted-types`, `value.cspPolicy*` categories and `trustedTypesPolicyNames`. Older readers may reject these reports. Earlier schema 3 reports remain readable without reconstructing omitted declarations or names.
@@ -21,6 +23,10 @@
 - New JSON reports use schema version 3 and include `guidanceKey` for each finding. Consumers must support the new version. Existing version 2 fields and CLI exit codes are unchanged.
 
 ### Changes
+
+- New cookies check. Every `Set-Cookie` field of the audit's responses, redirects included, is listed with Secure, HttpOnly, SameSite, where the browser sends it and how long it lives. When browsers would ignore a cookie, the report says why. Cookie values are never recorded.
+
+- JSON reports and the report reader now allow up to 128 KiB, so the largest audit still saves as JSON.
 
 - The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.
 
@@ -68,7 +74,7 @@
 
 - See which CSP directive supplies the source list for scripts, images, connections and other resource types. Details distinguish direct settings, fallbacks such as `default-src`, and missing source directives within each policy. The same explanations appear in the desktop app, CLI and Markdown, including for saved JSON inventories.
 
-- Markdown reports can now contain up to 512 KiB of detailed explanations. The current JSON export and import limit remains 64 KiB. Exports that exceed their limit fail without publishing a partial report.
+- Markdown reports can now contain up to 512 KiB of detailed explanations. Exports that exceed their limit fail without publishing a partial report.
 
 - See concrete hosts and subdomain patterns in each CSP source directive, separately for enforcing and Report-Only policies. Reports preserve declared schemes and ports, mark omitted paths and exclude nonce values, hash payloads and reporting endpoints.
 
@@ -96,7 +102,7 @@
 - Filter live and saved findings by status in the desktop app and CLI text output. The filtered list shows how many checks match and how many warnings the full report contains. Exports and CLI exit codes use the complete report.
 - Explain CSP script declarations in GUI, CLI and reports, including empty policies, directive fallbacks, unsafe keywords, multiple policies and unassessed input. Share bounded CSP parsing with frame protection without changing its results. Present policies still require review, and raw policy values remain excluded. JSON stays at schema 3 with additional resource keys that older readers may not recognize.
 - Explain observed CORS origin and credentials declarations, including wildcard, null, explicit origins and ambiguous fields, with targeted next steps in GUI, CLI and reports. No Origin probes or browser access tests are performed. The report shape remains schema 3, with additional resource keys that older readers may not recognize.
-- Open saved schema 3 JSON reports in the desktop app or with CLI `--report PATH`, without HTTP requests or token input. Validate files within 64 KiB, mark results as saved and read only, and preserve the previous desktop result when opening fails or is cancelled. Loaded reports cannot be exported.
+- Open saved schema 3 JSON reports in the desktop app or with CLI `--report PATH`, without HTTP requests or token input. Validate files within the JSON size limit, mark results as saved and read only, and preserve the previous desktop result when opening fails or is cancelled. Loaded reports cannot be exported.
 - Add a manual next step to every finding in the desktop app, CLI and Markdown reports. Explain how to resolve missing evidence before giving configuration advice. Guidance uses the shared English/Polish resources and does not perform automatic repairs or additional requests.
 - Report missing, repeated or unsupported Content-Type declarations as unassessed review findings for HTML checks, instead of treating missing evidence as not applicable. Preserve checks for declared HTML and skip HTML-only checks for other supported media types.
 - Interpret Referrer-Policy fallback lists and explain all eight standard policies. Warn about policies that permit cross-origin path/query disclosure, and distinguish repeated, unrecognized or unsupported fields from an absent header.

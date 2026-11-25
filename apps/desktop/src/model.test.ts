@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countFindingsByStatus, type Finding, isReport, isReportComparison } from "./model.ts";
+import {
+  checkIds,
+  countFindingsByStatus,
+  type Finding,
+  isReport,
+  isReportComparison,
+} from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
 import {
   hiddenPermissionFeatures,
@@ -30,6 +36,7 @@ import "./corsRequestNotes.test.ts";
 import "./corsRequests.test.ts";
 import "./viewConventions.test.ts";
 import "./themeContrast.test.ts";
+import "./cookies.test.ts";
 
 test("Content-Type appears beside nosniff and survives report validation in both languages", () => {
   const finding: Finding = {
@@ -642,15 +649,13 @@ function report() {
     redirectStopped: false,
     headerCount: 1,
     elapsedMs: 12,
-    findings: ["https", "hsts", "csp", "nosniff", "referrer", "framing", "permissions", "cors"].map(
-      (id) => ({
-        id,
-        status: "review",
-        titleKey: `check.${id}`,
-        detailKey: "detail.redirectStopped",
-        guidanceKey: "guidance.redirect",
-      }),
-    ),
+    findings: checkIds.map((id) => ({
+      id,
+      status: "review",
+      titleKey: `check.${id}`,
+      detailKey: "detail.redirectStopped",
+      guidanceKey: "guidance.redirect",
+    })),
   };
 }
 
@@ -671,7 +676,7 @@ test("the status counts include every finding and keep empty categories visible"
   assert.deepEqual(countFindingsByStatus(input.findings), {
     pass: 2,
     warning: 2,
-    review: 3,
+    review: 4,
     info: 0,
     notApplicable: 1,
   });

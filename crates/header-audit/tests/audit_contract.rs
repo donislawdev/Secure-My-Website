@@ -50,7 +50,7 @@ fn local_http_audit_finishes_without_reading_the_body_or_exporting_secrets() {
     );
     let report = audit(&url).unwrap();
     worker.join().unwrap();
-    assert_eq!(report.findings.len(), 8);
+    assert_eq!(report.findings.len(), header_audit::CHECK_IDS.len());
     assert_eq!(report.http_status, 200);
     assert_eq!(
         report
@@ -62,15 +62,11 @@ fn local_http_audit_finishes_without_reading_the_body_or_exporting_secrets() {
         Status::Pass
     );
     let json = serde_json::to_string(&report).unwrap();
-    for secret in [
-        "private-canary",
-        "private-path",
-        "private-cookie",
-        "Set-Cookie",
-        "token=",
-    ] {
+    for secret in ["private-canary", "private-path", "Set-Cookie", "token="] {
         assert!(!json.contains(secret));
     }
+    // The cookies check keeps the name and never the value.
+    assert!(json.contains("\"name\":\"private-cookie\""));
     assert!(!report.origin.contains('?'));
 }
 
@@ -97,7 +93,7 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
         report
             .findings
             .iter()
-            .skip(1)
+            .filter(|f| !matches!(f.id, "https" | "cookies"))
             .all(|f| f.status == Status::Review)
     );
     assert_eq!(

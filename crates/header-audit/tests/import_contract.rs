@@ -378,7 +378,7 @@ fn exported_reports_open_without_reassessing_or_reordering_findings() {
     extended["findings"][0]["unrecognized"] = json!("private-canary");
     extended["findings"].as_array_mut().unwrap().reverse();
     let parsed = parse(&extended).unwrap();
-    assert_eq!(parsed.findings[0].id, "cors");
+    assert_eq!(parsed.findings[0].id, "cookies");
     assert!(
         !serde_json::to_string(&parsed)
             .unwrap()
@@ -441,6 +441,101 @@ fn only_supported_complete_reports_and_unique_known_findings_are_accepted() {
         input["findings"][0][field] = json!(invalid);
         assert_eq!(parse(&input).unwrap_err(), ImportError::Invalid, "{field}");
     }
+}
+
+#[test]
+fn reports_saved_before_the_cookies_check_open_with_it_marked_as_not_recorded() {
+    let mut legacy = value();
+    legacy["findings"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|f| f["id"] != "cookies");
+    let report = parse(&legacy).unwrap();
+    assert_eq!(report.findings.len(), header_audit::CHECK_IDS.len());
+    let cookies = report.findings.last().unwrap();
+    assert_eq!(
+        (
+            cookies.id,
+            cookies.status,
+            cookies.detail_key,
+            cookies.guidance_key
+        ),
+        (
+            "cookies",
+            header_audit::Status::NotApplicable,
+            "detail.cookiesNotRecorded",
+            "guidance.cookiesNotRecorded"
+        )
+    );
+    // An older report cannot carry cookies, and a current one needs every check.
+    let mut mixed = legacy.clone();
+    mixed["settings"] = json!({"facts": [], "cookies": {"observed": 1, "records": []}});
+    assert_eq!(parse(&mixed).unwrap_err(), ImportError::Invalid);
+    for replaced in [0, 7] {
+        let mut wrong = value();
+        wrong["findings"][replaced] = wrong["findings"][8].clone();
+        wrong["findings"].as_array_mut().unwrap().pop();
+        assert_eq!(parse(&wrong).unwrap_err(), ImportError::Invalid);
+    }
+    let mut short = legacy.clone();
+    short["findings"].as_array_mut().unwrap().pop();
+    assert_eq!(parse(&short).unwrap_err(), ImportError::Invalid);
+    let mut long = value();
+    let extra = long["findings"][0].clone();
+    long["findings"].as_array_mut().unwrap().push(extra);
+    assert_eq!(parse(&long).unwrap_err(), ImportError::Invalid);
+}
+
+#[test]
+fn cookie_inventories_open_only_in_shapes_an_audit_produces() {
+    let record = json!({
+        "name": "__Host-sid", "channel": "https", "effect": "persistent", "seconds": 600,
+        "secure": true, "httpOnly": true, "sameSite": "lax", "domain": null,
+        "path": "root", "status": "pass", "notes": []
+    });
+    let mut input = value();
+    input["settings"] = json!({"facts": [], "cookies": {"observed": 2, "records": [record]}});
+    let report = parse(&input).unwrap();
+    let cookies = report.settings.as_ref().unwrap().cookies.as_ref().unwrap();
+    assert_eq!(cookies.records[0].name.as_deref(), Some("__Host-sid"));
+    let rows = report
+        .settings
+        .as_ref()
+        .unwrap()
+        .display_rows("cookies", Language::Pl);
+    assert_eq!(rows[1].1, "1");
+    for (field, invalid) in [
+        ("name", json!("a\u{1b}[2J")),
+        ("name", json!("x".repeat(65))),
+        ("channel", json!("ftp")),
+        ("effect", json!("session")),
+        ("seconds", json!(34_560_001)),
+        ("seconds", json!(-1)),
+        ("sameSite", json!("strict ")),
+        ("domain", json!("EXAMPLE.test")),
+        ("domain", json!("example.test/private")),
+        ("path", json!("/private")),
+        ("status", json!("notApplicable")),
+        ("notes", json!(["unknownNote"])),
+        ("notes", json!(["rejectedDomain"])),
+        ("notes", json!(["notSecure", "notSecure"])),
+        ("secure", json!("true")),
+    ] {
+        let mut broken = input.clone();
+        broken["settings"]["cookies"]["records"][0][field] = invalid;
+        assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid, "{field}");
+    }
+    for observed in [json!(0), json!(769), json!(-1), json!(1.5)] {
+        let mut broken = input.clone();
+        broken["settings"]["cookies"]["observed"] = observed;
+        assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);
+    }
+    let mut missing = input.clone();
+    missing["settings"]["cookies"]["records"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("httpOnly");
+    assert_eq!(parse(&missing).unwrap_err(), ImportError::Invalid);
 }
 
 #[test]

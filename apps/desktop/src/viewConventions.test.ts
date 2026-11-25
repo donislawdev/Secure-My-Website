@@ -15,7 +15,8 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
-import { statuses } from "./model.ts";
+import { checkIds, statuses } from "./model.ts";
+import { cookieNotes, sameSiteKeys } from "./cookies.ts";
 import { languages } from "./i18n.ts";
 import { reportFormats } from "./exportFormats.ts";
 
@@ -126,10 +127,11 @@ test("every resource key a view names exists in both languages", () => {
 
 test("keys built at run time exist for every value they can take", () => {
   const english: Record<string, string> = en;
-  const checks = ["https", "hsts", "csp", "nosniff", "referrer", "framing", "permissions", "cors"];
   const keys = [
     ...statuses.map((status) => `status.${status}`),
-    ...checks.flatMap((id) => [`check.${id}`, `purpose.${id}`]),
+    ...checkIds.flatMap((id) => [`check.${id}`, `purpose.${id}`]),
+    ...cookieNotes.map((note) => `cookie.${note}`),
+    ...Object.values(sameSiteKeys),
     ...languages.map((language) => `language.${language}`),
     ...reportFormats.map((format) => `export.${format}`),
     ...["first", "second"].map((side) => `compare.${side}`),

@@ -52,6 +52,123 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
     assert!(en.ends_with(b"\n"));
 }
 
+/// Every record at the report budget, with the longest names, domains and notes.
+fn largest_cookie_inventory() -> header_audit::CookieInventory {
+    use header_audit::{
+        CookieChannel, CookieEffect, CookieInventory, CookieNote, CookiePath, CookieRecord,
+        CookieSameSite,
+    };
+    let records: Vec<_> = (0..24)
+        .map(|i| CookieRecord {
+            name: Some(format!("{i:02}{}", "n".repeat(62))),
+            channel: CookieChannel::Https,
+            effect: CookieEffect::Persistent,
+            seconds: Some(34_560_000),
+            secure: false,
+            http_only: false,
+            same_site: CookieSameSite::Unrecognized,
+            domain: Some(format!("{i:02}{}", "d".repeat(19))),
+            path: CookiePath::Specific,
+            status: Status::Warning,
+            notes: vec![
+                CookieNote::NotSecure,
+                CookieNote::ScriptReadable,
+                CookieNote::SameSiteUnrecognized,
+                CookieNote::SharedWithSubdomains,
+                CookieNote::DomainTopLevel,
+                CookieNote::LifetimeCapped,
+                CookieNote::LifetimeIgnored,
+            ],
+        })
+        .collect();
+    let text: usize = records
+        .iter()
+        .map(|r| r.name.as_ref().unwrap().len() + r.domain.as_ref().unwrap().len())
+        .sum();
+    assert_eq!(text, 2040);
+    CookieInventory {
+        observed: 768,
+        records,
+    }
+}
+
+#[test]
+fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
+    let url = Url::parse("https://www.example.test/").unwrap();
+    let mut headers = HeaderMap::new();
+    for field in [
+        "<img src=x>|*_`=private-canary; Secure; HttpOnly; SameSite=Lax",
+        "sid=private-canary; Domain=example.test",
+    ] {
+        headers.append("set-cookie", HeaderValue::from_static(field));
+    }
+    use header_audit::{
+        CookieChannel, CookieEffect, CookieInventory, CookieNote, CookiePath, CookieRecord,
+        CookieSameSite, ObservedSettings,
+    };
+    let mut report = report();
+    report.origin = url.origin().ascii_serialization();
+    report.findings = evaluate(&url, 200, &headers, false).unwrap();
+    let record = |name: &str, domain: Option<&str>, notes: Vec<CookieNote>, status| CookieRecord {
+        name: Some(name.into()),
+        channel: CookieChannel::Https,
+        effect: CookieEffect::Session,
+        seconds: None,
+        secure: domain.is_none(),
+        http_only: domain.is_none(),
+        same_site: CookieSameSite::Lax,
+        domain: domain.map(Into::into),
+        path: CookiePath::Root,
+        status,
+        notes,
+    };
+    report.settings = Some(ObservedSettings {
+        cookies: Some(CookieInventory {
+            observed: 2,
+            records: vec![
+                record("<img src=x>|*_`", None, vec![], Status::Pass),
+                record(
+                    "sid",
+                    Some("example.test"),
+                    vec![
+                        CookieNote::NotSecure,
+                        CookieNote::ScriptReadable,
+                        CookieNote::SharedWithSubdomains,
+                    ],
+                    Status::Warning,
+                ),
+            ],
+        }),
+        ..Default::default()
+    });
+    let html = String::from_utf8(render_report(&report, ReportFormat::Html, Language::En).unwrap())
+        .unwrap();
+    assert!(html.contains("<table class=\"overview cookies\">"));
+    assert!(html.contains("<code>&lt;img src=x&gt;|*_`</code>"));
+    assert!(html.contains("<code>sid</code>"));
+    assert!(html.contains(Language::En.text("cookie.sharedWithSubdomains")));
+    assert!(!html.contains("<img"));
+    let markdown =
+        String::from_utf8(render_report(&report, ReportFormat::Markdown, Language::Pl).unwrap())
+            .unwrap();
+    assert!(markdown.contains(r"\<img src=x\>\|\*\_\`"), "{markdown}");
+    assert!(markdown.contains(Language::Pl.text("cookie.sharedWithSubdomains")));
+    let mut terminal = Vec::new();
+    header_audit::render::terminal::write_report(
+        &mut terminal,
+        &report,
+        false,
+        None,
+        header_audit::render::terminal::Style::new(false),
+    )
+    .unwrap();
+    let terminal = String::from_utf8(terminal).unwrap();
+    assert!(terminal.contains("<img src=x>|*_`"));
+    for output in [&html, &markdown, &terminal] {
+        assert!(!output.contains("private-canary"));
+    }
+}
+
 #[test]
 fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token() {
     use header_audit::{
@@ -162,6 +279,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             san_counts: None,
             san_names: vec![name; 32],
         }),
+        cookies: Some(largest_cookie_inventory()),
         ..Default::default()
     });
     let token = BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap();
@@ -182,9 +300,23 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         }
         if matches!(format, ReportFormat::Json) {
             let bytes = fs::read(&path).unwrap();
-            assert!(bytes.len() <= 65_536);
-            assert_eq!(bytes.iter().filter(|b| **b == b'\n').count(), 1);
+            assert!(bytes.len() <= header_audit::import::MAX_IMPORT_BYTES);
+            // An indented form over the limit is written again without indentation.
+            let indented = render_report(&r, ReportFormat::Json, Language::En)
+                .unwrap()
+                .len();
+            let mut padded = r.clone();
+            padded
+                .origin
+                .push_str(&"a".repeat(header_audit::import::MAX_IMPORT_BYTES - indented + 1000));
+            let compact = render_report(&padded, ReportFormat::Json, Language::En).unwrap();
+            assert!(compact.len() <= header_audit::import::MAX_IMPORT_BYTES);
+            assert_eq!(compact.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
+            assert_eq!(
+                reopened.settings.as_ref().unwrap().cookies,
+                r.settings.as_ref().unwrap().cookies
+            );
             assert_eq!(
                 reopened.settings.as_ref().unwrap().cors_requests,
                 r.settings.as_ref().unwrap().cors_requests
@@ -623,7 +755,10 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
         let bytes = render_report(&report, ReportFormat::Markdown, language).unwrap();
         let text = String::from_utf8(bytes).unwrap();
         // The checks title and one section per check.
-        assert_eq!(text.lines().filter(|l| l.starts_with("## ")).count(), 9);
+        assert_eq!(
+            text.lines().filter(|l| l.starts_with("## ")).count(),
+            1 + header_audit::CHECK_IDS.len()
+        );
         assert_eq!(
             text.lines()
                 .filter(|l| l.starts_with("## ") && l.ends_with(language.text("status.review")))
@@ -683,7 +818,7 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
     assert!(!page.contains("<script>"));
     assert!(page.contains("&lt;script&gt;bad&lt;/script&gt;"));
     for (format, limit) in [
-        (ReportFormat::Json, 65_536),
+        (ReportFormat::Json, 131_072),
         (ReportFormat::Markdown, 524_288),
         (ReportFormat::Html, 1_048_576),
     ] {
@@ -706,7 +841,7 @@ fn oversized_token_exports_publish_nothing_for_either_format() {
     r.authentication = RequestAuthentication::Bearer;
     let token = BearerToken::new("fixture_token".into()).unwrap();
     for (format, limit) in [
-        (ReportFormat::Json, 65_536),
+        (ReportFormat::Json, 131_072),
         (ReportFormat::Markdown, 524_288),
         (ReportFormat::Html, 1_048_576),
     ] {
@@ -760,7 +895,7 @@ fn missing_parent_and_render_failure_do_not_create_a_report() {
     assert!(!target.exists());
     assert_eq!(directory.path().read_dir().unwrap().count(), 0);
     let mut report = report();
-    report.origin = "a".repeat(65_537);
+    report.origin = "a".repeat(header_audit::import::MAX_IMPORT_BYTES + 1);
     assert_eq!(
         save_report(
             &report,

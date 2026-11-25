@@ -198,7 +198,98 @@
     "contentType": {
       "mediaType": "text/html"
     },
-    "framing": null
+    "framing": null,
+    "cookies": {
+      "observed": 9,
+      "records": [
+        {
+          "name": "__Host-session",
+          "channel": "https",
+          "effect": "session",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "lax",
+          "domain": null,
+          "path": "root",
+          "status": "pass",
+          "notes": []
+        },
+        {
+          "name": "cart_id",
+          "channel": "https",
+          "effect": "persistent",
+          "seconds": 2592000,
+          "secure": true,
+          "httpOnly": false,
+          "sameSite": "none",
+          "domain": "shop.example.test",
+          "path": "root",
+          "status": "review",
+          "notes": ["scriptReadable", "sameSiteNone", "sharedWithSubdomains"]
+        },
+        {
+          "name": "tracking",
+          "channel": "http",
+          "effect": "persistent",
+          "seconds": 34560000,
+          "secure": false,
+          "httpOnly": false,
+          "sameSite": "absent",
+          "domain": null,
+          "path": "root",
+          "status": "warning",
+          "notes": ["setOverHttp", "scriptReadable", "sameSiteAbsent", "lifetimeCapped"]
+        },
+        {
+          "name": "__Secure-token",
+          "channel": "http",
+          "effect": "rejected",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "strict",
+          "domain": null,
+          "path": "root",
+          "status": "warning",
+          "notes": ["rejectedSecureOverHttp"]
+        },
+        {
+          "name": "",
+          "channel": "https",
+          "effect": "session",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "unrecognized",
+          "domain": null,
+          "path": "specific",
+          "status": "review",
+          "notes": ["sameSiteUnrecognized"]
+        },
+        {
+          "name": null,
+          "channel": "https",
+          "effect": "removal",
+          "secure": false,
+          "httpOnly": false,
+          "sameSite": "absent",
+          "domain": null,
+          "path": "root",
+          "status": "info",
+          "notes": []
+        },
+        {
+          "name": "experiment_assignment_for_the_checkout_flow_variant_b_2026_11_24",
+          "channel": "https",
+          "effect": "session",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "lax",
+          "domain": "staging.shop.example.test",
+          "path": "specific",
+          "status": "review",
+          "notes": ["sharedWithSubdomains"]
+        }
+      ]
+    }
   },
   "schemaVersion": 3,
   "httpVersion": "HTTP/1.1",
@@ -266,6 +357,13 @@
       "titleKey": "check.cors",
       "detailKey": "detail.corsWildcard",
       "guidanceKey": "guidance.cors"
+    },
+    {
+      "id": "cookies",
+      "status": "warning",
+      "titleKey": "check.cookies",
+      "detailKey": "detail.cookiesRejected",
+      "guidanceKey": "guidance.cookiesRejected"
     }
   ]
 }

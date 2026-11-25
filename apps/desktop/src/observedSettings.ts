@@ -14,6 +14,7 @@ import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./co
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
+import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -39,6 +40,7 @@ export interface ObservedSettings {
   hsts: HstsSettings | null;
   nosniff: "observed.absent" | "observed.repeated" | "observed.nosniffInvalid" | null;
   framing: "observed.xfoDeny" | "observed.xfoSameOrigin" | null;
+  cookies?: CookieInventory;
 }
 
 export function settingState(finding: Finding, settings: ObservedSettings | null): string {
@@ -52,6 +54,7 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.permissionsMissing":
     case "detail.corsMissing":
     case "detail.hstsMissing":
+    case "detail.cookiesNone":
       return "state.absent";
     case "detail.nosniffMissing":
       if (settings?.nosniff === "observed.absent") return "state.absent";
@@ -71,6 +74,7 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.noDocument":
     case "detail.documentOnly":
     case "detail.redirectStopped":
+    case "detail.cookiesNotRecorded":
       return "state.skipped";
     case "detail.contentTypeUncertain":
     case "detail.hstsUncertain":
@@ -139,6 +143,11 @@ export function settingState(finding: Finding, settings: ObservedSettings | null
     case "detail.framingCspDeny":
     case "detail.framingCspSelf":
     case "detail.framingCspSources":
+    case "detail.cookies":
+    case "detail.cookiesRejected":
+    case "detail.cookiesUnencrypted":
+    case "detail.cookiesReview":
+    case "detail.cookiesRemoval":
       return "state.present";
     default:
       return "state.unknown";
@@ -200,6 +209,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
     (s.corsMaxAge == null || isCorsMaxAge(s.corsMaxAge)) &&
     (s.contentType == null || isDeclaredContentType(s.contentType)) &&
+    (s.cookies === undefined || isCookieInventory(s.cookies)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -292,6 +302,7 @@ export function settingRows(
     rows.push(...corsExposureRows(settings.corsExposure, t));
   if (id === "cors" && settings?.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
   if (id === "csp" && settings?.csp) rows.push(...cspRows(settings.csp, t));
+  if (id === "cookies" && settings?.cookies) rows.push(...cookieRows(settings.cookies, t));
   return rows;
 }
 

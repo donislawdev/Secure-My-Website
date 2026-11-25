@@ -216,14 +216,24 @@ fn cors_applies_to_api_and_error_responses_but_not_stopped_redirects() {
             }
             let url = Url::parse("https://example.test").unwrap();
             let findings = evaluate(&url, status, &fields, false).unwrap();
-            assert_eq!(findings.len(), 8);
+            assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
             assert_eq!(
-                findings.last().unwrap().detail_key,
+                findings.iter().find(|f| f.id == "cors").unwrap().detail_key,
                 "detail.corsNullCredentials"
             );
             let stopped = evaluate(&url, 302, &fields, true).unwrap();
-            assert_eq!(stopped.last().unwrap().detail_key, "detail.redirectStopped");
-            assert_eq!(stopped.last().unwrap().guidance_key, "guidance.redirect");
+            assert_eq!(
+                stopped.iter().find(|f| f.id == "cors").unwrap().detail_key,
+                "detail.redirectStopped"
+            );
+            assert_eq!(
+                stopped
+                    .iter()
+                    .find(|f| f.id == "cors")
+                    .unwrap()
+                    .guidance_key,
+                "guidance.redirect"
+            );
         }
     }
 }
@@ -258,7 +268,7 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
             )
             .unwrap(),
         };
-        let finding = report.findings.last().unwrap();
+        let finding = report.findings.iter().find(|f| f.id == "cors").unwrap();
         for language in [Language::En, Language::Pl] {
             for key in [finding.detail_key, finding.guidance_key] {
                 assert_ne!(language.text(key), key);
@@ -271,7 +281,12 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
                 if matches!(format, ReportFormat::Json) {
                     let loaded = parse_report(&bytes).unwrap();
                     assert_eq!(
-                        loaded.findings.last().unwrap().detail_key,
+                        loaded
+                            .findings
+                            .iter()
+                            .find(|f| f.id == "cors")
+                            .unwrap()
+                            .detail_key,
                         finding.detail_key
                     );
                 } else {

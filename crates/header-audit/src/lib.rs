@@ -22,6 +22,10 @@ use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
 pub use rules::content_type::DeclaredContentType;
+pub use rules::cookies::{
+    Channel as CookieChannel, CookieInventory, CookieNote, CookieRecord, Effect as CookieEffect,
+    PathScope as CookiePath, SameSite as CookieSameSite,
+};
 pub use rules::cors::exposure::CorsExposure;
 pub use rules::cors::max_age::CorsMaxAge;
 pub use rules::cors::{request_lists::CorsRequestLists, token_list::CorsTokenList};
@@ -30,6 +34,19 @@ pub use rules::csp::inventory::{
 };
 pub use rules::evaluate;
 pub use tls::TlsFailure;
+
+/// Every check of an audit, in the order the audit reports them.
+pub const CHECK_IDS: [&str; 9] = [
+    "https",
+    "hsts",
+    "csp",
+    "nosniff",
+    "referrer",
+    "framing",
+    "permissions",
+    "cors",
+    "cookies",
+];
 
 pub const MAX_FIELDS: usize = 128;
 pub const MAX_HEADER_BYTES: usize = 65_536;
@@ -105,6 +122,9 @@ pub struct ObservedSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_type: Option<DeclaredContentType>,
     pub framing: Option<&'static str>,
+    /// Absent when no response of the audit set a cookie.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cookies: Option<CookieInventory>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -346,6 +366,7 @@ fn collect(
     }
     // At most MAX_REDIRECTS previous request targets, local to this audit.
     let mut previous_targets = Vec::new();
+    let mut cookies = rules::cookies::Collector::default();
     loop {
         let remaining = DEADLINE
             .checked_sub(start.elapsed())
@@ -373,6 +394,7 @@ fn collect(
             if previous_targets.len() == MAX_REDIRECTS {
                 return Err(AuditError::RedirectLimit);
             }
+            cookies.observe(&target, response.headers());
             previous_targets.push(target);
             target = next;
             continue;
@@ -380,13 +402,14 @@ fn collect(
         // A redirect reaching the report was not followed.
         let entry = previous_targets.first().unwrap_or(&target);
         let mut settings = ObservedSettings::default();
-        let findings = rules::evaluate_chain(
+        let findings = rules::evaluate_response(
             entry,
             &target,
             status,
             response.headers(),
             redirects,
             &mut settings,
+            cookies,
         )?;
         if target.scheme() == "https" {
             certificate::observe(

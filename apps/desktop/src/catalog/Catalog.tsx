@@ -76,12 +76,35 @@ const fixedReport: Report = {
           detailKey: "detail.corsMissing",
           guidanceKey: "guidance.cors",
         };
+      case "cookies":
+        return {
+          ...finding,
+          status: "pass",
+          detailKey: "detail.cookies",
+          guidanceKey: "guidance.cookies",
+        };
       default:
         return finding;
     }
   }),
 };
-const savedReport: Report = { ...fixedReport, redirectStopped: true };
+/** A report saved before the cookies check existed, as the reader opens it. */
+const { cookies: _unrecorded, ...legacySettings } = liveReport.settings!;
+const savedReport: Report = {
+  ...fixedReport,
+  redirectStopped: true,
+  settings: legacySettings,
+  findings: fixedReport.findings.map((finding) =>
+    finding.id === "cookies"
+      ? {
+          ...finding,
+          status: "notApplicable",
+          detailKey: "detail.cookiesNotRecorded",
+          guidanceKey: "guidance.cookiesNotRecorded",
+        }
+      : finding,
+  ),
+};
 
 const comparison: ReportComparison = {
   first: liveReport,

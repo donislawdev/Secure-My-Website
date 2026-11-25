@@ -33,7 +33,7 @@ fn findings(headers: &HeaderMap, stopped: bool) -> Vec<Finding> {
 
 fn check(policies: &[&str], detail: &str) {
     let results = findings(&headers(policies), false);
-    assert_eq!(results.len(), 8);
+    assert_eq!(results.len(), header_audit::CHECK_IDS.len());
     let csp = results.iter().find(|f| f.id == "csp").unwrap();
     assert_eq!(csp.status, Status::Review, "{policies:?}");
     assert_eq!(csp.detail_key, detail, "{policies:?}");

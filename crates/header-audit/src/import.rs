@@ -9,7 +9,8 @@ use reqwest::Url;
 use serde::Deserialize;
 use std::{fs::File, io::Read, path::Path};
 
-pub const MAX_IMPORT_BYTES: usize = 65_536;
+/// Saved JSON reports. It grows with the report so the largest audit still saves.
+pub const MAX_IMPORT_BYTES: usize = 131_072;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +44,7 @@ struct InputReport {
     redirect_stopped: bool,
     header_count: u16,
     elapsed_ms: u64,
-    findings: [InputFinding; 8],
+    findings: Vec<InputFinding>,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +63,7 @@ struct InputSettings {
     nosniff: Option<String>,
     content_type: Option<crate::DeclaredContentType>,
     framing: Option<String>,
+    cookies: Option<crate::CookieInventory>,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +76,10 @@ struct InputFact {
 impl InputSettings {
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
+            || self
+                .cookies
+                .as_ref()
+                .is_some_and(|cookies| !cookies.valid())
             || self
                 .content_type
                 .as_ref()
@@ -175,6 +181,7 @@ impl InputSettings {
                 self.framing,
                 &["observed.xfoDeny", "observed.xfoSameOrigin"],
             )?,
+            cookies: self.cookies,
         })
     }
 }
@@ -250,13 +257,22 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
     {
         return Err(ImportError::Invalid);
     }
-    let mut findings: Vec<Finding> = Vec::with_capacity(8);
+    // Reports saved before the cookies check have the other eight checks.
+    let legacy = input.findings.len() == crate::CHECK_IDS.len() - 1;
+    if !legacy && input.findings.len() != crate::CHECK_IDS.len() {
+        return Err(ImportError::Invalid);
+    }
+    let mut findings: Vec<Finding> = Vec::with_capacity(crate::CHECK_IDS.len());
     for item in input.findings {
         let title_key = resource_key(&item.title_key, "check.").ok_or(ImportError::Invalid)?;
         let id = title_key
             .strip_prefix("check.")
             .ok_or(ImportError::Invalid)?;
-        if id != item.id || findings.iter().any(|finding| finding.id == id) {
+        if id != item.id
+            || findings.iter().any(|finding| finding.id == id)
+            || !crate::CHECK_IDS.contains(&id)
+            || (legacy && id == "cookies")
+        {
             return Err(ImportError::Invalid);
         }
         findings.push(Finding {
@@ -268,8 +284,22 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
                 .ok_or(ImportError::Invalid)?,
         });
     }
+    let settings = input.settings.map(InputSettings::validate).transpose()?;
+    if legacy {
+        // Say that the check did not exist yet, without inventing what it would have seen.
+        if settings.as_ref().is_some_and(|s| s.cookies.is_some()) {
+            return Err(ImportError::Invalid);
+        }
+        findings.push(Finding {
+            id: "cookies",
+            status: Status::NotApplicable,
+            title_key: "check.cookies",
+            detail_key: "detail.cookiesNotRecorded",
+            guidance_key: "guidance.cookiesNotRecorded",
+        });
+    }
     Ok(Report {
-        settings: input.settings.map(InputSettings::validate).transpose()?,
+        settings,
         schema_version: input.schema_version,
         http_version: input.http_version,
         http3_probe: input.http3_probe,

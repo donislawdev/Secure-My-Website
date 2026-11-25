@@ -259,7 +259,7 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
         assert_eq!(report.http_status, status);
         assert_eq!(report.redirects_followed, 0);
         assert!(!report.redirect_stopped);
-        assert_eq!(report.findings.len(), 8);
+        assert_eq!(report.findings.len(), crate::CHECK_IDS.len());
         let key = match status {
             401 => "auth.unauthorized",
             403 => "auth.forbidden",
@@ -270,13 +270,9 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
             for language in [Language::En, Language::Pl] {
                 let output =
                     String::from_utf8(render_report(&report, format, language).unwrap()).unwrap();
-                for secret in [
-                    TOKEN,
-                    "private-path",
-                    "private-query",
-                    "Set-Cookie",
-                    "X-Reflected-Token",
-                ] {
+                // The cookies check shows a cookie's name and never its value.
+                assert!(output.contains("echoed"));
+                for secret in [TOKEN, "private-path", "private-query", "X-Reflected-Token"] {
                     assert!(
                         !output.contains(secret),
                         "report exposed private response/request data"
@@ -428,7 +424,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                 report
                     .findings
                     .iter()
-                    .filter(|f| f.id != "https")
+                    .filter(|f| !matches!(f.id, "https" | "cookies"))
                     .all(|f| f.detail_key == "detail.redirectStopped")
             );
         } else {

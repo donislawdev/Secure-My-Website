@@ -6,6 +6,7 @@ use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
 pub(crate) mod content_type;
+pub(crate) mod cookies;
 pub(crate) mod cors;
 pub(crate) mod csp;
 mod framing;
@@ -22,6 +23,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "referrer" => "check.referrer",
         "framing" => "check.framing",
         "permissions" => "check.permissions",
+        "cookies" => "check.cookies",
         _ => "check.cors",
     };
     Finding {
@@ -61,6 +63,50 @@ pub fn evaluate(
 }
 
 pub(super) fn evaluate_chain(
+    entry: &Url,
+    response_url: &Url,
+    status: u16,
+    headers: &HeaderMap,
+    redirect_stopped: bool,
+    settings: &mut ObservedSettings,
+) -> Result<Vec<Finding>, AuditError> {
+    evaluate_response(
+        entry,
+        response_url,
+        status,
+        headers,
+        redirect_stopped,
+        settings,
+        cookies::Collector::default(),
+    )
+}
+
+/// The final response, with the cookies already collected from earlier
+/// responses of the same audit. Browsers store cookies from every response,
+/// so the cookies check covers all of them, whatever the status.
+pub(super) fn evaluate_response(
+    entry: &Url,
+    response_url: &Url,
+    status: u16,
+    headers: &HeaderMap,
+    redirect_stopped: bool,
+    settings: &mut ObservedSettings,
+    mut cookies: cookies::Collector,
+) -> Result<Vec<Finding>, AuditError> {
+    let mut results = evaluate_policies(
+        entry,
+        response_url,
+        status,
+        headers,
+        redirect_stopped,
+        settings,
+    )?;
+    cookies.observe(response_url, headers);
+    results.push(cookies.finish(settings));
+    Ok(results)
+}
+
+fn evaluate_policies(
     entry: &Url,
     response_url: &Url,
     status: u16,

@@ -43,10 +43,11 @@ fn each_check_has_guidance_without_changing_its_assessment() {
                 ("referrer-policy", "no-referrer"),
                 ("permissions-policy", "camera=()"),
                 ("access-control-allow-origin", "*"),
+                ("set-cookie", "a=b; Secure; HttpOnly; SameSite=Lax"),
             ]);
         }
         let result = findings("https://example.test", &fields, false);
-        assert_eq!(result.len(), 8);
+        assert_eq!(result.len(), header_audit::CHECK_IDS.len());
         for (id, absent, present, key) in [
             ("https", Status::Pass, Status::Pass, "guidance.https"),
             ("hsts", Status::Warning, Status::Pass, "guidance.hsts"),
@@ -64,6 +65,12 @@ fn each_check_has_guidance_without_changing_its_assessment() {
         ] {
             check(&result, id, if populated { present } else { absent }, key);
         }
+        let (status, key) = if populated {
+            (Status::Pass, "guidance.cookies")
+        } else {
+            (Status::NotApplicable, "guidance.cookiesNone")
+        };
+        check(&result, "cookies", status, key);
     }
 }
 
@@ -89,9 +96,15 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
         check(&result, "nosniff", Status::Warning, "guidance.nosniff");
         let stopped = findings("https://example.test", &fields, true);
         check(&stopped, "https", Status::Pass, "guidance.https");
-        for f in stopped.iter().skip(1) {
+        for f in stopped.iter().skip(1).filter(|f| f.id != "cookies") {
             check(&stopped, f.id, Status::Review, "guidance.redirect");
         }
+        check(
+            &stopped,
+            "cookies",
+            Status::NotApplicable,
+            "guidance.cookiesNone",
+        );
     }
 }
 

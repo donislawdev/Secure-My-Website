@@ -17,6 +17,13 @@ impl ObservedSettings {
         {
             return policies.display_rows(language);
         }
+        if check == "cookies" {
+            return self
+                .cookies
+                .as_ref()
+                .map(|cookies| cookies.display_rows(language))
+                .unwrap_or_default();
+        }
         let mut rows: Vec<_> = self
             .rows(check, language)
             .into_iter()

@@ -100,6 +100,66 @@ pub(crate) fn token_section(
     out.write_all(b"</pre></section>\n")
 }
 
+/// One row per Set-Cookie field, with its notes in a row beneath it.
+fn cookie_table(out: &mut String, cookies: &crate::CookieInventory, language: Language) {
+    const COLUMNS: [&str; 7] = [
+        "cookie.name",
+        "cookie.statusColumn",
+        "cookie.secureColumn",
+        "cookie.httpOnlyColumn",
+        "cookie.sameSiteColumn",
+        "cookie.sentTo",
+        "cookie.lifetime",
+    ];
+    let t = |key| language.text(key);
+    let flag = |set: bool| t(if set { "cookie.yes" } else { "cookie.no" });
+    out.push_str("<div class=\"table-scroll\"><table class=\"overview cookies\">\n<thead><tr>");
+    for key in COLUMNS {
+        out.push_str("<th scope=\"col\">");
+        text(out, t(key));
+        out.push_str("</th>");
+    }
+    out.push_str("</tr></thead>\n<tbody>\n");
+    for record in &cookies.records {
+        out.push_str("<tr><th scope=\"row\">");
+        match record.name.as_deref() {
+            Some(name) if !name.is_empty() => {
+                out.push_str("<code>");
+                text(out, name);
+                out.push_str("</code>");
+            }
+            _ => text(out, &record.shown_name(language)),
+        }
+        out.push_str("</th><td>");
+        status_label(out, record.status, language);
+        for value in [
+            flag(record.secure),
+            flag(record.http_only),
+            t(record.same_site.key()),
+            &record.scope(language),
+            &record.lifetime(language),
+        ] {
+            out.push_str("</td><td>");
+            text(out, value);
+        }
+        out.push_str("</td></tr>\n");
+        if !record.notes.is_empty() {
+            let _ = write!(
+                out,
+                "<tr class=\"cookies__notes\"><td colspan=\"{}\"><ul>",
+                COLUMNS.len()
+            );
+            for note in &record.notes {
+                out.push_str("<li>");
+                text(out, t(note.key()));
+                out.push_str("</li>");
+            }
+            out.push_str("</ul></td></tr>\n");
+        }
+    }
+    out.push_str("</tbody>\n</table></div>\n");
+}
+
 pub(crate) fn render(report: &Report, language: Language) -> Page {
     let t = |key| language.text(key);
     let mut out = String::with_capacity(64 * 1024);
@@ -207,7 +267,16 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
         out.push_str("</h2>");
         status_label(&mut out, finding.status, language);
         out.push_str("</div>\n<div class=\"check__grid\">\n");
-        let rows = evidence(report, finding, language);
+        // Cookies get a table across the card. Their grid holds only the totals.
+        let cookies = report
+            .settings
+            .as_ref()
+            .and_then(|settings| settings.cookies.as_ref())
+            .filter(|_| finding.id == "cookies");
+        let rows = match cookies {
+            Some(cookies) => cookies.summary_rows(language),
+            None => evidence(report, finding, language),
+        };
         if !rows.is_empty() {
             out.push_str("<div><h3>");
             text(&mut out, t("finding.seen"));
@@ -235,7 +304,11 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
         text(&mut out, t("finding.nextStep"));
         out.push_str("</h3><p>");
         text(&mut out, t(finding.guidance_key));
-        out.push_str("</p></div>\n</div>\n</section>\n");
+        out.push_str("</p></div>\n</div>\n");
+        if let Some(cookies) = cookies {
+            cookie_table(&mut out, cookies, language);
+        }
+        out.push_str("</section>\n");
     }
 
     let mut end = String::from("<footer class=\"footer\">\n<p>");

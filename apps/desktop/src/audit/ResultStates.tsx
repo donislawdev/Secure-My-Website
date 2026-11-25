@@ -1,10 +1,9 @@
 import { Callout } from "../ui/Callout";
 import { Panel } from "../ui/Panel";
 import { Spinner } from "../ui/Spinner";
+import { checkIds } from "../model.ts";
 import type { Translate } from "../i18n.ts";
 import "./result.css";
-
-const checkIds = ["https", "hsts", "csp", "nosniff", "referrer", "framing", "permissions", "cors"];
 
 /** Before the first result: what an inspection looks at, not an invented sample. */
 export function EmptyResult({ t }: { t: Translate }) {

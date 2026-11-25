@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Facts } from "../ui/Facts";
 import { CheckRow } from "./CheckRow";
+import { CookieEvidence } from "./CookieEvidence";
 import { CspEvidence } from "./CspEvidence";
 import { PermissionEvidence } from "./PermissionEvidence";
 import { byPriority } from "./status.ts";
@@ -87,6 +88,7 @@ function CheckDetails({
   const permissionPolicies =
     finding.id === "permissions" ? settings?.permissionPolicies : undefined;
   const csp = finding.id === "csp" ? settings?.csp : undefined;
+  const cookies = finding.id === "cookies" ? settings?.cookies : undefined;
   const rows = permissionPolicies
     ? []
     : (csp ? settingFactRows : settingRows)(finding.id, settings, t, false);
@@ -102,6 +104,8 @@ function CheckDetails({
         {permissionPolicies && <PermissionEvidence settings={permissionPolicies} t={t} />}
         {permissionPolicies && <p className="check__note">{t("permissions.scope")}</p>}
         {csp && <CspEvidence inventory={csp} t={t} />}
+        {cookies && <CookieEvidence inventory={cookies} t={t} />}
+        {cookies && <p className="check__note">{t("cookie.scope")}</p>}
         {finding.id === "cors" && rows.length > 0 && (
           <p className="check__note">{t("finding.corsDeclarations")}</p>
         )}

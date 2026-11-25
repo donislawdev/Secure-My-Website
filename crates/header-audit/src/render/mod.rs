@@ -204,7 +204,11 @@ pub fn evidence(report: &Report, finding: &Finding, language: Language) -> Vec<(
 
 /// A note that qualifies the evidence of a check, when it has one.
 pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'static str> {
-    (finding.id == "cors" && !rows.is_empty()).then_some("finding.corsDeclarations")
+    match finding.id {
+        "cors" if !rows.is_empty() => Some("finding.corsDeclarations"),
+        "cookies" if finding.detail_key != "detail.cookiesNotRecorded" => Some("cookie.scope"),
+        _ => None,
+    }
 }
 
 /// Replaces control characters, so a value can never move the cursor of a
