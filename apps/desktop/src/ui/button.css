@@ -1,0 +1,94 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-control);
+  padding: var(--space-0) var(--space-4);
+  border: var(--line-thin) solid transparent;
+  border-radius: var(--radius-medium);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast),
+    color var(--duration-fast);
+}
+
+.button--large {
+  min-height: var(--size-control-large);
+  padding: var(--space-0) var(--space-5);
+}
+
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:hover:enabled {
+  background: var(--color-accent-hovered);
+}
+
+.button--primary:active:enabled {
+  background: var(--color-accent-pressed);
+}
+
+.button--secondary {
+  background: var(--color-raised);
+  border-color: var(--color-edge);
+  color: var(--color-ink);
+}
+
+.button--secondary:hover:enabled {
+  background: var(--color-hovered);
+  border-color: var(--color-edge-control);
+}
+
+.button--secondary:active:enabled {
+  background: var(--color-surface);
+}
+
+.button--secondary[aria-pressed="true"] {
+  background: var(--color-selection);
+  border-color: var(--color-accent-edge);
+  color: var(--color-ink);
+}
+
+.button--quiet {
+  background: transparent;
+  color: var(--color-ink-muted);
+}
+
+.button--quiet:hover:enabled {
+  background: var(--color-raised);
+  color: var(--color-ink);
+}
+
+.button--quiet:active:enabled {
+  background: var(--color-surface);
+}
+
+.button:disabled {
+  cursor: default;
+  background: var(--color-surface);
+  border-color: var(--color-edge);
+  color: var(--color-ink-disabled);
+}
+
+.button--quiet:disabled {
+  background: transparent;
+  border-color: transparent;
+}
+
+.button[aria-busy="true"] {
+  color: var(--color-ink-muted);
+}
+
+.button__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

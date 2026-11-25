@@ -1,0 +1,19 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-0) var(--space-3);
+  min-height: calc(var(--size-control) - var(--space-3));
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.tag--accent {
+  border-color: var(--color-accent-edge);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-ink);
+}

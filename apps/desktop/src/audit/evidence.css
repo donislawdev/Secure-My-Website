@@ -1,0 +1,31 @@
+.evidence {
+  display: grid;
+  gap: var(--space-3);
+  min-width: var(--space-0);
+}
+
+.evidence__intro {
+  color: var(--color-ink-muted);
+  max-width: var(--size-prose);
+}
+
+.evidence__notes > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control);
+  padding: var(--space-0) var(--space-2);
+  border-radius: var(--radius-small);
+  color: var(--color-accent-ink);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.evidence__notes > summary:hover {
+  background: var(--color-raised);
+}
+
+.evidence__notes > ul,
+.evidence__notes > .facts {
+  margin-top: var(--space-2);
+  max-width: var(--size-prose);
+}

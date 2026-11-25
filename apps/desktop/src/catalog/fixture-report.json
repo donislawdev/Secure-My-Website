@@ -1,0 +1,271 @@
+{
+  "settings": {
+    "permissionPolicies": {
+      "enforced": {
+        "parsed": {
+          "camera": {
+            "sources": {
+              "includesSelf": true,
+              "origins": ["https://*.video.example:8443"],
+              "unrecognized": false
+            }
+          },
+          "microphone": "empty",
+          "geolocation": "selfOnly",
+          "additional": {
+            "accelerometer": "undeclared",
+            "autoplay": "undeclared",
+            "bluetooth": "undeclared",
+            "clipboard-read": "anyOrigin",
+            "clipboard-write": "undeclared",
+            "display-capture": "undeclared",
+            "fullscreen": "selfOnly",
+            "gyroscope": "undeclared",
+            "hid": "undeclared",
+            "magnetometer": "undeclared",
+            "midi": "undeclared",
+            "payment": "undeclared",
+            "publickey-credentials-create": "undeclared",
+            "publickey-credentials-get": "selfOnly",
+            "screen-wake-lock": "undeclared",
+            "serial": "undeclared",
+            "storage-access": "undeclared",
+            "usb": "empty",
+            "web-share": "undeclared",
+            "window-management": "undeclared"
+          }
+        }
+      },
+      "reportOnly": {
+        "parsed": {
+          "camera": "empty",
+          "microphone": "empty",
+          "geolocation": "empty",
+          "additional": {
+            "accelerometer": "undeclared",
+            "autoplay": "undeclared",
+            "bluetooth": "undeclared",
+            "clipboard-read": "selfOnly",
+            "clipboard-write": "undeclared",
+            "display-capture": "empty",
+            "fullscreen": "undeclared",
+            "gyroscope": "undeclared",
+            "hid": "undeclared",
+            "magnetometer": "undeclared",
+            "midi": "undeclared",
+            "payment": "undeclared",
+            "publickey-credentials-create": "undeclared",
+            "publickey-credentials-get": "undeclared",
+            "screen-wake-lock": "undeclared",
+            "serial": "undeclared",
+            "storage-access": "undeclared",
+            "usb": "empty",
+            "web-share": "undeclared",
+            "window-management": "undeclared"
+          }
+        }
+      }
+    },
+    "csp": {
+      "enforced": {
+        "policies": [
+          {
+            "directives": {
+              "default-src": ["value.cspNone"],
+              "frame-ancestors": ["value.cspNone"],
+              "img-src": ["value.cspSelf", "value.cspHosts"],
+              "require-trusted-types-for": ["value.cspTrustedTypesScript"],
+              "sandbox": ["value.sandboxForms", "value.sandboxScripts"],
+              "script-src": [
+                "value.cspSelf",
+                "value.cspNone",
+                "value.cspInline",
+                "value.cspWasmEval",
+                "value.cspStrictDynamic",
+                "value.cspUnsafeHashes",
+                "value.cspHosts",
+                "value.cspNonce"
+              ],
+              "trusted-types": ["value.cspPolicyNames"],
+              "upgrade-insecure-requests": ["value.cspUpgrade"]
+            },
+            "otherDirectives": false,
+            "hostSources": {
+              "img-src": [
+                {
+                  "source": "https://*.images.example.test:*",
+                  "pathOmitted": false
+                }
+              ],
+              "script-src": [
+                {
+                  "source": "https://cdn.example.test:443",
+                  "pathOmitted": true
+                }
+              ]
+            },
+            "duplicateDirectives": {
+              "script-src": 1
+            },
+            "trustedTypesPolicyNames": ["App", "default"]
+          }
+        ]
+      },
+      "reportOnly": {
+        "policies": [
+          {
+            "directives": {
+              "base-uri": ["value.cspSelf"],
+              "connect-src": ["value.cspNone", "value.cspHosts", "value.otherExpressions"],
+              "form-action": ["value.cspNone"],
+              "object-src": ["value.httpsScheme"],
+              "require-trusted-types-for": [
+                "value.cspTrustedTypesScript",
+                "value.cspTrustedTypesOther"
+              ],
+              "sandbox": ["value.sandboxAllRestrictions"],
+              "script-src": [
+                "value.cspSelf",
+                "value.cspEval",
+                "value.cspWasmEval",
+                "value.cspHosts"
+              ],
+              "trusted-types": [
+                "value.cspPolicyNone",
+                "value.cspPolicyWildcard",
+                "value.cspPolicyDuplicates"
+              ],
+              "upgrade-insecure-requests": ["value.cspUpgradeArguments"]
+            },
+            "otherDirectives": false,
+            "hostSources": {
+              "connect-src": [
+                {
+                  "source": "wss://socket.example.test:8443",
+                  "pathOmitted": false
+                }
+              ],
+              "script-src": [
+                {
+                  "source": "preview.example.test",
+                  "pathOmitted": false
+                }
+              ]
+            },
+            "duplicateDirectives": {
+              "script-src": 2
+            }
+          }
+        ]
+      }
+    },
+    "corsExposure": {
+      "names": ["etag", "x-request-id", "*", "set-cookie"]
+    },
+    "corsRequests": {
+      "methods": {
+        "names": ["*", "PUT", "PROPFIND", "get"]
+      },
+      "headers": {
+        "names": ["*", "authorization", "x-csrf-token"]
+      }
+    },
+    "corsMaxAge": {
+      "seconds": "600"
+    },
+    "corsOrigin": null,
+    "certificate": null,
+    "facts": [
+      {
+        "labelKey": "fact.csp.mode",
+        "valueKey": "value.bothPolicies"
+      },
+      {
+        "labelKey": "fact.csp.elementWildcard",
+        "valueKey": "value.flagAbsent"
+      },
+      {
+        "labelKey": "fact.framing.xfo",
+        "valueKey": "value.deny"
+      },
+      {
+        "labelKey": "fact.cors.vary",
+        "valueKey": "value.undeclared"
+      }
+    ],
+    "hsts": null,
+    "nosniff": null,
+    "contentType": {
+      "mediaType": "text/html"
+    },
+    "framing": null
+  },
+  "schemaVersion": 3,
+  "httpVersion": "HTTP/1.1",
+  "http3Probe": "notTested",
+  "authentication": "none",
+  "origin": "http://staging.shop.example.test:8080",
+  "httpStatus": 200,
+  "redirectsFollowed": 0,
+  "redirectStopped": false,
+  "headerCount": 21,
+  "elapsedMs": 184,
+  "findings": [
+    {
+      "id": "https",
+      "status": "warning",
+      "titleKey": "check.https",
+      "detailKey": "detail.cleartext",
+      "guidanceKey": "guidance.https"
+    },
+    {
+      "id": "hsts",
+      "status": "notApplicable",
+      "titleKey": "check.hsts",
+      "detailKey": "detail.hstsHttp",
+      "guidanceKey": "guidance.hstsHttp"
+    },
+    {
+      "id": "csp",
+      "status": "review",
+      "titleKey": "check.csp",
+      "detailKey": "detail.cspInline",
+      "guidanceKey": "guidance.cspScriptKeywords"
+    },
+    {
+      "id": "nosniff",
+      "status": "pass",
+      "titleKey": "check.nosniff",
+      "detailKey": "detail.nosniff",
+      "guidanceKey": "guidance.nosniff"
+    },
+    {
+      "id": "referrer",
+      "status": "pass",
+      "titleKey": "check.referrer",
+      "detailKey": "detail.referrerNoReferrer",
+      "guidanceKey": "guidance.referrer"
+    },
+    {
+      "id": "framing",
+      "status": "pass",
+      "titleKey": "check.framing",
+      "detailKey": "detail.framingCspDeny",
+      "guidanceKey": "guidance.framing"
+    },
+    {
+      "id": "permissions",
+      "status": "review",
+      "titleKey": "check.permissions",
+      "detailKey": "detail.permissionsAnyOrigin",
+      "guidanceKey": "guidance.permissions"
+    },
+    {
+      "id": "cors",
+      "status": "review",
+      "titleKey": "check.cors",
+      "detailKey": "detail.corsWildcard",
+      "guidanceKey": "guidance.cors"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+/*
+ * One place maps a status to its colours, for the window and the HTML report.
+ * Everything that shows a status reads --status-color, --status-tint and
+ * --status-edge from the nearest element with one of these classes.
+ */
+
+.status--pass {
+  --status-color: var(--color-pass);
+  --status-tint: var(--color-pass-tint);
+  --status-edge: var(--color-pass-edge);
+}
+
+.status--warning {
+  --status-color: var(--color-warning);
+  --status-tint: var(--color-warning-tint);
+  --status-edge: var(--color-warning-edge);
+}
+
+.status--review {
+  --status-color: var(--color-review);
+  --status-tint: var(--color-review-tint);
+  --status-edge: var(--color-review-edge);
+}
+
+.status--info {
+  --status-color: var(--color-info);
+  --status-tint: var(--color-info-tint);
+  --status-edge: var(--color-info-edge);
+}
+
+.status--notApplicable {
+  --status-color: var(--color-not-applicable);
+  --status-tint: var(--color-not-applicable-tint);
+  --status-edge: var(--color-not-applicable-edge);
+}

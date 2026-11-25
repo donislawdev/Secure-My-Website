@@ -130,6 +130,20 @@ async fn export_report(
     .map_err(|_| "error.worker")?
 }
 
+/// Which view the window opens with. The component catalogue is a development
+/// view for checking every control in every state, reached only by a launch flag.
+#[tauri::command]
+fn launch_view() -> &'static str {
+    if std::env::args_os()
+        .skip(1)
+        .any(|argument| argument == "--component-catalog")
+    {
+        "catalog"
+    } else {
+        "app"
+    }
+}
+
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -138,7 +152,8 @@ fn main() {
             audit_url,
             export_report,
             open_report,
-            compare_report
+            compare_report,
+            launch_view
         ])
         .run(tauri::generate_context!());
     if result.is_err() {

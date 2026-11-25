@@ -1,0 +1,16 @@
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: var(--size-spinner);
+  height: var(--size-spinner);
+  border: var(--line-focus) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: spinner-turn var(--duration-spin) linear infinite;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}

@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
 import { isReport, isReportComparison, probeResultKey } from "./model";
 import type { Report, ReportComparison, StatusFilter } from "./model";
-import type { Language } from "./useReportExport";
+import type { Language } from "./i18n.ts";
 
 export type Authentication = "none" | "bearer";
 
@@ -22,6 +22,8 @@ export function useAudit(exporting: boolean) {
   const [report, setReport] = useState<Report | null>(null);
   const [comparison, setComparison] = useState<ReportComparison | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  // Changes with every new result, so views keyed by it start fresh (closed rows).
+  const [resultId, setResultId] = useState(0);
 
   function changeAuthentication(value: Authentication) {
     if (tokenInput.current) tokenInput.current.value = "";
@@ -49,7 +51,7 @@ export function useAudit(exporting: boolean) {
       const result = await pending;
       if (!isReport(result) || !result.settings) throw "error.response";
       setReport(result);
-
+      setResultId((id) => id + 1);
       setStatusFilter("all");
     } catch (e: unknown) {
       const failure = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : null;
@@ -92,7 +94,7 @@ export function useAudit(exporting: boolean) {
       }
       if (!isReport(result)) throw "error.importInvalid";
       setReport(result);
-
+      setResultId((id) => id + 1);
       setComparison(null);
       setStatusFilter("all");
       setImported(true);
@@ -124,6 +126,7 @@ export function useAudit(exporting: boolean) {
     error,
     initialProbeKey,
     report,
+    resultId,
     comparison,
     closeComparison: () => setComparison(null),
     statusFilter,

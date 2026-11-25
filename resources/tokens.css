@@ -1,0 +1,77 @@
+/*
+ * Design values of the window: type, spacing, radii, lines, sizes and time.
+ * Colours live in palette.css. The window and the HTML report read both files.
+ * Views and components refer to these names and never to a value written out by
+ * hand (enforced by viewConventions.test.ts).
+ */
+
+:root {
+  /* Typefaces: Inter for the interface, the system monospace for data. */
+  --font-ui: "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-data:
+    ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono",
+    "Liberation Mono", monospace;
+
+  /* Closed type scale. Each size is used with one weight (see base.css). */
+  --text-caption: 0.75rem;
+  --text-small: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-lead: 1rem;
+  --text-title: 1.25rem;
+  --text-display: 1.625rem;
+  --weight-regular: 400;
+  --weight-bold: 700;
+  --leading-tight: 1.25;
+  --leading-body: 1.5;
+  --tracking-display: -0.01em;
+
+  /* Closed spacing scale on a 4px grid. */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Radii and line weights. */
+  --radius-small: 0.25rem;
+  --radius-medium: 0.5rem;
+  --radius-large: 0.75rem;
+  --radius-pill: 62rem;
+  --line-thin: 1px;
+  --line-focus: 2px;
+  --line-icon: 1.5px;
+  --line-status: 3px;
+  --focus-offset: 2px;
+
+  /* Dimensions. Layout is computed from these, never from a measured window. */
+  --size-glyph: 1rem;
+  --size-icon: 1rem;
+  --size-brand: 1.75rem;
+  --size-control: 2.25rem;
+  --size-control-large: 2.75rem;
+  --size-check: 1.125rem;
+  --size-bar: 0.5rem;
+  --size-appbar: 3.25rem;
+  --size-content: 70rem;
+  --size-prose: 44rem;
+  --size-label-column: 9rem;
+  --size-observed-column: 22rem;
+  --size-status-column: 10rem;
+  --size-fact-min: 7.5rem;
+  --size-card-min: 18rem;
+  --size-select: 7rem;
+  --size-spinner: 1rem;
+
+  /* A part of a chart that falls outside the current filter. */
+  --opacity-dimmed: 0.25;
+
+  /* Time and stacking. */
+  --duration-none: 0s;
+  --duration-fast: 120ms;
+  --duration-medium: 200ms;
+  --duration-spin: 800ms;
+  --layer-appbar: 10;
+}

@@ -1,0 +1,16 @@
+.inspect {
+  display: grid;
+}
+
+/* The address field takes the row and the button keeps its size. When the row
+   is too narrow for both, the button moves below the field. */
+.inspect__address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.inspect__address > .input {
+  flex: 1 1 var(--size-card-min);
+  width: auto;
+}

@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { Facts } from "../ui/Facts";
+import { CheckRow } from "./CheckRow";
+import { CspEvidence } from "./CspEvidence";
+import { PermissionEvidence } from "./PermissionEvidence";
+import { byPriority } from "./status.ts";
+import type { Finding, StatusFilter } from "../model.ts";
+import type { Translate } from "../i18n.ts";
+import {
+  observedSetting,
+  settingFactRows,
+  settingRows,
+  settingState,
+  type ObservedSettings,
+} from "../observedSettings.ts";
+import "./checks.css";
+
+/** Findings shown under a filter, problems first. */
+export function visibleFindings(findings: readonly Finding[], filter: StatusFilter): Finding[] {
+  return byPriority(findings).filter((f) => filter === "all" || f.status === filter);
+}
+
+/** Which rows are open. Open rows stay open while the filter changes. */
+export function useOpenRows() {
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  return {
+    open,
+    toggle: (id: string) =>
+      setOpen((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    setAll: (ids: readonly string[]) => setOpen(new Set(ids)),
+  };
+}
+
+/**
+ * The checks of one response. Each row opens in place to show what was seen,
+ * what it means and the next step.
+ */
+export function CheckList({
+  findings,
+  settings,
+  open,
+  onToggle,
+  t,
+}: {
+  findings: readonly Finding[];
+  settings: ObservedSettings | null;
+  open: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  t: Translate;
+}) {
+  if (findings.length === 0) return <p className="checks__empty">{t("finding.emptyFilter")}</p>;
+  return (
+    <ul className="checks" aria-label={t("app.findings")}>
+      {findings.map((finding) => (
+        <CheckRow
+          key={finding.id}
+          id={`check-${finding.id}`}
+          status={finding.status}
+          title={t(finding.titleKey)}
+          subtitle={
+            <span className="check__observed">{observedSetting(finding, settings, t)}</span>
+          }
+          trailing={t(`status.${finding.status}`)}
+          open={open.has(finding.id)}
+          onToggle={() => onToggle(finding.id)}
+        >
+          <CheckDetails finding={finding} settings={settings} t={t} />
+        </CheckRow>
+      ))}
+    </ul>
+  );
+}
+
+function CheckDetails({
+  finding,
+  settings,
+  t,
+}: {
+  finding: Finding;
+  settings: ObservedSettings | null;
+  t: Translate;
+}) {
+  const permissionPolicies =
+    finding.id === "permissions" ? settings?.permissionPolicies : undefined;
+  const csp = finding.id === "csp" ? settings?.csp : undefined;
+  const rows = permissionPolicies
+    ? []
+    : (csp ? settingFactRows : settingRows)(finding.id, settings, t, false);
+  const facts = [
+    { key: "state", label: t("finding.state"), value: t(settingState(finding, settings)) },
+    ...rows,
+  ];
+  return (
+    <>
+      <section className="check__section">
+        <h4 className="check__heading">{t("finding.seen")}</h4>
+        <Facts facts={facts} />
+        {permissionPolicies && <PermissionEvidence settings={permissionPolicies} t={t} />}
+        {permissionPolicies && <p className="check__note">{t("permissions.scope")}</p>}
+        {csp && <CspEvidence inventory={csp} t={t} />}
+        {finding.id === "cors" && rows.length > 0 && (
+          <p className="check__note">{t("finding.corsDeclarations")}</p>
+        )}
+      </section>
+      <div className="check__explain">
+        <section className="check__section">
+          <h4 className="check__heading">{t("finding.meaning")}</h4>
+          <p>{t(finding.detailKey)}</p>
+        </section>
+        <section className="check__section check__section--next">
+          <h4 className="check__heading">{t("finding.nextStep")}</h4>
+          <p>{t(finding.guidanceKey)}</p>
+        </section>
+      </div>
+    </>
+  );
+}

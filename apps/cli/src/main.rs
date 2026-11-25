@@ -1,9 +1,11 @@
-mod comparison;
+mod color;
 
+use color::color_output;
 use header_audit::{
     Status,
     auth::BearerToken,
     export::{ReportFormat, render_report, save_report, save_report_with_token},
+    render::terminal::{Style, write_comparison, write_report},
     text::{Language, english as t},
 };
 use std::{
@@ -31,11 +33,11 @@ fn run() -> Result<u8, &'static str> {
     let mut arguments = args.iter();
     while let Some(arg) = arguments.next() {
         let arg = arg.to_str().ok_or("error.arguments")?;
-        if matches!(arg, "--json" | "--markdown") && format.is_none() {
-            format = Some(if arg == "--json" {
-                ReportFormat::Json
-            } else {
-                ReportFormat::Markdown
+        if matches!(arg, "--json" | "--markdown" | "--html") && format.is_none() {
+            format = Some(match arg {
+                "--json" => ReportFormat::Json,
+                "--markdown" => ReportFormat::Markdown,
+                _ => ReportFormat::Html,
             });
         } else if arg == "--include-token" && !include_token {
             include_token = true;
@@ -103,7 +105,12 @@ fn run() -> Result<u8, &'static str> {
             let second = header_audit::import::load_report(&second_path).map_err(|e| e.key())?;
             let result =
                 header_audit::comparison::compare(&report, &second).map_err(|e| e.key())?;
-            comparison::print(&mut io::stdout().lock(), &result).map_err(|_| "error.output")?;
+            write_comparison(
+                &mut io::stdout().lock(),
+                &result,
+                Style::new(color_output()),
+            )
+            .map_err(|_| "error.output")?;
             return Ok(0);
         }
         return print_report(&report, true, status_filter);
@@ -209,80 +216,15 @@ fn print_report(
     imported: bool,
     status_filter: Option<Status>,
 ) -> Result<u8, &'static str> {
-    let mut out = io::stdout().lock();
-    if imported {
-        writeln!(out, "{}\n", t("import.notice")).map_err(|_| "error.output")?;
-    }
-    let summary = t("cli.summary")
-        .replace("{origin}", &report.origin)
-        .replace("{status}", &report.http_status.to_string());
-    writeln!(out, "{summary}\n{}", t("app.scope")).map_err(|_| "error.output")?;
-    writeln!(
-        out,
-        "{}: {}",
-        t("protocol.response"),
-        report
-            .http_version
-            .map(|v| v.label())
-            .unwrap_or(t("protocol.unrecorded"))
+    write_report(
+        &mut io::stdout().lock(),
+        report,
+        imported,
+        status_filter,
+        Style::new(color_output()),
     )
     .map_err(|_| "error.output")?;
-    writeln!(
-        out,
-        "{}: {}",
-        t("protocol.availability"),
-        t(header_audit::protocol::probe_key(report.http3_probe))
-    )
-    .map_err(|_| "error.output")?;
-    writeln!(
-        out,
-        "{}",
-        t(report.authentication.context_key(report.http_status))
-    )
-    .map_err(|_| "error.output")?;
-    if report.redirect_stopped {
-        let key = match report.authentication {
-            header_audit::auth::RequestAuthentication::None => "app.redirectNotice",
-            header_audit::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
-        };
-        writeln!(out, "{}", t(key)).map_err(|_| "error.output")?;
-    } else if !(200..300).contains(&report.http_status) {
-        writeln!(out, "{}", t("app.statusNotice")).map_err(|_| "error.output")?;
-    }
-    let warnings = warning_count(report);
-    let visible = report
-        .findings
-        .iter()
-        .filter(|f| status_filter.is_none_or(|s| f.status == s));
-    if let Some(status) = status_filter {
-        let summary = t("filter.summary")
-            .replace("{status}", t(status.key()))
-            .replace("{shown}", &visible.clone().count().to_string())
-            .replace("{total}", &report.findings.len().to_string())
-            .replace("{warnings}", &warnings.to_string());
-        writeln!(out, "{summary}").map_err(|_| "error.output")?;
-    }
-    for f in visible {
-        let line = t("cli.finding")
-            .replace("{status}", t(f.status.key()))
-            .replace("{title}", t(f.title_key))
-            .replace("{detail}", t(f.detail_key));
-        writeln!(out, "{line}").map_err(|_| "error.output")?;
-        if let Some(settings) = &report.settings {
-            let rows = settings.display_rows(f.id, Language::En);
-            if f.id == "cors" && !rows.is_empty() {
-                writeln!(out, "  {}", t("finding.corsDeclarations")).map_err(|_| "error.output")?;
-            }
-            for (label, value) in rows {
-                writeln!(out, "  {label}: {value}").map_err(|_| "error.output")?;
-            }
-        }
-        let guidance = t("cli.guidance")
-            .replace("{label}", t("finding.nextStep"))
-            .replace("{guidance}", t(f.guidance_key));
-        writeln!(out, "{guidance}").map_err(|_| "error.output")?;
-    }
-    Ok(u8::from(warnings > 0))
+    Ok(u8::from(warning_count(report) > 0))
 }
 
 fn main() -> ExitCode {

@@ -1,0 +1,339 @@
+/*
+ * The look of the HTML report. It reads the same palette, tokens and status
+ * colours as the window, inlined into the page, so a saved report and the window
+ * speak one language. No fonts, images or scripts: the file never fetches anything.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-color: var(--color-edge-control) var(--color-page);
+}
+
+body {
+  margin: var(--space-0);
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: var(--space-0);
+}
+
+h1,
+h2,
+h3,
+p,
+dd,
+li,
+td,
+th {
+  overflow-wrap: anywhere;
+}
+
+code {
+  font-family: var(--font-data);
+  font-size: var(--text-small);
+}
+
+a {
+  color: var(--color-accent-ink);
+}
+
+.report {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--size-content);
+  margin: var(--space-0) auto;
+  padding: var(--space-6) var(--space-5);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-bold);
+}
+
+.product svg {
+  width: var(--size-brand);
+  height: var(--size-brand);
+}
+
+.brand__shackle {
+  fill: none;
+  stroke: var(--color-accent-ink);
+  stroke-width: var(--line-status);
+  stroke-linecap: round;
+}
+
+.brand__body {
+  fill: var(--color-accent);
+}
+
+.brand__bean {
+  fill: var(--color-ink-on-status);
+}
+
+.origin {
+  font-family: var(--font-data);
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+
+.lead {
+  color: var(--color-ink-muted);
+  max-width: var(--size-prose);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-fact-min), 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.facts dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.facts dd {
+  font-weight: var(--weight-bold);
+}
+
+.data {
+  font-family: var(--font-data);
+}
+
+.notice {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+}
+
+.notice--caution {
+  border-color: var(--color-warning-edge);
+  background: var(--color-warning-tint);
+}
+
+.notice strong {
+  font-weight: var(--weight-bold);
+}
+
+.glyph {
+  flex: none;
+  width: var(--size-glyph);
+  height: var(--size-glyph);
+  vertical-align: middle;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph__body {
+  fill: none;
+  stroke: var(--status-color);
+  stroke-width: var(--line-icon);
+}
+
+.glyph__mark {
+  fill: none;
+  stroke: var(--status-color);
+  stroke-width: var(--line-focus);
+}
+
+.glyph--filled .glyph__body {
+  fill: var(--status-color);
+  stroke: none;
+}
+
+.glyph--filled .glyph__mark {
+  stroke: var(--color-ink-on-status);
+}
+
+.counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--size-fact-min), 1fr));
+  gap: var(--space-2);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.counters li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+}
+
+.counters strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+
+.counters span {
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}
+
+.bar {
+  display: flex;
+  gap: var(--line-focus);
+  height: var(--size-bar);
+}
+
+.bar span {
+  flex: 1 1 var(--space-0);
+  border-radius: var(--radius-small);
+  background: var(--status-color);
+}
+
+.overview {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.overview th,
+.overview td {
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--line-thin) solid var(--color-edge);
+  text-align: start;
+}
+
+.overview thead th {
+  border-top: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--status-color);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.check {
+  border-left: var(--line-status) solid var(--status-color);
+}
+
+.check__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.check__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+
+.check__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--size-card-min), 1fr));
+  gap: var(--space-5);
+}
+
+.check h3 {
+  margin-bottom: var(--space-2);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.next {
+  padding-left: var(--space-4);
+  border-left: var(--line-status) solid var(--color-accent);
+}
+
+.evidence {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.evidence div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
+}
+
+.evidence dt {
+  flex: 0 0 var(--size-label-column);
+  color: var(--color-ink-muted);
+}
+
+.evidence dd {
+  flex: 1 1 var(--size-card-min);
+  white-space: pre-line;
+}
+
+.note {
+  margin-top: var(--space-2);
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}
+
+.secret pre {
+  margin: var(--space-0);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-warning-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+  font-family: var(--font-data);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.footer {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-ink-faint);
+  font-size: var(--text-small);
+}
+
+@media print {
+  .report {
+    max-width: none;
+    padding: var(--space-0);
+  }
+
+  .card {
+    break-inside: avoid;
+  }
+}

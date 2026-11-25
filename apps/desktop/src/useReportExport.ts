@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
-
-export type Language = "en" | "pl";
+import type { Language } from "./i18n.ts";
+import type { ReportFormat } from "./exportFormats.ts";
 
 export function useReportExport(language: Language, onBusyChange: (busy: boolean) => void) {
   const active = useRef(false);
@@ -10,7 +10,7 @@ export function useReportExport(language: Language, onBusyChange: (busy: boolean
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
-  async function save(format: "json" | "markdown", includeToken: boolean) {
+  async function save(format: ReportFormat, includeToken: boolean) {
     if (active.current) return;
     active.current = true;
     setBusy(true);

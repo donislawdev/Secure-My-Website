@@ -323,12 +323,12 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     }
     let md = audited_response(&["--markdown"], None, response);
     let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
-    assert!(md.contains("| Enforcing #1 · script-src | 'none' Fallback for: Script elements, Event handlers, Workers Direct: JavaScript from text and WebAssembly |"));
-    assert!(md.contains("| Report-Only #1 · script-src |"));
+    assert!(md.contains("- Enforcing #1 · script-src:\n  - `'none'`\n  - `Fallback for: Script elements, Event handlers, Workers`\n  - `Direct: JavaScript from text and WebAssembly`\n"));
+    assert!(md.contains("- Report-Only #1 · script-src:"));
     assert!(!md.contains("private-canary"));
     assert!(!md.contains("ignored-canary"));
     assert!(!text.contains("ignored-canary"));
-    assert!(md.contains("| Report-Only #1 · Ignored directive repeats | script-src: 2 |"));
+    assert!(md.contains("- Report-Only #1 · Ignored directive repeats: `script-src: 2`\n"));
     assert!(md.contains("https://cdn.example.test:443 (path omitted)"));
     assert!(md.contains("*.images.test:*"));
     let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
@@ -388,9 +388,9 @@ fn permission_sources_survive_reopening_and_never_copy_unsupported_entries() {
     let md = audited_response(&["--markdown"], None, response);
     assert_eq!(md.status.code(), Some(1));
     let md = String::from_utf8(md.stdout).unwrap().replace('\\', "");
-    assert!(md.contains(&format!("| Enforcing / Camera | {expected} |")));
-    assert!(md.contains("| Report-Only (reporting) / Camera | No origins () |"));
-    assert!(md.contains("| Enforcing / USB devices | No origins () |"));
+    assert!(md.contains(&format!("- Enforcing / Camera: `{expected}`\n")));
+    assert!(md.contains("- Report-Only (reporting) / Camera: `No origins ()`\n"));
+    assert!(md.contains("- Enforcing / USB devices: `No origins ()`\n"));
     assert!(!md.contains("private-canary"));
     input["settings"]["permissionPolicies"]["enforced"]["parsed"]["camera"]["sources"]["origins"]
         [0] = "https://example.test/?private-canary".into();
@@ -482,14 +482,20 @@ fn response_protocol_and_optional_probe_survive_export_and_offline_viewing() {
         let view = |args: &[&str]| complete_with_open_stdin(args, b"");
         let open = ["--report", path.to_str().unwrap()];
         let text = String::from_utf8(view(&open).stdout).unwrap();
-        assert!(text.contains(&format!("Response protocol: {version}")));
+        let fact = |text: &str, label: &str| {
+            text.lines()
+                .find(|line| line.trim_start().starts_with(label))
+                .map(|line| line.trim_start()[label.len()..].trim().to_owned())
+                .unwrap()
+        };
+        assert_eq!(fact(&text, "Response protocol"), version);
         let object = report.as_object_mut().unwrap();
         object.remove("httpVersion");
         object.remove("http3Probe");
         std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
         let old = String::from_utf8(view(&open).stdout).unwrap();
-        assert!(old.contains("Response protocol: Not recorded"));
-        assert!(old.contains("HTTP/3 availability: Not recorded"));
+        assert_eq!(fact(&old, "Response protocol"), "Not recorded");
+        assert_eq!(fact(&old, "HTTP/3"), "Not recorded");
         let rejected = view(&["--report", open[1], "--probe-http3"]);
         assert!(rejected.stdout.is_empty());
         assert_eq!(rejected.status.code(), Some(2));
@@ -566,7 +572,15 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
     second["authentication"] = "bearer".into();
     let changed_context = check(&second);
     assert!(changed_context.contains("response contexts differ"));
-    assert!(changed_context.contains("HTTP 403 | Bearer token"));
+    // Facts sit in two columns: the label, the first report, then the second.
+    let row = |text: &str, label: &str| {
+        text.lines()
+            .find(|line| line.trim_start().starts_with(label))
+            .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+            .unwrap()
+    };
+    assert!(row(&changed_context, "HTTP status").ends_with(" 403"));
+    assert!(row(&changed_context, "Access").ends_with("No token Bearer token"));
     assert!(changed_context.contains("All eight checks have the same recorded status"));
     for finding in second["findings"].as_array_mut().unwrap() {
         match finding["id"].as_str().unwrap() {
@@ -583,7 +597,7 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
         .map(|key| {
             changed
                 .lines()
-                .position(|line| line == header_audit::text::english(key))
+                .position(|line| line.starts_with(header_audit::text::english(key)))
                 .unwrap()
         })
         .into();
@@ -917,14 +931,19 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
             .unwrap()
             .iter()
             .filter(|f| f["status"] == recorded)
-            .map(|f| {
-                format!(
-                    "[{label}] {}",
-                    header_audit::text::english(f["titleKey"].as_str().unwrap())
-                )
-            })
+            .map(|f| header_audit::text::english(f["titleKey"].as_str().unwrap()))
             .collect();
-        let rows: Vec<_> = text.lines().filter(|line| line.starts_with('[')).collect();
+        // A check row is the status glyph and word, then the check title.
+        let mark = header_audit::render::status_marks()
+            .iter()
+            .find(|mark| serde_json::to_value(mark.status).unwrap() == recorded)
+            .unwrap();
+        let prefix = format!("{} {label} ", mark.text);
+        let rows: Vec<_> = text
+            .lines()
+            .filter_map(|line| line.strip_prefix(&prefix))
+            .map(str::trim_start)
+            .collect();
         assert_eq!(rows, expected);
         assert!(text.starts_with("Saved report - read only."));
         assert!(text.contains(&format!(
@@ -1426,7 +1445,7 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
                 assert_eq!(text.matches(explanation).count(), 4, "{args:?}");
                 if declaration.is_object() {
                     let expected = if args.contains(&"--markdown") {
-                        r"| application\/json |"
+                        ": `application/json`\n"
                     } else {
                         "Declared Content-Type (type/subtype): application/json"
                     };
@@ -1443,8 +1462,9 @@ fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() 
     assert_eq!(stdout.status.code(), Some(1));
     assert!(stdout.stderr.is_empty());
     let text = String::from_utf8(stdout.stdout).unwrap();
-    assert!(text.starts_with("# Response header audit\n"));
-    assert_eq!(text.lines().filter(|l| l.starts_with("## ")).count(), 8);
+    assert!(text.starts_with("# Security header report\n"));
+    // The checks title and one section per check.
+    assert_eq!(text.lines().filter(|l| l.starts_with("## ")).count(), 9);
     assert!(!text.contains("private-canary"));
     let directory = tempfile::tempdir().unwrap();
     for format in ["--json", "--markdown"] {

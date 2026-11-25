@@ -8,6 +8,7 @@ pub mod evidence;
 pub mod export;
 pub mod import;
 pub mod protocol;
+pub mod render;
 mod rules;
 pub mod text;
 mod tls;

@@ -579,8 +579,19 @@ fn bearer_file_opt_in_is_per_export_and_import_never_restores_credentials() {
             .unwrap()
             .contains("`test-export.fixture_token`")
     );
+    let page = temp.path().join("opt-in.html");
+    save_report_with_token(&r, ReportFormat::Html, Language::En, &page, &token).unwrap();
+    assert!(
+        fs::read_to_string(&page)
+            .unwrap()
+            .contains("<pre>test-export.fixture_token</pre>")
+    );
     for report in [&r, &reopened] {
-        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+        for format in [
+            ReportFormat::Json,
+            ReportFormat::Markdown,
+            ReportFormat::Html,
+        ] {
             let normal =
                 String::from_utf8(render_report(report, format, Language::En).unwrap()).unwrap();
             assert!(!normal.contains("test-export.fixture_token"));
@@ -605,19 +616,33 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
         true,
     )
     .unwrap();
+    let mut failed = report.clone();
+    failed.http_status = 500;
+    failed.redirect_stopped = false;
     for language in [Language::En, Language::Pl] {
         let bytes = render_report(&report, ReportFormat::Markdown, language).unwrap();
         let text = String::from_utf8(bytes).unwrap();
-        assert_eq!(text.lines().filter(|l| l.starts_with("## ")).count(), 8);
+        // The checks title and one section per check.
+        assert_eq!(text.lines().filter(|l| l.starts_with("## ")).count(), 9);
         assert_eq!(
             text.lines()
                 .filter(|l| l.starts_with("## ") && l.ends_with(language.text("status.review")))
                 .count(),
             7
         );
+        // A stopped redirect explains the response; a failed status without one does.
+        let failure =
+            String::from_utf8(render_report(&failed, ReportFormat::Markdown, language).unwrap())
+                .unwrap();
+        let words = |s: &str| {
+            s.split(|ch: char| !ch.is_alphanumeric())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert!(words(&failure).contains(&words(language.text("app.statusNotice"))));
         for key in [
             "app.redirectNotice",
-            "app.statusNotice",
             "app.scope",
             "report.privacy",
             "finding.nextStep",
@@ -652,10 +677,15 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
             .unwrap();
     assert!(!text.contains("<script>"));
     assert!(!text.contains("![x]("));
-    assert!(text.contains("&lt;script&gt;"));
+    assert!(text.contains(r"\<script\>"));
+    let page = String::from_utf8(render_report(&report, ReportFormat::Html, Language::En).unwrap())
+        .unwrap();
+    assert!(!page.contains("<script>"));
+    assert!(page.contains("&lt;script&gt;bad&lt;/script&gt;"));
     for (format, limit) in [
         (ReportFormat::Json, 65_536),
-        (ReportFormat::Markdown, 262_144),
+        (ReportFormat::Markdown, 524_288),
+        (ReportFormat::Html, 1_048_576),
     ] {
         report.origin = "a".repeat(limit + 1);
         assert_eq!(
@@ -677,7 +707,8 @@ fn oversized_token_exports_publish_nothing_for_either_format() {
     let token = BearerToken::new("fixture_token".into()).unwrap();
     for (format, limit) in [
         (ReportFormat::Json, 65_536),
-        (ReportFormat::Markdown, 262_144),
+        (ReportFormat::Markdown, 524_288),
+        (ReportFormat::Html, 1_048_576),
     ] {
         r.origin = "a".repeat(limit);
         let path = directory.path().join(format.extension());

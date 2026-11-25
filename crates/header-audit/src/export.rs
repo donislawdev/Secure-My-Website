@@ -2,6 +2,7 @@
 
 use crate::auth::{BearerToken, RequestAuthentication};
 use crate::{Report, Status, text::Language};
+
 use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
@@ -11,12 +12,15 @@ use std::{
 use zeroize::Zeroize;
 
 const MAX_MARKDOWN_EXPORT_BYTES: usize = 524_288;
+/// The page repeats the Markdown content with markup and carries its stylesheet.
+const MAX_HTML_EXPORT_BYTES: usize = 1_048_576;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReportFormat {
     Json,
     Markdown,
+    Html,
 }
 
 impl ReportFormat {
@@ -24,6 +28,7 @@ impl ReportFormat {
         match self {
             Self::Json => crate::import::MAX_IMPORT_BYTES,
             Self::Markdown => MAX_MARKDOWN_EXPORT_BYTES,
+            Self::Html => MAX_HTML_EXPORT_BYTES,
         }
     }
 
@@ -31,6 +36,7 @@ impl ReportFormat {
         match self {
             Self::Json => "json",
             Self::Markdown => "md",
+            Self::Html => "html",
         }
     }
 
@@ -38,6 +44,7 @@ impl ReportFormat {
         match self {
             Self::Json => "export.json",
             Self::Markdown => "export.markdown",
+            Self::Html => "export.html",
         }
     }
 }
@@ -102,7 +109,7 @@ impl Write for ReportBuffer {
 }
 
 /// Renders an existing observation without fetching or reassessing the target.
-/// JSON preserves the report schema. Markdown is a human-readable view, not an import format.
+/// JSON preserves the report schema. Markdown and HTML are views for people, not import formats.
 pub fn render_report(
     report: &Report,
     format: ReportFormat,
@@ -148,126 +155,25 @@ fn render_into(
             writeln!(buffer).map_err(|_| ExportError::Render)?;
         }
         ReportFormat::Markdown => {
-            markdown(report, language, buffer).map_err(|_| ExportError::Render)?;
-            if let Some(token) = bearer_token {
-                writeln!(
-                    buffer,
-                    "\n{}\n\n`{token}`",
-                    language.text("export.tokenLabel")
-                )
+            crate::render::markdown::render(report, language, buffer)
                 .map_err(|_| ExportError::Render)?;
+            if let Some(token) = bearer_token {
+                crate::render::markdown::token_section(buffer, language, token)
+                    .map_err(|_| ExportError::Render)?;
             }
         }
-    }
-    Ok(())
-}
-
-fn markdown(report: &Report, language: Language, out: &mut impl Write) -> io::Result<()> {
-    let t = |key| language.text(key);
-    write!(out, "# ")?;
-    markdown_text(out, t("report.title"))?;
-    writeln!(out, "\n")?;
-    markdown_text(out, t("app.scope"))?;
-    writeln!(out, "\n")?;
-    markdown_text(out, t("report.privacy"))?;
-    writeln!(out, "\n")?;
-    for (key, value) in [
-        ("report.origin", report.origin.clone()),
-        (
-            "protocol.response",
-            report
-                .http_version
-                .map(|v| v.label())
-                .unwrap_or(t("protocol.unrecorded"))
-                .to_owned(),
-        ),
-        (
-            "protocol.availability",
-            t(crate::protocol::probe_key(report.http3_probe)).to_owned(),
-        ),
-        ("auth.mode", t(report.authentication.key()).to_owned()),
-        ("app.http", report.http_status.to_string()),
-        ("app.headers", report.header_count.to_string()),
-        ("app.redirects", report.redirects_followed.to_string()),
-        ("app.duration", report.elapsed_ms.to_string()),
-        ("report.schema", report.schema_version.to_string()),
-    ] {
-        write!(out, "- ")?;
-        markdown_text(out, t(key))?;
-        write!(out, ": ")?;
-        markdown_text(out, &value)?;
-        writeln!(out)?;
-    }
-    writeln!(out)?;
-    markdown_text(
-        out,
-        t(report.authentication.context_key(report.http_status)),
-    )?;
-    writeln!(out)?;
-    if report.redirect_stopped {
-        writeln!(out)?;
-        markdown_text(
-            out,
-            t(match report.authentication {
-                crate::auth::RequestAuthentication::None => "app.redirectNotice",
-                crate::auth::RequestAuthentication::Bearer => "auth.redirectNotice",
-            }),
-        )?;
-        writeln!(out)?;
-    }
-    if !(200..300).contains(&report.http_status) {
-        writeln!(out)?;
-        markdown_text(out, t("app.statusNotice"))?;
-        writeln!(out)?;
-    }
-    for finding in &report.findings {
-        write!(out, "\n## ")?;
-        markdown_text(out, t(finding.title_key))?;
-        write!(out, " - ")?;
-        markdown_text(out, t(finding.status.key()))?;
-        writeln!(out, "\n")?;
-        markdown_text(out, t(finding.detail_key))?;
-        writeln!(out, "\n")?;
-        if let Some(settings) = &report.settings {
-            let rows = settings.display_rows(finding.id, language);
-            if !rows.is_empty() {
-                writeln!(
-                    out,
-                    "| {} | {} |\n| --- | --- |",
-                    t("finding.setting"),
-                    t("finding.observed")
-                )?;
-                for (label, value) in rows {
-                    write!(out, "| ")?;
-                    markdown_text(out, &label)?;
-                    write!(out, " | ")?;
-                    markdown_text(out, &value)?;
-                    writeln!(out, " |")?;
-                }
-                writeln!(out)?;
-                if finding.id == "cors" {
-                    markdown_text(out, t("finding.corsDeclarations"))?;
-                    writeln!(out, "\n")?;
-                }
+        ReportFormat::Html => {
+            let page = crate::render::html::render(report, language);
+            buffer
+                .write_all(page.body.as_bytes())
+                .map_err(|_| ExportError::Render)?;
+            if let Some(token) = bearer_token {
+                crate::render::html::token_section(buffer, language, token)
+                    .map_err(|_| ExportError::Render)?;
             }
-        }
-        markdown_text(out, t("finding.nextStep"))?;
-        write!(out, ": ")?;
-        markdown_text(out, t(finding.guidance_key))?;
-        writeln!(out)?;
-    }
-    Ok(())
-}
-
-fn markdown_text(out: &mut impl Write, text: &str) -> io::Result<()> {
-    for ch in text.chars() {
-        match ch {
-            '&' => write!(out, "&amp;")?,
-            '<' => write!(out, "&lt;")?,
-            '>' => write!(out, "&gt;")?,
-            '\n' | '\r' => write!(out, " ")?,
-            ch if ch.is_ascii_punctuation() => write!(out, "\\{ch}")?,
-            ch => write!(out, "{ch}")?,
+            buffer
+                .write_all(page.end.as_bytes())
+                .map_err(|_| ExportError::Render)?;
         }
     }
     Ok(())
@@ -347,7 +253,11 @@ mod tests {
 
     #[test]
     fn report_buffers_accept_the_exact_budget_and_reject_an_extra_byte() {
-        for format in [ReportFormat::Json, ReportFormat::Markdown] {
+        for format in [
+            ReportFormat::Json,
+            ReportFormat::Markdown,
+            ReportFormat::Html,
+        ] {
             let mut buffer = ReportBuffer::new(format);
             let bytes = vec![b'x'; format.max_export_bytes()];
             buffer.write_all(&bytes).unwrap();

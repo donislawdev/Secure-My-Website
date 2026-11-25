@@ -22,6 +22,14 @@
 
 ### Changes
 
+- The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.
+
+- New HTML report. Select **HTML** under **Save report** in the app or use `--html` in the CLI. The file opens in any browser without loading anything, follows the reader's light or dark setting and prints light.
+
+- The Markdown report has a new layout: response facts, a summary of results and a table of checks, then one section per check. Values from the response are set as code. Its headings and order changed, so use JSON for automation.
+
+- CLI text output lines up the response facts, shows checks with problems first and marks each result with a glyph and a word. Colour appears only in a terminal that shows it and never when `NO_COLOR` is set or output is redirected. The comparison of two saved reports shows both responses side by side.
+
 - The desktop results table shows the declared media type beside nosniff. The CLI and saved reports also show whether Content-Type was missing, repeated or unreadable.
 
 - CORS details show the declared preflight cache lifetime from `Access-Control-Max-Age`, including zero, invalid syntax, repeated fields and values beyond the inspection range. JSON preserves the observation when reopened. Explanations distinguish the declaration from actual browser caching.

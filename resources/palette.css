@@ -1,0 +1,120 @@
+/*
+ * The colours of the window and of the HTML report, one source for both.
+ * Contrast pairs are checked by themeContrast.test.ts against WCAG ratios.
+ *
+ * Surfaces, inks and status hues are the ones the owner's other applications use,
+ * so the window, its report and the sibling tools speak one palette. Violet is this
+ * product's own colour: green, amber and blue already carry statuses here.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from the bottom of the ladder up. */
+  --color-sunken: #111317;
+  --color-page: #16181c;
+  --color-surface: #1e2126;
+  --color-raised: #272b32;
+  --color-hovered: #2e333b;
+
+  /* Edges. A card is told from the page by its fill, so its edge is decorative.
+     A control's edge is how the control is found, so it keeps 3:1. */
+  --color-edge: #2c3138;
+  --color-edge-control: #6b7280;
+
+  /* Inks. Disabled stays under 4.5:1 on purpose, so it never reads as active. */
+  --color-ink: #e6e8ea;
+  --color-ink-muted: #a0a6ad;
+  --color-ink-faint: #8f969e;
+  --color-ink-disabled: #5f666f;
+  --color-ink-on-status: #16181c;
+
+  /* The product colour: the main action, focus, selection and links. Hover and
+     press go darker, so white words stay above 4.5:1. */
+  --color-accent: #715ad4;
+  --color-accent-hovered: #654dc5;
+  --color-accent-pressed: #5b43b6;
+  --color-on-accent: #ffffff;
+  --color-accent-ink: #b4a2ff;
+  --color-focus: #b4a2ff;
+  --color-selection: #322f50;
+
+  /* Status hues carry a status and nothing else. Every use sits beside a glyph
+     and a word, so a reader who cannot tell hues apart loses only the tint. */
+  --color-pass: #56d364;
+  --color-warning: #e3b341;
+  --color-review: #7cb7ff;
+  --color-info: #a0a6ad;
+  --color-not-applicable: #8f969e;
+  --color-error: #ff8d8d;
+
+  /* A status tint is 14% of the hue over a card, its edge 42%. */
+  --color-pass-tint: #263a2f;
+  --color-pass-edge: #366c40;
+  --color-warning-tint: #3a352a;
+  --color-warning-edge: #715e31;
+  --color-review-tint: #2b3644;
+  --color-review-edge: #456081;
+  --color-info-tint: #303439;
+  --color-info-edge: #55595f;
+  --color-not-applicable-tint: #2e3137;
+  --color-not-applicable-edge: #4d5258;
+  --color-error-tint: #3e3034;
+  --color-error-edge: #7d4e51;
+  --color-accent-tint: #333344;
+  --color-accent-edge: #5d5781;
+}
+
+/* The HTML report follows the reader's colour scheme and prints light. The window
+   is dark only (U-25) and never sets data-document, so this block does not touch it. */
+@media (prefers-color-scheme: light), print {
+  :root[data-document="report"] {
+    color-scheme: light;
+
+    --color-sunken: #f4f5f7;
+    --color-page: #ffffff;
+    --color-surface: #f7f8fa;
+    --color-raised: #eef0f3;
+    --color-hovered: #e6e9ed;
+
+    --color-edge: #d0d4da;
+    --color-edge-control: #6b7280;
+
+    --color-ink: #1a1a1a;
+    --color-ink-muted: #5a5f66;
+    --color-ink-faint: #63686f;
+    --color-ink-disabled: #9aa0a6;
+    --color-ink-on-status: #ffffff;
+
+    --color-accent: #5b43b6;
+    --color-accent-hovered: #4f39a3;
+    --color-accent-pressed: #44308f;
+    --color-on-accent: #ffffff;
+    --color-accent-ink: #5b43b6;
+    --color-focus: #5b43b6;
+    --color-selection: #e4e2f2;
+
+    --color-pass: #08602d;
+    --color-warning: #7a5500;
+    --color-review: #0b5cad;
+    --color-info: #5a5f66;
+    --color-not-applicable: #63686f;
+    --color-error: #a4001a;
+
+    /* A light tint is 8% of the hue over a card, its edge 35%. */
+    --color-pass-tint: #e4ecea;
+    --color-pass-edge: #a3c3b2;
+    --color-warning-tint: #edebe6;
+    --color-warning-edge: #cbbfa3;
+    --color-review-tint: #e4ecf4;
+    --color-review-edge: #a4c1df;
+    --color-info-tint: #eaecee;
+    --color-info-edge: #c0c2c6;
+    --color-not-applicable-tint: #ebecef;
+    --color-not-applicable-edge: #c3c6c9;
+    --color-error-tint: #f0e4e8;
+    --color-error-edge: #daa1ac;
+    --color-accent-tint: #ebeaf5;
+    --color-accent-edge: #c0b9e2;
+  }
+}

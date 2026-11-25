@@ -18,6 +18,7 @@
         "height": 850,
         "minWidth": 700,
         "minHeight": 600,
+        "theme": "Dark",
         "dragDropEnabled": false
       }
     ],

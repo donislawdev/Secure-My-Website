@@ -1,0 +1,89 @@
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.summary__counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--size-fact-min), 1fr));
+  gap: var(--space-2);
+}
+
+.counter {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+
+.counter:hover:enabled {
+  border-color: var(--color-edge-control);
+  background: var(--color-raised);
+}
+
+.counter[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-selection);
+}
+
+.counter:disabled {
+  cursor: default;
+  color: var(--color-ink-disabled);
+}
+
+.counter__value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.counter:disabled .status-glyph {
+  --status-color: var(--color-ink-disabled);
+}
+
+.counter__label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+  line-height: var(--leading-tight);
+}
+
+.counter:disabled .counter__label {
+  color: var(--color-ink-disabled);
+}
+
+/* One segment per check, in the same order as the list. The counters above
+   carry the numbers and words; the bar is the same data at a glance. */
+.summary__bar {
+  display: flex;
+  gap: var(--line-focus);
+  height: var(--size-bar);
+}
+
+.summary__segment {
+  flex: 1 1 var(--space-0);
+  border-radius: var(--radius-small);
+  background: var(--status-color);
+  transition: opacity var(--duration-medium);
+}
+
+.summary__segment--dimmed {
+  opacity: var(--opacity-dimmed);
+}
+
+.summary__filter {
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}

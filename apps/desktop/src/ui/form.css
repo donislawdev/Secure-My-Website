@@ -1,0 +1,243 @@
+/* Labels share one column and values the other. When the window is too narrow
+   for both, the label moves above its value instead of squeezing it. */
+.form-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+}
+
+.form-row__label {
+  flex: 0 0 var(--size-label-column);
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.form-row__value {
+  flex: 1 1 var(--size-card-min);
+  display: grid;
+  gap: var(--space-2);
+  min-width: var(--space-0);
+}
+
+.form-row__hint {
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+  max-width: var(--size-prose);
+}
+
+.input {
+  width: 100%;
+  min-width: var(--space-0);
+  min-height: var(--size-control);
+  padding: var(--space-0) var(--space-3);
+  border: var(--line-thin) solid var(--color-edge-control);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  transition: border-color var(--duration-fast);
+}
+
+.input--data {
+  font-family: var(--font-data);
+}
+
+.input--large {
+  min-height: var(--size-control-large);
+  font-size: var(--text-lead);
+}
+
+.input::placeholder {
+  color: var(--color-ink-faint);
+}
+
+.input:hover:enabled {
+  border-color: var(--color-ink-muted);
+}
+
+.input:focus-visible {
+  outline-offset: var(--space-0);
+  border-color: var(--color-focus);
+}
+
+.input:disabled {
+  border-color: var(--color-edge);
+  color: var(--color-ink-disabled);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  min-height: var(--size-control);
+}
+
+.checkbox__input {
+  position: absolute;
+  opacity: 0;
+  width: var(--size-check);
+  height: var(--size-check);
+  margin: var(--space-0);
+}
+
+.checkbox__box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-check);
+  height: var(--size-check);
+  border: var(--line-thin) solid var(--color-edge-control);
+  border-radius: var(--radius-small);
+  background: var(--color-sunken);
+  color: var(--color-on-accent);
+}
+
+.checkbox__box .icon {
+  stroke-width: var(--line-focus);
+  visibility: hidden;
+}
+
+.checkbox:hover .checkbox__box {
+  border-color: var(--color-ink-muted);
+}
+
+.checkbox__input:checked + .checkbox__box {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.checkbox__input:checked + .checkbox__box .icon {
+  visibility: visible;
+}
+
+.checkbox__input:focus-visible + .checkbox__box {
+  outline: var(--line-focus) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+.checkbox__input:disabled + .checkbox__box {
+  border-color: var(--color-edge);
+  background: var(--color-surface);
+}
+
+.checkbox:has(.checkbox__input:disabled) {
+  cursor: default;
+  color: var(--color-ink-disabled);
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+}
+
+.segmented__option {
+  position: relative;
+  display: inline-flex;
+}
+
+.segmented__input {
+  position: absolute;
+  inset: var(--space-0);
+  opacity: 0;
+  margin: var(--space-0);
+  cursor: pointer;
+}
+
+.segmented__face {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--size-control) - var(--space-2));
+  padding: var(--space-0) var(--space-3);
+  border-radius: var(--radius-small);
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast);
+}
+
+.segmented__option:hover .segmented__face {
+  color: var(--color-ink);
+}
+
+.segmented__input:checked + .segmented__face {
+  background: var(--color-raised);
+  color: var(--color-ink);
+  box-shadow: inset var(--space-0) calc(var(--line-status) * -1) var(--space-0) var(--color-accent);
+}
+
+.segmented__input:focus-visible + .segmented__face {
+  outline: var(--line-focus) solid var(--color-focus);
+  outline-offset: var(--space-0);
+}
+
+.segmented__input:disabled + .segmented__face {
+  color: var(--color-ink-disabled);
+}
+
+.segmented__input:disabled:checked + .segmented__face {
+  background: var(--color-surface);
+  box-shadow: inset var(--space-0) calc(var(--line-status) * -1) var(--space-0)
+    var(--color-ink-disabled);
+}
+
+.segmented__input:disabled {
+  cursor: default;
+}
+
+.select {
+  min-height: var(--size-control);
+  min-width: var(--size-select);
+  padding: var(--space-0) var(--space-3);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.select:hover:enabled {
+  border-color: var(--color-edge-control);
+}
+
+.select:disabled {
+  color: var(--color-ink-disabled);
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .checkbox__input {
+    opacity: 1;
+  }
+
+  .checkbox__box {
+    display: none;
+  }
+
+  .segmented__input:checked + .segmented__face {
+    outline: var(--line-focus) solid Highlight;
+  }
+}

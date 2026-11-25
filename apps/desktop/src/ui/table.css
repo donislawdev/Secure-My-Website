@@ -1,0 +1,54 @@
+/* Shared look of every data table. A table wider than its card scrolls inside
+   its own frame, so the page never scrolls sideways. */
+.table-frame {
+  overflow-x: auto;
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+  text-align: start;
+}
+
+.table caption {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  text-align: start;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--line-thin) solid var(--color-edge);
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-line;
+}
+
+.table thead th {
+  border-top: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-bold);
+}
+
+.table tbody th {
+  font-weight: var(--weight-bold);
+}
+
+.table--data tbody th,
+.table--data td {
+  font-family: var(--font-data);
+}
+
+.table__list {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}

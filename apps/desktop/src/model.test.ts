@@ -28,6 +28,8 @@ import "./cspTrustedPolicies.test.ts";
 import "./corsExposure.test.ts";
 import "./corsRequestNotes.test.ts";
 import "./corsRequests.test.ts";
+import "./viewConventions.test.ts";
+import "./themeContrast.test.ts";
 
 test("Content-Type appears beside nosniff and survives report validation in both languages", () => {
   const finding: Finding = {

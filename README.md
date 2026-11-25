@@ -4,13 +4,13 @@ A free, open-source desktop app and CLI for a focused audit of HTTP response hea
 
 ## What works today
 
-Enter an HTTP or HTTPS address and inspect eight checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy and CORS signals. The desktop interface has a dark theme, English/Polish translations, a finding distribution and expandable explanations. Desktop and CLI share the Rust engine and can export JSON or readable Markdown reports.
+Enter an HTTP or HTTPS address and inspect eight checks: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy and CORS signals. The desktop app has a dark interface in English and Polish. Results show problems first, with one counter per result that filters the list. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
 
 This is a **developer preview**. It inspects headers from one response and optionally sends a manually supplied Bearer token. It does not execute JavaScript, perform browser login or crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review. Missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
 ### Turn a finding into a next step
 
-Read **Observed setting** beside each check and expand the row for the evidence and next step. JSON saves the recognized settings, and Markdown presents them in tables. Opening an earlier schema 3 report shows the information it recorded.
+Each check shows a short summary of what was seen under its name. Select the check to open **What was seen**, **What it means** and **Next step**. **Open all** opens every check at once. JSON saves the recognized settings, and the HTML and Markdown reports list them under each check. Opening an earlier schema 3 report shows the information it recorded.
 
 Guidance is available offline in English and Polish from the shared resources. CLI output stays English. The recommendations draw on the [OWASP HTTP Headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html), [MDN HSTS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) and [MDN CSP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP). Adapt configuration to your application and verify the actual browser behavior.
 
@@ -43,23 +43,26 @@ The alert remains open. This preview has not established that the affected API i
 cargo run --locked -p secure-my-website-cli -- https://your-website.com
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --json
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --markdown --output report.md
+cargo run --locked -p secure-my-website-cli -- https://your-website.com --html --output report.html
 cargo run --locked -p secure-my-website-cli -- https://your-website.com --json --output report.json --dry-run
 cargo run --locked -p secure-my-website-cli -- --report report.json
 cargo run --locked -p secure-my-website-cli -- --report report.json --status warning
 cargo run --locked -p secure-my-website-cli -- --help
 ```
 
-Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/file/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and Markdown reports use the central English resources regardless of the GUI language.
+Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, and `2` means invalid input or a request/file/output failure. Review/information findings alone do not change exit code `0`. A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
+
+In a terminal, the text view lists the response facts in a column and the checks with problems first. Each result has a glyph and a word: ▲ Attention needed, ◆ Review, i Information, ✓ Passed and - Not applicable. Colour is added only when the output is a terminal that shows it and `NO_COLOR` is not set. On Windows that means a console where colour codes are already turned on, such as PowerShell 7 or Windows Terminal. The program reads the console mode and never changes it. Piped and redirected output never contains colour codes.
 
 ### Filter findings by status
 
-In the desktop results, use **Show findings** to select a status. Choose **All statuses** to return to the full list. A new report starts with all findings visible. The chart and file exports always cover all eight checks.
+In the desktop results, select a counter such as **Attention needed** to show only those checks. Select it again or select **All checks** to return to the full list. A counter with no checks cannot be selected. A new report starts with all checks visible. The bar under the counters and saved reports always cover all eight checks.
 
 For CLI text output, add `--status warning` to a URL or to `--report PATH`. Other choices are `pass`, `review`, `info` and `not-applicable`. The filtered view shows the number of matches and the warning count for the full report. Even with zero matches, exit code 1 means the report contains warnings. JSON, Markdown and dry runs do not accept a status filter.
 
 ## Open a saved report
 
-Select **Open JSON report** in the desktop app, or run `secure-my-website --report report.json`. This displays a saved schema 3 report without sending HTTP requests, reading a token, reassessing findings or filling in the audit form. Cancelling the file dialog or opening an invalid file keeps the previous result. Opening a file clears any token waiting in the desktop form.
+Select **Open report** in the desktop app and choose a JSON report, or run `secure-my-website --report report.json`. This displays a saved schema 3 report without sending HTTP requests, reading a token, reassessing findings or filling in the audit form. Cancelling the file dialog or opening an invalid file keeps the previous result. Opening a file clears any token waiting in the desktop form.
 
 Saved reports are marked as read only. Their source and authenticity are unverified. When viewing a single file, the CLI exit code reflects its recorded warnings. Use `--status` to filter a single report or `--compare` to review a second report.
 
@@ -81,13 +84,15 @@ Use files in a directory you control. Reads are bounded even if a file grows, bu
 
 ## Save a report
 
-After a desktop audit, select **Save JSON** or **Save Markdown** and choose a new filename in the system dialog. Export uses the last completed result without another network request. Markdown uses the current interface language. Cancelling the dialog keeps your results. Starting another audit clears the previous result, including when the new audit fails.
+After a desktop audit, select **HTML**, **Markdown** or **JSON** under **Save report** and choose a new filename in the system dialog. Export uses the last completed result without another network request. HTML and Markdown use the current interface language.
 
-In the CLI, combine `--output PATH` with `--json` or `--markdown`. The parent directory must exist. Omit `--output` or use `--output -` to write to stdout. `--dry-run` requires `--output` and prints a text plan without sending requests or creating files. It exits with `0` for a valid plan and does not test network access, permissions or disk space.
+The HTML report is one file to open in any browser, print or attach to a ticket. It follows the reader's light or dark system setting and prints light. It contains no scripts, fonts or images and loads nothing when opened. Its own Content-Security-Policy blocks any request. The Markdown report suits issues, pull requests and wikis. Values from the response are set as code, so they never turn into links or markup. Cancelling the dialog keeps your results. Starting another audit clears the previous result, including when the new audit fails.
 
-Existing files, directories and links are never replaced. A report is prepared in memory within the current output limits: 64 KiB for JSON and 512 KiB for Markdown, including an explicitly included token. Markdown has a larger budget for translated explanations. These are bounds for the current report, not a permanent cap on future audit features. The report is written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
+In the CLI, combine `--output PATH` with `--json`, `--markdown` or `--html`. The parent directory must exist. Omit `--output` or use `--output -` to write to stdout. `--dry-run` requires `--output` and prints a text plan without sending requests or creating files. It exits with `0` for a valid plan and does not test network access, permissions or disk space.
 
-New JSON reports use schema version `3`, adding a `guidanceKey` resource key to every finding. All version 2 fields remain, including `authentication: "none" | "bearer"`, which describes how the request was sent, not whether the token was accepted. Consumers of versions 1 or 2 need to support version 3 explicitly. Within a supported version, ignore unrecognized fields. The app does not import or migrate older reports. JSON contains message keys, while Markdown includes readable guidance without requiring the application's resources. Markdown is not a machine import format. Reports retain warnings, review findings, stopped redirects and response status. The response origin, certificate, CSP, CORS and Permissions-Policy settings can identify private hosts. Request paths, queries, fragments, raw headers and cookie values are omitted. A Bearer token is included only when explicitly selected for a file export. Different paths can produce reports with the same origin. Review exports before sharing them.
+Existing files, directories and links are never replaced. A report is prepared in memory within the current output limits: 64 KiB for JSON, 512 KiB for Markdown and 1 MiB for HTML, including an explicitly included token. Markdown and HTML have larger budgets for translated explanations and HTML also carries its stylesheet. These are bounds for the current report, not a permanent cap on future audit features. The report is written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
+
+New JSON reports use schema version `3`, adding a `guidanceKey` resource key to every finding. All version 2 fields remain, including `authentication: "none" | "bearer"`, which describes how the request was sent, not whether the token was accepted. Consumers of versions 1 or 2 need to support version 3 explicitly. Within a supported version, ignore unrecognized fields. The app does not import or migrate older reports. JSON contains message keys, while HTML and Markdown include readable guidance without requiring the application's resources. Neither is a machine import format, and their layout can change between versions. Use JSON for automation. Reports retain warnings, review findings, stopped redirects and response status. The response origin, certificate, CSP, CORS and Permissions-Policy settings can identify private hosts. Request paths, queries, fragments, raw headers and cookie values are omitted. A Bearer token is included only when explicitly selected for a file export. Different paths can produce reports with the same origin. Review exports before sharing them.
 
 ## Audit with a Bearer token
 
@@ -264,10 +269,10 @@ New reports replace the former `fact.cors.methods` and `fact.cors.headers` categ
 | Component | Responsibility |
 | --- | --- |
 | `src/` (`audit-core`) | Dependency-free `no_std` lifecycle, bounded header/response models and HSTS parser |
-| `crates/header-audit/` | Shared HTTP collection, rules, report schema, bounded JSON viewing, JSON/Markdown exports and text resources |
+| `crates/header-audit/` | Shared HTTP collection, rules, report schema, bounded JSON viewing, JSON/Markdown/HTML exports, terminal text and text resources |
 | `apps/cli/` | CLI arguments, text/JSON output and exit codes |
 | `apps/desktop/` | Tauri backend and typed React interface; no target-site rendering |
-| `resources/` | Shared English keys and Polish GUI translations |
+| `resources/` | Shared English keys and Polish GUI translations, the colour palette and design values, status glyphs and the HTML report stylesheet |
 | `crates/process-supervisor/` | Existing process supervision library for future browser integration |
 
 SPA mapping, browser login sessions, token acquisition/refresh, a browser adapter and broader security rules remain later work. They do not block this response-header milestone.
@@ -282,6 +287,8 @@ cargo test --locked --workspace --exclude secure-my-website-desktop
 cargo clippy --locked --workspace --all-targets -- -D warnings
 npm run desktop:build
 ```
+
+The desktop app has a hidden component catalogue for checking every control in every state, with long translations and extreme values. Start the built app with `--component-catalog`, or open `#catalog` in the Vite preview. A view test fails on colour, size or timing values written outside `resources/tokens.css` and `resources/palette.css`, and a contrast test checks the palette against WCAG ratios.
 
 The integration tests use local HTTP and HTTPS fixtures. Ephemeral test certificates are trusted only by the test client, without changing system trust. Tests check real Bearer requests, refusal of redirects and untrusted TLS, bounded token input, token-free reports, HTTP 401/403 context, anonymous redirect budgets, completion without body reads, rule semantics, CLI exit codes, translation keys and basic UI design conventions. Public checks do not require private development tools or caches. CI runs the build/test workflow on Windows, Linux and macOS.
 

@@ -1,0 +1,17 @@
+/* Inter 4.1, OFL-1.1 (fonts/OFL-Inter.txt). The window only: reports use system fonts. */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/Inter-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("./fonts/Inter-Bold.ttf") format("truetype");
+}
