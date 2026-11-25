@@ -1,14 +1,16 @@
 use crate::{
-    AuditError, Finding, ObservedHsts, ObservedSettings, Status, evidence::SettingFact,
-    validate_headers,
+    AuditError, Finding, ObservedHsts, ObservedSettings, Status, auth::RequestAuthentication,
+    evidence::SettingFact, validate_headers,
 };
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
+pub(crate) mod cache;
 pub(crate) mod content_type;
 pub(crate) mod cookies;
 pub(crate) mod cors;
 pub(crate) mod csp;
+mod date;
 pub(crate) mod disclosure;
 mod framing;
 mod guidance;
@@ -26,6 +28,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "permissions" => "check.permissions",
         "cookies" => "check.cookies",
         "disclosure" => "check.disclosure",
+        "cache" => "check.cache",
         _ => "check.cors",
     };
     Finding {
@@ -79,20 +82,29 @@ pub(super) fn evaluate_chain(
         headers,
         redirect_stopped,
         settings,
-        Chain::default(),
+        Chain::new(RequestAuthentication::None),
     )
 }
 
-/// What the checks collect from every response of one audit, redirects
-/// included. Browsers store cookies from each of them, and each one shows its
-/// headers to anyone who requests it, whatever the status.
-#[derive(Default)]
+/// How the requests of one audit were sent, and what the checks collect from
+/// every response, redirects included. Browsers store cookies from each of
+/// them, and each one shows its headers to anyone who requests it, whatever
+/// the status.
 pub(crate) struct Chain {
+    authentication: RequestAuthentication,
     cookies: cookies::Collector,
     disclosure: disclosure::Collector,
 }
 
 impl Chain {
+    pub(crate) fn new(authentication: RequestAuthentication) -> Self {
+        Self {
+            authentication,
+            cookies: cookies::Collector::default(),
+            disclosure: disclosure::Collector::default(),
+        }
+    }
+
     /// A redirect the audit followed.
     pub(crate) fn observe_redirect(&mut self, url: &Url, headers: &HeaderMap) {
         self.cookies.observe(url, headers);
@@ -123,6 +135,12 @@ pub(super) fn evaluate_response(
     chain.disclosure.observe(headers, true);
     results.push(chain.cookies.finish(settings));
     results.push(chain.disclosure.finish(settings));
+    results.push(cache::evaluate(
+        chain.authentication,
+        status,
+        headers,
+        settings,
+    ));
     Ok(results)
 }
 

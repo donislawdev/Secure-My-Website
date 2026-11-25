@@ -12,7 +12,9 @@
 
 - New software disclosure check. Response headers that name the server software, its version or a component behind it, such as `Server`, `X-Powered-By` or tracing and cache headers from the OWASP Secure Headers Project list, are listed from every response of the audit, redirects included. A version calls for review but never makes the CLI exit with `1`, because a version alone does not prove a flaw. Values are kept only for headers that name software, up to 256 characters. Markdown and HTML reports now also explain what the cookie and software checks cover when they found nothing.
 
-- JSON reports and the report reader now allow up to 128 KiB, so the largest audit still saves as JSON.
+- New response caching check. It shows what the final response lets the browser and shared caches, such as a CDN or proxy, do with it, read from `Cache-Control`, `Expires`, `Date`, `Vary` and `Pragma`. For an audit with a Bearer token, a response that shared caches may give to other users needs attention, and a response the browser may keep without `no-store` calls for review. Without a token the check only describes the caching, because the audit cannot tell whether the response holds personal data.
+
+- JSON reports and the report reader now allow up to 256 KiB, so the largest audit still saves as readable JSON.
 
 - The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.
 

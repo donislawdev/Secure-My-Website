@@ -384,7 +384,7 @@ fn exported_reports_open_without_reassessing_or_reordering_findings() {
     extended["findings"][0]["unrecognized"] = json!("private-canary");
     extended["findings"].as_array_mut().unwrap().reverse();
     let parsed = parse(&extended).unwrap();
-    assert_eq!(parsed.findings[0].id, "disclosure");
+    assert_eq!(parsed.findings[0].id, "cache");
     assert!(
         !serde_json::to_string(&parsed)
             .unwrap()
@@ -514,6 +514,43 @@ fn cookie_inventories_open_only_in_shapes_an_audit_produces() {
         .unwrap()
         .remove("httpOnly");
     assert_eq!(parse(&missing).unwrap_err(), ImportError::Invalid);
+}
+
+#[test]
+fn cache_policies_open_only_in_shapes_an_audit_produces() {
+    // The desktop validator reads the same file.
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/cache-policies.json")).unwrap();
+    assert!(cases.iter().filter(|c| c["valid"] == false).count() >= 25);
+    for case in &cases {
+        let mut input = value();
+        input["settings"] = json!({"facts": [], "cache": case["policy"]});
+        assert_eq!(
+            parse(&input).is_ok(),
+            case["valid"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
+    let mut input = value();
+    input["settings"] = json!({"facts": [], "cache": cases[0]["policy"]});
+    let report = parse(&input).unwrap();
+    for language in [Language::En, Language::Pl] {
+        let rows = report.settings.display_rows("cache", language);
+        // Browser, shared caches, directives and one row per note.
+        assert_eq!(rows.len(), 13);
+        assert!(rows[0].1.contains("18446744073709551615"));
+        assert!(rows[2].1.contains("65535"));
+    }
+    // Reports without the policy still open, with nothing to show.
+    input["settings"] = json!({"facts": []});
+    let report = parse(&input).unwrap();
+    assert!(
+        report
+            .settings
+            .display_rows("cache", Language::En)
+            .is_empty()
+    );
 }
 
 #[test]

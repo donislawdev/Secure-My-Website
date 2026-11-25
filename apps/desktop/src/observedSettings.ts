@@ -9,6 +9,7 @@ import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
 import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
 import { disclosureRows, isDisclosureInventory, type DisclosureInventory } from "./disclosure.ts";
+import { cacheRows, isCachePolicy, type CachePolicy } from "./cache.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -35,6 +36,8 @@ export interface ObservedSettings {
   framing: "observed.xfoDeny" | "observed.xfoSameOrigin" | null;
   cookies?: CookieInventory;
   disclosure?: DisclosureInventory;
+  /** Every audit records it. */
+  cache?: CachePolicy | null;
 }
 
 export function settingState(finding: Finding, settings: ObservedSettings): string {
@@ -143,6 +146,20 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.disclosureVersion":
     case "detail.disclosureSoftware":
       return "state.present";
+    case "detail.cacheShared":
+    case "detail.cacheSharedCopy":
+    case "detail.cacheBrowser":
+    case "detail.cacheNoStore":
+    case "detail.cacheNotStorable":
+    case "detail.cacheNoToken":
+    case "detail.cacheRefused": {
+      // Whether the response sent Cache-Control at all.
+      const policy = settings.cache;
+      if (!policy) return "state.unknown";
+      return policy.directives.length > 0 || policy.otherDirectives > 0
+        ? "state.present"
+        : "state.absent";
+    }
     default:
       return "state.unknown";
   }
@@ -211,6 +228,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.contentType == null || isDeclaredContentType(s.contentType)) &&
     (s.cookies === undefined || isCookieInventory(s.cookies)) &&
     (s.disclosure === undefined || isDisclosureInventory(s.disclosure)) &&
+    (s.cache == null || isCachePolicy(s.cache)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -290,6 +308,7 @@ export function settingRows(id: string, settings: ObservedSettings, t: (key: str
   if (id === "cookies" && settings.cookies) rows.push(...cookieRows(settings.cookies, t));
   if (id === "disclosure" && settings.disclosure)
     rows.push(...disclosureRows(settings.disclosure, t));
+  if (id === "cache" && settings.cache) rows.push(...cacheRows(settings.cache, t));
   return rows;
 }
 
@@ -302,6 +321,8 @@ export function evidenceNote(id: string, rows: number): string | undefined {
       return "cookie.scope";
     case "disclosure":
       return "disclosure.scope";
+    case "cache":
+      return "cache.scope";
     default:
       return undefined;
   }

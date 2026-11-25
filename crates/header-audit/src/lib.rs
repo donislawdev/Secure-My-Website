@@ -21,6 +21,9 @@ use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry}
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
+pub use rules::cache::{
+    CachePolicy, Directive as CacheDirective, Note as CacheNote, Reuse as CacheReuse,
+};
 pub use rules::content_type::DeclaredContentType;
 pub use rules::cookies::{
     Channel as CookieChannel, CookieInventory, CookieNote, CookieRecord, Effect as CookieEffect,
@@ -37,7 +40,7 @@ pub use rules::evaluate;
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 10] = [
+pub const CHECK_IDS: [&str; 11] = [
     "https",
     "hsts",
     "csp",
@@ -48,6 +51,7 @@ pub const CHECK_IDS: [&str; 10] = [
     "cors",
     "cookies",
     "disclosure",
+    "cache",
 ];
 
 pub const MAX_FIELDS: usize = 128;
@@ -126,6 +130,9 @@ pub struct ObservedSettings {
     /// Absent when no response of the audit sent an inspected header.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub disclosure: Option<DisclosureInventory>,
+    /// What the final response lets caches do. Every audit records it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache: Option<CachePolicy>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -367,7 +374,7 @@ fn collect(
     }
     // At most MAX_REDIRECTS previous request targets, local to this audit.
     let mut previous_targets = Vec::new();
-    let mut chain = rules::Chain::default();
+    let mut chain = rules::Chain::new(authentication);
     loop {
         let remaining = DEADLINE
             .checked_sub(start.elapsed())

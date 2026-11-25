@@ -83,6 +83,13 @@ const fixedReport: Report = {
           detailKey: "detail.cookies",
           guidanceKey: "guidance.cookies",
         };
+      case "cache":
+        return {
+          ...finding,
+          status: "notApplicable",
+          detailKey: "detail.cacheRefused",
+          guidanceKey: "guidance.cacheRefused",
+        };
       default:
         return finding;
     }

@@ -1,0 +1,344 @@
+[
+  {
+    "name": "every directive and note with the longest lifetimes",
+    "policy": {
+      "directives": [
+        "max-age",
+        "s-maxage",
+        "no-cache",
+        "no-store",
+        "private",
+        "public",
+        "must-revalidate",
+        "proxy-revalidate",
+        "must-understand",
+        "no-transform",
+        "immutable",
+        "stale-while-revalidate",
+        "stale-if-error"
+      ],
+      "otherDirectives": 65535,
+      "browser": { "reuses": "18446744073709551615" },
+      "shared": { "reuses": "18446744073709551615" },
+      "notes": [
+        "mustUnderstand",
+        "qualifiedPrivate",
+        "qualifiedNoCache",
+        "repeated",
+        "invalidLifetime",
+        "unreadable",
+        "staleWhileRevalidate",
+        "staleIfError",
+        "varyAll",
+        "pragma"
+      ]
+    },
+    "valid": true
+  },
+  {
+    "name": "nothing sent",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "heuristic",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": true
+  },
+  {
+    "name": "a copy per token in shared caches",
+    "policy": {
+      "directives": ["public", "max-age"],
+      "otherDirectives": 0,
+      "browser": { "reuses": "60" },
+      "shared": "perToken",
+      "notes": []
+    },
+    "valid": true
+  },
+  {
+    "name": "asks the server first",
+    "policy": {
+      "directives": ["no-cache"],
+      "otherDirectives": 2,
+      "browser": "afterCheck",
+      "shared": "afterCheck",
+      "notes": ["varyAll"]
+    },
+    "valid": true
+  },
+  {
+    "name": "unrecognized fields are ignored",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": [],
+      "future": "private-canary"
+    },
+    "valid": true
+  },
+  {
+    "name": "the browser keeps one copy for its user",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "perToken",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "zero seconds is asking first",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": { "reuses": "0" },
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "leading zero",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": { "reuses": "060" },
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "seconds above u64",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": { "reuses": "18446744073709551616" },
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "negative seconds",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": { "reuses": "-1" },
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "seconds as a number",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": { "reuses": 60 },
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "empty seconds",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": { "reuses": "" },
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "seconds with a second key",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": { "reuses": "60", "extra": "1" },
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown reuse",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "never",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "missing reuse",
+    "policy": { "directives": [], "otherDirectives": 0, "browser": "notStored", "notes": [] },
+    "valid": false
+  },
+  {
+    "name": "null reuse",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": null,
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "directive in another spelling",
+    "policy": {
+      "directives": ["Max-Age"],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown directive",
+    "policy": {
+      "directives": ["community"],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "repeated directive",
+    "policy": {
+      "directives": ["public", "max-age", "public"],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "directive with a value",
+    "policy": {
+      "directives": ["max-age=60"],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "directives not a list",
+    "policy": {
+      "directives": "public",
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "missing directives",
+    "policy": { "otherDirectives": 0, "browser": "notStored", "shared": "notStored", "notes": [] },
+    "valid": false
+  },
+  {
+    "name": "other directives above u16",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 65536,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "negative other directives",
+    "policy": {
+      "directives": [],
+      "otherDirectives": -1,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "fractional other directives",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 1.5,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "missing other directives",
+    "policy": { "directives": [], "browser": "notStored", "shared": "notStored", "notes": [] },
+    "valid": false
+  },
+  {
+    "name": "unknown note",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": ["private-canary"]
+    },
+    "valid": false
+  },
+  {
+    "name": "notes out of order",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": ["pragma", "repeated"]
+    },
+    "valid": false
+  },
+  {
+    "name": "repeated note",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "notes": ["pragma", "pragma"]
+    },
+    "valid": false
+  },
+  {
+    "name": "missing notes",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored"
+    },
+    "valid": false
+  },
+  {
+    "name": "policy not an object",
+    "policy": "no-store",
+    "valid": false
+  }
+]

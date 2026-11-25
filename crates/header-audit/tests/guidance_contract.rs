@@ -99,7 +99,7 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
         for f in stopped
             .iter()
             .skip(1)
-            .filter(|f| !matches!(f.id, "cookies" | "disclosure"))
+            .filter(|f| !matches!(f.id, "cookies" | "disclosure" | "cache"))
         {
             check(&stopped, f.id, Status::Review, "guidance.redirect");
         }
@@ -114,6 +114,12 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
             "disclosure",
             Status::Pass,
             "guidance.disclosureNone",
+        );
+        check(
+            &stopped,
+            "cache",
+            Status::NotApplicable,
+            "guidance.cacheNoToken",
         );
     }
 }

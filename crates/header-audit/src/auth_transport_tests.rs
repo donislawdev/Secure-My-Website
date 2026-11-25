@@ -260,6 +260,13 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
             _ => "auth.bearerContext",
         };
         assert_eq!(report.authentication.context_key(status), key);
+        // The token marks the response as one user's data for the cache check.
+        let cache = report.findings.iter().find(|f| f.id == "cache").unwrap();
+        let expected = match status {
+            200 => (Status::Review, "detail.cacheBrowser"),
+            _ => (Status::NotApplicable, "detail.cacheRefused"),
+        };
+        assert_eq!((cache.status, cache.detail_key), expected);
         for format in [ReportFormat::Json, ReportFormat::Markdown] {
             for language in [Language::En, Language::Pl] {
                 let output =
@@ -418,7 +425,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                 report
                     .findings
                     .iter()
-                    .filter(|f| !matches!(f.id, "https" | "cookies" | "disclosure"))
+                    .filter(|f| !matches!(f.id, "https" | "cookies" | "disclosure" | "cache"))
                     .all(|f| f.detail_key == "detail.redirectStopped")
             );
         } else {

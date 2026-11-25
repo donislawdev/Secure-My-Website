@@ -1,4 +1,18 @@
 //! The cookie-date algorithm of draft-ietf-httpbis-rfc6265bis-22, section 5.1.1.
+//!
+//! It also reads the HTTP dates of Expires and Date. It accepts the three forms
+//! of RFC 9110 section 5.6.7 and more, as browsers do.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Seconds since the Unix epoch in UTC, now.
+pub(super) fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
+        })
+}
 
 /// Seconds since the Unix epoch in UTC, or None when the text is not a cookie date.
 pub(super) fn parse(text: &[u8]) -> Option<i64> {

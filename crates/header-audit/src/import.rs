@@ -10,7 +10,7 @@ use serde::Deserialize;
 use std::{fs::File, io::Read, path::Path};
 
 /// Saved JSON reports. It grows with the report so the largest audit still saves.
-pub const MAX_IMPORT_BYTES: usize = 131_072;
+pub const MAX_IMPORT_BYTES: usize = 262_144;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +64,7 @@ struct InputSettings {
     framing: Option<String>,
     cookies: Option<crate::CookieInventory>,
     disclosure: Option<crate::DisclosureInventory>,
+    cache: Option<crate::CachePolicy>,
 }
 
 #[derive(Deserialize)]
@@ -91,6 +92,7 @@ impl InputSettings {
                 .disclosure
                 .as_ref()
                 .is_some_and(|disclosure| !disclosure.valid())
+            || self.cache.as_ref().is_some_and(|cache| !cache.valid())
             || self
                 .content_type
                 .as_ref()
@@ -177,6 +179,7 @@ impl InputSettings {
             )?,
             cookies: self.cookies,
             disclosure: self.disclosure,
+            cache: self.cache,
         })
     }
 }

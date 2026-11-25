@@ -28,6 +28,10 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.cookiesReview" => "guidance.cookiesReview",
         "detail.disclosureNone" => "guidance.disclosureNone",
         "detail.disclosureSoftware" => "guidance.disclosureSoftware",
+        "detail.cacheShared" => "guidance.cacheShared",
+        "detail.cacheNoStore" | "detail.cacheNotStorable" => "guidance.cacheNone",
+        "detail.cacheNoToken" => "guidance.cacheNoToken",
+        "detail.cacheRefused" => "guidance.cacheRefused",
         _ => match id {
             "https" => "guidance.https",
             "hsts" => "guidance.hsts",
@@ -39,6 +43,7 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
             "cors" => "guidance.cors",
             "cookies" => "guidance.cookies",
             "disclosure" => "guidance.disclosure",
+            "cache" => "guidance.cache",
             _ => "guidance.review",
         },
     }

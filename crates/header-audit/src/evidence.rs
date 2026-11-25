@@ -127,6 +127,11 @@ impl ObservedSettings {
                 ));
             }
         }
+        if check == "cache"
+            && let Some(cache) = &self.cache
+        {
+            rows.extend(cache.rows(language));
+        }
         if check == "cors" {
             if let Some(age) = &self.cors_max_age {
                 rows.extend(age.rows(language));

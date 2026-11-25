@@ -92,6 +92,48 @@ fn largest_cookie_inventory() -> header_audit::CookieInventory {
     }
 }
 
+/// Every directive and note, with the longest lifetimes.
+fn largest_cache_policy() -> header_audit::CachePolicy {
+    use header_audit::{CacheDirective, CacheNote, CachePolicy, CacheReuse};
+    let longest = || CacheReuse::Reuses(u64::MAX.to_string());
+    let directives: Vec<CacheDirective> = serde_json::from_value(serde_json::json!([
+        "max-age",
+        "s-maxage",
+        "no-cache",
+        "no-store",
+        "private",
+        "public",
+        "must-revalidate",
+        "proxy-revalidate",
+        "must-understand",
+        "no-transform",
+        "immutable",
+        "stale-while-revalidate",
+        "stale-if-error"
+    ]))
+    .unwrap();
+    let notes: Vec<CacheNote> = serde_json::from_value(serde_json::json!([
+        "mustUnderstand",
+        "qualifiedPrivate",
+        "qualifiedNoCache",
+        "repeated",
+        "invalidLifetime",
+        "unreadable",
+        "staleWhileRevalidate",
+        "staleIfError",
+        "varyAll",
+        "pragma"
+    ]))
+    .unwrap();
+    CachePolicy {
+        directives,
+        other_directives: u16::MAX,
+        browser: longest(),
+        shared: longest(),
+        notes,
+    }
+}
+
 /// Every record at the report budget: values that JSON escapes to twice
 /// their length, then the longest component names.
 fn largest_disclosure_inventory() -> header_audit::DisclosureInventory {
@@ -331,6 +373,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         }),
         cookies: Some(largest_cookie_inventory()),
         disclosure: Some(largest_disclosure_inventory()),
+        cache: Some(largest_cache_policy()),
         ..Default::default()
     };
     let token = BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap();
@@ -352,6 +395,8 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         if matches!(format, ReportFormat::Json) {
             let bytes = fs::read(&path).unwrap();
             assert!(bytes.len() <= header_audit::import::MAX_IMPORT_BYTES);
+            // The largest audit with its token still keeps the readable layout.
+            assert!(bytes.iter().filter(|b| **b == b'\n').count() > 1);
             // An indented form over the limit is written again without indentation.
             let indented = render_report(&r, ReportFormat::Json, Language::En)
                 .unwrap()
@@ -366,6 +411,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             let reopened = load_report(&path).unwrap();
             assert_eq!(reopened.settings.cookies, r.settings.cookies);
             assert_eq!(reopened.settings.disclosure, r.settings.disclosure);
+            assert_eq!(reopened.settings.cache, r.settings.cache);
             assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
             assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
             assert_eq!(
@@ -860,7 +906,7 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
     assert!(!page.contains("<script>"));
     assert!(page.contains("&lt;script&gt;bad&lt;/script&gt;"));
     for (format, limit) in [
-        (ReportFormat::Json, 131_072),
+        (ReportFormat::Json, 262_144),
         (ReportFormat::Markdown, 524_288),
         (ReportFormat::Html, 1_048_576),
     ] {
@@ -883,7 +929,7 @@ fn oversized_token_exports_publish_nothing_for_either_format() {
     r.authentication = RequestAuthentication::Bearer;
     let token = BearerToken::new("fixture_token".into()).unwrap();
     for (format, limit) in [
-        (ReportFormat::Json, 131_072),
+        (ReportFormat::Json, 262_144),
         (ReportFormat::Markdown, 524_288),
         (ReportFormat::Html, 1_048_576),
     ] {

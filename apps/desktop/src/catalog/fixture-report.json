@@ -336,6 +336,37 @@
           "finalResponse": true
         }
       ]
+    },
+    "cache": {
+      "directives": [
+        "public",
+        "max-age",
+        "s-maxage",
+        "no-store",
+        "must-understand",
+        "private",
+        "no-cache",
+        "stale-while-revalidate",
+        "stale-if-error",
+        "immutable"
+      ],
+      "otherDirectives": 3,
+      "browser": {
+        "reuses": "18446744073709551615"
+      },
+      "shared": "heuristic",
+      "notes": [
+        "mustUnderstand",
+        "qualifiedPrivate",
+        "qualifiedNoCache",
+        "repeated",
+        "invalidLifetime",
+        "unreadable",
+        "staleWhileRevalidate",
+        "staleIfError",
+        "varyAll",
+        "pragma"
+      ]
     }
   },
   "schemaVersion": 3,
@@ -418,6 +449,13 @@
       "titleKey": "check.disclosure",
       "detailKey": "detail.disclosureVersion",
       "guidanceKey": "guidance.disclosure"
+    },
+    {
+      "id": "cache",
+      "status": "notApplicable",
+      "titleKey": "check.cache",
+      "detailKey": "detail.cacheNoToken",
+      "guidanceKey": "guidance.cacheNoToken"
     }
   ]
 }

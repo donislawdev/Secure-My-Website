@@ -4,15 +4,13 @@
 //! Cookie values are never retained. Only their length counts toward the size
 //! limit, and a nameless cookie's value is read only to check its prefix.
 
-mod date;
 #[cfg(test)]
 mod tests;
 
-use super::finding;
+use super::{date, finding};
 use crate::{Finding, ObservedSettings, Status, text::Language};
 use reqwest::{Url, header::HeaderMap};
 use serde::{Deserialize, Serialize};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Records kept in a report. Fields beyond it still count toward the result.
 pub const MAX_RECORDS: usize = 24;
@@ -186,12 +184,7 @@ pub(crate) struct Collector {
 
 impl Collector {
     pub(crate) fn observe(&mut self, url: &Url, headers: &HeaderMap) {
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| {
-                i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
-            });
-        self.observe_at(url, headers, now);
+        self.observe_at(url, headers, date::now());
     }
 
     pub(crate) fn observe_at(&mut self, url: &Url, headers: &HeaderMap, now: i64) {
