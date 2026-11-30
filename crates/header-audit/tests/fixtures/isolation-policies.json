@@ -1,0 +1,253 @@
+[
+  {
+    "name": "every header sent, including Report-Only, outside a secure context",
+    "isolation": {
+      "opener": { "value": "same-origin" },
+      "openerReportOnly": { "value": "same-origin-allow-popups" },
+      "embedder": { "value": "require-corp" },
+      "embedderReportOnly": { "value": "credentialless" },
+      "resource": { "value": "same-site" },
+      "secureContext": false
+    },
+    "valid": true
+  },
+  {
+    "name": "nothing sent",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": true
+  },
+  {
+    "name": "repeated and unrecognized headers",
+    "isolation": {
+      "opener": "repeated",
+      "openerReportOnly": "unrecognized",
+      "embedder": "unrecognized",
+      "embedderReportOnly": "repeated",
+      "resource": "unrecognized",
+      "secureContext": true
+    },
+    "valid": true
+  },
+  {
+    "name": "the other values of each header",
+    "isolation": {
+      "opener": { "value": "noopener-allow-popups" },
+      "openerReportOnly": { "value": "unsafe-none" },
+      "embedder": { "value": "unsafe-none" },
+      "embedderReportOnly": { "value": "require-corp" },
+      "resource": { "value": "cross-origin" },
+      "secureContext": true
+    },
+    "valid": true
+  },
+  {
+    "name": "an unknown field is ignored",
+    "isolation": {
+      "opener": { "value": "same-origin-allow-popups" },
+      "openerReportOnly": "missing",
+      "embedder": { "value": "credentialless" },
+      "embedderReportOnly": "missing",
+      "resource": { "value": "same-origin" },
+      "secureContext": true,
+      "reportTo": "endpoint"
+    },
+    "valid": true
+  },
+  {
+    "name": "Report-Only opener policy with noopener-allow-popups",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": { "value": "noopener-allow-popups" },
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "an embedder value in the opener policy",
+    "isolation": {
+      "opener": { "value": "require-corp" },
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "an opener value in the embedder policy",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": { "value": "same-origin" },
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a resource value in the Report-Only embedder policy",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": { "value": "same-site" },
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "unsafe-none in the resource policy",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": { "value": "unsafe-none" },
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "an opener value in the resource policy",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": { "value": "same-origin-allow-popups" },
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a value in another spelling",
+    "isolation": {
+      "opener": { "value": "Same-Origin" },
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "an unknown state",
+    "isolation": {
+      "opener": "present",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a state in another case",
+    "isolation": {
+      "opener": "Missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a null value",
+    "isolation": {
+      "opener": { "value": null },
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a value with another key beside it",
+    "isolation": {
+      "opener": { "value": "same-origin", "reportTo": "endpoint" },
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a value under another key",
+    "isolation": {
+      "opener": { "token": "same-origin" },
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a null declaration",
+    "isolation": {
+      "opener": null,
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a missing declaration",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "secureContext": true
+    },
+    "valid": false
+  },
+  {
+    "name": "a missing secure context",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing"
+    },
+    "valid": false
+  },
+  {
+    "name": "a secure context that is not a boolean",
+    "isolation": {
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": "yes"
+    },
+    "valid": false
+  }
+]

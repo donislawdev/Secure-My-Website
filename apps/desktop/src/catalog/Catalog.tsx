@@ -97,6 +97,13 @@ const fixedReport: Report = {
           detailKey: "detail.legacyXssOff",
           guidanceKey: "guidance.legacyXssOff",
         };
+      case "isolation":
+        return {
+          ...finding,
+          status: "pass",
+          detailKey: "detail.isolationIsolated",
+          guidanceKey: "guidance.isolationOpener",
+        };
       default:
         return finding;
     }

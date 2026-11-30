@@ -11,6 +11,12 @@ import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.t
 import { disclosureRows, isDisclosureInventory, type DisclosureInventory } from "./disclosure.ts";
 import { cacheRows, isCachePolicy, type CachePolicy } from "./cache.ts";
 import { isLegacyHeaders, legacyRows, type LegacyHeaders } from "./legacy.ts";
+import {
+  isIsolationPolicies,
+  isolationRows,
+  sendsIsolationHeaders,
+  type IsolationPolicies,
+} from "./isolation.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -41,6 +47,8 @@ export interface ObservedSettings {
   cache?: CachePolicy | null;
   /** Absent when the final response sent no outdated security header. */
   legacy?: LegacyHeaders | null;
+  /** Every audit that assesses response headers records it. */
+  isolation?: IsolationPolicies | null;
 }
 
 export function settingState(finding: Finding, settings: ObservedSettings): string {
@@ -68,16 +76,26 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
       return "state.unknown";
     case "detail.hstsInvalid":
     case "detail.corsCredentialsInvalid":
+    case "detail.isolationIgnored":
       return "state.invalid";
+    case "detail.isolationIsolated":
+    case "detail.isolationOpener":
+    case "detail.isolationOpenerDefault":
+    case "detail.isolationResource":
+    case "detail.isolationResourceOpen":
+      if (!settings.isolation) return "state.unknown";
+      return sendsIsolationHeaders(settings.isolation) ? "state.present" : "state.absent";
     case "detail.hstsDisabled":
       return "state.off";
     case "detail.hstsHttp":
     case "detail.hstsIp":
     case "detail.noDocument":
+    case "detail.isolationNoDocument":
     case "detail.documentOnly":
     case "detail.redirectStopped":
       return "state.skipped";
     case "detail.contentTypeUncertain":
+    case "detail.isolationTypeUncertain":
     case "detail.hstsUncertain":
     case "detail.framingCspUncertain":
     case "detail.framingCspLimited":
@@ -240,6 +258,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.disclosure === undefined || isDisclosureInventory(s.disclosure)) &&
     (s.cache == null || isCachePolicy(s.cache)) &&
     (s.legacy == null || isLegacyHeaders(s.legacy)) &&
+    (s.isolation == null || isIsolationPolicies(s.isolation)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -320,6 +339,7 @@ export function settingRows(id: string, settings: ObservedSettings, t: (key: str
   if (id === "disclosure" && settings.disclosure)
     rows.push(...disclosureRows(settings.disclosure, t));
   if (id === "cache" && settings.cache) rows.push(...cacheRows(settings.cache, t));
+  if (id === "isolation" && settings.isolation) rows.push(...isolationRows(settings.isolation, t));
   if (id === "legacy" && settings.legacy) rows.push(...legacyRows(settings.legacy, t));
   return rows;
 }
@@ -335,6 +355,8 @@ export function evidenceNote(id: string, rows: number): string | undefined {
       return "disclosure.scope";
     case "cache":
       return "cache.scope";
+    case "isolation":
+      return "isolation.scope";
     case "legacy":
       return "legacy.scope";
     default:

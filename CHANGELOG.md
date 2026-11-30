@@ -16,6 +16,8 @@
 
 - New outdated headers check. The final response is checked for the security headers that the OWASP Secure Headers Project lists as deprecated: `X-XSS-Protection`, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Expect-CT` and `Feature-Policy`. An `X-XSS-Protection` value that turns on the old browser filter calls for review, because in older browsers the filter could itself open a safe page to attacks. The other headers are information, and `X-XSS-Protection: 0` passes. The check never makes the CLI exit with `1`. Header values are not recorded.
 
+- New cross-origin isolation check. It reads `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, the Report-Only form of each and `Cross-Origin-Resource-Policy` in the final response and says what each value does. A header that browsers ignore, because of its value, a repeat or a page without HTTPS, calls for review. An HTML page passes with an opener policy that keeps other sites away from its window, and the result says when the page is isolated from other sites. Other responses are judged by the resource policy alone. A missing header is information, so the check never makes the CLI exit with `1`.
+
 - JSON reports and the report reader now allow up to 256 KiB, so the largest audit still saves as readable JSON.
 
 - The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.

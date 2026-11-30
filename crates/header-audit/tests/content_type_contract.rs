@@ -267,6 +267,17 @@ fn no_content_and_reset_content_skip_only_document_checks() {
                     );
                 } else if f.id == "nosniff" {
                     assert_eq!((f.status, f.detail_key), (Status::Pass, "detail.nosniff"));
+                } else if f.id == "isolation" {
+                    // Nothing to open or embed, whatever the response type.
+                    assert_eq!(
+                        (f.status, f.detail_key, f.guidance_key),
+                        (
+                            Status::NotApplicable,
+                            "detail.isolationNoDocument",
+                            "guidance.noDocument"
+                        ),
+                        "{code}"
+                    );
                 } else {
                     assert_eq!(
                         (f.status, f.detail_key),
@@ -291,6 +302,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
         ("permissions-policy", "camera=()"),
         ("access-control-allow-origin", "*"),
         ("x-xss-protection", "1; mode=block"),
+        ("cross-origin-opener-policy", "same-origin"),
     ] {
         populated.insert(name, HeaderValue::from_static(value));
     }

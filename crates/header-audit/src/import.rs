@@ -66,6 +66,7 @@ struct InputSettings {
     disclosure: Option<crate::DisclosureInventory>,
     cache: Option<crate::CachePolicy>,
     legacy: Option<crate::LegacyHeaders>,
+    isolation: Option<crate::IsolationPolicies>,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +96,7 @@ impl InputSettings {
                 .is_some_and(|disclosure| !disclosure.valid())
             || self.cache.as_ref().is_some_and(|cache| !cache.valid())
             || self.legacy.as_ref().is_some_and(|legacy| !legacy.valid())
+            || self.isolation.is_some_and(|isolation| !isolation.valid())
             || self
                 .content_type
                 .as_ref()
@@ -183,6 +185,7 @@ impl InputSettings {
             disclosure: self.disclosure,
             cache: self.cache,
             legacy: self.legacy,
+            isolation: self.isolation,
         })
     }
 }

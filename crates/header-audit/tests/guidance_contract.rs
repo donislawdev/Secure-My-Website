@@ -44,6 +44,7 @@ fn each_check_has_guidance_without_changing_its_assessment() {
                 ("permissions-policy", "camera=()"),
                 ("access-control-allow-origin", "*"),
                 ("set-cookie", "a=b; Secure; HttpOnly; SameSite=Lax"),
+                ("cross-origin-opener-policy", "same-origin"),
             ]);
         }
         let result = findings("https://example.test", &fields, false);
@@ -65,6 +66,12 @@ fn each_check_has_guidance_without_changing_its_assessment() {
         ] {
             check(&result, id, if populated { present } else { absent }, key);
         }
+        let (status, key) = if populated {
+            (Status::Pass, "guidance.isolationOpener")
+        } else {
+            (Status::Info, "guidance.isolationOpenerDefault")
+        };
+        check(&result, "isolation", status, key);
         let (status, key) = if populated {
             (Status::Pass, "guidance.cookies")
         } else {

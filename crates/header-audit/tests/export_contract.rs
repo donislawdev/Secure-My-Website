@@ -375,6 +375,24 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         cookies: Some(largest_cookie_inventory()),
         disclosure: Some(largest_disclosure_inventory()),
         cache: Some(largest_cache_policy()),
+        isolation: Some(header_audit::IsolationPolicies {
+            opener: header_audit::IsolationDeclaration::Value(
+                header_audit::IsolationValue::SameOriginAllowPopups,
+            ),
+            opener_report_only: header_audit::IsolationDeclaration::Value(
+                header_audit::IsolationValue::SameOriginAllowPopups,
+            ),
+            embedder: header_audit::IsolationDeclaration::Value(
+                header_audit::IsolationValue::Credentialless,
+            ),
+            embedder_report_only: header_audit::IsolationDeclaration::Value(
+                header_audit::IsolationValue::Credentialless,
+            ),
+            resource: header_audit::IsolationDeclaration::Value(
+                header_audit::IsolationValue::CrossOrigin,
+            ),
+            secure_context: false,
+        }),
         legacy: Some(header_audit::LegacyHeaders {
             headers: header_audit::LegacyHeader::ALL.to_vec(),
             xss_protection: Some(header_audit::XssProtection {
@@ -427,6 +445,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert_eq!(reopened.settings.disclosure, r.settings.disclosure);
             assert_eq!(reopened.settings.cache, r.settings.cache);
             assert_eq!(reopened.settings.legacy, r.settings.legacy);
+            assert_eq!(reopened.settings.isolation, r.settings.isolation);
             assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
             assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
             assert_eq!(
@@ -855,12 +874,12 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
             text.lines().filter(|l| l.starts_with("## ")).count(),
             1 + header_audit::CHECK_IDS.len()
         );
-        // HSTS and the seven policy checks, outdated headers included.
+        // HSTS and the eight policy checks, isolation and outdated headers included.
         assert_eq!(
             text.lines()
                 .filter(|l| l.starts_with("## ") && l.ends_with(language.text("status.review")))
                 .count(),
-            8
+            9
         );
         // A stopped redirect explains the response; a failed status without one does.
         let failure =

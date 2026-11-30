@@ -31,6 +31,12 @@ impl ObservedSettings {
                 .map(|disclosure| disclosure.display_rows(language))
                 .unwrap_or_default();
         }
+        if check == "isolation" {
+            return self
+                .isolation
+                .map(|isolation| isolation.display_rows(language))
+                .unwrap_or_default();
+        }
         if check == "legacy" {
             return self
                 .legacy

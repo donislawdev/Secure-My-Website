@@ -595,6 +595,45 @@ fn outdated_headers_open_only_in_shapes_an_audit_produces() {
 }
 
 #[test]
+fn isolation_policies_open_only_in_shapes_an_audit_produces() {
+    // The rule tests and the desktop validator read the same file.
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/isolation-policies.json")).unwrap();
+    for case in &cases {
+        let mut input = value();
+        input["settings"] = json!({"facts": [], "isolation": case["isolation"]});
+        assert_eq!(
+            parse(&input).is_ok(),
+            case["valid"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
+    let mut input = value();
+    input["settings"] = json!({"facts": [], "isolation": cases[0]["isolation"]});
+    let report = parse(&input).unwrap();
+    for language in [Language::En, Language::Pl] {
+        let rows = report.settings.display_rows("isolation", language);
+        let names: Vec<&str> = rows.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(
+            names,
+            header_audit::IsolationHeader::ALL.map(header_audit::IsolationHeader::name)
+        );
+        // Without HTTPS the opener policy is ignored, and the row says so.
+        assert_eq!(rows[0].1.lines().count(), 2);
+    }
+    // A report without the policies opens with nothing to show.
+    input["settings"] = json!({"facts": [], "isolation": null});
+    assert!(
+        parse(&input)
+            .unwrap()
+            .settings
+            .display_rows("isolation", Language::En)
+            .is_empty()
+    );
+}
+
+#[test]
 fn disclosure_inventories_open_only_in_shapes_an_audit_produces() {
     let mut input = value();
     input["settings"] = json!({"facts": [], "disclosure": {"observed": 3, "records": [

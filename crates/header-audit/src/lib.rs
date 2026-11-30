@@ -37,11 +37,14 @@ pub use rules::csp::inventory::{
 };
 pub use rules::disclosure::{DisclosureInventory, DisclosureRecord, Reveals as DisclosureReveals};
 pub use rules::evaluate;
+pub use rules::isolation::{
+    IsolationDeclaration, IsolationHeader, IsolationPolicies, IsolationValue,
+};
 pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 12] = [
+pub const CHECK_IDS: [&str; 13] = [
     "https",
     "hsts",
     "csp",
@@ -50,6 +53,7 @@ pub const CHECK_IDS: [&str; 12] = [
     "framing",
     "permissions",
     "cors",
+    "isolation",
     "legacy",
     "cookies",
     "disclosure",
@@ -138,6 +142,10 @@ pub struct ObservedSettings {
     /// Absent when the final response sent no outdated security header.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub legacy: Option<LegacyHeaders>,
+    /// The cross-origin isolation headers of the final response. Every audit
+    /// that assesses response headers records it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub isolation: Option<IsolationPolicies>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -381,6 +381,14 @@
         "modes": ["block", "filter", "off", "unreadable"],
         "repeated": true
       }
+    },
+    "isolation": {
+      "opener": { "value": "same-origin" },
+      "openerReportOnly": "unrecognized",
+      "embedder": { "value": "require-corp" },
+      "embedderReportOnly": "missing",
+      "resource": "repeated",
+      "secureContext": false
     }
   },
   "schemaVersion": 3,
@@ -449,6 +457,13 @@
       "titleKey": "check.cors",
       "detailKey": "detail.corsWildcard",
       "guidanceKey": "guidance.cors"
+    },
+    {
+      "id": "isolation",
+      "status": "review",
+      "titleKey": "check.isolation",
+      "detailKey": "detail.isolationIgnored",
+      "guidanceKey": "guidance.isolationIgnored"
     },
     {
       "id": "legacy",
