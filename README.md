@@ -183,7 +183,7 @@ Localhost and LAN targets are supported when explicitly entered. Bearer still re
 | CORS | Exact supported allow-origin, credentials, Vary coverage and complete declared method/request-header lists, including custom names. Expose-Headers lists declared response-header names and explains wildcard and cookie restrictions. Max-Age shows the declared preflight cache lifetime. A preflight can receive different headers. |
 | Outdated headers | Security headers in the final response that browsers dropped or that a newer header replaced: `X-XSS-Protection` with its setting, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Expect-CT` and `Feature-Policy`, each with what it still does. Header values are not recorded. |
 | Software disclosure | Response headers that name the server software, its version or a component behind it, from every response of the audit. Values are shown for headers that name software, such as `Server: nginx/1.24.0`. Other headers only show that they were sent. |
-| Response caching | What the final response lets the browser and shared caches, such as a CDN, do with it: not keep it, ask the server before each use, keep one copy per token, or reuse it for a declared number of seconds. Also the recognized Cache-Control directives and notes on unusual declarations. Judged only for audits with a Bearer token. |
+| Response caching | What the final response lets the browser and shared caches, such as a CDN, do with it: not keep it, ask the server before each use, keep one copy per token, or reuse it for a declared number of seconds. Also the recognized Cache-Control directives and notes on unusual declarations. Judged for audits with a Bearer token, and for a final response that sets a cookie shared caches may give to other users. |
 
 ### HTML check applicability
 
@@ -322,16 +322,25 @@ Optional JSON `settings.disclosure` has `observed`, the number of distinct heade
 
 ### Response caching
 
-The response caching check reads `Cache-Control`, `Expires`, `Date`, `Vary` and `Pragma` of the final response and shows what they let two kinds of cache do: the user's browser, and shared caches such as a CDN or a proxy that serve many users. It follows [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html). The audit does not read the response body, so it cannot tell whether a response holds personal data. It judges caching only for an audit with a Bearer token, because a response to a request with a token belongs to one user.
+The response caching check reads `Cache-Control`, `Expires`, `Date`, `Vary` and `Pragma` of the final response and shows what they let two kinds of cache do: the user's browser, and shared caches such as a CDN or a proxy that serve many users. It follows [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html). The audit does not read the response body, so it cannot tell whether a response holds personal data. Two signs mark a response as one user's: a request with a Bearer token, and a final response that sets a cookie the browser keeps. Without either sign, the check is not applicable and the details still show what the response lets caches do.
+
+With a token:
 
 - **Attention needed** when shared caches may keep the response and give it to other users without asking the server. RFC 9111 lets a shared cache reuse a response to a request with a token only when `public`, `s-maxage` or `must-revalidate` allows it.
 - **Review** when a shared cache may keep a copy but uses it only for the same token (`Vary: Authorization`) or after the server confirms it, or when the browser may keep the response because it lacks `no-store`. [ASVS 5.0](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x23-V14-Data-Protection.md) requirement 14.3.2 asks for `no-store` on responses with sensitive data.
 - **Passed** when `no-store` applies, or when no cache may keep the response.
-- **Not applicable** without a token, or when the server refused the token with 401 or 403. The details still show what the response lets caches do.
+- **Not applicable** when the server refused the token with 401 or 403.
+
+Without a token, when the final response sets a cookie:
+
+- **Review** when shared caches may keep the response with its cookie. RFC 9111 section 7.3 notes that `Set-Cookie` does not stop caching, so a cache can send the same cookie to other users. This applies when the cache uses its copy without asking the server, and also when it asks first, because after a `304 Not Modified` answer it sends the stored headers again.
+- **Passed** when shared caches must not keep the cookie, for example with `no-store`, `private`, a status code that is not cached by default, or `private="Set-Cookie"`, which keeps only the cookie out of shared caches.
+
+The cookie result never needs attention, because the audit cannot tell whether the cookie names a session or only a setting such as a theme, or whether a CDN adds its own cookie to every response after its cache. Removed and rejected cookies do not count. `no-cache="Set-Cookie"` lets caches send the cookie only after the server confirms the copy. `Vary: Cookie` does not help, because the next visitor without a cookie matches the stored response. A final `304 Not Modified` response with either sign is reviewed, because it updates a stored response the audit cannot see.
 
 A caching warning makes the CLI exit with code `1`, like any other warning. `no-store` together with `must-understand` does not count, because caches that know the status code ignore `no-store` then. A `private` or `no-cache` directive that lists header fields limits only those fields. Unreadable lifetimes count as already expired, and a repeated lifetime uses its first value. `stale-while-revalidate` adds to the time a cache uses its copy before asking the server. `Pragma: no-cache` does not stop a browser from keeping a copy. Redirect responses, service workers and the browser's back and forward cache are not checked.
 
-JSON `settings.cache` has `directives`, the recognized `Cache-Control` directive names in the order sent, `otherDirectives`, the number of directives the app does not know, `browser` and `shared`, each `"notStored"`, `"afterCheck"`, `"perToken"` (shared caches only), `"heuristic"` or `{"reuses": "<seconds>"}`, and `notes`, a list of note keys. Directive values and unknown directives are never kept.
+JSON `settings.cache` has `directives`, the recognized `Cache-Control` directive names in the order sent, `otherDirectives`, the number of directives the app does not know, `browser` and `shared`, each `"notStored"`, `"afterCheck"`, `"perToken"` (shared caches only), `"heuristic"` or `{"reuses": "<seconds>"}`, `sharedCookie`, present when the final response sets a cookie the browser keeps, with what shared caches may do with that cookie in the same values as `shared`, and `notes`, a list of note keys. Directive values and unknown directives are never kept.
 
 ## Code layout
 

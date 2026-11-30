@@ -130,6 +130,7 @@ fn largest_cache_policy() -> header_audit::CachePolicy {
         other_directives: u16::MAX,
         browser: longest(),
         shared: longest(),
+        shared_cookie: Some(longest()),
         notes,
     }
 }

@@ -355,6 +355,7 @@
         "reuses": "18446744073709551615"
       },
       "shared": "heuristic",
+      "sharedCookie": "afterCheck",
       "notes": [
         "mustUnderstand",
         "qualifiedPrivate",
@@ -472,10 +473,10 @@
     },
     {
       "id": "cache",
-      "status": "notApplicable",
+      "status": "review",
       "titleKey": "check.cache",
-      "detailKey": "detail.cacheNoToken",
-      "guidanceKey": "guidance.cacheNoToken"
+      "detailKey": "detail.cacheCookieCopy",
+      "guidanceKey": "guidance.cacheCookie"
     }
   ]
 }

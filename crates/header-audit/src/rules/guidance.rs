@@ -29,8 +29,11 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.disclosureNone" => "guidance.disclosureNone",
         "detail.disclosureSoftware" => "guidance.disclosureSoftware",
         "detail.cacheShared" => "guidance.cacheShared",
-        "detail.cacheNoStore" | "detail.cacheNotStorable" => "guidance.cacheNone",
-        "detail.cacheNoToken" => "guidance.cacheNoToken",
+        "detail.cacheNoStore" | "detail.cacheNotStorable" | "detail.cacheCookieNotShared" => {
+            "guidance.cacheNone"
+        }
+        "detail.cacheCookieShared" | "detail.cacheCookieCopy" => "guidance.cacheCookie",
+        "detail.cacheNoMarker" => "guidance.cacheNoMarker",
         "detail.cacheRefused" => "guidance.cacheRefused",
         "detail.legacyNone" => "guidance.legacyNone",
         "detail.legacyXssOff" => "guidance.legacyXssOff",

@@ -158,7 +158,10 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.cacheBrowser":
     case "detail.cacheNoStore":
     case "detail.cacheNotStorable":
-    case "detail.cacheNoToken":
+    case "detail.cacheCookieShared":
+    case "detail.cacheCookieCopy":
+    case "detail.cacheCookieNotShared":
+    case "detail.cacheNoMarker":
     case "detail.cacheRefused": {
       // Whether the response sent Cache-Control at all.
       const policy = settings.cache;

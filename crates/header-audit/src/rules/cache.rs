@@ -2,8 +2,9 @@
 //! Date, Vary and Pragma as RFC 9111 describes. A declaration, not a test of
 //! the browser or of any cache between the client and the server.
 //!
-//! The audit does not read the response body, so a request sent with a token
-//! is the only sign that the response holds the data of one user.
+//! The audit does not read the response body. Two signs mark a response as
+//! one user's: a request sent with a token, and a final response that sets a
+//! cookie, which a shared cache would store and send again (section 7.3).
 
 #[cfg(test)]
 mod tests;
@@ -177,6 +178,10 @@ pub struct CachePolicy {
     pub browser: Reuse,
     /// Caches that serve many users, such as a CDN or a proxy.
     pub shared: Reuse,
+    /// What shared caches may do with the cookie the final response sets.
+    /// None when it sets no cookie the browser keeps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_cookie: Option<Reuse>,
     pub notes: Vec<Note>,
 }
 
@@ -189,6 +194,13 @@ impl CachePolicy {
             && self.browser != Reuse::PerToken
             && self.browser.valid()
             && self.shared.valid()
+            && self.shared_cookie.as_ref().is_none_or(|cookie| {
+                cookie.valid()
+                    && (*cookie == self.shared
+                        || *cookie == Reuse::NotStored
+                        || (*cookie == Reuse::AfterCheck
+                            && matches!(self.shared, Reuse::Heuristic | Reuse::Reuses(_))))
+            })
             && self.notes.windows(2).all(|pair| pair[0] < pair[1])
     }
 
@@ -196,8 +208,11 @@ impl CachePolicy {
         let mut rows = vec![
             ("cache.browser", self.browser.text(language)),
             ("cache.shared", self.shared.text(language)),
-            ("cache.directives", self.directive_text(language)),
         ];
+        if let Some(cookie) = &self.shared_cookie {
+            rows.push(("cache.sharedCookie", cookie.text(language)));
+        }
+        rows.push(("cache.directives", self.directive_text(language)));
         rows.extend(
             self.notes
                 .iter()
@@ -249,6 +264,9 @@ struct Directives {
     /// The unqualified forms. A qualified form limits only the named fields.
     no_cache: bool,
     private: bool,
+    /// A qualified form names Set-Cookie.
+    no_cache_cookie: bool,
+    private_cookie: bool,
     seconds: [Option<Seconds>; 4],
     notes: Vec<Note>,
 }
@@ -320,11 +338,16 @@ impl Directives {
                     self.private = true;
                 }
             }
-            (Argument::Fields, _) => self.note(if directive == Directive::NoCache {
-                Note::QualifiedNoCache
-            } else {
-                Note::QualifiedPrivate
-            }),
+            (Argument::Fields, value) => {
+                let cookie = names_set_cookie(value);
+                if directive == Directive::NoCache {
+                    self.no_cache_cookie |= cookie;
+                    self.note(Note::QualifiedNoCache);
+                } else {
+                    self.private_cookie |= cookie;
+                    self.note(Note::QualifiedPrivate);
+                }
+            }
             (Argument::Seconds(slot), value) => {
                 let found = seconds(value);
                 match self.seconds[slot] {
@@ -431,6 +454,18 @@ fn quoted_content(content: &[u8]) -> bool {
         }
     }
     !escaped
+}
+
+/// Whether the field names of a qualified directive include Set-Cookie, in
+/// either form (sections 5.2.2.4 and 5.2.2.7). Escapes are not decoded, so an
+/// escaped name does not count and the cookie is judged as not protected.
+fn names_set_cookie(value: Value<'_>) -> bool {
+    let (Value::Token(names) | Value::Quoted(names)) = value else {
+        return false;
+    };
+    names
+        .split(|b| *b == b',')
+        .any(|name| name.trim_ascii().eq_ignore_ascii_case(b"set-cookie"))
 }
 
 /// RFC 9111 section 5.2: delta-seconds in token or quoted form.
@@ -554,7 +589,13 @@ impl Window {
 }
 
 /// The policy, and whether no-store applies to it.
-fn inspect(token: bool, status: u16, headers: &HeaderMap, now: i64) -> (CachePolicy, bool) {
+fn inspect(
+    token: bool,
+    sets_cookie: bool,
+    status: u16,
+    headers: &HeaderMap,
+    now: i64,
+) -> (CachePolicy, bool) {
     let mut read = Directives::read(headers);
     let no_store_sent = read.has(Directive::NoStore);
     // RFC 9111 section 5.2.2.3: caches that know the status code ignore no-store.
@@ -618,6 +659,17 @@ fn inspect(token: bool, status: u16, headers: &HeaderMap, now: i64) -> (CachePol
         }
         .reuse(&mut read)
     };
+    // Vary: Cookie does not help here: the next visitor without a cookie
+    // matches the stored response that sets one.
+    let shared_cookie = sets_cookie.then(|| {
+        if read.private_cookie {
+            Reuse::NotStored
+        } else if read.no_cache_cookie && matches!(shared, Reuse::Heuristic | Reuse::Reuses(_)) {
+            Reuse::AfterCheck
+        } else {
+            shared.clone()
+        }
+    });
     if vary.all && (browser != Reuse::NotStored || shared != Reuse::NotStored) {
         read.note(Note::VaryAll);
     }
@@ -639,36 +691,60 @@ fn inspect(token: bool, status: u16, headers: &HeaderMap, now: i64) -> (CachePol
             other_directives: read.other,
             browser,
             shared,
+            shared_cookie,
             notes: read.notes,
         },
         no_store,
     )
 }
 
-/// Judges the policy only for a request sent with a token, which marks the
-/// response as one user's data. Records the policy in every case.
+/// Judges the policy only when something marks the response as one user's:
+/// a request sent with a token, or else a cookie the final response sets.
+/// Records the policy in every case.
 pub(crate) fn evaluate(
     authentication: RequestAuthentication,
     status: u16,
     headers: &HeaderMap,
+    sets_cookie: bool,
     settings: &mut ObservedSettings,
 ) -> Finding {
-    evaluate_at(authentication, status, headers, settings, date::now())
+    evaluate_at(
+        authentication,
+        status,
+        headers,
+        sets_cookie,
+        settings,
+        date::now(),
+    )
 }
 
 fn evaluate_at(
     authentication: RequestAuthentication,
     status: u16,
     headers: &HeaderMap,
+    sets_cookie: bool,
     settings: &mut ObservedSettings,
     now: i64,
 ) -> Finding {
     let token = authentication == RequestAuthentication::Bearer;
-    let (policy, no_store) = inspect(token, status, headers, now);
-    let (result, detail) = if !token {
-        (Status::NotApplicable, "detail.cacheNoToken")
-    } else if matches!(status, 401 | 403) {
+    let (policy, no_store) = inspect(token, sets_cookie, status, headers, now);
+    let (result, detail) = if token && matches!(status, 401 | 403) {
         (Status::NotApplicable, "detail.cacheRefused")
+    } else if !token && policy.shared_cookie.is_none() {
+        (Status::NotApplicable, "detail.cacheNoMarker")
+    } else if status == 304 {
+        // A cache would combine this metadata with a stored response.
+        (Status::Review, "detail.notModified")
+    } else if !token {
+        // The cookie may only name a theme, and a CDN may add its own cookie
+        // after its cache, so this never warns.
+        match &policy.shared_cookie {
+            Some(Reuse::Reuses(_) | Reuse::Heuristic) => {
+                (Status::Review, "detail.cacheCookieShared")
+            }
+            Some(Reuse::AfterCheck | Reuse::PerToken) => (Status::Review, "detail.cacheCookieCopy"),
+            Some(Reuse::NotStored) | None => (Status::Pass, "detail.cacheCookieNotShared"),
+        }
     } else {
         match (&policy.shared, &policy.browser) {
             (Reuse::Reuses(_) | Reuse::Heuristic, _) => (Status::Warning, "detail.cacheShared"),

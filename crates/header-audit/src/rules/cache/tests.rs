@@ -28,15 +28,33 @@ fn headers(fields: &[(&str, &str)]) -> HeaderMap {
 }
 
 fn run(token: bool, status: u16, fields: &[(&str, &str)]) -> (Finding, CachePolicy) {
+    run_with(token, false, status, fields)
+}
+
+/// `cookie` says whether the final response sets a cookie the browser keeps.
+fn run_with(
+    token: bool,
+    cookie: bool,
+    status: u16,
+    fields: &[(&str, &str)],
+) -> (Finding, CachePolicy) {
     let mut settings = ObservedSettings::default();
     let authentication = if token {
         RequestAuthentication::Bearer
     } else {
         RequestAuthentication::None
     };
-    let finding = evaluate_at(authentication, status, &headers(fields), &mut settings, NOW);
+    let finding = evaluate_at(
+        authentication,
+        status,
+        &headers(fields),
+        cookie,
+        &mut settings,
+        NOW,
+    );
     let policy = settings.cache.expect("the policy is always recorded");
     assert!(policy.valid(), "{fields:?} produced an invalid policy");
+    assert_eq!(policy.shared_cookie.is_some(), cookie, "{fields:?}");
     (finding, policy)
 }
 
@@ -478,6 +496,209 @@ fn directives_are_listed_once_in_order_without_values() {
 }
 
 #[test]
+fn a_cookie_marks_a_response_sent_without_a_token() {
+    use Reuse::*;
+    const CC: &str = "cache-control";
+    const SHARED: (Status, &str) = (Status::Review, "detail.cacheCookieShared");
+    const COPY: (Status, &str) = (Status::Review, "detail.cacheCookieCopy");
+    const KEPT_OUT: (Status, &str) = (Status::Pass, "detail.cacheCookieNotShared");
+    type CookieCase = (
+        &'static str,
+        u16,
+        Fields,
+        Reuse,
+        Reuse,
+        (Status, &'static str),
+    );
+    // A name, the status code and response fields, then the expected shared
+    // reuse, what shared caches may do with the cookie, and the result.
+    let cases: Vec<CookieCase> = vec![
+        (
+            "nothing declared",
+            200,
+            vec![],
+            Heuristic,
+            Heuristic,
+            SHARED,
+        ),
+        (
+            "public with lifetime",
+            200,
+            vec![(CC, "public, max-age=3600")],
+            seconds("3600"),
+            seconds("3600"),
+            SHARED,
+        ),
+        ("redirect", 301, vec![], Heuristic, Heuristic, SHARED),
+        (
+            // The next visitor without a cookie matches the stored response.
+            "vary cookie",
+            200,
+            vec![(CC, "max-age=60"), ("vary", "Cookie")],
+            seconds("60"),
+            seconds("60"),
+            SHARED,
+        ),
+        (
+            "private names another field",
+            200,
+            vec![(CC, "private=\"x-session\", max-age=60")],
+            seconds("60"),
+            seconds("60"),
+            SHARED,
+        ),
+        (
+            // Escapes are not decoded, so the name is not recognized.
+            "escaped name",
+            200,
+            vec![(CC, "private=\"set\\-cookie\", max-age=60")],
+            seconds("60"),
+            seconds("60"),
+            SHARED,
+        ),
+        (
+            "no-cache",
+            200,
+            vec![(CC, "no-cache")],
+            AfterCheck,
+            AfterCheck,
+            COPY,
+        ),
+        (
+            "expired",
+            200,
+            vec![(CC, "max-age=0")],
+            AfterCheck,
+            AfterCheck,
+            COPY,
+        ),
+        (
+            "vary star",
+            200,
+            vec![(CC, "max-age=60"), ("vary", "*")],
+            AfterCheck,
+            AfterCheck,
+            COPY,
+        ),
+        (
+            "no-cache names the cookie",
+            200,
+            vec![(CC, "no-cache=\"set-cookie\", max-age=60")],
+            seconds("60"),
+            AfterCheck,
+            COPY,
+        ),
+        (
+            "no-cache names the cookie without a lifetime",
+            200,
+            vec![(CC, "no-cache=\"Set-Cookie\"")],
+            Heuristic,
+            AfterCheck,
+            COPY,
+        ),
+        (
+            "no-cache names the cookie on an error",
+            500,
+            vec![(CC, "no-cache=\"set-cookie\"")],
+            NotStored,
+            NotStored,
+            KEPT_OUT,
+        ),
+        (
+            "private names the cookie",
+            200,
+            vec![(CC, "private=\"set-cookie\", public, max-age=60")],
+            seconds("60"),
+            NotStored,
+            KEPT_OUT,
+        ),
+        (
+            "private lists the cookie among other fields",
+            200,
+            vec![(CC, "private=\" X-A ,\tSET-COOKIE \", max-age=60")],
+            seconds("60"),
+            NotStored,
+            KEPT_OUT,
+        ),
+        (
+            "private names the cookie in token form",
+            200,
+            vec![(CC, "max-age=60, private=Set-Cookie")],
+            seconds("60"),
+            NotStored,
+            KEPT_OUT,
+        ),
+        (
+            "private",
+            200,
+            vec![(CC, "private")],
+            NotStored,
+            NotStored,
+            KEPT_OUT,
+        ),
+        (
+            "no-store",
+            200,
+            vec![(CC, "no-store")],
+            NotStored,
+            NotStored,
+            KEPT_OUT,
+        ),
+        (
+            "error without lifetime",
+            500,
+            vec![],
+            NotStored,
+            NotStored,
+            KEPT_OUT,
+        ),
+    ];
+    for (name, status, fields, shared, cookie, expected) in cases {
+        let (finding, policy) = run_with(false, true, status, &fields);
+        assert_eq!(policy.shared, shared, "{name}: shared");
+        assert_eq!(policy.shared_cookie, Some(cookie), "{name}: cookie");
+        assert_eq!((finding.status, finding.detail_key), expected, "{name}");
+        // The same response without the cookie is not judged.
+        let (finding, _) = run(false, status, &fields);
+        assert_eq!(
+            (finding.status, finding.detail_key),
+            (Status::NotApplicable, "detail.cacheNoMarker"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_token_outranks_the_cookie_and_a_304_is_not_judged() {
+    let public = ("cache-control", "public, max-age=60");
+    // The token decides the result, the cookie reach is still recorded.
+    let (finding, policy) = run_with(true, true, 200, &[public]);
+    assert_eq!(
+        (finding.status, finding.detail_key),
+        (Status::Warning, "detail.cacheShared")
+    );
+    assert_eq!(policy.shared_cookie, Some(seconds("60")));
+    let (finding, policy) = run_with(true, true, 200, &[public, ("vary", "Authorization")]);
+    assert_eq!(finding.detail_key, "detail.cacheSharedCopy");
+    assert_eq!(policy.shared_cookie, Some(Reuse::PerToken));
+    for status in [401, 403] {
+        let (finding, _) = run_with(true, true, status, &[public]);
+        assert_eq!(finding.detail_key, "detail.cacheRefused", "{status}");
+    }
+    // A 304 updates a stored response, whose policy the audit cannot see.
+    for (token, cookie) in [(true, false), (false, true), (true, true)] {
+        let (finding, _) = run_with(token, cookie, 304, &[public]);
+        assert_eq!(
+            (finding.status, finding.detail_key),
+            (Status::Review, "detail.notModified"),
+            "{token} {cookie}"
+        );
+    }
+    let (finding, _) = run(false, 304, &[public]);
+    assert_eq!(finding.detail_key, "detail.cacheNoMarker");
+}
+
+#[test]
 fn without_a_token_or_with_a_refused_token_nothing_is_judged() {
     let shared = [
         ("cache-control", "public, max-age=60"),
@@ -486,7 +707,7 @@ fn without_a_token_or_with_a_refused_token_nothing_is_judged() {
     let (finding, policy) = run(false, 200, &shared);
     assert_eq!(
         (finding.status, finding.detail_key),
-        (Status::NotApplicable, "detail.cacheNoToken")
+        (Status::NotApplicable, "detail.cacheNoMarker")
     );
     // Anonymous visitors share the absent Authorization value.
     assert_eq!(policy.shared, seconds("60"));
@@ -537,8 +758,38 @@ fn the_validator_rejects_what_an_audit_never_writes() {
             notes: vec![Note::Pragma, Note::Pragma],
             ..good.clone()
         },
+        // The cookie reach is the shared reach, or limited by private or
+        // no-cache naming Set-Cookie, never longer or different.
+        CachePolicy {
+            shared_cookie: Some(seconds("2")),
+            ..good.clone()
+        },
+        CachePolicy {
+            shared_cookie: Some(Reuse::Heuristic),
+            ..good.clone()
+        },
+        CachePolicy {
+            shared_cookie: Some(seconds("0")),
+            ..good.clone()
+        },
+        CachePolicy {
+            shared: Reuse::NotStored,
+            shared_cookie: Some(Reuse::AfterCheck),
+            ..good.clone()
+        },
+        CachePolicy {
+            shared_cookie: Some(Reuse::PerToken),
+            ..good.clone()
+        },
     ];
     assert!(good.valid());
+    for cookie in [Reuse::NotStored, Reuse::AfterCheck, seconds("1")] {
+        let policy = CachePolicy {
+            shared_cookie: Some(cookie),
+            ..good.clone()
+        };
+        assert!(policy.valid(), "{policy:?}");
+    }
     for policy in broken {
         assert!(!policy.valid(), "{policy:?}");
     }
@@ -580,5 +831,22 @@ fn rows_name_both_caches_the_directives_and_the_notes() {
     assert_eq!(
         empty.rows(Language::En)[2].1,
         Language::En.text("cache.directivesNone")
+    );
+    // The cookie row follows the shared caches when the response sets one.
+    let (_, cookie) = run_with(
+        false,
+        true,
+        200,
+        &[("cache-control", "max-age=60, no-cache=\"set-cookie\"")],
+    );
+    for language in [Language::En, Language::Pl] {
+        let rows = cookie.rows(language);
+        assert_eq!(rows[2].0, "cache.sharedCookie");
+        assert_eq!(rows[2].1, language.text("cache.reuse.afterCheck"));
+        assert_eq!(rows[3].0, "cache.directives");
+    }
+    assert_eq!(
+        serde_json::to_value(&cookie).unwrap()["sharedCookie"],
+        "afterCheck"
     );
 }

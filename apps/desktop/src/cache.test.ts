@@ -11,7 +11,7 @@ const empty = { facts: [], hsts: null, nosniff: null, framing: null };
 
 test("cache policies open in the same shapes the Rust reader accepts", () => {
   // The Rust import contract reads the same file.
-  assert.ok(cases.filter((c) => !c.valid).length >= 25);
+  assert.ok(cases.filter((c) => !c.valid).length >= 32);
   for (const c of cases) {
     assert.equal(isCachePolicy(c.policy), c.valid, c.name);
     assert.equal(isObservedSettings({ ...empty, cache: c.policy }), c.valid, c.name);
@@ -21,12 +21,13 @@ test("cache policies open in the same shapes the Rust reader accepts", () => {
   assert.ok(isObservedSettings({ ...empty, cache: null }));
 });
 
-test("rows name both caches, the directives and every note in both languages", () => {
+test("rows name both caches, the cookie, the directives and every note in both languages", () => {
   const policy: CachePolicy = {
     directives: ["public", "max-age", "stale-while-revalidate"],
     otherDirectives: 2,
     browser: { reuses: "30" },
     shared: "perToken",
+    sharedCookie: "notStored",
     notes: [...cacheNotes],
   };
   assert.ok(isCachePolicy(policy));
@@ -38,21 +39,32 @@ test("rows name both caches, the directives and every note in both languages", (
     const rows = cacheRows(policy, t);
     assert.deepEqual(
       rows.map((row) => row.label),
-      [t("cache.browser"), t("cache.shared"), t("cache.directives")].concat(
-        cacheNotes.map(() => t("cache.note")),
-      ),
+      [
+        t("cache.browser"),
+        t("cache.shared"),
+        t("cache.sharedCookie"),
+        t("cache.directives"),
+      ].concat(cacheNotes.map(() => t("cache.note"))),
     );
     assert.equal(rows[0]!.value, t("cache.reuse.seconds").replace("{seconds}", "30"));
     assert.equal(rows[1]!.value, t("cache.reuse.perToken"));
+    assert.equal(rows[2]!.value, t("cache.reuse.notStored"));
     assert.equal(
-      rows[2]!.value,
+      rows[3]!.value,
       `public, max-age, stale-while-revalidate, ${t("cache.otherDirectives").replace("{count}", "2")}`,
     );
     assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
     for (const word of ["notStored", "afterCheck", "heuristic"] as const)
       assert.equal(cacheRows({ ...policy, browser: word }, t)[0]!.value, t(`cache.reuse.${word}`));
+    // Without a cookie the row is not there, as in Rust.
+    const { sharedCookie: _cookie, ...withoutCookie } = policy;
+    for (const without of [withoutCookie, { ...withoutCookie, sharedCookie: null }])
+      assert.deepEqual(
+        cacheRows(without, t).map((row) => row.key),
+        rows.filter((row) => row.key !== "cache.sharedCookie").map((row) => row.key),
+      );
     assert.equal(
-      cacheRows({ ...policy, directives: [], otherDirectives: 0 }, t)[2]!.value,
+      cacheRows({ ...policy, directives: [], otherDirectives: 0 }, t)[3]!.value,
       t("cache.directivesNone"),
     );
     const settings = { ...empty, cache: policy };
@@ -89,7 +101,10 @@ test("the state says whether Cache-Control was sent, and the scope note always s
     "detail.cacheBrowser",
     "detail.cacheNoStore",
     "detail.cacheNotStorable",
-    "detail.cacheNoToken",
+    "detail.cacheCookieShared",
+    "detail.cacheCookieCopy",
+    "detail.cacheCookieNotShared",
+    "detail.cacheNoMarker",
     "detail.cacheRefused",
   ]) {
     for (const dictionary of dictionaries) {

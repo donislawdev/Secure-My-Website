@@ -20,6 +20,7 @@
       "otherDirectives": 65535,
       "browser": { "reuses": "18446744073709551615" },
       "shared": { "reuses": "18446744073709551615" },
+      "sharedCookie": { "reuses": "18446744073709551615" },
       "notes": [
         "mustUnderstand",
         "qualifiedPrivate",
@@ -79,6 +80,126 @@
       "future": "private-canary"
     },
     "valid": true
+  },
+  {
+    "name": "private naming Set-Cookie keeps the cookie out",
+    "policy": {
+      "directives": ["private", "max-age"],
+      "otherDirectives": 0,
+      "browser": { "reuses": "60" },
+      "shared": { "reuses": "60" },
+      "sharedCookie": "notStored",
+      "notes": ["qualifiedPrivate"]
+    },
+    "valid": true
+  },
+  {
+    "name": "no-cache naming Set-Cookie asks first for the cookie",
+    "policy": {
+      "directives": ["no-cache"],
+      "otherDirectives": 0,
+      "browser": "heuristic",
+      "shared": "heuristic",
+      "sharedCookie": "afterCheck",
+      "notes": ["qualifiedNoCache"]
+    },
+    "valid": true
+  },
+  {
+    "name": "the cookie goes where the response goes",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "afterCheck",
+      "sharedCookie": "afterCheck",
+      "notes": []
+    },
+    "valid": true
+  },
+  {
+    "name": "a null cookie reach is no cookie",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "heuristic",
+      "shared": "heuristic",
+      "sharedCookie": null,
+      "notes": []
+    },
+    "valid": true
+  },
+  {
+    "name": "the cookie lasts longer than the response",
+    "policy": {
+      "directives": ["max-age"],
+      "otherDirectives": 0,
+      "browser": { "reuses": "60" },
+      "shared": { "reuses": "60" },
+      "sharedCookie": { "reuses": "120" },
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "the cookie reused without a lifetime while the response has one",
+    "policy": {
+      "directives": ["max-age"],
+      "otherDirectives": 0,
+      "browser": { "reuses": "60" },
+      "shared": { "reuses": "60" },
+      "sharedCookie": "heuristic",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "the cookie kept where the response is not",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "notStored",
+      "shared": "notStored",
+      "sharedCookie": "afterCheck",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "a cookie copy per token without a token copy",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "heuristic",
+      "shared": "heuristic",
+      "sharedCookie": "perToken",
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "zero seconds for the cookie",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "heuristic",
+      "shared": "heuristic",
+      "sharedCookie": { "reuses": "0" },
+      "notes": []
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown cookie reach",
+    "policy": {
+      "directives": [],
+      "otherDirectives": 0,
+      "browser": "heuristic",
+      "shared": "heuristic",
+      "sharedCookie": "sometimes",
+      "notes": []
+    },
+    "valid": false
   },
   {
     "name": "the browser keeps one copy for its user",

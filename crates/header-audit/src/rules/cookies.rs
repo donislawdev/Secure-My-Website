@@ -183,15 +183,18 @@ pub(crate) struct Collector {
 }
 
 impl Collector {
-    pub(crate) fn observe(&mut self, url: &Url, headers: &HeaderMap) {
-        self.observe_at(url, headers, date::now());
+    /// Records the cookies of one response and says whether it sets a cookie
+    /// the browser keeps. Removals and rejected fields do not count.
+    pub(crate) fn observe(&mut self, url: &Url, headers: &HeaderMap) -> bool {
+        self.observe_at(url, headers, date::now())
     }
 
-    pub(crate) fn observe_at(&mut self, url: &Url, headers: &HeaderMap, now: i64) {
+    pub(crate) fn observe_at(&mut self, url: &Url, headers: &HeaderMap, now: i64) -> bool {
+        let mut stored = false;
         for field in headers.get_all("set-cookie") {
             let record = record(url, field.as_bytes(), now);
             self.rejected |= record.effect == Effect::Rejected;
-            self.stored |= matches!(record.effect, Effect::Session | Effect::Persistent);
+            stored |= matches!(record.effect, Effect::Session | Effect::Persistent);
             for note in &record.notes {
                 self.unencrypted |= matches!(note, CookieNote::SetOverHttp | CookieNote::NotSecure);
                 self.review |= note.status() == Status::Review;
@@ -209,6 +212,8 @@ impl Collector {
             }
             inventory.observed = inventory.observed.saturating_add(1);
         }
+        self.stored |= stored;
+        stored
     }
 
     /// The cookies check, with the inventory stored in the settings.

@@ -521,7 +521,7 @@ fn cache_policies_open_only_in_shapes_an_audit_produces() {
     // The desktop validator reads the same file.
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("fixtures/cache-policies.json")).unwrap();
-    assert!(cases.iter().filter(|c| c["valid"] == false).count() >= 25);
+    assert!(cases.iter().filter(|c| c["valid"] == false).count() >= 32);
     for case in &cases {
         let mut input = value();
         input["settings"] = json!({"facts": [], "cache": case["policy"]});
@@ -537,10 +537,12 @@ fn cache_policies_open_only_in_shapes_an_audit_produces() {
     let report = parse(&input).unwrap();
     for language in [Language::En, Language::Pl] {
         let rows = report.settings.display_rows("cache", language);
-        // Browser, shared caches, directives and one row per note.
-        assert_eq!(rows.len(), 13);
+        // Browser, shared caches, the cookie, directives and one row per note.
+        assert_eq!(rows.len(), 14);
         assert!(rows[0].1.contains("18446744073709551615"));
-        assert!(rows[2].1.contains("65535"));
+        assert_eq!(rows[2].0, language.text("cache.sharedCookie"));
+        assert!(rows[2].1.contains("18446744073709551615"));
+        assert!(rows[3].1.contains("65535"));
     }
     // Reports without the policy still open, with nothing to show.
     input["settings"] = json!({"facts": []});

@@ -133,7 +133,7 @@ pub(super) fn evaluate_response(
         redirect_stopped,
         settings,
     )?;
-    chain.cookies.observe(response_url, headers);
+    let sets_cookie = chain.cookies.observe(response_url, headers);
     chain.disclosure.observe(headers, true);
     results.push(chain.cookies.finish(settings));
     results.push(chain.disclosure.finish(settings));
@@ -141,6 +141,7 @@ pub(super) fn evaluate_response(
         chain.authentication,
         status,
         headers,
+        sets_cookie,
         settings,
     ));
     Ok(results)
@@ -333,6 +334,57 @@ mod tests {
         let findings =
             evaluate_chain(&url, &url, status, &headers, stopped, &mut settings).unwrap();
         (findings, settings)
+    }
+
+    #[test]
+    fn only_a_cookie_the_final_response_keeps_marks_it_for_the_cache_check() {
+        type Fields = &'static [(&'static str, &'static str)];
+        const SC: &str = "set-cookie";
+        let url = Url::parse("https://example.test/").unwrap();
+        let map = |fields: Fields| {
+            let mut headers = HeaderMap::new();
+            for (name, value) in fields {
+                headers.append(*name, HeaderValue::from_static(value));
+            }
+            headers
+        };
+        let cases: [(Fields, Fields, &str); 6] = [
+            (
+                &[],
+                &[(SC, "sid=1; Secure; HttpOnly")],
+                "detail.cacheCookieShared",
+            ),
+            (
+                &[],
+                &[(SC, "sid=1; Max-Age=0"), (SC, "lang=pl")],
+                "detail.cacheCookieShared",
+            ),
+            (&[], &[(SC, "sid=1; Max-Age=0")], "detail.cacheNoMarker"),
+            (
+                &[],
+                &[(SC, "theme=1; Expires=Thu, 01 Jan 1970 00:00:00 GMT")],
+                "detail.cacheNoMarker",
+            ),
+            // Rejected: the prefix requires Secure.
+            (&[], &[(SC, "__Host-sid=1; Path=/")], "detail.cacheNoMarker"),
+            // Only the final response is read by the cache check.
+            (&[(SC, "hop=1")], &[], "detail.cacheNoMarker"),
+        ];
+        for (redirect, fields, expected) in cases {
+            let mut chain = Chain::new(RequestAuthentication::None);
+            chain.observe_redirect(&url, &map(redirect));
+            let mut headers = map(fields);
+            headers.insert("content-type", HeaderValue::from_static("text/html"));
+            let mut settings = ObservedSettings::default();
+            let findings =
+                evaluate_response(&url, &url, 200, &headers, false, &mut settings, chain).unwrap();
+            let cache = findings.iter().find(|f| f.id == "cache").unwrap();
+            assert_eq!(cache.detail_key, expected, "{redirect:?} {fields:?}");
+            assert_eq!(
+                settings.cache.unwrap().shared_cookie.is_some(),
+                expected != "detail.cacheNoMarker"
+            );
+        }
     }
 
     #[test]

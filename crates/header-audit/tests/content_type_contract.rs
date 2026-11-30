@@ -306,7 +306,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
                 "hsts" => assert_eq!(f.status, hsts),
                 "cookies" => assert_eq!(f.detail_key, "detail.cookiesNone"),
                 "disclosure" => assert_eq!(f.detail_key, "detail.disclosureNone"),
-                "cache" => assert_eq!(f.detail_key, "detail.cacheNoToken"),
+                "cache" => assert_eq!(f.detail_key, "detail.cacheNoMarker"),
                 _ => assert_eq!(
                     (f.status, f.detail_key, f.guidance_key),
                     (Status::Review, "detail.notModified", "guidance.notModified"),

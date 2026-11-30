@@ -119,7 +119,7 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
             &stopped,
             "cache",
             Status::NotApplicable,
-            "guidance.cacheNoToken",
+            "guidance.cacheNoMarker",
         );
     }
 }

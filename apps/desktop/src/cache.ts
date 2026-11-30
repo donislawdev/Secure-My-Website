@@ -46,6 +46,8 @@ export interface CachePolicy {
   browser: CacheReuse;
   /** Caches that serve many users, such as a CDN or a proxy. */
   shared: CacheReuse;
+  /** What shared caches may do with the cookie the final response sets. Absent without one. */
+  sharedCookie?: CacheReuse | null;
   notes: CacheNote[];
 }
 
@@ -67,10 +69,27 @@ function isReuse(value: unknown): value is CacheReuse {
 
 const noteOrder = (note: unknown) => (cacheNotes as readonly unknown[]).indexOf(note);
 
+const sameReuse = (a: CacheReuse, b: CacheReuse) =>
+  typeof a === "object" && typeof b === "object" ? a.reuses === b.reuses : a === b;
+
+/**
+ * The cookie goes where the response goes, unless private or no-cache names
+ * Set-Cookie: then shared caches do not keep it, or ask the server first.
+ */
+function isCookieReach(cookie: unknown, shared: CacheReuse) {
+  return (
+    cookie == null ||
+    (isReuse(cookie) &&
+      (sameReuse(cookie, shared) ||
+        cookie === "notStored" ||
+        (cookie === "afterCheck" && (shared === "heuristic" || typeof shared === "object"))))
+  );
+}
+
 /** The same shapes the Rust reader accepts. */
 export function isCachePolicy(value: unknown): value is CachePolicy {
   if (!isRecord(value)) return false;
-  const { directives, otherDirectives, browser, shared, notes } = value;
+  const { directives, otherDirectives, browser, shared, sharedCookie, notes } = value;
   return (
     Array.isArray(directives) &&
     directives.every((d) => (cacheDirectives as readonly unknown[]).includes(d)) &&
@@ -82,6 +101,7 @@ export function isCachePolicy(value: unknown): value is CachePolicy {
     isReuse(browser) &&
     browser !== "perToken" &&
     isReuse(shared) &&
+    isCookieReach(sharedCookie, shared) &&
     Array.isArray(notes) &&
     notes.every(
       (note, i) => noteOrder(note) >= 0 && (i === 0 || noteOrder(notes[i - 1]) < noteOrder(note)),
@@ -89,7 +109,10 @@ export function isCachePolicy(value: unknown): value is CachePolicy {
   );
 }
 
-/** Both caches, the directives and one row per note. Mirrors CachePolicy::rows in Rust. */
+/**
+ * Both caches, the cookie when the response sets one, the directives and one
+ * row per note. Mirrors CachePolicy::rows in Rust.
+ */
 export function cacheRows(policy: CachePolicy, t: (key: string) => string) {
   const reuse = (value: CacheReuse) =>
     typeof value === "object"
@@ -101,12 +124,18 @@ export function cacheRows(policy: CachePolicy, t: (key: string) => string) {
   const rows = [
     { key: "cache.browser", label: t("cache.browser"), value: reuse(policy.browser) },
     { key: "cache.shared", label: t("cache.shared"), value: reuse(policy.shared) },
-    {
-      key: "cache.directives",
-      label: t("cache.directives"),
-      value: parts.length > 0 ? parts.join(", ") : t("cache.directivesNone"),
-    },
   ];
+  if (policy.sharedCookie != null)
+    rows.push({
+      key: "cache.sharedCookie",
+      label: t("cache.sharedCookie"),
+      value: reuse(policy.sharedCookie),
+    });
+  rows.push({
+    key: "cache.directives",
+    label: t("cache.directives"),
+    value: parts.length > 0 ? parts.join(", ") : t("cache.directivesNone"),
+  });
   for (const note of policy.notes)
     rows.push({
       key: `cache.note.${note}`,
