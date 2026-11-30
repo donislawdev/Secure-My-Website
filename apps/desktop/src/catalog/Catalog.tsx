@@ -90,15 +90,23 @@ const fixedReport: Report = {
           detailKey: "detail.cacheRefused",
           guidanceKey: "guidance.cacheRefused",
         };
+      case "legacy":
+        return {
+          ...finding,
+          status: "pass",
+          detailKey: "detail.legacyXssOff",
+          guidanceKey: "guidance.legacyXssOff",
+        };
       default:
         return finding;
     }
   }),
 };
-/** A saved report that set no cookies and named no software, opened read only. */
+/** A saved report that set no cookies, named no software and sent no outdated header, opened read only. */
 const {
   cookies: _noCookies,
   disclosure: _noDisclosure,
+  legacy: _noLegacy,
   ...settingsWithoutLists
 } = liveReport.settings;
 const emptyLists: Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKey">> = {
@@ -111,6 +119,11 @@ const emptyLists: Record<string, Pick<Finding, "status" | "detailKey" | "guidanc
     status: "pass",
     detailKey: "detail.disclosureNone",
     guidanceKey: "guidance.disclosureNone",
+  },
+  legacy: {
+    status: "pass",
+    detailKey: "detail.legacyNone",
+    guidanceKey: "guidance.legacyNone",
   },
 };
 const savedReport: Report = {

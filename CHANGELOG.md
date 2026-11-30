@@ -14,6 +14,8 @@
 
 - New response caching check. It shows what the final response lets the browser and shared caches, such as a CDN or proxy, do with it, read from `Cache-Control`, `Expires`, `Date`, `Vary` and `Pragma`. For an audit with a Bearer token, a response that shared caches may give to other users needs attention, and a response the browser may keep without `no-store` calls for review. Without a token the check only describes the caching, because the audit cannot tell whether the response holds personal data.
 
+- New outdated headers check. The final response is checked for the security headers that the OWASP Secure Headers Project lists as deprecated: `X-XSS-Protection`, `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Expect-CT` and `Feature-Policy`. An `X-XSS-Protection` value that turns on the old browser filter calls for review, because in older browsers the filter could itself open a safe page to attacks. The other headers are information, and `X-XSS-Protection: 0` passes. The check never makes the CLI exit with `1`. Header values are not recorded.
+
 - JSON reports and the report reader now allow up to 256 KiB, so the largest audit still saves as readable JSON.
 
 - The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.

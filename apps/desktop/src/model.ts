@@ -13,6 +13,7 @@ export const checkIds = [
   "framing",
   "permissions",
   "cors",
+  "legacy",
   "cookies",
   "disclosure",
   "cache",

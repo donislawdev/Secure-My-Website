@@ -45,6 +45,7 @@ fn main() -> std::io::Result<()> {
                 "Access-Control-Max-Age: 600\r\n",
                 "Access-Control-Allow-Methods: *, PUT, PROPFIND, get\r\nAccess-Control-Allow-Headers: *, Authorization, X-CSRF-Token\r\n",
                 "Referrer-Policy: no-referrer\r\n",
+                "X-XSS-Protection: 1; mode=block\r\nX-XSS-Protection: 1\r\nExpect-CT: max-age=0\r\n",
                 "Server: synthetic-server/1.0 (Fixture)\r\nX-Powered-By: Express\r\nX-Envoy-Upstream-Service-Time: 3\r\n",
                 "Set-Cookie: theme=synthetic; Max-Age=31536000; SameSite=Lax\r\n",
                 "Set-Cookie: __Host-session=synthetic; Secure; HttpOnly; Path=/\r\n",

@@ -10,6 +10,7 @@ import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from
 import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
 import { disclosureRows, isDisclosureInventory, type DisclosureInventory } from "./disclosure.ts";
 import { cacheRows, isCachePolicy, type CachePolicy } from "./cache.ts";
+import { isLegacyHeaders, legacyRows, type LegacyHeaders } from "./legacy.ts";
 
 interface HstsSettings {
   maxAgeSeconds: string | null;
@@ -38,6 +39,8 @@ export interface ObservedSettings {
   disclosure?: DisclosureInventory;
   /** Every audit records it. */
   cache?: CachePolicy | null;
+  /** Absent when the final response sent no outdated security header. */
+  legacy?: LegacyHeaders | null;
 }
 
 export function settingState(finding: Finding, settings: ObservedSettings): string {
@@ -53,6 +56,7 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.hstsMissing":
     case "detail.cookiesNone":
     case "detail.disclosureNone":
+    case "detail.legacyNone":
       return "state.absent";
     case "detail.nosniffMissing":
       if (settings.nosniff === "observed.absent") return "state.absent";
@@ -145,6 +149,9 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.cookiesRemoval":
     case "detail.disclosureVersion":
     case "detail.disclosureSoftware":
+    case "detail.legacyXss":
+    case "detail.legacyXssOff":
+    case "detail.legacyUnused":
       return "state.present";
     case "detail.cacheShared":
     case "detail.cacheSharedCopy":
@@ -229,6 +236,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.cookies === undefined || isCookieInventory(s.cookies)) &&
     (s.disclosure === undefined || isDisclosureInventory(s.disclosure)) &&
     (s.cache == null || isCachePolicy(s.cache)) &&
+    (s.legacy == null || isLegacyHeaders(s.legacy)) &&
     (s.corsOrigin == null ||
       (typeof s.corsOrigin === "string" &&
         s.corsOrigin.length <= 4096 &&
@@ -309,6 +317,7 @@ export function settingRows(id: string, settings: ObservedSettings, t: (key: str
   if (id === "disclosure" && settings.disclosure)
     rows.push(...disclosureRows(settings.disclosure, t));
   if (id === "cache" && settings.cache) rows.push(...cacheRows(settings.cache, t));
+  if (id === "legacy" && settings.legacy) rows.push(...legacyRows(settings.legacy, t));
   return rows;
 }
 
@@ -323,6 +332,8 @@ export function evidenceNote(id: string, rows: number): string | undefined {
       return "disclosure.scope";
     case "cache":
       return "cache.scope";
+    case "legacy":
+      return "legacy.scope";
     default:
       return undefined;
   }

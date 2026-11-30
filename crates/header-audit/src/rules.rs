@@ -14,6 +14,7 @@ mod date;
 pub(crate) mod disclosure;
 mod framing;
 mod guidance;
+pub(crate) mod legacy;
 mod permissions;
 mod referrer;
 
@@ -29,6 +30,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "cookies" => "check.cookies",
         "disclosure" => "check.disclosure",
         "cache" => "check.cache",
+        "legacy" => "check.legacy",
         _ => "check.cors",
     };
     Finding {
@@ -167,6 +169,7 @@ fn evaluate_policies(
         "framing",
         "permissions",
         "cors",
+        "legacy",
     ];
     if redirect_stopped {
         results.extend(
@@ -214,6 +217,7 @@ fn evaluate_policies(
     results.push(document.check("permissions", || permissions::evaluate(headers, settings)));
     cors::collect_facts(headers, &mut settings.facts);
     results.push(cors::evaluate(headers, settings));
+    results.push(legacy::evaluate(headers, settings));
     Ok(results)
 }
 

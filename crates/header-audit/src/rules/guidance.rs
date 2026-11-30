@@ -32,6 +32,9 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.cacheNoStore" | "detail.cacheNotStorable" => "guidance.cacheNone",
         "detail.cacheNoToken" => "guidance.cacheNoToken",
         "detail.cacheRefused" => "guidance.cacheRefused",
+        "detail.legacyNone" => "guidance.legacyNone",
+        "detail.legacyXssOff" => "guidance.legacyXssOff",
+        "detail.legacyUnused" => "guidance.legacyUnused",
         _ => match id {
             "https" => "guidance.https",
             "hsts" => "guidance.hsts",
@@ -44,6 +47,7 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
             "cookies" => "guidance.cookies",
             "disclosure" => "guidance.disclosure",
             "cache" => "guidance.cache",
+            "legacy" => "guidance.legacy",
             _ => "guidance.review",
         },
     }

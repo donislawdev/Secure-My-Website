@@ -1,0 +1,172 @@
+[
+  {
+    "name": "every header with every X-XSS-Protection setting",
+    "legacy": {
+      "headers": [
+        "X-XSS-Protection",
+        "Public-Key-Pins",
+        "Public-Key-Pins-Report-Only",
+        "Expect-CT",
+        "Feature-Policy"
+      ],
+      "xssProtection": { "modes": ["block", "filter", "off", "unreadable"], "repeated": true }
+    },
+    "valid": true
+  },
+  {
+    "name": "one header without X-XSS-Protection",
+    "legacy": { "headers": ["Expect-CT"] },
+    "valid": true
+  },
+  {
+    "name": "a null setting without X-XSS-Protection",
+    "legacy": { "headers": ["Feature-Policy"], "xssProtection": null },
+    "valid": true
+  },
+  {
+    "name": "X-XSS-Protection turned off once",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["off"], "repeated": false }
+    },
+    "valid": true
+  },
+  {
+    "name": "the same setting sent twice",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["block"], "repeated": true }
+    },
+    "valid": true
+  },
+  {
+    "name": "two settings and Expect-CT",
+    "legacy": {
+      "headers": ["X-XSS-Protection", "Expect-CT"],
+      "xssProtection": { "modes": ["block", "filter"], "repeated": true }
+    },
+    "valid": true
+  },
+  {
+    "name": "no headers",
+    "legacy": { "headers": [] },
+    "valid": false
+  },
+  {
+    "name": "missing header list",
+    "legacy": {},
+    "valid": false
+  },
+  {
+    "name": "header list is text",
+    "legacy": { "headers": "Expect-CT" },
+    "valid": false
+  },
+  {
+    "name": "header outside the inspected list",
+    "legacy": { "headers": ["X-Frame-Options"] },
+    "valid": false
+  },
+  {
+    "name": "Pragma belongs to the cache check",
+    "legacy": { "headers": ["Pragma"] },
+    "valid": false
+  },
+  {
+    "name": "name in another letter case",
+    "legacy": { "headers": ["expect-ct"] },
+    "valid": false
+  },
+  {
+    "name": "header listed twice",
+    "legacy": { "headers": ["Expect-CT", "Expect-CT"] },
+    "valid": false
+  },
+  {
+    "name": "headers out of order",
+    "legacy": { "headers": ["Feature-Policy", "Expect-CT"] },
+    "valid": false
+  },
+  {
+    "name": "X-XSS-Protection without its setting",
+    "legacy": { "headers": ["X-XSS-Protection"] },
+    "valid": false
+  },
+  {
+    "name": "X-XSS-Protection with a null setting",
+    "legacy": { "headers": ["X-XSS-Protection"], "xssProtection": null },
+    "valid": false
+  },
+  {
+    "name": "setting without X-XSS-Protection",
+    "legacy": {
+      "headers": ["Expect-CT"],
+      "xssProtection": { "modes": ["off"], "repeated": false }
+    },
+    "valid": false
+  },
+  {
+    "name": "no settings",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": [], "repeated": true }
+    },
+    "valid": false
+  },
+  {
+    "name": "setting listed twice",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["off", "off"], "repeated": true }
+    },
+    "valid": false
+  },
+  {
+    "name": "two settings from one field",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["off", "block"], "repeated": false }
+    },
+    "valid": false
+  },
+  {
+    "name": "unknown setting",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["enabled"], "repeated": false }
+    },
+    "valid": false
+  },
+  {
+    "name": "setting is the raw value",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["1; mode=block"], "repeated": false }
+    },
+    "valid": false
+  },
+  {
+    "name": "missing repeat flag",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["off"] }
+    },
+    "valid": false
+  },
+  {
+    "name": "repeat flag is text",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": ["off"], "repeated": "no" }
+    },
+    "valid": false
+  },
+  {
+    "name": "modes is text",
+    "legacy": {
+      "headers": ["X-XSS-Protection"],
+      "xssProtection": { "modes": "off", "repeated": false }
+    },
+    "valid": false
+  }
+]

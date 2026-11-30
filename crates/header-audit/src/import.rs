@@ -65,6 +65,7 @@ struct InputSettings {
     cookies: Option<crate::CookieInventory>,
     disclosure: Option<crate::DisclosureInventory>,
     cache: Option<crate::CachePolicy>,
+    legacy: Option<crate::LegacyHeaders>,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +94,7 @@ impl InputSettings {
                 .as_ref()
                 .is_some_and(|disclosure| !disclosure.valid())
             || self.cache.as_ref().is_some_and(|cache| !cache.valid())
+            || self.legacy.as_ref().is_some_and(|legacy| !legacy.valid())
             || self
                 .content_type
                 .as_ref()
@@ -180,6 +182,7 @@ impl InputSettings {
             cookies: self.cookies,
             disclosure: self.disclosure,
             cache: self.cache,
+            legacy: self.legacy,
         })
     }
 }

@@ -205,6 +205,7 @@ pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'s
         "cookies" => Some("cookie.scope"),
         "disclosure" => Some("disclosure.scope"),
         "cache" => Some("cache.scope"),
+        "legacy" => Some("legacy.scope"),
         _ => None,
     }
 }

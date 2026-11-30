@@ -367,6 +367,19 @@
         "varyAll",
         "pragma"
       ]
+    },
+    "legacy": {
+      "headers": [
+        "X-XSS-Protection",
+        "Public-Key-Pins",
+        "Public-Key-Pins-Report-Only",
+        "Expect-CT",
+        "Feature-Policy"
+      ],
+      "xssProtection": {
+        "modes": ["block", "filter", "off", "unreadable"],
+        "repeated": true
+      }
     }
   },
   "schemaVersion": 3,
@@ -435,6 +448,13 @@
       "titleKey": "check.cors",
       "detailKey": "detail.corsWildcard",
       "guidanceKey": "guidance.cors"
+    },
+    {
+      "id": "legacy",
+      "status": "review",
+      "titleKey": "check.legacy",
+      "detailKey": "detail.legacyXss",
+      "guidanceKey": "guidance.legacy"
     },
     {
       "id": "cookies",

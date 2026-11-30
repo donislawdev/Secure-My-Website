@@ -31,6 +31,13 @@ impl ObservedSettings {
                 .map(|disclosure| disclosure.display_rows(language))
                 .unwrap_or_default();
         }
+        if check == "legacy" {
+            return self
+                .legacy
+                .as_ref()
+                .map(|legacy| legacy.display_rows(language))
+                .unwrap_or_default();
+        }
         let mut rows: Vec<_> = self
             .rows(check, language)
             .into_iter()

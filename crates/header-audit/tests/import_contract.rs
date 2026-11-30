@@ -554,6 +554,45 @@ fn cache_policies_open_only_in_shapes_an_audit_produces() {
 }
 
 #[test]
+fn outdated_headers_open_only_in_shapes_an_audit_produces() {
+    // The rule tests and the desktop validator read the same file.
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/legacy-headers.json")).unwrap();
+    for case in &cases {
+        let mut input = value();
+        input["settings"] = json!({"facts": [], "legacy": case["legacy"]});
+        assert_eq!(
+            parse(&input).is_ok(),
+            case["valid"].as_bool().unwrap(),
+            "{}",
+            case["name"]
+        );
+    }
+    let mut input = value();
+    input["settings"] = json!({"facts": [], "legacy": cases[0]["legacy"]});
+    let report = parse(&input).unwrap();
+    for language in [Language::En, Language::Pl] {
+        let rows = report.settings.display_rows("legacy", language);
+        let names: Vec<&str> = rows.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(
+            names,
+            header_audit::LegacyHeader::ALL.map(header_audit::LegacyHeader::name)
+        );
+        // Four settings, the repeat note and the browsers that dropped it.
+        assert_eq!(rows[0].1.lines().count(), 6);
+    }
+    // A report without outdated headers opens with nothing to show.
+    input["settings"] = json!({"facts": [], "legacy": null});
+    assert!(
+        parse(&input)
+            .unwrap()
+            .settings
+            .display_rows("legacy", Language::En)
+            .is_empty()
+    );
+}
+
+#[test]
 fn disclosure_inventories_open_only_in_shapes_an_audit_produces() {
     let mut input = value();
     input["settings"] = json!({"facts": [], "disclosure": {"observed": 3, "records": [

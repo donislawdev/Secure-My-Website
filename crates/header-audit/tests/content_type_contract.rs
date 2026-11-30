@@ -290,6 +290,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
         ("referrer-policy", "unsafe-url"),
         ("permissions-policy", "camera=()"),
         ("access-control-allow-origin", "*"),
+        ("x-xss-protection", "1; mode=block"),
     ] {
         populated.insert(name, HeaderValue::from_static(value));
     }
