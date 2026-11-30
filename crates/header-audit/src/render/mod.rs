@@ -11,7 +11,10 @@ pub(crate) mod html;
 pub(crate) mod markdown;
 pub mod terminal;
 
-use crate::{Finding, Report, Status, auth::RequestAuthentication, text::Language};
+use crate::{
+    Finding, InspectionFailure, Report, Status, auth::RequestAuthentication, scan::ScanRun,
+    text::Language,
+};
 use serde::Deserialize;
 use std::sync::OnceLock;
 
@@ -100,50 +103,103 @@ pub struct Fact {
     pub data: bool,
 }
 
-/// The facts shown above the checks, in the window's order.
-pub fn response_facts(report: &Report, language: Language) -> Vec<Fact> {
+/// The facts shown above the checks, in the window's order. The final origin comes
+/// first when it is not the address's own.
+pub fn response_facts(
+    report: &Report,
+    final_origin: Option<&str>,
+    language: Language,
+) -> Vec<Fact> {
     let t = |key| language.text(key);
-    vec![
-        Fact {
-            label: t("app.http"),
-            value: report.http_status.to_string(),
-            data: true,
-        },
-        Fact {
-            label: t("protocol.response"),
-            value: report
-                .http_version
-                .map(|version| version.label())
-                .unwrap_or(t("protocol.unknown"))
-                .to_owned(),
-            data: report.http_version.is_some(),
-        },
-        Fact {
-            label: t("result.http3"),
-            value: t(crate::protocol::probe_key(report.http3_probe)).to_owned(),
-            data: false,
-        },
-        Fact {
-            label: t("app.redirects"),
-            value: report.redirects_followed.to_string(),
-            data: true,
-        },
-        Fact {
-            label: t("app.headers"),
-            value: report.header_count.to_string(),
-            data: true,
-        },
-        Fact {
-            label: t("result.time"),
-            value: t("result.milliseconds").replace("{value}", &report.elapsed_ms.to_string()),
-            data: true,
-        },
-        Fact {
-            label: t("auth.mode"),
-            value: t(report.authentication.key()).to_owned(),
-            data: false,
-        },
-    ]
+    let origin = final_origin.map(|origin| Fact {
+        label: t("result.finalOrigin"),
+        value: origin.to_owned(),
+        data: true,
+    });
+    origin
+        .into_iter()
+        .chain([
+            Fact {
+                label: t("app.http"),
+                value: report.http_status.to_string(),
+                data: true,
+            },
+            Fact {
+                label: t("protocol.response"),
+                value: report
+                    .http_version
+                    .map(|version| version.label())
+                    .unwrap_or(t("protocol.unknown"))
+                    .to_owned(),
+                data: report.http_version.is_some(),
+            },
+            Fact {
+                label: t("result.http3"),
+                value: t(crate::protocol::probe_key(report.http3_probe)).to_owned(),
+                data: false,
+            },
+            Fact {
+                label: t("app.redirects"),
+                value: report.redirects_followed.to_string(),
+                data: true,
+            },
+            Fact {
+                label: t("app.headers"),
+                value: report.header_count.to_string(),
+                data: true,
+            },
+            Fact {
+                label: t("result.time"),
+                value: t("result.milliseconds").replace("{value}", &report.elapsed_ms.to_string()),
+                data: true,
+            },
+            Fact {
+                label: t("auth.mode"),
+                value: t(report.authentication.key()).to_owned(),
+                data: false,
+            },
+        ])
+        .collect()
+}
+
+/// Statuses that occur in a report, with their counts, in priority order.
+pub fn present_counts(report: &Report) -> Vec<(Status, usize)> {
+    status_counts(&report.findings)
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .collect()
+}
+
+/// Why an address has no report, and the HTTP/3 check of its origin when one ran.
+pub fn failure_lines(failure: &InspectionFailure, language: Language) -> Vec<String> {
+    let t = |key| language.text(key);
+    let mut lines = vec![t(failure.key).to_owned()];
+    if let Some(probe) = failure.initial_origin_probe {
+        lines.push(format!(
+            "{}: {}",
+            t("protocol.initialProbe"),
+            t(crate::protocol::probe_key(probe))
+        ));
+    }
+    lines
+}
+
+/// "Address 2 of 5", the heading of one address in a scan of several.
+pub fn entry_heading(position: usize, total: usize, language: Language) -> String {
+    language
+        .text("scan.entry")
+        .replace("{position}", &position.to_string())
+        .replace("{total}", &total.to_string())
+}
+
+/// How many addresses a scan has, how many were checked and how many were not.
+pub fn scan_summary(scan: &ScanRun, language: Language) -> String {
+    let failed = scan.failures();
+    language
+        .text("scan.summary")
+        .replace("{total}", &scan.entries.len().to_string())
+        .replace("{checked}", &(scan.entries.len() - failed).to_string())
+        .replace("{failed}", &failed.to_string())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

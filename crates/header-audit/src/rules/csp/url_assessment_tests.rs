@@ -1,5 +1,5 @@
 use super::*;
-use crate::{ObservedSettings, export::ReportFormat, import::parse_report, text::Language};
+use crate::{ObservedSettings, export::ReportFormat, test_support::parse_report, text::Language};
 use reqwest::header::HeaderValue;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -42,7 +42,6 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
         );
         let report = crate::Report {
             settings,
-            schema_version: 3,
             http_version: None,
             http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,
@@ -60,13 +59,15 @@ fn csp_url_assessments_survive_parsing_saved_reports_and_markdown() {
             )
             .unwrap(),
         };
-        let json = crate::export::render_report(&report, ReportFormat::Json, Language::En).unwrap();
+        let json =
+            crate::test_support::render_report(&report, ReportFormat::Json, Language::En).unwrap();
         let reopened = parse_report(&json).unwrap();
         assert_eq!(report.findings, reopened.findings);
         for language in [Language::En, Language::Pl] {
             let rows = reopened.settings.display_rows("csp", language);
             let markdown = String::from_utf8(
-                crate::export::render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
+                crate::test_support::render_report(&reopened, ReportFormat::Markdown, language)
+                    .unwrap(),
             )
             .unwrap()
             .replace('\\', "")

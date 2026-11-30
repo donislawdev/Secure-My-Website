@@ -33,6 +33,7 @@ import {
   type ReportComparison,
   type StatusFilter,
 } from "../model.ts";
+import { maxScanAddresses, type ScanComparison, type ScanRun } from "../scan.ts";
 import { translator, type Language, type Translate } from "../i18n.ts";
 import type { useAudit } from "../useAudit";
 import "./catalog.css";
@@ -140,6 +141,14 @@ const savedReport: Report = {
   findings: fixedReport.findings.map((finding) => ({ ...finding, ...emptyLists[finding.id] })),
 };
 
+const noWarnings: Pick<Report, "findings"> = {
+  findings: liveReport.findings.map((finding) =>
+    finding.status === "warning"
+      ? { ...finding, status: "pass", detailKey: "detail.https", guidanceKey: "guidance.https" }
+      : finding,
+  ),
+};
+
 /** Fixture pairs. In the app the engine decides which warnings are new. */
 function comparisonOf(older: Report, newer: Report): ReportComparison {
   const changes = older.findings.flatMap((first) => {
@@ -149,10 +158,12 @@ function comparisonOf(older: Report, newer: Report): ReportComparison {
   });
   const warnings = newer.findings.filter((f) => f.status === "warning").length;
   const newWarnings = changes.filter((c) => c.newWarning).length;
+  const context = (report: Report) =>
+    [report.origin, report.httpStatus, report.httpVersion, report.authentication].join(" ");
   return {
     first: older,
     second: newer,
-    contextDiffers: true,
+    contextDiffers: context(older) !== context(newer),
     compared: older.findings.length,
     changes,
     newWarnings,
@@ -160,8 +171,83 @@ function comparisonOf(older: Report, newer: Report): ReportComparison {
   };
 }
 
-const comparison = comparisonOf(liveReport, fixedReport);
-const auditComparison = comparisonOf(fixedReport, liveReport);
+const address = (report: Report, path = "/") => `${report.origin}${path}`;
+
+function singleComparison(older: Report, newer: Report): ScanComparison {
+  const reports = comparisonOf(older, newer);
+  return {
+    entries: [
+      {
+        first: { address: address(older) },
+        second: { address: address(newer) },
+        reports,
+        unmatchedWarnings: [],
+        newWarnings: reports.newWarnings,
+      },
+    ],
+    newWarnings: reports.newWarnings,
+    repeatedWarnings: reports.repeatedWarnings,
+  };
+}
+
+const comparison = singleComparison(liveReport, fixedReport);
+const auditComparison = singleComparison(fixedReport, liveReport);
+
+function scanOf(report: Report): ScanRun {
+  return {
+    schemaVersion: 3,
+    authentication: report.authentication,
+    entries: [{ address: address(report), report }],
+  };
+}
+
+/** Several pages of one site: two checked, one that timed out and one with a long path. */
+const longPath = `/${"very-long-path-segment/".repeat(10)}end`;
+const severalScan: ScanRun = {
+  schemaVersion: 3,
+  authentication: liveReport.authentication,
+  entries: [
+    { address: address(liveReport), report: liveReport },
+    { address: address(liveReport, "/account"), report: { ...liveReport, ...noWarnings } },
+    {
+      // The HTTP/3 check after a failure runs only for an HTTPS address.
+      address: "https://status.shop.example.test/",
+      failure: { key: "error.timeout", initialOriginProbe: "unconfirmed" },
+    },
+    { address: address(liveReport, longPath), report: liveReport },
+  ],
+};
+
+/** The same pages compared with a baseline that listed other pages. */
+const scanComparison: ScanComparison = (() => {
+  const changed = comparisonOf(liveReport, { ...liveReport, ...noWarnings });
+  const warnings = liveReport.findings.filter((finding) => finding.status === "warning");
+  return {
+    entries: [
+      {
+        first: { address: address(liveReport) },
+        second: { address: address(liveReport) },
+        reports: changed,
+        unmatchedWarnings: [],
+        newWarnings: changed.newWarnings,
+      },
+      { first: { address: address(liveReport, "/old") }, unmatchedWarnings: [], newWarnings: 0 },
+      {
+        first: { address: address(liveReport, "/status") },
+        second: { address: address(liveReport, "/status"), failure: "error.timeout" },
+        unmatchedWarnings: [],
+        newWarnings: 0,
+      },
+      {
+        second: { address: address(liveReport, "/account") },
+        unmatchedWarnings: warnings,
+        newWarnings: warnings.length,
+      },
+    ],
+    newWarnings: changed.newWarnings + warnings.length,
+    repeatedWarnings: changed.repeatedWarnings,
+  };
+})();
 
 function longest(dictionary: Record<string, string>, prefix: string): string {
   return Object.entries(dictionary)
@@ -171,27 +257,38 @@ function longest(dictionary: Record<string, string>, prefix: string): string {
 
 function sceneAudit(partial: Partial<Audit>): Audit {
   return {
-    url: "",
+    targets: [{ key: 0, url: "" }],
+    setTarget: noop,
+    addTarget: noop,
+    removeTarget: noop,
+    pasteTargets: () => false,
+    pasteTruncated: false,
+    canSubmit: true,
     probeHttp3: false,
     setProbeHttp3: noop,
-    setUrl: noop,
     authentication: "none",
     changeAuthentication: noop,
     tokenInput: { current: null },
     busy: false,
     opening: false,
+    progress: null,
+    stopping: false,
+    stop: noop,
     imported: false,
     openReport: async () => {},
     error: null,
+    errorPosition: null,
     initialProbeKey: null,
-    report: null,
+    scan: null,
+    selected: 0,
+    select: noop,
     resultId: 0,
     comparison: null,
     comparisonSides: "saved",
     closeComparison: noop,
     statusFilter: "all",
     setStatusFilter: noop,
-    scan: async (event: FormEvent) => event.preventDefault(),
+    submit: async (event: FormEvent) => event.preventDefault(),
     ...partial,
   };
 }
@@ -246,23 +343,31 @@ function Scene({
   );
 }
 
+/** Rows of the address form, all filled. */
+function rowsOf(scan: ScanRun) {
+  return scan.entries.map((entry, key) => ({ key, url: entry.address }));
+}
+
 function InteractiveResult({
-  report,
+  scan,
   imported,
   t,
   language,
 }: {
-  report: Report;
+  scan: ScanRun;
   imported: boolean;
   t: Translate;
   language: Language;
 }) {
   const [filter, setFilter] = useState<StatusFilter>("all");
+  const [selected, setSelected] = useState(0);
   return (
     <AuditScreen
       audit={sceneAudit({
-        url: report.origin,
-        report,
+        targets: rowsOf(scan),
+        scan,
+        selected,
+        select: setSelected,
         imported,
         statusFilter: filter,
         setStatusFilter: setFilter,
@@ -346,7 +451,7 @@ export default function Catalog() {
         <code>{longOrigin}</code>
       </Section>
 
-      <Section name="Buttons: primary, secondary, quiet; regular and large; disabled, busy, pressed">
+      <Section name="Buttons: primary, secondary, quiet; regular and large; disabled, busy, pressed, icon only">
         {(["primary", "secondary", "quiet"] as const).map((variant) => (
           <Row key={variant}>
             <Button variant={variant}>{t("inspect.start")}</Button>
@@ -367,6 +472,12 @@ export default function Catalog() {
             </Button>
             <Button variant={variant} icon="compare">
               {t("compare.action")}
+            </Button>
+            <Button variant={variant} icon="close" labelHidden>
+              {t("scan.remove")}
+            </Button>
+            <Button variant={variant} size="large" icon="plus" labelHidden disabled>
+              {t("scan.add")}
             </Button>
           </Row>
         ))}
@@ -496,7 +607,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: waiting for the response" t={t} language={language}>
         <AuditScreen
-          audit={sceneAudit({ url: liveReport.origin, busy: true })}
+          audit={sceneAudit({ targets: rowsOf(scanOf(liveReport)), busy: true })}
           language={language}
           exporting={false}
           onExportBusy={noop}
@@ -506,7 +617,7 @@ export default function Catalog() {
       <Scene name="Screen: the inspection failed" t={t} language={language}>
         <AuditScreen
           audit={sceneAudit({
-            url: liveReport.origin,
+            targets: rowsOf(scanOf(liveReport)),
             error: "error.tlsUnknownIssuer",
             initialProbeKey: "protocol.confirmed",
           })}
@@ -517,16 +628,85 @@ export default function Catalog() {
         />
       </Scene>
       <Scene name="Screen: live result" t={t} language={language}>
-        <InteractiveResult report={liveReport} imported={false} t={t} language={language} />
+        <InteractiveResult scan={scanOf(liveReport)} imported={false} t={t} language={language} />
       </Scene>
       <Scene name="Screen: saved report, Bearer 401, redirect stopped" t={t} language={language}>
-        <InteractiveResult report={savedReport} imported t={t} language={language} />
+        <InteractiveResult scan={scanOf(savedReport)} imported t={t} language={language} />
+      </Scene>
+      <Scene
+        name="Screen: several addresses, one with an error in the list"
+        t={t}
+        language={language}
+      >
+        <AuditScreen
+          audit={sceneAudit({
+            targets: [...rowsOf(severalScan), { key: 9, url: "ftp://shop.example.test" }],
+            error: "error.invalidUrl",
+            errorPosition: 5,
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: the address limit reached by a pasted list" t={t} language={language}>
+        <AuditScreen
+          audit={sceneAudit({
+            targets: Array.from({ length: maxScanAddresses }, (_, key) => ({
+              key,
+              url: address(liveReport, `/page-${key + 1}`),
+            })),
+            pasteTruncated: true,
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: checking the third of four addresses" t={t} language={language}>
+        <AuditScreen
+          audit={sceneAudit({
+            targets: rowsOf(severalScan),
+            busy: true,
+            progress: { position: 3, total: 4, address: address(liveReport, longPath) },
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: stopping after the current address" t={t} language={language}>
+        <AuditScreen
+          audit={sceneAudit({
+            targets: rowsOf(severalScan),
+            busy: true,
+            stopping: true,
+            progress: { position: 2, total: 4, address: address(liveReport, "/account") },
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: result of several addresses, one not checked" t={t} language={language}>
+        <InteractiveResult scan={severalScan} imported={false} t={t} language={language} />
       </Scene>
       <Scene name="Screen: comparison of two saved reports" t={t} language={language}>
         <ComparisonView result={comparison} sides="files" onBack={noop} t={t} />
       </Scene>
       <Scene name="Screen: audit compared with a saved report" t={t} language={language}>
         <ComparisonView result={auditComparison} sides="saved" onBack={noop} t={t} />
+      </Scene>
+      <Scene
+        name="Screen: scan of several addresses compared with a baseline"
+        t={t}
+        language={language}
+      >
+        <ComparisonView result={scanComparison} sides="saved" onBack={noop} t={t} />
       </Scene>
       <Scene name="Screen: about" t={t} language={language}>
         <AboutScreen version={__APP_VERSION__} t={t} />

@@ -1,16 +1,24 @@
-//! Bounded, read-only viewing of saved schema 3 reports.
+//! Bounded, read-only viewing of saved schema 3 scans.
 //! Validation establishes a supported representation, not an authentic audit.
 
 use crate::{
-    Finding, ObservedHsts, ObservedSettings, Report, Status, auth::RequestAuthentication,
-    certificate::CertificateSummary, evidence::SettingFact, text::resource_key,
+    Finding, InspectionFailure, ObservedHsts, ObservedSettings, Report, Status,
+    auth::RequestAuthentication,
+    certificate::CertificateSummary,
+    evidence::SettingFact,
+    protocol::Http3Probe,
+    scan::{MAX_SCAN_ADDRESSES, SCHEMA_VERSION, ScanEntry, ScanOutcome, ScanRun},
+    text::resource_key,
 };
 use reqwest::Url;
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 use std::{fs::File, io::Read, path::Path};
 
-/// Saved JSON reports. It grows with the report so the largest audit still saves.
-pub const MAX_IMPORT_BYTES: usize = 262_144;
+/// The budget of one address in a saved scan. It grows with the report so the
+/// largest audit still saves.
+pub const MAX_REPORT_BYTES: usize = 262_144;
+/// A saved scan with every address at its budget.
+pub const MAX_IMPORT_BYTES: usize = MAX_REPORT_BYTES * MAX_SCAN_ADDRESSES;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,9 +40,37 @@ impl ImportError {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct InputScan {
+    schema_version: u8,
+    authentication: RequestAuthentication,
+    entries: Vec<InputEntry>,
+}
+
+/// Only the number of entries, read without keeping any of their contents.
+#[derive(Deserialize)]
+struct InputShape {
+    entries: Vec<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InputEntry {
+    address: String,
+    report: Option<Box<InputReport>>,
+    failure: Option<InputFailure>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InputFailure {
+    key: String,
+    initial_origin_probe: Option<Http3Probe>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct InputReport {
     settings: InputSettings,
-    schema_version: u8,
     http_version: Option<crate::protocol::HttpVersion>,
     http3_probe: crate::protocol::Http3Probe,
     authentication: RequestAuthentication,
@@ -202,7 +238,7 @@ struct InputFinding {
 
 /// Reads at most the limit plus one byte, even if the file grows after metadata.
 /// Use regular files in a directory you control. Filesystem calls have no deadline.
-pub fn load_report(path: &Path) -> Result<Report, ImportError> {
+pub fn load_scan(path: &Path) -> Result<ScanRun, ImportError> {
     check_metadata(&std::fs::metadata(path).map_err(|_| ImportError::Read)?)?;
     let file = File::open(path).map_err(|_| ImportError::Read)?;
     check_metadata(&file.metadata().map_err(|_| ImportError::Read)?)?;
@@ -212,7 +248,7 @@ pub fn load_report(path: &Path) -> Result<Report, ImportError> {
     file.take((MAX_IMPORT_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|_| ImportError::Read)?;
-    parse_report(&bytes)
+    parse_scan(&bytes)
 }
 
 fn check_metadata(metadata: &std::fs::Metadata) -> Result<(), ImportError> {
@@ -227,16 +263,107 @@ fn check_metadata(metadata: &std::fs::Metadata) -> Result<(), ImportError> {
 
 /// Unknown fields are ignored for viewing. Callers must not export this projection
 /// as a new audit or rewrite the source file, which may contain unsupported fields.
-pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
+pub fn parse_scan(bytes: &[u8]) -> Result<ScanRun, ImportError> {
     if bytes.len() > MAX_IMPORT_BYTES {
         return Err(ImportError::TooLarge);
     }
     // Validate even strings inside ignored fields. Accept an optional UTF-8 BOM.
     let text = std::str::from_utf8(bytes).map_err(|_| ImportError::Invalid)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let input: InputReport = serde_json::from_str(text).map_err(|_| ImportError::Invalid)?;
-    if input.schema_version != 3
-        || !(100..=599).contains(&input.http_status)
+    // Count the entries first, so each one keeps the budget of a single report
+    // before any of them is read into memory.
+    let shape: InputShape = serde_json::from_str(text).map_err(|_| ImportError::Invalid)?;
+    if shape.entries.is_empty() || shape.entries.len() > MAX_SCAN_ADDRESSES {
+        return Err(ImportError::Invalid);
+    }
+    if bytes.len() > MAX_REPORT_BYTES * shape.entries.len() {
+        return Err(ImportError::TooLarge);
+    }
+    let input: InputScan = serde_json::from_str(text).map_err(|_| ImportError::Invalid)?;
+    if input.schema_version != SCHEMA_VERSION || input.entries.len() != shape.entries.len() {
+        return Err(ImportError::Invalid);
+    }
+    let mut entries: Vec<ScanEntry> = Vec::with_capacity(input.entries.len());
+    let mut token_origin = None;
+    for entry in input.entries {
+        let url = address(&entry.address)?;
+        if entries.iter().any(|seen| seen.address == entry.address) {
+            return Err(ImportError::Invalid);
+        }
+        if input.authentication == RequestAuthentication::Bearer {
+            let origin = url.origin();
+            if url.scheme() != "https"
+                || *token_origin.get_or_insert_with(|| origin.clone()) != origin
+            {
+                return Err(ImportError::Invalid);
+            }
+        }
+        let outcome = match (entry.report, entry.failure) {
+            (Some(report), None) => ScanOutcome::Report(Box::new(validate_report(*report, &url)?)),
+            (None, Some(failure)) => ScanOutcome::Failure(validate_failure(failure, &url)?),
+            _ => return Err(ImportError::Invalid),
+        };
+        if entry_authentication(&outcome).is_some_and(|mode| mode != input.authentication) {
+            return Err(ImportError::Invalid);
+        }
+        entries.push(ScanEntry {
+            address: entry.address,
+            outcome,
+        });
+    }
+    Ok(ScanRun {
+        schema_version: input.schema_version,
+        authentication: input.authentication,
+        entries,
+    })
+}
+
+fn entry_authentication(outcome: &ScanOutcome) -> Option<RequestAuthentication> {
+    match outcome {
+        ScanOutcome::Report(report) => Some(report.authentication),
+        ScanOutcome::Failure(_) => None,
+    }
+}
+
+/// A canonical HTTP(S) address without credentials, query or fragment.
+fn address(value: &str) -> Result<Url, ImportError> {
+    if value.len() > crate::MAX_TARGET_BYTES {
+        return Err(ImportError::Invalid);
+    }
+    let url = Url::parse(value).map_err(|_| ImportError::Invalid)?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.as_str() != value
+    {
+        return Err(ImportError::Invalid);
+    }
+    Ok(url)
+}
+
+fn validate_failure(input: InputFailure, address: &Url) -> Result<InspectionFailure, ImportError> {
+    let key = resource_key(&input.key, "error.").ok_or(ImportError::Invalid)?;
+    // The audit checks HTTP/3 after a failure only for an HTTPS address.
+    if input.initial_origin_probe.is_some_and(|probe| {
+        address.scheme() != "https"
+            || !matches!(
+                probe,
+                Http3Probe::Confirmed | Http3Probe::Unconfirmed | Http3Probe::TimedOut
+            )
+    }) {
+        return Err(ImportError::Invalid);
+    }
+    Ok(InspectionFailure {
+        key,
+        initial_origin_probe: input.initial_origin_probe,
+    })
+}
+
+fn validate_report(input: InputReport, address: &Url) -> Result<Report, ImportError> {
+    if !(100..=599).contains(&input.http_status)
         || input.redirects_followed > 5
         || input.header_count as usize > crate::MAX_FIELDS
         || input.elapsed_ms > MAX_SAFE_INTEGER
@@ -245,7 +372,6 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
         return Err(ImportError::Invalid);
     }
     let origin = Url::parse(&input.origin).map_err(|_| ImportError::Invalid)?;
-    use crate::protocol::Http3Probe;
     let valid_probe = match input.http3_probe {
         Http3Probe::RequiresHttps => origin.scheme() == "http",
         Http3Probe::Confirmed | Http3Probe::TimedOut | Http3Probe::Unconfirmed => {
@@ -253,8 +379,15 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
         }
         Http3Probe::NotTested => true,
     };
+    // The audit ends at the address's origin, or after a same-host upgrade to HTTPS
+    // when no token was sent.
+    let reachable = match input.authentication {
+        RequestAuthentication::Bearer => address.origin() == origin.origin(),
+        RequestAuthentication::None => crate::redirect_allowed(address, &origin),
+    };
     if !matches!(origin.scheme(), "http" | "https")
         || !valid_probe
+        || !reachable
         || origin.origin().ascii_serialization() != input.origin
         || (input.authentication == RequestAuthentication::Bearer
             && (origin.scheme() != "https" || input.redirects_followed != 0))
@@ -287,7 +420,6 @@ pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
     }
     Ok(Report {
         settings: input.settings.validate()?,
-        schema_version: input.schema_version,
         http_version: input.http_version,
         http3_probe: input.http3_probe,
         authentication: input.authentication,

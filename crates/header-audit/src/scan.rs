@@ -1,0 +1,404 @@
+//! A scan run: several addresses checked one after another with the same request
+//! settings. Every listed address gets one entry, in list order, with either its
+//! report or the reason it has none, so a partial result never looks complete.
+
+use crate::{
+    InspectionFailure, Report, Status,
+    auth::{BearerToken, RequestAuthentication},
+    protocol::{self, Http3Probe},
+};
+use reqwest::Url;
+use serde::Serialize;
+use std::{
+    fs::File,
+    io::Read,
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+/// Addresses in one scan. Each can take the whole audit deadline and the HTTP/3
+/// check, so the limit also bounds how long a scan can run.
+pub const MAX_SCAN_ADDRESSES: usize = 20;
+/// Size of an address list file.
+pub const MAX_ADDRESS_LIST_BYTES: usize = 65_536;
+/// The version of the saved scan format.
+pub const SCHEMA_VERSION: u8 = 3;
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanRun {
+    pub schema_version: u8,
+    /// How every request of the scan was sent.
+    pub authentication: RequestAuthentication,
+    /// One entry per listed address, in list order.
+    pub entries: Vec<ScanEntry>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanEntry {
+    /// The requested address without its query or fragment, which often carry secrets.
+    pub address: String,
+    #[serde(flatten)]
+    pub outcome: ScanOutcome,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScanOutcome {
+    Report(Box<Report>),
+    /// The address has no report, and this is why.
+    Failure(InspectionFailure),
+}
+
+impl ScanEntry {
+    pub fn report(&self) -> Option<&Report> {
+        match &self.outcome {
+            ScanOutcome::Report(report) => Some(report),
+            ScanOutcome::Failure(_) => None,
+        }
+    }
+
+    pub fn failure(&self) -> Option<&InspectionFailure> {
+        match &self.outcome {
+            ScanOutcome::Report(_) => None,
+            ScanOutcome::Failure(failure) => Some(failure),
+        }
+    }
+
+    /// The origin of the final response when it is not the address's own, after an
+    /// upgrade from HTTP to HTTPS.
+    pub fn final_origin(&self) -> Option<&str> {
+        let report = self.report()?;
+        let address = Url::parse(&self.address).ok()?;
+        (address.origin().ascii_serialization() != report.origin).then_some(&report.origin)
+    }
+}
+
+impl ScanRun {
+    /// A scan of one address that produced a report.
+    pub fn single(address: String, report: Report) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            authentication: report.authentication,
+            entries: vec![ScanEntry {
+                address,
+                outcome: ScanOutcome::Report(Box::new(report)),
+            }],
+        }
+    }
+
+    pub fn reports(&self) -> impl Iterator<Item = &Report> {
+        self.entries.iter().filter_map(ScanEntry::report)
+    }
+
+    /// Addresses without a report. Any of them makes the scan incomplete.
+    pub fn failures(&self) -> usize {
+        self.entries
+            .iter()
+            .filter(|entry| entry.failure().is_some())
+            .count()
+    }
+
+    /// Warning findings across all reports of the scan.
+    pub fn warnings(&self) -> usize {
+        self.reports()
+            .flat_map(|report| &report.findings)
+            .filter(|finding| finding.status == Status::Warning)
+            .count()
+    }
+}
+
+/// Why a scan has no result to show: the list was rejected before any request, or
+/// its only address failed. `index` names the address at fault.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanFailure {
+    pub key: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_origin_probe: Option<Http3Probe>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+}
+
+impl From<&'static str> for ScanFailure {
+    fn from(key: &'static str) -> Self {
+        Self {
+            key,
+            initial_origin_probe: None,
+            index: None,
+        }
+    }
+}
+
+impl From<PlanError> for ScanFailure {
+    fn from(error: PlanError) -> Self {
+        Self {
+            key: error.key,
+            initial_origin_probe: None,
+            index: error.index,
+        }
+    }
+}
+
+impl From<&InspectionFailure> for ScanFailure {
+    fn from(failure: &InspectionFailure) -> Self {
+        Self {
+            key: failure.key,
+            initial_origin_probe: failure.initial_origin_probe,
+            index: None,
+        }
+    }
+}
+
+/// The address a scan is about to request.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// One-based.
+    pub position: usize,
+    pub total: usize,
+    pub address: String,
+}
+
+impl ScanPlan {
+    /// What [`run`] reports before requesting the address at `index`.
+    pub fn progress(&self, index: usize) -> Progress {
+        Progress {
+            position: index + 1,
+            total: self.addresses.len(),
+            address: self.addresses[index].clone(),
+        }
+    }
+}
+
+impl ScanRun {
+    /// The reason a scan of one address has no report. A scan of several addresses
+    /// always has a result, with the reason kept in each failed entry.
+    pub fn only_failure(&self) -> Option<&InspectionFailure> {
+        match self.entries.as_slice() {
+            [entry] => entry.failure(),
+            _ => None,
+        }
+    }
+}
+
+/// Why a list of addresses cannot be scanned. Nothing has been sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlanError {
+    pub key: &'static str,
+    /// The zero-based position of the address the error is about.
+    pub index: Option<usize>,
+    /// For a repeated address, the zero-based position of its first occurrence.
+    pub first: Option<usize>,
+}
+
+impl PlanError {
+    const fn list(key: &'static str) -> Self {
+        Self {
+            key,
+            index: None,
+            first: None,
+        }
+    }
+
+    const fn at(key: &'static str, index: usize) -> Self {
+        Self {
+            key,
+            index: Some(index),
+            first: None,
+        }
+    }
+}
+
+/// A checked list of addresses. Every address is valid and unique, and with a token
+/// every address uses HTTPS on one origin, so a mistyped host cannot receive it.
+#[derive(Clone, Debug)]
+pub struct ScanPlan {
+    inputs: Vec<String>,
+    addresses: Vec<String>,
+    authentication: RequestAuthentication,
+}
+
+impl ScanPlan {
+    pub fn new(inputs: &[impl AsRef<str>], bearer: bool) -> Result<Self, PlanError> {
+        if inputs.is_empty() {
+            return Err(PlanError::list("error.addressListEmpty"));
+        }
+        if inputs.len() > MAX_SCAN_ADDRESSES {
+            return Err(PlanError::list("error.addressListLimit"));
+        }
+        let mut addresses: Vec<String> = Vec::with_capacity(inputs.len());
+        let mut token_origin = None;
+        for (index, input) in inputs.iter().enumerate() {
+            let url = crate::parse_target(input.as_ref())
+                .map_err(|error| PlanError::at(error.key(), index))?;
+            if bearer {
+                if url.scheme() != "https" {
+                    return Err(PlanError::at("error.bearerHttps", index));
+                }
+                let origin = url.origin();
+                if *token_origin.get_or_insert_with(|| origin.clone()) != origin {
+                    return Err(PlanError::at("error.bearerOneOrigin", index));
+                }
+            }
+            let address = address(&url);
+            if let Some(first) = addresses.iter().position(|seen| *seen == address) {
+                return Err(PlanError {
+                    key: "error.addressRepeated",
+                    index: Some(index),
+                    first: Some(first),
+                });
+            }
+            addresses.push(address);
+        }
+        Ok(Self {
+            inputs: inputs.iter().map(|i| i.as_ref().to_owned()).collect(),
+            addresses,
+            authentication: if bearer {
+                RequestAuthentication::Bearer
+            } else {
+                RequestAuthentication::None
+            },
+        })
+    }
+
+    /// The addresses as the report will name them, in list order.
+    pub fn addresses(&self) -> &[String] {
+        &self.addresses
+    }
+
+    pub const fn authentication(&self) -> RequestAuthentication {
+        self.authentication
+    }
+}
+
+/// The saved name of a requested URL: everything but the query and fragment.
+pub(crate) fn address(url: &Url) -> String {
+    let mut address = url.clone();
+    address.set_query(None);
+    address.set_fragment(None);
+    address.into()
+}
+
+/// Checks the planned addresses in order. `progress` is called with the position of
+/// each address before its first request. Once `stop` is set, the remaining
+/// addresses are recorded as stopped instead of being requested.
+pub fn run(
+    plan: &ScanPlan,
+    token: Option<&BearerToken>,
+    probe_http3: bool,
+    stop: &AtomicBool,
+    progress: impl FnMut(usize),
+) -> ScanRun {
+    run_with(
+        plan,
+        token,
+        probe_http3.then_some(protocol::probe_origin),
+        stop,
+        progress,
+    )
+}
+
+/// [`run`] with the HTTP/3 check supplied by the caller.
+pub(crate) fn run_with(
+    plan: &ScanPlan,
+    token: Option<&BearerToken>,
+    mut check: Option<impl FnMut(&str) -> Http3Probe>,
+    stop: &AtomicBool,
+    mut progress: impl FnMut(usize),
+) -> ScanRun {
+    let probe_http3 = check.is_some();
+    // One HTTP/3 check per origin. A later address of the same origin reuses the result.
+    let mut probes: Vec<(String, Http3Probe)> = Vec::new();
+    let mut probe = |origin: &str| {
+        if let Some((_, result)) = probes.iter().find(|(seen, _)| seen == origin) {
+            return *result;
+        }
+        let result = check
+            .as_mut()
+            .map_or(Http3Probe::NotTested, |check| check(origin));
+        probes.push((origin.to_owned(), result));
+        result
+    };
+    // The plan checked the addresses for this mode. Never send a token it did not check.
+    let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
+    let mut entries = Vec::with_capacity(plan.inputs.len());
+    for (index, (input, address)) in plan.inputs.iter().zip(&plan.addresses).enumerate() {
+        let outcome = if mismatch {
+            ScanOutcome::Failure(InspectionFailure::from("error.tokenInput"))
+        } else if stop.load(Ordering::Acquire) {
+            ScanOutcome::Failure(InspectionFailure::from("error.scanStopped"))
+        } else {
+            progress(index);
+            let probe: Option<&mut dyn FnMut(&str) -> Http3Probe> =
+                if probe_http3 { Some(&mut probe) } else { None };
+            match crate::inspect_with(input, token, probe) {
+                Ok(report) => ScanOutcome::Report(Box::new(report)),
+                Err(failure) => ScanOutcome::Failure(failure),
+            }
+        };
+        entries.push(ScanEntry {
+            address: address.clone(),
+            outcome,
+        });
+    }
+    ScanRun {
+        schema_version: SCHEMA_VERSION,
+        authentication: plan.authentication,
+        entries,
+    }
+}
+
+/// An address read from a list file, with the line it came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedAddress {
+    /// One-based line number in the file.
+    pub line: usize,
+    pub address: String,
+}
+
+/// Reads one address per line. Blank lines and lines starting with `#` are skipped,
+/// surrounding spaces are ignored, and a UTF-8 BOM is accepted. The file is not
+/// checked against the scan limits here, so the caller can name the line at fault.
+pub fn read_address_list(path: &Path) -> Result<Vec<ListedAddress>, &'static str> {
+    let check = |metadata: std::fs::Metadata| {
+        if !metadata.is_file() {
+            Err("error.addressListRead")
+        } else if metadata.len() > MAX_ADDRESS_LIST_BYTES as u64 {
+            Err("error.addressListSize")
+        } else {
+            Ok(())
+        }
+    };
+    check(std::fs::metadata(path).map_err(|_| "error.addressListRead")?)?;
+    let file = File::open(path).map_err(|_| "error.addressListRead")?;
+    check(file.metadata().map_err(|_| "error.addressListRead")?)?;
+    // Read at most one byte over the limit, even if the file grows after the check.
+    let mut bytes = Vec::with_capacity(MAX_ADDRESS_LIST_BYTES + 1);
+    file.take((MAX_ADDRESS_LIST_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "error.addressListRead")?;
+    parse_address_list(&bytes)
+}
+
+pub fn parse_address_list(bytes: &[u8]) -> Result<Vec<ListedAddress>, &'static str> {
+    if bytes.len() > MAX_ADDRESS_LIST_BYTES {
+        return Err("error.addressListSize");
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| "error.addressListText")?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    Ok(text
+        .lines()
+        .enumerate()
+        .map(|(index, line)| (index + 1, line.trim()))
+        .filter(|(_, line)| !line.is_empty() && !line.starts_with('#'))
+        .map(|(line, address)| ListedAddress {
+            line,
+            address: address.to_owned(),
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests;

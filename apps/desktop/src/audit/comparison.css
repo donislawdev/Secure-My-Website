@@ -23,3 +23,10 @@
   color: var(--color-ink-faint);
   font-size: var(--text-small);
 }
+
+.comparison__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}

@@ -5,10 +5,14 @@
 //! that understands it; without it nothing is lost, and nothing in a pipe or a
 //! file carries escape codes.
 
-use super::{Tone, evidence, evidence_note, notices, response_facts, status_counts, status_mark};
+use super::{
+    Tone, entry_heading, evidence, evidence_note, failure_lines, notices, present_counts,
+    response_facts, scan_summary, status_counts, status_mark,
+};
 use crate::{
-    Report, Status,
-    comparison::{ReportComparison, ResponseContext},
+    InspectionFailure, Report, Status,
+    comparison::{EntryComparison, EntrySide, ReportComparison, ResponseContext, ScanComparison},
+    scan::{ScanOutcome, ScanRun},
     text::Language,
 };
 use std::io::{self, Write};
@@ -94,10 +98,38 @@ fn status_label(status: Status) -> String {
     )
 }
 
-/// The whole report, or only the checks with one status when `filter` is set.
-pub fn write_report(
+fn counts_text(counts: &[(Status, usize)]) -> Vec<(Status, String)> {
+    counts
+        .iter()
+        .map(|(status, count)| {
+            (
+                *status,
+                format!(
+                    "{} {count} {}",
+                    status_mark(*status).text,
+                    LANGUAGE.text(status.key())
+                ),
+            )
+        })
+        .collect()
+}
+
+fn write_counts(out: &mut impl Write, counts: &[(Status, usize)], style: Style) -> io::Result<()> {
+    for (index, (status, text)) in counts_text(counts).into_iter().enumerate() {
+        if index > 0 {
+            style.muted(out, " · ")?;
+        }
+        style.status(out, status, &text)?;
+    }
+    Ok(())
+}
+
+/// The whole scan, or only the checks with one status when `filter` is set. Several
+/// addresses get a heading each and a closing summary that names any address without
+/// a report.
+pub fn write_scan(
     out: &mut impl Write,
-    report: &Report,
+    scan: &ScanRun,
     imported: bool,
     filter: Option<Status>,
     style: Style,
@@ -107,11 +139,102 @@ pub fn write_report(
         style.muted(out, t("import.notice"))?;
         write!(out, "\n\n")?;
     }
-    style.strong(out, &report.origin)?;
+    let total = scan.entries.len();
+    for (index, entry) in scan.entries.iter().enumerate() {
+        if total > 1 {
+            if index > 0 {
+                writeln!(out)?;
+            }
+            style.muted(out, &entry_heading(index + 1, total, LANGUAGE))?;
+            writeln!(out)?;
+        }
+        style.strong(out, &entry.address)?;
+        writeln!(out)?;
+        match &entry.outcome {
+            ScanOutcome::Report(report) => {
+                write_report(out, report, entry.final_origin(), filter, style)?;
+            }
+            ScanOutcome::Failure(failure) => write_failure(out, failure, style)?,
+        }
+    }
+    if total > 1 {
+        write_scan_summary(out, scan, style)?;
+    }
+    Ok(())
+}
+
+fn write_failure(
+    out: &mut impl Write,
+    failure: &InspectionFailure,
+    style: Style,
+) -> io::Result<()> {
+    style.status(
+        out,
+        Status::Warning,
+        &format!(
+            "{} {}",
+            status_mark(Status::Warning).text,
+            LANGUAGE.text("scan.notChecked")
+        ),
+    )?;
     writeln!(out)?;
+    for line in failure_lines(failure, LANGUAGE) {
+        write!(out, "{INDENT}")?;
+        lines(out, &line, INDENT.len())?;
+    }
+    Ok(())
+}
+
+/// Every address once more, with its counts or that it has no report.
+fn write_scan_summary(out: &mut impl Write, scan: &ScanRun, style: Style) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
+    writeln!(out)?;
+    style.strong(out, t("scan.title"))?;
+    write!(out, "  ")?;
+    style.muted(out, &scan_summary(scan, LANGUAGE))?;
+    writeln!(out)?;
+    let number = scan.entries.len().to_string().len();
+    for (index, entry) in scan.entries.iter().enumerate() {
+        write!(out, "  {:>number$}  ", index + 1)?;
+        plain(out, &entry.address)?;
+        write!(out, "\n  {}  ", " ".repeat(number))?;
+        match entry.report() {
+            Some(report) => write_counts(out, &present_counts(report), style)?,
+            None => style.status(
+                out,
+                Status::Warning,
+                &format!(
+                    "{} {}",
+                    status_mark(Status::Warning).text,
+                    t("scan.notChecked")
+                ),
+            )?,
+        }
+        writeln!(out)?;
+    }
+    if scan.failures() > 0 {
+        writeln!(out)?;
+        style.status(out, Status::Warning, &status_mark(Status::Warning).text)?;
+        write!(out, " ")?;
+        style.strong(out, &format!("{}.", t("scan.incompleteTitle")))?;
+        write!(out, " ")?;
+        lines(out, t("scan.incomplete"), 2)?;
+    }
+    Ok(())
+}
+
+/// One report: its facts, the notices that limit what it means and its checks.
+fn write_report(
+    out: &mut impl Write,
+    report: &Report,
+    final_origin: Option<&str>,
+    filter: Option<Status>,
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
     style.muted(out, t("report.lead"))?;
     write!(out, "\n\n")?;
-    let facts = response_facts(report, LANGUAGE);
+    let facts = response_facts(report, final_origin, LANGUAGE);
     let column = facts
         .iter()
         .map(|fact| width(fact.label))
@@ -142,16 +265,7 @@ pub fn write_report(
     writeln!(out)?;
     style.strong(out, t("checks.title"))?;
     write!(out, "  ")?;
-    for (index, (status, count)) in status_counts(&report.findings).into_iter().enumerate() {
-        if index > 0 {
-            style.muted(out, " · ")?;
-        }
-        style.status(
-            out,
-            status,
-            &format!("{} {count} {}", status_mark(status).text, t(status.key())),
-        )?;
-    }
+    write_counts(out, &status_counts(&report.findings), style)?;
     writeln!(out)?;
     let ordered = super::by_priority(&report.findings);
     let visible: Vec<_> = ordered
@@ -277,11 +391,12 @@ impl ComparisonSides {
     }
 }
 
-/// Two reports: their contexts side by side, then only the checks that differ. Against a
+/// Two scans, address by address: the contexts side by side, then only the checks that
+/// differ. An address on one side only, or without a report, says so. Against a
 /// baseline, a closing summary says how many warnings are new and how many it already had.
 pub fn write_comparison(
     out: &mut impl Write,
-    result: &ReportComparison,
+    result: &ScanComparison,
     sides: ComparisonSides,
     style: Style,
 ) -> io::Result<()> {
@@ -292,17 +407,70 @@ pub fn write_comparison(
     style.muted(out, t(notice))?;
     writeln!(out)?;
     style.muted(out, t("compare.scope"))?;
-    write!(out, "\n\n")?;
-    write_contexts(out, result, [t(first_side), t(second_side)], style)?;
     writeln!(out)?;
-    if result.changes.is_empty() {
-        plain(out, t("compare.noChanges"))?;
+    let several = result.entries.len() > 1;
+    for entry in &result.entries {
         writeln!(out)?;
-    } else {
-        write_changes(out, result, [first_side, second_side], style)?;
+        if several && let Some(address) = entry_address(entry) {
+            style.strong(out, address)?;
+            write!(out, "\n\n")?;
+        }
+        write_entry_comparison(out, entry, [first_side, second_side], style)?;
     }
     if sides != ComparisonSides::Files {
-        write_baseline_summary(out, result, style)?;
+        write_baseline_summary(out, result.new_warnings, result.repeated_warnings, style)?;
+    }
+    Ok(())
+}
+
+/// The address both sides share, or the one side that lists it.
+fn entry_address(entry: &EntryComparison) -> Option<&str> {
+    entry
+        .second
+        .as_ref()
+        .or(entry.first.as_ref())
+        .map(|side| side.address.as_str())
+}
+
+fn write_entry_comparison(
+    out: &mut impl Write,
+    entry: &EntryComparison,
+    sides: [&'static str; 2],
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
+    if let Some(result) = &entry.reports {
+        write_contexts(out, result, [t(sides[0]), t(sides[1])], style)?;
+        writeln!(out)?;
+        if result.changes.is_empty() {
+            plain(out, t("compare.noChanges"))?;
+            writeln!(out)?;
+        } else {
+            write_changes(out, result, sides, style)?;
+        }
+        return Ok(());
+    }
+    for (key, side) in sides.into_iter().zip([&entry.first, &entry.second]) {
+        style.muted(out, &format!("{}:", t(key)))?;
+        write!(out, " ")?;
+        match side {
+            None => plain(out, t("compare.notListed"))?,
+            Some(EntrySide {
+                failure: Some(failure),
+                ..
+            }) => plain(out, &format!("{}: {}", t("scan.notChecked"), t(failure)))?,
+            Some(EntrySide { failure: None, .. }) => plain(out, t("compare.checked"))?,
+        }
+        writeln!(out)?;
+    }
+    for finding in &entry.unmatched_warnings {
+        write!(out, "{INDENT}")?;
+        style.status(out, finding.status, &status_label(finding.status))?;
+        write!(out, "  ")?;
+        style.strong(out, t(finding.title_key))?;
+        style.muted(out, "  |  ")?;
+        style.status(out, Status::Warning, t("compare.newWarning"))?;
+        writeln!(out)?;
     }
     Ok(())
 }
@@ -400,12 +568,13 @@ fn write_changes(
 /// The gate result in words: a new warning fails it, a warning the baseline had does not.
 fn write_baseline_summary(
     out: &mut impl Write,
-    result: &ReportComparison,
+    new_warnings: usize,
+    repeated_warnings: usize,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
     writeln!(out)?;
-    let status = if result.new_warnings > 0 {
+    let status = if new_warnings > 0 {
         Status::Warning
     } else {
         Status::Pass
@@ -414,15 +583,14 @@ fn write_baseline_summary(
     write!(out, " ")?;
     style.strong(
         out,
-        &t("compare.newWarnings").replace("{count}", &result.new_warnings.to_string()),
+        &t("compare.newWarnings").replace("{count}", &new_warnings.to_string()),
     )?;
     writeln!(out)?;
-    if result.repeated_warnings > 0 {
+    if repeated_warnings > 0 {
         write!(out, "  ")?;
         lines(
             out,
-            &t("compare.repeatedWarnings")
-                .replace("{count}", &result.repeated_warnings.to_string()),
+            &t("compare.repeatedWarnings").replace("{count}", &repeated_warnings.to_string()),
             2,
         )?;
     }

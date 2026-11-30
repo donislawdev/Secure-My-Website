@@ -1,8 +1,8 @@
+mod support;
+use support::*;
+
 use header_audit::{
-    AuditError, Finding, Report, Status, evaluate,
-    export::{ReportFormat, render_report},
-    import::parse_report,
-    text::Language,
+    AuditError, Finding, Report, Status, evaluate, export::ReportFormat, text::Language,
 };
 use reqwest::{
     Url,
@@ -304,7 +304,6 @@ fn csp_details_are_redacted_translated_and_readable_without_reassessment() {
         "script-src 'unsafe-inline' 'unsafe-eval' 'nonce-private-canary'; report-uri /private-canary",
     ]);
     let report = Report {
-        schema_version: 3,
         settings: Default::default(),
         http_version: None,
         http3_probe: header_audit::protocol::Http3Probe::NotTested,

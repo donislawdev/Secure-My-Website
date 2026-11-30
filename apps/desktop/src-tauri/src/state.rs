@@ -1,7 +1,7 @@
 use header_audit::{
-    Report,
     auth::BearerToken,
-    comparison::{ReportComparison, compare},
+    comparison::{ScanComparison, compare_scans},
+    scan::ScanRun,
 };
 use std::sync::{
     Arc, Mutex,
@@ -14,18 +14,20 @@ pub struct ApplicationState(Arc<Inner>);
 #[derive(Default)]
 struct Inner {
     busy: AtomicBool,
-    report: Mutex<Option<StoredReport>>,
+    /// Set by the window to stop a running scan before its next address.
+    stop: AtomicBool,
+    scan: Mutex<Option<StoredScan>>,
 }
 
-struct StoredReport {
-    report: Report,
+struct StoredScan {
+    scan: ScanRun,
     token: Option<Arc<BearerToken>>,
     read_only: bool,
 }
 
 pub struct ExportSnapshot {
     pub guard: OperationGuard,
-    pub report: Report,
+    pub scan: ScanRun,
     pub token: Option<Arc<BearerToken>>,
 }
 
@@ -48,16 +50,27 @@ impl ApplicationState {
 
     pub fn begin_audit(&self) -> Result<OperationGuard, &'static str> {
         let guard = self.begin()?;
-        *self.0.report.lock().map_err(|_| "error.worker")? = None;
+        self.0.stop.store(false, Ordering::Release);
+        *self.0.scan.lock().map_err(|_| "error.worker")? = None;
         Ok(guard)
+    }
+
+    /// Asks the running scan to stop before its next address. The address being
+    /// checked finishes first.
+    pub fn request_stop(&self) {
+        self.0.stop.store(true, Ordering::Release);
+    }
+
+    pub fn stop_flag(&self) -> &AtomicBool {
+        &self.0.stop
     }
 
     pub fn complete_audit(
         &self,
-        report: &Report,
+        scan: &ScanRun,
         token: Option<BearerToken>,
     ) -> Result<(), &'static str> {
-        self.complete(report, false, token)
+        self.complete(scan, false, token)
     }
 
     pub fn begin_import(&self) -> Result<OperationGuard, &'static str> {
@@ -65,18 +78,18 @@ impl ApplicationState {
         self.begin()
     }
 
-    pub fn complete_import(&self, report: &Report) -> Result<(), &'static str> {
-        self.complete(report, true, None)
+    pub fn complete_import(&self, scan: &ScanRun) -> Result<(), &'static str> {
+        self.complete(scan, true, None)
     }
 
     fn complete(
         &self,
-        report: &Report,
+        scan: &ScanRun,
         read_only: bool,
         token: Option<BearerToken>,
     ) -> Result<(), &'static str> {
-        *self.0.report.lock().map_err(|_| "error.worker")? = Some(StoredReport {
-            report: report.clone(),
+        *self.0.scan.lock().map_err(|_| "error.worker")? = Some(StoredScan {
+            scan: scan.clone(),
             token: token.map(Arc::new),
             read_only,
         });
@@ -85,7 +98,7 @@ impl ApplicationState {
 
     pub fn begin_export(&self, include_token: bool) -> Result<ExportSnapshot, &'static str> {
         let guard = self.begin()?;
-        let stored = self.0.report.lock().map_err(|_| "error.worker")?;
+        let stored = self.0.scan.lock().map_err(|_| "error.worker")?;
         let stored = stored.as_ref().ok_or("error.noReport")?;
         if stored.read_only {
             return Err("error.importReadOnly");
@@ -99,42 +112,42 @@ impl ApplicationState {
         };
         Ok(ExportSnapshot {
             guard,
-            report: stored.report.clone(),
+            scan: stored.scan.clone(),
             token,
         })
     }
 
     /// The shown result and whether it was opened from a file rather than audited.
-    pub fn begin_comparison(&self) -> Result<(OperationGuard, Report, bool), &'static str> {
+    pub fn begin_comparison(&self) -> Result<(OperationGuard, ScanRun, bool), &'static str> {
         let guard = self.begin()?;
-        let stored = self.0.report.lock().map_err(|_| "error.worker")?;
+        let stored = self.0.scan.lock().map_err(|_| "error.worker")?;
         let current = stored.as_ref().ok_or("error.compareSource")?;
-        Ok((guard, current.report.clone(), current.read_only))
+        Ok((guard, current.scan.clone(), current.read_only))
     }
 }
 
 /// An opened report stays first. After an audit the chosen saved report goes first, like a
 /// CLI baseline, so a new warning means the same in the app and in the CLI.
 pub fn compare_with_shown(
-    shown: &Report,
+    shown: &ScanRun,
     opened: bool,
-    chosen: &Report,
-) -> Result<ReportComparison, &'static str> {
+    chosen: &ScanRun,
+) -> Result<ScanComparison, &'static str> {
     let (first, second) = if opened {
         (shown, chosen)
     } else {
         (chosen, shown)
     };
-    compare(first, second).map_err(|e| e.key())
+    compare_scans(first, second).map_err(|e| e.key())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use header_audit::Report;
 
     fn report() -> Report {
         Report {
-            schema_version: 3,
             settings: Default::default(),
             http_version: None,
             http3_probe: header_audit::protocol::Http3Probe::NotTested,
@@ -149,6 +162,31 @@ mod tests {
         }
     }
 
+    fn scan() -> ScanRun {
+        scan_of(report())
+    }
+
+    fn scan_of(report: Report) -> ScanRun {
+        ScanRun::single(format!("{}/", report.origin), report)
+    }
+
+    fn origin(scan: &ScanRun) -> &str {
+        &scan.entries[0].report().unwrap().origin
+    }
+
+    #[test]
+    fn a_new_audit_clears_a_stop_request_left_by_the_previous_one() {
+        let state = ApplicationState::default();
+        state.request_stop();
+        assert!(state.stop_flag().load(Ordering::Acquire));
+        let audit = state.begin_audit().unwrap();
+        assert!(!state.stop_flag().load(Ordering::Acquire));
+        // Stopping is allowed while the audit holds the window busy.
+        state.request_stop();
+        assert!(state.stop_flag().load(Ordering::Acquire));
+        drop(audit);
+    }
+
     #[test]
     fn imported_reports_are_read_only_and_cancelled_imports_preserve_the_snapshot() {
         let state = ApplicationState::default();
@@ -157,7 +195,7 @@ mod tests {
             Err("error.compareSource")
         ));
         let audit = state.begin_audit().unwrap();
-        state.complete_audit(&report(), None).unwrap();
+        state.complete_audit(&scan(), None).unwrap();
         assert!(matches!(state.begin_import(), Err("error.busy")));
         drop(audit);
         let open = state.begin_import().unwrap();
@@ -168,17 +206,14 @@ mod tests {
         assert!(state.begin_export(false).is_ok());
         // An audit result can be compared too, as the newer side.
         let (comparison, audited, opened) = state.begin_comparison().unwrap();
-        assert_eq!(
-            (audited.origin.as_str(), opened),
-            ("https://example.test", false)
-        );
+        assert_eq!((origin(&audited), opened), ("https://example.test", false));
         assert!(matches!(state.begin_audit(), Err("error.busy")));
         drop(comparison);
         let open = state.begin_import().unwrap();
-        state.complete_import(&report()).unwrap();
+        state.complete_import(&scan()).unwrap();
         drop(open);
         let (comparison, first, opened) = state.begin_comparison().unwrap();
-        assert_eq!(first.origin, "https://example.test");
+        assert_eq!(origin(&first), "https://example.test");
         assert!(opened);
         assert!(matches!(state.begin_import(), Err("error.busy")));
         assert!(matches!(state.begin_audit(), Err("error.busy")));
@@ -193,7 +228,7 @@ mod tests {
             Err("error.importReadOnly")
         ));
         let audit = state.begin_audit().unwrap();
-        state.complete_audit(&report(), None).unwrap();
+        state.complete_audit(&scan(), None).unwrap();
         drop(audit);
         assert!(state.begin_export(false).is_ok());
     }
@@ -203,6 +238,7 @@ mod tests {
         let state = ApplicationState::default();
         let mut r = report();
         r.authentication = header_audit::auth::RequestAuthentication::Bearer;
+        let r = scan_of(r);
         let guard = state.begin_audit().unwrap();
         state
             .complete_audit(&r, Some(BearerToken::new("test-only".into()).unwrap()))
@@ -218,7 +254,7 @@ mod tests {
             Err("error.importReadOnly")
         ));
         let guard = state.begin_audit().unwrap();
-        state.complete_audit(&report(), None).unwrap();
+        state.complete_audit(&scan(), None).unwrap();
         drop(guard);
         assert!(matches!(state.begin_export(true), Err("error.tokenExport")));
     }
@@ -229,10 +265,10 @@ mod tests {
         assert!(matches!(state.begin_export(false), Err("error.noReport")));
         let audit = state.begin_audit().unwrap();
         assert!(matches!(state.begin_export(false), Err("error.busy")));
-        state.complete_audit(&report(), None).unwrap();
+        state.complete_audit(&scan(), None).unwrap();
         drop(audit);
         let export = state.begin_export(false).unwrap();
-        assert_eq!(export.report.origin, "https://example.test");
+        assert_eq!(origin(&export.scan), "https://example.test");
         assert!(matches!(state.begin_audit(), Err("error.busy")));
         drop(export);
         // Cancelling export preserves the report, but starting another audit clears it.
@@ -255,22 +291,26 @@ mod tests {
             }],
             ..report()
         };
-        let (warned, passed) = (with(Status::Warning), with(Status::Pass));
+        let (warned, passed) = (scan_of(with(Status::Warning)), scan_of(with(Status::Pass)));
+        let changes = |result: &ScanComparison| {
+            let reports = result.entries[0].reports.as_ref().unwrap();
+            (
+                reports.changes[0].first.status,
+                reports.changes[0].second.status,
+            )
+        };
         // After an audit that warns, the chosen file is the older side.
         let audit = compare_with_shown(&warned, false, &passed).unwrap();
-        assert_eq!(
-            (audit.first.origin.as_str(), audit.new_warnings),
-            ("https://example.test", 1)
-        );
-        assert_eq!(audit.changes[0].second.status, Status::Warning);
+        assert_eq!(audit.new_warnings, 1);
+        assert_eq!(changes(&audit), (Status::Pass, Status::Warning));
         // An opened file that warns stays first, so the chosen file adds nothing new.
         let opened = compare_with_shown(&warned, true, &passed).unwrap();
         assert_eq!(opened.new_warnings, 0);
-        assert_eq!(opened.changes[0].first.status, Status::Warning);
-        let shorter = Report {
+        assert_eq!(changes(&opened), (Status::Warning, Status::Pass));
+        let shorter = scan_of(Report {
             findings: vec![],
             ..report()
-        };
+        });
         assert!(matches!(
             compare_with_shown(&warned, false, &shorter),
             Err("error.importInvalid")

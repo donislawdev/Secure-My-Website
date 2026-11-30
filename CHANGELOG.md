@@ -18,7 +18,11 @@
 
 - New cross-origin isolation check. It reads `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, the Report-Only form of each and `Cross-Origin-Resource-Policy` in the final response and says what each value does. A header that browsers ignore, because of its value, a repeat or a page without HTTPS, calls for review. An HTML page passes with an opener policy that keeps other sites away from its window, and the result says when the page is isolated from other sites. Other responses are judged by the resource policy alone. A missing header is information, so the check never makes the CLI exit with `1`.
 
-- JSON reports and the report reader now allow up to 256 KiB, so the largest audit still saves as readable JSON.
+- Check several addresses at once. One scan checks up to 20 addresses one after another and writes one report. In the desktop app, add address fields or paste a list with one address per line, follow which address is being checked and stop the scan after the current address. The result lists every address with its statuses. In the CLI, give several addresses or a file with `--url-list`. When an address fails, the scan continues, the report says why that address has no result and the CLI exits with the new code `3`. Comparisons and `--baseline` match the addresses of two reports. A token can be used when every address is on the same HTTPS site.
+
+- Reports now keep the path of each address, so the pages of one site can be told apart. Queries and fragments are still left out. A JSON report is a scan with one entry for each address, also when it has one address.
+
+- JSON reports and the report reader now allow up to 256 KiB for each address, so the largest audit still saves as readable JSON.
 
 - The desktop app has a new interface. Results open with the response facts and one counter per result that also filters the list. Checks come problems first, and each opens in place with what was seen, what it means and the next step. Statuses are a shape, a word and a colour, so they stay distinct without colour. The window title bar is dark and the app has a new icon.
 

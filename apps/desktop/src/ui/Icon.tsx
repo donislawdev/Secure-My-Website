@@ -18,6 +18,8 @@ const paths = {
   alert: "M8 1.75 15 14.25H1L8 1.75ZM8 6.5v3.5M8 12v.25",
   stop: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM5.5 5.5l5 5M10.5 5.5l-5 5",
   file: "M3.5 1.5h6l3 3v10h-9ZM9.5 1.5v3h3",
+  plus: "M8 3v10M3 8h10",
+  close: "M4 4l8 8M12 4l-8 8",
 } as const;
 
 export type IconName = keyof typeof paths;

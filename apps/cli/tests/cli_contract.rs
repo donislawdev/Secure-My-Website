@@ -13,8 +13,7 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     let json = audited_response(&["--json"], None, response);
     assert_eq!(json.status.code(), Some(1));
     assert!(json.stderr.is_empty());
-    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
-    assert_eq!(data["schemaVersion"], 3);
+    let data: serde_json::Value = report_of(&json.stdout);
     assert_eq!(
         data["findings"].as_array().unwrap().len(),
         header_audit::CHECK_IDS.len()
@@ -91,7 +90,7 @@ fn csp_compilation_details_survive_live_output_and_offline_reopening() {
     let json = audited_response(&["--json"], None, response);
     assert_eq!(json.status.code(), Some(1));
     assert!(json.stderr.is_empty());
-    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let data: serde_json::Value = report_of(&json.stdout);
     assert_eq!(
         data["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"],
         serde_json::json!(["value.cspEval", "value.cspWasmEval"])
@@ -134,7 +133,7 @@ fn csp_unsafe_hashes_explanations_survive_live_output_and_offline_reopening() {
     let json = audited_response(&["--json"], None, response);
     assert_eq!(json.status.code(), Some(1));
     assert!(json.stderr.is_empty());
-    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let data: serde_json::Value = report_of(&json.stdout);
     assert_eq!(
         data["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"],
         serde_json::json!(["value.cspUnsafeHashes", "value.cspHash"])
@@ -334,7 +333,7 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     assert!(md.contains("- Report-Only #1 · Ignored directive repeats: `script-src: 2`\n"));
     assert!(md.contains("https://cdn.example.test:443 (path omitted)"));
     assert!(md.contains("*.images.test:*"));
-    let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
+    let mut input: serde_json::Value = report_of(&saved.stdout);
     assert_eq!(
         input["settings"]["csp"]["enforced"]["policies"][0]["duplicateDirectives"]["script-src"],
         1
@@ -346,7 +345,7 @@ fn csp_inventory_survives_reopening_without_merging_policies_or_copying_secrets(
     assert!(!input.to_string().contains("ignored-canary"));
     input["settings"]["csp"]["enforced"]["policies"][0]["directives"]["script-src"][0] =
         "value.anyOrigin".into();
-    std::fs::write(path.as_path(), serde_json::to_vec(&input).unwrap()).unwrap();
+    std::fs::write(path.as_path(), scan_bytes(&input)).unwrap();
     let invalid = view();
     assert_eq!(invalid.status.code(), Some(2));
     assert!(invalid.stdout.is_empty());
@@ -368,7 +367,7 @@ fn permission_sources_survive_reopening_and_never_copy_unsupported_entries() {
             .unwrap()
             .contains("private-canary")
     );
-    let mut input: serde_json::Value = serde_json::from_slice(&saved.stdout).unwrap();
+    let mut input: serde_json::Value = report_of(&saved.stdout);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("permissions.json");
     std::fs::write(&path, &saved.stdout).unwrap();
@@ -397,7 +396,7 @@ fn permission_sources_survive_reopening_and_never_copy_unsupported_entries() {
     assert!(!md.contains("private-canary"));
     input["settings"]["permissionPolicies"]["enforced"]["parsed"]["camera"]["sources"]["origins"]
         [0] = "https://example.test/?private-canary".into();
-    std::fs::write(&path, serde_json::to_vec(&input).unwrap()).unwrap();
+    std::fs::write(&path, scan_bytes(&input)).unwrap();
     let invalid = view();
     assert_eq!(invalid.status.code(), Some(2));
     assert!(invalid.stdout.is_empty());
@@ -478,7 +477,7 @@ fn response_protocol_and_optional_probe_survive_export_and_offline_viewing() {
     ] {
         let result = audited_response(&args, None, response);
         assert_eq!(result.status.code(), Some(1));
-        let mut report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        let mut report: serde_json::Value = report_of(&result.stdout);
         assert_eq!(report["httpVersion"], version);
         assert_eq!(report["http3Probe"], probe);
         std::fs::write(&path, &result.stdout).unwrap();
@@ -498,11 +497,11 @@ fn response_protocol_and_optional_probe_survive_export_and_offline_viewing() {
         // A version this build does not name is reported as such. The probe result is required.
         let object = report.as_object_mut().unwrap();
         object.remove("httpVersion");
-        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+        std::fs::write(&path, scan_bytes(&report)).unwrap();
         let unnamed = String::from_utf8(view(&open).stdout).unwrap();
         assert_eq!(fact(&unnamed, "Response protocol"), "Unrecognized version");
         report.as_object_mut().unwrap().remove("http3Probe");
-        std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+        std::fs::write(&path, scan_bytes(&report)).unwrap();
         let incomplete = view(&open);
         assert!(incomplete.stdout.is_empty());
         assert_eq!(incomplete.status.code(), Some(2));
@@ -546,10 +545,10 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
     let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     trap.set_nonblocking(true).unwrap();
     let original = audited_output(&["--json"], None);
-    let mut first: serde_json::Value = serde_json::from_slice(&original.stdout).unwrap();
+    let mut first: serde_json::Value = report_of(&original.stdout);
     first["origin"] = format!("https://{}", trap.local_addr().unwrap()).into();
     first["unknown"] = "private-canary".into();
-    let bytes = serde_json::to_vec(&first).unwrap();
+    let bytes = scan_bytes(&first);
     std::fs::write(&a, &bytes).unwrap();
     let args = [
         "--report",
@@ -558,7 +557,7 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
         b.to_str().unwrap(),
     ];
     let check = |second: &serde_json::Value| {
-        let input = serde_json::to_vec(second).unwrap();
+        let input = scan_bytes(second);
         std::fs::write(&b, &input).unwrap();
         let output = complete_with_open_stdin(&args, b"");
         assert_eq!(output.status.code(), Some(0));
@@ -686,8 +685,7 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     let (address, worker) = serve_in_order(&[PLAIN, PLAIN, REJECTED_COOKIE]);
     let (code, stdout, _) = run(&[&address, "--json", "--output", baseline]);
     assert_eq!((code, stdout.as_str()), (Some(1), ""));
-    let saved: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(baseline).unwrap()).unwrap();
+    let saved: serde_json::Value = report_of(&std::fs::read(baseline).unwrap());
     let warnings = saved["findings"]
         .as_array()
         .unwrap()
@@ -874,7 +872,7 @@ fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
         if expected_code == 1 {
             value["findings"][0]["status"] = serde_json::json!("warning");
         }
-        let original = serde_json::to_vec(&value).unwrap();
+        let original = scan_bytes(&value);
         std::fs::write(&path, &original).unwrap();
         let output = complete_with_open_stdin(&["--report", path.to_str().unwrap()], b"");
         assert_eq!(output.status.code(), Some(expected_code));
@@ -969,7 +967,7 @@ fn bearer_preview_and_cleartext_rejection_do_not_read_stdin_or_connect() {
     let path = directory.path().join("report.json");
     let preview = complete_with_open_stdin(
         &[
-            &format!("https://{address}/private-canary"),
+            &format!("https://{address}/account?key=private-canary"),
             "--bearer-stdin",
             "--json",
             "--output",
@@ -983,6 +981,7 @@ fn bearer_preview_and_cleartext_rejection_do_not_read_stdin_or_connect() {
     let text = String::from_utf8(preview.stdout).unwrap();
     assert!(text.contains("No token is read"));
     assert!(text.contains("Bearer token"));
+    assert!(text.contains(&format!("  1. https://{address}/account\n")));
     assert!(!text.contains("private-canary"));
     assert!(!path.exists());
     let rejection =
@@ -1107,7 +1106,7 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
     let path = directory.path().join("audit.json");
     let original = audited_output(&["--json"], None);
     assert_eq!(original.status.code(), Some(1));
-    let mut report: serde_json::Value = serde_json::from_slice(&original.stdout).unwrap();
+    let mut report: serde_json::Value = report_of(&original.stdout);
     let findings = report["findings"].as_array_mut().unwrap();
     findings.reverse();
     for (finding, status) in findings.iter_mut().zip([
@@ -1127,7 +1126,7 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
     ]) {
         finding["status"] = status.into();
     }
-    let bytes = serde_json::to_vec(&report).unwrap();
+    let bytes = scan_bytes(&report);
     std::fs::write(&path, &bytes).unwrap();
     for (argument, recorded, label) in [
         ("pass", "pass", "Passed"),
@@ -1173,7 +1172,7 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
     for finding in report["findings"].as_array_mut().unwrap() {
         finding["status"] = "pass".into();
     }
-    std::fs::write(&path, serde_json::to_vec(&report).unwrap()).unwrap();
+    std::fs::write(&path, scan_bytes(&report)).unwrap();
     let empty = complete_with_open_stdin(
         &["--report", path.to_str().unwrap(), "--status", "warning"],
         b"",
@@ -1295,7 +1294,7 @@ fn cookies_from_every_response_survive_live_and_offline_reports_without_values()
     assert_eq!(output.status.code(), Some(1));
     let bytes = std::fs::read(&saved).unwrap();
     assert!(!String::from_utf8_lossy(&bytes).contains("private-canary"));
-    let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let json: serde_json::Value = report_of(&bytes);
     let finding = json["findings"]
         .as_array()
         .unwrap()
@@ -1412,7 +1411,7 @@ fn responses_without_a_document_keep_their_scope_in_saved_and_live_output() {
         assert_eq!(live.status.code(), Some(1)); // The loopback fixture uses HTTP.
         assert!(live.stdout.is_empty());
         let bytes = std::fs::read(&path).unwrap();
-        let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let report: serde_json::Value = report_of(&bytes);
         assert_eq!(report["httpStatus"], code);
         assert_eq!(report["redirectsFollowed"], 0);
         assert_eq!(report["redirectStopped"], false);
@@ -1464,8 +1463,7 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
             let text = String::from_utf8(output.stdout).unwrap();
             assert!(!text.contains("private-canary"));
             if args.contains(&"--json") {
-                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(json["schemaVersion"], 3);
+                let json: serde_json::Value = report_of(text.as_bytes());
                 let findings = json["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
                 let csp = findings.iter().find(|f| f["id"] == "csp").unwrap();
@@ -1514,10 +1512,9 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
             if detail == "detail.corsCredentialsInvalid" && !args.contains(&"--markdown") {
                 assert!(text.contains("https://allowed.example"));
             }
-            assert!(!text.contains("private-path"));
+            assert!(text.contains("/private-path") && !text.contains("token="));
             if args.contains(&"--json") {
-                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(json["schemaVersion"], 3);
+                let json: serde_json::Value = report_of(text.as_bytes());
                 let findings = json["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
                 let finding = findings.iter().find(|f| f["id"] == "cors").unwrap();
@@ -1548,7 +1545,7 @@ fn cors_exposure_names_and_cautions_survive_live_and_offline_reports() {
     );
     let json = audited_response(&["--json"], None, response);
     assert_eq!(json.status.code(), Some(1));
-    let data: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let data: serde_json::Value = report_of(&json.stdout);
     assert_eq!(
         data["settings"]["corsMaxAge"],
         serde_json::json!({"seconds":"9007199254740993"})
@@ -1626,10 +1623,9 @@ fn guidance_is_available_in_every_cli_format_without_exposing_response_values() 
             assert!(output.stderr.is_empty());
             let text = String::from_utf8(output.stdout).unwrap();
             assert!(!text.contains("private-canary"));
-            assert!(!text.contains("private-path"));
+            assert!(text.contains("/private-path") && !text.contains("token="));
             if args.contains(&"--json") {
-                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(json["schemaVersion"], 3);
+                let json: serde_json::Value = report_of(text.as_bytes());
                 let findings = json["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
                 assert!(findings.iter().all(|f| f["guidanceKey"].is_string()));
@@ -1659,8 +1655,7 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
         assert!(!text.contains("private-canary"));
         assert!(!text.contains("report-uri"));
         if args.contains(&"--json") {
-            let report: serde_json::Value = serde_json::from_str(&text).unwrap();
-            assert_eq!(report["schemaVersion"], 3);
+            let report: serde_json::Value = report_of(text.as_bytes());
             let findings = report["findings"].as_array().unwrap();
             assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
             let finding = findings.iter().find(|f| f["id"] == "framing").unwrap();
@@ -1697,8 +1692,7 @@ fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
             assert!(!text.contains("canary"));
             assert!(!text.contains("no-referrer, unsafe-url"));
             if args.contains(&"--json") {
-                let report: serde_json::Value = serde_json::from_str(&text).unwrap();
-                assert_eq!(report["schemaVersion"], 3);
+                let report: serde_json::Value = report_of(text.as_bytes());
                 let findings = report["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
                 let finding = findings.iter().find(|f| f["id"] == "referrer").unwrap();
@@ -1754,9 +1748,8 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
             let text = String::from_utf8(result.stdout).unwrap();
             assert!(!text.contains("canary"));
             if args.contains(&"--json") {
-                let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+                let report: serde_json::Value = report_of(text.as_bytes());
                 assert_eq!(report["settings"]["contentType"], declaration);
-                assert_eq!(report["schemaVersion"], 3);
                 let findings = report["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
                 for id in ["csp", "referrer", "framing", "permissions"] {
@@ -1804,8 +1797,7 @@ fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() 
         );
         let contents = std::fs::read(&path).unwrap();
         if format == "--json" {
-            let json: serde_json::Value = serde_json::from_slice(&contents).unwrap();
-            assert_eq!(json["schemaVersion"], 3);
+            let json: serde_json::Value = report_of(&contents);
             assert_eq!(json["authentication"], "none");
             assert_eq!(
                 json["findings"].as_array().unwrap().len(),
@@ -1904,8 +1896,7 @@ fn json_audit_uses_stdout_and_reports_warnings_with_exit_one() {
     worker.join().unwrap();
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
-    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(json["schemaVersion"], 3);
+    let json: serde_json::Value = report_of(&output.stdout);
     assert_eq!(json["authentication"], "none");
     assert_eq!(
         json["findings"].as_array().unwrap().len(),
@@ -1916,4 +1907,335 @@ fn json_audit_uses_stdout_and_reports_warnings_with_exit_one() {
             .unwrap()
             .contains("private-canary")
     );
+}
+
+/// The report of a saved scan of one address.
+fn report_of(bytes: &[u8]) -> serde_json::Value {
+    let mut scan: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+    assert_eq!(scan["schemaVersion"], 3);
+    assert_eq!(scan["entries"].as_array().map(Vec::len), Some(1));
+    scan["entries"][0]["report"].take()
+}
+
+/// Report JSON as the only entry of a saved scan of its origin.
+fn scan_bytes(report: &serde_json::Value) -> Vec<u8> {
+    let origin = report["origin"].as_str().unwrap_or_default();
+    serde_json::to_vec(&serde_json::json!({
+        "schemaVersion": 3,
+        "authentication": report["authentication"],
+        "entries": [{"address": format!("{origin}/"), "report": report}],
+    }))
+    .unwrap()
+}
+
+const SCAN_PAGE: &str =
+    "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+/// Answers one connection per response, in order, and returns each request line.
+fn serve_recording(
+    responses: &'static [&'static str],
+) -> (String, std::thread::JoinHandle<Vec<String>>) {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", server.local_addr().unwrap());
+    let worker = std::thread::spawn(move || {
+        let mut lines = Vec::new();
+        for response in responses {
+            let (mut stream, _) = server.accept().unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
+                .unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                assert_eq!(stream.read(&mut byte).unwrap(), 1);
+                request.push(byte[0]);
+            }
+            let request = String::from_utf8(request).unwrap();
+            lines.push(request.lines().next().unwrap().to_owned());
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+        lines
+    });
+    (address, worker)
+}
+
+/// An HTTP address on a loopback port that refuses connections.
+fn refused_address() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/down", listener.local_addr().unwrap());
+    drop(listener);
+    address
+}
+
+fn cli(args: &[&str]) -> (Option<i32>, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn several_addresses_share_one_report_and_a_failed_one_makes_it_incomplete() {
+    let t = header_audit::text::english;
+    static PAGES: [&str; 8] = [SCAN_PAGE; 8];
+    let (server, worker) = serve_recording(&PAGES);
+    let down = refused_address();
+    let first = format!("{server}/");
+    let login = format!("{server}/login?session=private-canary");
+    let args = [first.as_str(), down.as_str(), login.as_str()];
+    let directory = tempfile::tempdir().unwrap();
+
+    // JSON: every address in list order, the failed one with its reason.
+    let (code, stdout, stderr) = cli(&[&args[..], &["--json"]].concat());
+    assert_eq!(code, Some(3), "{stderr}");
+    assert!(!stdout.contains("private-canary") && !stderr.contains("private-canary"));
+    let scan: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let entries = scan["entries"].as_array().unwrap();
+    let addresses: Vec<_> = entries
+        .iter()
+        .map(|e| e["address"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        addresses,
+        [first.clone(), down.clone(), format!("{server}/login")]
+    );
+    assert!(entries[0]["report"].is_object() && entries[2]["report"].is_object());
+    assert_eq!(
+        entries[1],
+        serde_json::json!({"address": down, "failure": {"key": "error.connection"}})
+    );
+    // Progress goes to stderr, one line per address, without the query.
+    for (position, address) in [(1, &first), (2, &down), (3, &format!("{server}/login"))] {
+        let line = t("cli.progress")
+            .replace("{position}", &position.to_string())
+            .replace("{total}", "3")
+            .replace("{address}", address);
+        assert!(stderr.contains(&line), "{stderr}");
+    }
+
+    // Text: a heading for each address, the reason for the failed one and a summary.
+    let (code, stdout, _) = cli(&args);
+    assert_eq!(code, Some(3));
+    for text in [
+        "Address 1 of 3",
+        "Address 3 of 3",
+        t("scan.notChecked"),
+        t("error.connection"),
+        t("scan.title"),
+        "Addresses: 3 · checked: 2 · not checked: 1",
+        t("scan.incompleteTitle"),
+    ] {
+        assert!(stdout.contains(text), "{text}\n{stdout}");
+    }
+
+    // Markdown and HTML: a summary table, then a section for each address.
+    let page = directory.path().join("scan.html");
+    let (code, _, _) = cli(&[&args[..], &["--html", "--output", page.to_str().unwrap()]].concat());
+    assert_eq!(code, Some(3));
+    let html = std::fs::read_to_string(&page).unwrap();
+    assert!(html.contains("<a href=\"#address-3\">"));
+    assert!(html.contains("id=\"address-3-check-csp\""));
+    assert!(!html.contains("id=\"check-csp\""));
+    let (code, markdown, _) = cli(&[&args[..], &["--markdown"]].concat());
+    assert_eq!(code, Some(3));
+    assert!(markdown.contains("## Address 2 of 3"));
+    assert!(markdown.contains("### Checks"));
+    assert!(markdown.contains(&format!("| 2 | `{down}` | ▲ Not checked |")));
+
+    // The two reachable addresses were requested four times, in list order.
+    let requested = worker.join().unwrap();
+    assert_eq!(requested.len(), 8);
+    for pair in requested.chunks(2) {
+        assert_eq!(
+            pair,
+            [
+                "GET / HTTP/1.1",
+                "GET /login?session=private-canary HTTP/1.1"
+            ]
+        );
+    }
+}
+
+#[test]
+fn an_address_list_file_names_the_line_at_fault_before_any_request() {
+    let t = header_audit::text::english;
+    let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    trap.set_nonblocking(true).unwrap();
+    let host = trap.local_addr().unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let list = directory.path().join("private-list.txt");
+    let output = directory.path().join("report.json");
+    let list_arg = list.to_str().unwrap();
+    let output_arg = output.to_str().unwrap();
+    let error_line = |line: usize, key: &str| {
+        t("cli.lineError")
+            .replace("{line}", &line.to_string())
+            .replace("{message}", t(key))
+    };
+    for (contents, expected) in [
+        (
+            format!(
+                "# pages\n\nhttps://{host}/a\n  https://{host}/b?x=1  \nhttps://{host}/a#again\n"
+            ),
+            error_line(5, "error.addressRepeated"),
+        ),
+        (
+            format!("https://{host}/a\r\n\r\nftp://{host}/b\r\n"),
+            error_line(3, "error.invalidUrl"),
+        ),
+        (
+            "# nothing yet\n\n".to_owned(),
+            t("error.addressListEmpty").to_owned(),
+        ),
+        (
+            (0..=20).map(|n| format!("https://{host}/{n}\n")).collect(),
+            t("error.addressListLimit").to_owned(),
+        ),
+    ] {
+        std::fs::write(&list, contents).unwrap();
+        let (code, stdout, stderr) = cli(&["--url-list", list_arg, "--json"]);
+        assert_eq!((code, stdout.as_str()), (Some(2), ""));
+        assert_eq!(stderr.trim_end(), expected);
+    }
+    // The plan lists the addresses as the report will name them.
+    std::fs::write(
+        &list,
+        format!("\u{feff}https://{host}/a\n# skip\nhttps://{host}/b?x=1\n"),
+    )
+    .unwrap();
+    let (code, stdout, _) = cli(&[
+        "--url-list",
+        list_arg,
+        "--json",
+        "--output",
+        output_arg,
+        "--dry-run",
+    ]);
+    assert_eq!(code, Some(0));
+    assert!(
+        stdout.contains(&format!(
+            "Addresses (2):\n  1. https://{host}/a\n  2. https://{host}/b\n"
+        )),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("x=1"));
+    // Addresses come from the arguments or from a file, never both.
+    let (code, _, stderr) = cli(&[&format!("https://{host}/c"), "--url-list", list_arg]);
+    assert_eq!((code, stderr.trim_end()), (Some(2), t("error.arguments")));
+    let (code, _, stderr) = cli(&["--url-list", list_arg, "--url-list", list_arg]);
+    assert_eq!((code, stderr.trim_end()), (Some(2), t("error.arguments")));
+    let (code, _, stderr) = cli(&[
+        "--url-list",
+        directory.path().join("missing").to_str().unwrap(),
+    ]);
+    assert_eq!(
+        (code, stderr.trim_end()),
+        (Some(2), t("error.addressListRead"))
+    );
+    // Positional addresses are counted from one.
+    let (code, _, stderr) = cli(&[&format!("https://{host}/a"), "not a url"]);
+    assert_eq!(
+        (code, stderr.trim_end().to_owned()),
+        (
+            Some(2),
+            t("cli.addressError")
+                .replace("{position}", "2")
+                .replace("{message}", t("error.invalidUrl"))
+        )
+    );
+    // A token never goes to a second origin, and stdin is not read.
+    let output = complete_with_open_stdin(
+        &[
+            &format!("https://{host}/a"),
+            &format!("https://localhost:{}/b", host.port()),
+            "--bearer-stdin",
+        ],
+        b"",
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap().trim_end(),
+        t("cli.addressError")
+            .replace("{position}", "2")
+            .replace("{message}", t("error.bearerOneOrigin"))
+    );
+    assert!(!std::path::Path::new(output_arg).exists());
+    assert_eq!(
+        trap.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
+#[test]
+fn a_baseline_of_several_addresses_matches_each_address() {
+    let t = header_audit::text::english;
+    static PAGES: [&str; 5] = [SCAN_PAGE; 5];
+    let (server, worker) = serve_recording(&PAGES);
+    let directory = tempfile::tempdir().unwrap();
+    let baseline = directory.path().join("baseline.json");
+    let current = directory.path().join("current.json");
+    let (a, b, c) = (
+        format!("{server}/a"),
+        format!("{server}/b"),
+        format!("{server}/c"),
+    );
+    // Plain HTTP warns, so the baseline itself exits with 1.
+    let (code, _, _) = cli(&[&a, &b, "--json", "--output", baseline.to_str().unwrap()]);
+    assert_eq!(code, Some(1));
+    // A new address brings warnings the baseline never had for it.
+    let (code, stdout, _) = cli(&[&a, &b, &c, "--baseline", baseline.to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{stdout}");
+    assert!(stdout.contains(&format!(
+        "{}: {}",
+        t("compare.baseline"),
+        t("compare.notListed")
+    )));
+    assert!(stdout.contains(&c));
+    assert!(!stdout.contains(&t("compare.newWarnings").replace("{count}", "0")));
+    // An address without a report makes the gate incomplete, whatever the warnings.
+    let down = refused_address();
+    let (code, _, _) = cli(&[
+        &a,
+        &down,
+        "--json",
+        "--output",
+        current.to_str().unwrap(),
+        "--baseline",
+        baseline.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(3));
+    let (code, stdout, _) = cli(&[
+        "--report",
+        current.to_str().unwrap(),
+        "--baseline",
+        baseline.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(3));
+    assert!(stdout.contains(&format!(
+        "{}: {}",
+        t("compare.baseline"),
+        t("compare.notListed")
+    )));
+    assert!(stdout.contains(t("error.connection")));
+    // Viewing the incomplete file alone gives the same exit code, and comparing two files 0.
+    let (code, stdout, _) = cli(&["--report", current.to_str().unwrap()]);
+    assert_eq!(code, Some(3));
+    assert!(stdout.contains(t("import.notice")) && stdout.contains(t("scan.incompleteTitle")));
+    let (code, _, _) = cli(&[
+        "--report",
+        current.to_str().unwrap(),
+        "--compare",
+        baseline.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(0));
+    assert_eq!(worker.join().unwrap().len(), 5);
 }

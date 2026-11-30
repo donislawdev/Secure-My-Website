@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     ObservedSettings, Report,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, render_report},
     text::Language,
 };
 use reqwest::{Url, header::HeaderValue};
@@ -58,7 +58,6 @@ fn csp_none_notes_survive_parsing_reopening_and_markdown_without_claiming_permis
         );
         let report = Report {
             settings: observed,
-            schema_version: 3,
             http_version: None,
             http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,

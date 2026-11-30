@@ -1,6 +1,9 @@
+mod support;
+use support::*;
+
 use header_audit::{
     Report, Status, evaluate,
-    export::{ExportError, ReportFormat, render_report, save_report},
+    export::{ExportError, ReportFormat},
     text::Language,
 };
 use reqwest::{
@@ -18,7 +21,6 @@ fn report() -> Report {
     );
     let url = Url::parse("https://example.test/private-path?token=private-canary").unwrap();
     Report {
-        schema_version: 3,
         settings: Default::default(),
         http_version: None,
         http3_probe: header_audit::protocol::Http3Probe::NotTested,
@@ -40,12 +42,15 @@ fn json_export_keeps_the_original_schema_and_does_not_translate_data() {
     let pl = render_report(&report, ReportFormat::Json, Language::Pl).unwrap();
     assert_eq!(en, pl);
     let value: serde_json::Value = serde_json::from_slice(&en).unwrap();
-    assert_eq!(value, serde_json::to_value(&report).unwrap());
     assert_eq!(value["schemaVersion"], 3);
+    assert_eq!(value["authentication"], "none");
+    assert_eq!(value["entries"][0]["address"], "https://example.test/");
+    let saved = &value["entries"][0]["report"];
+    assert_eq!(*saved, serde_json::to_value(&report).unwrap());
     for (finding, encoded) in report
         .findings
         .iter()
-        .zip(value["findings"].as_array().unwrap())
+        .zip(saved["findings"].as_array().unwrap())
     {
         assert_eq!(encoded["guidanceKey"], finding.guidance_key);
     }
@@ -247,9 +252,9 @@ fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
     assert!(markdown.contains(r"\<img src=x\>\|\*\_\`"), "{markdown}");
     assert!(markdown.contains(Language::Pl.text("cookie.sharedWithSubdomains")));
     let mut terminal = Vec::new();
-    header_audit::render::terminal::write_report(
+    header_audit::render::terminal::write_scan(
         &mut terminal,
-        &report,
+        &scan_of(&report),
         false,
         None,
         header_audit::render::terminal::Style::new(false),
@@ -272,8 +277,6 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             PermissionPolicies, PermissionPolicy, PermissionScope, Permissions,
             additional_permission_features,
         },
-        export::save_report_with_token,
-        import::load_report,
     };
     let directives: std::collections::BTreeMap<String, Vec<String>> = [
         "script-src-attr",
@@ -426,7 +429,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         }
         if matches!(format, ReportFormat::Json) {
             let bytes = fs::read(&path).unwrap();
-            assert!(bytes.len() <= header_audit::import::MAX_IMPORT_BYTES);
+            assert!(bytes.len() <= header_audit::import::MAX_REPORT_BYTES);
             // The largest audit with its token still keeps the readable layout.
             assert!(bytes.iter().filter(|b| **b == b'\n').count() > 1);
             // An indented form over the limit is written again without indentation.
@@ -434,11 +437,12 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 .unwrap()
                 .len();
             let mut padded = r.clone();
-            padded
-                .origin
-                .push_str(&"a".repeat(header_audit::import::MAX_IMPORT_BYTES - indented + 1000));
+            // The origin appears twice, in the address and in the report.
+            padded.origin.push_str(
+                &"a".repeat((header_audit::import::MAX_REPORT_BYTES - indented + 1000) / 2),
+            );
             let compact = render_report(&padded, ReportFormat::Json, Language::En).unwrap();
-            assert!(compact.len() <= header_audit::import::MAX_IMPORT_BYTES);
+            assert!(compact.len() <= header_audit::import::MAX_REPORT_BYTES);
             assert_eq!(compact.iter().filter(|b| **b == b'\n').count(), 1);
             let reopened = load_report(&path).unwrap();
             assert_eq!(reopened.settings.cookies, r.settings.cookies);
@@ -527,7 +531,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             save_report_with_token(&r, format, language, &path, &token).unwrap();
             let bytes = fs::read(path).unwrap();
             let text = if matches!(format, ReportFormat::Json) {
-                header_audit::import::parse_report(&bytes)
+                parse_report(&bytes)
                     .unwrap()
                     .settings
                     .display_rows("csp", language)
@@ -597,7 +601,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             save_report_with_token(&r, format, language, &path, &token).unwrap();
             let bytes = fs::read(path).unwrap();
             let text = if matches!(format, ReportFormat::Json) {
-                header_audit::import::parse_report(&bytes)
+                parse_report(&bytes)
                     .unwrap()
                     .settings
                     .display_rows("csp", language)
@@ -656,7 +660,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             save_report_with_token(&r, format, language, &path, &token).unwrap();
             let bytes = fs::read(path).unwrap();
             let text = if matches!(format, ReportFormat::Json) {
-                header_audit::import::parse_report(&bytes)
+                parse_report(&bytes)
                     .unwrap()
                     .settings
                     .display_rows("csp", language)
@@ -764,7 +768,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                     bytes.len()
                 );
                 let text = if matches!(format, ReportFormat::Json) {
-                    header_audit::import::parse_report(&bytes)
+                    parse_report(&bytes)
                         .unwrap()
                         .settings
                         .display_rows("csp", language)
@@ -794,11 +798,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
 
 #[test]
 fn bearer_file_opt_in_is_per_export_and_import_never_restores_credentials() {
-    use header_audit::{
-        auth::{BearerToken, RequestAuthentication},
-        export::save_report_with_token,
-        import::parse_report,
-    };
+    use header_audit::auth::{BearerToken, RequestAuthentication};
     let temp = tempfile::tempdir().unwrap();
     let token = BearerToken::new("test-export.fixture_token".into()).unwrap();
     let mut r = report();
@@ -955,10 +955,7 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
 
 #[test]
 fn oversized_token_exports_publish_nothing_for_either_format() {
-    use header_audit::{
-        auth::{BearerToken, RequestAuthentication},
-        export::save_report_with_token,
-    };
+    use header_audit::auth::{BearerToken, RequestAuthentication};
     let directory = tempfile::tempdir().unwrap();
     let mut r = report();
     r.authentication = RequestAuthentication::Bearer;

@@ -1,11 +1,13 @@
+import { AddressList } from "./AddressList";
 import { Button } from "../ui/Button";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../ui/Form";
 import { Panel } from "../ui/Panel";
 import type { Authentication, useAudit } from "../useAudit";
+import { maxScanAddresses } from "../scan.ts";
 import type { Translate } from "../i18n.ts";
 import "./inspect.css";
 
-/** The one main action of the window: which address to inspect and how. */
+/** The one main action of the window: which addresses to inspect and how. */
 export function InspectPanel({
   audit,
   locked,
@@ -19,33 +21,34 @@ export function InspectPanel({
   const bearer = audit.authentication === "bearer";
   return (
     <Panel title={t("inspect.title")} titleLevel={1} description={t("inspect.description")}>
-      <form className="inspect" onSubmit={audit.scan} aria-busy={audit.busy}>
+      <form className="inspect" onSubmit={audit.submit} aria-busy={audit.busy}>
         <FormGrid>
           <FormRow
-            label={t("app.inputLabel")}
-            htmlFor="target-url"
+            label={t(audit.targets.length > 1 ? "scan.addresses" : "app.inputLabel")}
+            htmlFor="target-url-0"
             hint={t(bearer ? "auth.requestNote" : "app.requestNote")}
             hintId="target-note"
           >
             <div className="inspect__address">
-              <TextInput
-                id="target-url"
-                data
-                large
-                placeholder={t("app.placeholder")}
-                value={audit.url}
-                maxLength={4096}
-                required
+              <AddressList
+                rows={audit.targets}
+                limit={maxScanAddresses}
                 disabled={disabled}
+                invalidPosition={audit.errorPosition}
+                truncated={audit.pasteTruncated}
                 describedBy="target-note"
-                onChange={audit.setUrl}
+                onChange={audit.setTarget}
+                onAdd={audit.addTarget}
+                onRemove={audit.removeTarget}
+                onPaste={audit.pasteTargets}
+                t={t}
               />
               <Button
                 type="submit"
                 variant="primary"
                 size="large"
                 busy={audit.busy && !audit.opening}
-                disabled={disabled || !audit.url.trim()}
+                disabled={disabled || !audit.canSubmit}
               >
                 {t(audit.busy && !audit.opening ? "inspect.running" : "inspect.start")}
               </Button>

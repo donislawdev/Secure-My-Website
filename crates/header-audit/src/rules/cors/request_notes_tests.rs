@@ -1,7 +1,7 @@
 use super::exposure_tests::report;
 use crate::{
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, render_report},
     text::Language,
 };
 use reqwest::header::{HeaderMap, HeaderValue};

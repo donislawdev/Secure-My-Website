@@ -6,17 +6,31 @@ import { authenticationContextKey, probeResultKey, type Report } from "../model.
 import { fill, type Translate } from "../i18n.ts";
 import "./result.css";
 
-/** Which response the checks describe, and anything that limits what they mean. */
+/**
+ * Which address and response the checks describe, and anything that limits what
+ * they mean. In a scan of several addresses, `heading` says which one this is.
+ */
 export function ResultHeader({
+  address,
+  heading,
+  finalOrigin,
   report,
   imported,
   t,
 }: {
+  address: string;
+  heading?: string | undefined;
+  /** The origin that answered, when it is not the address's own. */
+  finalOrigin?: string | undefined;
   report: Report;
   imported: boolean;
   t: Translate;
 }) {
+  const origin: Fact[] = finalOrigin
+    ? [{ key: "origin", label: t("result.finalOrigin"), value: finalOrigin, data: true }]
+    : [];
   const facts: Fact[] = [
+    ...origin,
     { key: "status", label: t("app.http"), value: String(report.httpStatus), data: true },
     {
       key: "protocol",
@@ -45,8 +59,8 @@ export function ResultHeader({
   return (
     <Panel
       label={t("app.results")}
-      title={<span className="result__origin">{report.origin}</span>}
-      description={imported ? undefined : t("result.sourceLive")}
+      title={<span className="result__origin">{address}</span>}
+      description={heading ?? (imported ? undefined : t("result.sourceLive"))}
       actions={
         <Tag tone={imported ? "neutral" : "accent"}>
           {t(imported ? "result.tagFile" : "result.tagLive")}

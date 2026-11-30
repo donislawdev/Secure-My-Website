@@ -88,6 +88,16 @@
   color: var(--color-ink-muted);
 }
 
+/* Square, with the icon alone. The label stays for screen readers. */
+.button--icon {
+  min-width: var(--size-control);
+  padding: var(--space-0);
+}
+
+.button--icon.button--large {
+  min-width: var(--size-control-large);
+}
+
 .button__label {
   overflow: hidden;
   text-overflow: ellipsis;

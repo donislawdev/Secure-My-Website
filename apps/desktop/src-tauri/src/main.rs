@@ -3,35 +3,59 @@
 mod state;
 
 use header_audit::{
-    export::{ReportFormat, save_report, save_report_with_token},
+    export::{ReportFormat, save_scan, save_scan_with_token},
+    scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
     text::Language,
 };
 use state::ApplicationState;
-use tauri::State;
+use tauri::{State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
+/// Checks the addresses in order. The whole list is checked before any request, so
+/// an invalid address sends nothing. A scan of one address that fails returns its
+/// reason instead of a result, as the CLI does.
 #[tauri::command]
-async fn audit_url(
-    url: String,
+async fn audit_scan(
+    urls: Vec<String>,
     bearer_token: Option<String>,
     probe_http3: Option<bool>,
+    on_progress: Channel<Progress>,
     state: State<'_, ApplicationState>,
-) -> Result<header_audit::Report, header_audit::InspectionFailure> {
+) -> Result<ScanRun, ScanFailure> {
     let token = bearer_token
         .map(header_audit::auth::BearerToken::new)
         .transpose()
         .map_err(|e| e.key());
     let guard = state.begin_audit()?;
     let token = token?;
+    let plan = ScanPlan::new(&urls, token.is_some())?;
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        let audit = header_audit::inspect(&url, token.as_ref(), probe_http3.unwrap_or(false))?;
-        state.complete_audit(&audit, token)?;
-        Ok(audit)
+        let scan = scan::run(
+            &plan,
+            token.as_ref(),
+            probe_http3.unwrap_or(false),
+            state.stop_flag(),
+            |index| {
+                // Progress is a convenience. A closed window must not stop the scan.
+                let _ = on_progress.send(plan.progress(index));
+            },
+        );
+        if let Some(failure) = scan.only_failure() {
+            return Err(failure.into());
+        }
+        state.complete_audit(&scan, token)?;
+        Ok(scan)
     })
     .await
     .map_err(|_| "error.worker")?
+}
+
+/// Stops the running scan before its next address. The current address finishes.
+#[tauri::command]
+fn stop_scan(state: State<'_, ApplicationState>) {
+    state.request_stop();
 }
 
 #[tauri::command]
@@ -39,7 +63,7 @@ async fn open_report(
     window: tauri::WebviewWindow,
     state: State<'_, ApplicationState>,
     language: Language,
-) -> Result<Option<header_audit::Report>, &'static str> {
+) -> Result<Option<ScanRun>, &'static str> {
     let guard = state.begin_import()?;
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -58,7 +82,7 @@ fn pick_report(
     window: &tauri::WebviewWindow,
     language: Language,
     title: &str,
-) -> Result<Option<header_audit::Report>, &'static str> {
+) -> Result<Option<ScanRun>, &'static str> {
     let path = window
         .dialog()
         .file()
@@ -68,7 +92,7 @@ fn pick_report(
         .blocking_pick_file();
     let Some(path) = path else { return Ok(None) };
     let path = path.into_path().map_err(|_| "error.importRead")?;
-    header_audit::import::load_report(&path)
+    header_audit::import::load_scan(&path)
         .map(Some)
         .map_err(|e| e.key())
 }
@@ -78,7 +102,7 @@ async fn compare_report(
     window: tauri::WebviewWindow,
     state: State<'_, ApplicationState>,
     language: Language,
-) -> Result<Option<header_audit::comparison::ReportComparison>, &'static str> {
+) -> Result<Option<header_audit::comparison::ScanComparison>, &'static str> {
     let (guard, current, opened) = state.begin_comparison()?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
@@ -104,11 +128,8 @@ async fn export_report(
     include_token: Option<bool>,
     language: Language,
 ) -> Result<bool, &'static str> {
-    let state::ExportSnapshot {
-        guard,
-        report,
-        token,
-    } = state.begin_export(include_token.unwrap_or(false))?;
+    let state::ExportSnapshot { guard, scan, token } =
+        state.begin_export(include_token.unwrap_or(false))?;
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
         let path = window
@@ -122,9 +143,9 @@ async fn export_report(
         let Some(path) = path else { return Ok(false) };
         let path = path.into_path().map_err(|_| "error.exportPath")?;
         if let Some(token) = token {
-            save_report_with_token(&report, format, language, &path, &token)
+            save_scan_with_token(&scan, format, language, &path, &token)
         } else {
-            save_report(&report, format, language, &path)
+            save_scan(&scan, format, language, &path)
         }
         .map_err(|e| e.key())?;
         Ok(true)
@@ -152,7 +173,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(ApplicationState::default())
         .invoke_handler(tauri::generate_handler![
-            audit_url,
+            audit_scan,
+            stop_scan,
             export_report,
             open_report,
             compare_report,

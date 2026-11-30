@@ -1,8 +1,8 @@
 use super::exposure_tests::report;
 use crate::{
     CorsRequestLists, CorsTokenList,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, parse_report_value, render_report, report_json},
     text::Language,
 };
 use reqwest::header::{HeaderMap, HeaderValue};
@@ -36,7 +36,7 @@ fn cors_request_lists_preserve_names_across_json_markdown_and_statuses() {
             let r = report(&headers, status, false);
             let encoded = render_report(&r, ReportFormat::Json, Language::En).unwrap();
             assert!(!String::from_utf8_lossy(&encoded).contains("private-value-canary"));
-            let value: Value = serde_json::from_slice(&encoded).unwrap();
+            let value: Value = report_json(&encoded);
             assert_eq!(value["settings"]["corsRequests"], case.expected);
             let reopened = parse_report(&encoded).unwrap();
             let settings = &reopened.settings;
@@ -119,7 +119,7 @@ fn cors_request_lists_bound_capture_and_reject_invalid_imports() {
     let good =
         json!({"methods":{"names":["GET","get"]},"headers":{"names":["authorization","x-custom"]}});
     value["settings"]["corsRequests"] = good.clone();
-    assert!(parse_report(&serde_json::to_vec(&value).unwrap()).is_ok());
+    assert!(parse_report_value(&value).is_ok());
     for invalid in [
         json!("bad"),
         json!({}),
@@ -137,7 +137,7 @@ fn cors_request_lists_bound_capture_and_reject_invalid_imports() {
         for side in ["methods", "headers"] {
             let mut bad = value.clone();
             bad["settings"]["corsRequests"][side] = invalid.clone();
-            assert!(parse_report(&serde_json::to_vec(&bad).unwrap()).is_err());
+            assert!(parse_report_value(&bad).is_err());
         }
     }
     for invalid in [
@@ -147,25 +147,25 @@ fn cors_request_lists_bound_capture_and_reject_invalid_imports() {
     ] {
         let mut bad = value.clone();
         bad["settings"]["corsRequests"] = invalid;
-        assert!(parse_report(&serde_json::to_vec(&bad).unwrap()).is_err());
+        assert!(parse_report_value(&bad).is_err());
     }
     // The lists have a structured field and are never stored as facts.
     for label in ["fact.cors.methods", "fact.cors.headers"] {
         let mut bad = value.clone();
         bad["settings"]["facts"] = json!([{"labelKey":label,"valueKey":"value.wildcard"}]);
-        assert!(parse_report(&serde_json::to_vec(&bad).unwrap()).is_err());
+        assert!(parse_report_value(&bad).is_err());
         bad["settings"]
             .as_object_mut()
             .unwrap()
             .remove("corsRequests");
-        assert!(parse_report(&serde_json::to_vec(&bad).unwrap()).is_err());
+        assert!(parse_report_value(&bad).is_err());
     }
     let boundary = CorsRequestLists {
         methods: CorsTokenList::Names(names.clone()),
         headers: CorsTokenList::Names(names),
     };
     value["settings"]["corsRequests"] = serde_json::to_value(boundary).unwrap();
-    assert!(parse_report(&serde_json::to_vec(&value).unwrap()).is_ok());
+    assert!(parse_report_value(&value).is_ok());
     for lists in [None, Some(Value::Null)] {
         if let Some(lists) = lists {
             value["settings"]["corsRequests"] = lists;
@@ -176,7 +176,7 @@ fn cors_request_lists_bound_capture_and_reject_invalid_imports() {
                 .remove("corsRequests");
         }
         assert!(
-            parse_report(&serde_json::to_vec(&value).unwrap())
+            parse_report_value(&value)
                 .unwrap()
                 .settings
                 .cors_requests

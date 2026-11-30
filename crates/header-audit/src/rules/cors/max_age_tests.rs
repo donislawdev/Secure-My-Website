@@ -1,8 +1,8 @@
 use super::exposure_tests::report;
 use crate::{
     CorsMaxAge,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, parse_report_value, render_report, report_json},
     text::Language,
 };
 use reqwest::header::{HeaderMap, HeaderValue};
@@ -30,7 +30,7 @@ fn cors_max_age_preserves_declarations_across_json_text_and_markdown() {
         assert_eq!(r.findings[7].detail_key, "detail.corsMissing");
         let encoded = render_report(&r, ReportFormat::Json, Language::En).unwrap();
         assert!(!String::from_utf8_lossy(&encoded).contains("secret"));
-        let value: Value = serde_json::from_slice(&encoded).unwrap();
+        let value: Value = report_json(&encoded);
         assert_eq!(value["settings"]["corsMaxAge"], case.expected);
         let reopened = parse_report(&encoded).unwrap();
         assert_eq!(reopened.findings, r.findings);
@@ -134,11 +134,11 @@ fn cors_max_age_import_rejects_misleading_numbers_and_preserves_unknown_observat
         .map(|v| json!({"seconds":v})),
     ) {
         value["settings"]["corsMaxAge"] = bad;
-        assert!(parse_report(&serde_json::to_vec(&value).unwrap()).is_err());
+        assert!(parse_report_value(&value).is_err());
     }
     for seconds in ["0", "18446744073709551615"] {
         value["settings"]["corsMaxAge"] = json!({"seconds":seconds});
-        assert!(parse_report(&serde_json::to_vec(&value).unwrap()).is_ok());
+        assert!(parse_report_value(&value).is_ok());
     }
     for omit in [false, true] {
         value["settings"]["corsMaxAge"] = Value::Null;
@@ -148,7 +148,7 @@ fn cors_max_age_import_rejects_misleading_numbers_and_preserves_unknown_observat
                 .unwrap()
                 .remove("corsMaxAge");
         }
-        let reopened = parse_report(&serde_json::to_vec(&value).unwrap()).unwrap();
+        let reopened = parse_report_value(&value).unwrap();
         let settings = reopened.settings;
         assert!(settings.cors_max_age.is_none());
         assert!(

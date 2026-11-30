@@ -16,6 +16,7 @@ export function Button({
   icon,
   busy = false,
   disabled = false,
+  labelHidden = false,
   pressed,
   type = "button",
   describedBy,
@@ -29,6 +30,8 @@ export function Button({
   icon?: IconName | undefined;
   busy?: boolean | undefined;
   disabled?: boolean | undefined;
+  /** Shows only the icon. The label still names the button for screen readers. */
+  labelHidden?: boolean | undefined;
   pressed?: boolean | undefined;
   type?: "button" | "submit" | undefined;
   describedBy?: string | undefined;
@@ -39,7 +42,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`button button--${variant} button--${size}`}
+      className={`button button--${variant} button--${size}${labelHidden ? " button--icon" : ""}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       aria-pressed={pressed}
@@ -49,7 +52,7 @@ export function Button({
       onClick={onClick}
     >
       {busy ? <Spinner /> : icon && <Icon name={icon} />}
-      <span className="button__label">{children}</span>
+      <span className={labelHidden ? "visually-hidden" : "button__label"}>{children}</span>
     </button>
   );
 }

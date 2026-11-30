@@ -1,10 +1,7 @@
 //! Loopback TLS exercises the actual collector without changing system trust.
 
 use super::*;
-use crate::{
-    export::{ReportFormat, render_report},
-    text::Language,
-};
+use crate::{export::ReportFormat, test_support::render_report, text::Language};
 use rcgen::{
     BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
     KeyUsagePurpose,
@@ -78,7 +75,7 @@ fn https_audit_reports_http2_selected_by_alpn() {
     );
     assert_eq!(report.http3_probe, crate::protocol::Http3Probe::NotTested);
     let json = render_report(&report, ReportFormat::Json, Language::En).unwrap();
-    let imported = crate::import::parse_report(&json).unwrap();
+    let imported = crate::test_support::parse_report(&json).unwrap();
     assert!(
         imported
             .settings
@@ -248,7 +245,6 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
                 .rows("https", Language::En)
                 .contains(&("fact.https.tls", "TLS 1.3".into()))
         );
-        assert_eq!(report.schema_version, 3);
         assert_eq!(report.authentication, RequestAuthentication::Bearer);
         assert_eq!(report.http_status, status);
         assert_eq!(report.redirects_followed, 0);
@@ -399,7 +395,6 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         assert_eq!(cert.san_counts.as_ref().unwrap().dns, 1);
         assert_eq!(cert.san_counts.as_ref().unwrap().ip, 0);
         let desktop = serde_json::to_value(&report).unwrap();
-        assert_eq!(desktop["schemaVersion"], 3);
         if stopped {
             assert!(desktop["settings"]["hsts"].is_null());
         } else {
@@ -445,7 +440,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         for private_path in ["/entry", "/middle", "/last", "/out"] {
             assert!(!json.contains(private_path));
         }
-        let saved = crate::import::parse_report(&bytes).unwrap();
+        let saved = crate::test_support::parse_report(&bytes).unwrap();
         let viewed = saved.findings.iter().find(|f| f.id == "https").unwrap();
         assert_eq!((viewed.status, viewed.detail_key), expected);
     }

@@ -1,8 +1,12 @@
+mod support;
+use support::*;
+
 use header_audit::{
     Report,
     auth::RequestAuthentication,
-    export::{ReportFormat, render_report},
-    import::{ImportError, MAX_IMPORT_BYTES, load_report, parse_report},
+    export::ReportFormat,
+    import::{ImportError, MAX_IMPORT_BYTES, MAX_REPORT_BYTES, load_scan, parse_scan},
+    scan::MAX_SCAN_ADDRESSES,
     text::Language,
 };
 use reqwest::{Url, header::HeaderMap};
@@ -11,7 +15,6 @@ use serde_json::{Value, json};
 fn report() -> Report {
     let url = Url::parse("https://example.test").unwrap();
     Report {
-        schema_version: 3,
         settings: Default::default(),
         http_version: None,
         http3_probe: header_audit::protocol::Http3Probe::NotTested,
@@ -31,7 +34,7 @@ fn value() -> Value {
 }
 
 fn parse(value: &Value) -> Result<Report, ImportError> {
-    parse_report(&serde_json::to_vec(value).unwrap())
+    parse_report_value(value)
 }
 
 /// A parsed permission policy lists every feature of the catalog.
@@ -289,7 +292,7 @@ fn additional_permission_settings_cover_the_catalog_and_share_the_origin_budget(
     }});
     let report = parse(&input).unwrap();
     let exported = render_report(&report, ReportFormat::Json, Language::En).unwrap();
-    let roundtrip: serde_json::Value = serde_json::from_slice(&exported).unwrap();
+    let roundtrip = report_json(&exported);
     assert_eq!(
         roundtrip["settings"]["permissionPolicies"],
         input["settings"]["permissionPolicies"]
@@ -398,10 +401,6 @@ fn exported_reports_open_without_reassessing_or_reordering_findings() {
 #[test]
 fn only_supported_complete_reports_and_unique_known_findings_are_accepted() {
     for (field, invalid) in [
-        ("schemaVersion", json!(1)),
-        ("schemaVersion", json!(2)),
-        ("schemaVersion", json!(4)),
-        ("schemaVersion", json!("3")),
         ("authentication", json!("cookie")),
         ("httpStatus", json!(99)),
         ("httpStatus", json!(600)),
@@ -728,8 +727,9 @@ fn origins_cannot_smuggle_paths_credentials_or_terminal_controls() {
 fn file_byte_limit_includes_whitespace_and_rejects_non_files() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("report.json");
-    let mut bytes = serde_json::to_vec(&value()).unwrap();
-    bytes.resize(MAX_IMPORT_BYTES, b' ');
+    // One address keeps the budget of one report.
+    let mut bytes = serde_json::to_vec(&scan_value(&value())).unwrap();
+    bytes.resize(MAX_REPORT_BYTES, b' ');
     assert!(parse_report(&bytes).is_ok());
     std::fs::write(&path, &bytes).unwrap();
     assert!(load_report(&path).is_ok());
@@ -737,6 +737,23 @@ fn file_byte_limit_includes_whitespace_and_rejects_non_files() {
     assert_eq!(parse_report(&bytes).unwrap_err(), ImportError::TooLarge);
     std::fs::write(&path, &bytes).unwrap();
     assert_eq!(load_report(&path).unwrap_err(), ImportError::TooLarge);
+    // Each address adds one budget, up to the most addresses a scan can have.
+    let mut two = scan_value(&value());
+    let mut second = two["entries"][0].clone();
+    second["address"] = json!("https://example.test/second");
+    two["entries"].as_array_mut().unwrap().push(second);
+    let mut bytes = serde_json::to_vec(&two).unwrap();
+    bytes.resize(2 * MAX_REPORT_BYTES, b' ');
+    assert_eq!(parse_scan(&bytes).unwrap().entries.len(), 2);
+    bytes.push(b' ');
+    assert_eq!(parse_scan(&bytes).unwrap_err(), ImportError::TooLarge);
+    assert_eq!(MAX_IMPORT_BYTES, MAX_SCAN_ADDRESSES * MAX_REPORT_BYTES);
+    let huge = vec![b' '; MAX_IMPORT_BYTES + 1];
+    assert_eq!(parse_scan(&huge).unwrap_err(), ImportError::TooLarge);
+    let huge_path = directory.path().join("huge.json");
+    std::fs::write(&huge_path, &huge).unwrap();
+    assert_eq!(load_scan(&huge_path).unwrap_err(), ImportError::TooLarge);
+    let bytes = std::fs::read(&path).unwrap();
     assert_eq!(
         load_report(directory.path()).unwrap_err(),
         ImportError::Read
@@ -750,7 +767,7 @@ fn file_byte_limit_includes_whitespace_and_rejects_non_files() {
 
 #[test]
 fn malformed_or_ambiguous_json_is_rejected_without_raw_error_details() {
-    let text = serde_json::to_string(&value()).unwrap();
+    let text = serde_json::to_string(&scan_value(&value())).unwrap();
     for input in [
         String::new(),
         " ".into(),
@@ -770,10 +787,92 @@ fn malformed_or_ambiguous_json_is_rejected_without_raw_error_details() {
     assert_eq!(parse_report(&bad_utf8).unwrap_err(), ImportError::Invalid);
     let mut nested = value();
     nested["unknown"] = json!("private-canary");
-    let text = serde_json::to_string(&nested).unwrap().replace(
-        "\"private-canary\"",
-        &format!("{}0{}", "[".repeat(200), "]".repeat(200)),
-    );
+    let text = serde_json::to_string(&scan_value(&nested))
+        .unwrap()
+        .replace(
+            "\"private-canary\"",
+            &format!("{}0{}", "[".repeat(200), "]".repeat(200)),
+        );
     // Unknown metadata is not materialized into a recursive Value tree.
     assert!(parse_report(text.as_bytes()).is_ok());
+}
+
+#[test]
+fn a_saved_scan_names_canonical_unique_addresses_that_match_their_reports() {
+    // The desktop validator reads the same cases.
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/scan-shapes.json")).unwrap();
+    assert!(cases.iter().filter(|case| case["valid"] == false).count() >= 25);
+    let base = value();
+    let build = |case: &Value| {
+        let entries: Vec<Value> = case["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|spec| {
+                let mut entry = json!({"address": spec["address"]});
+                if let Some(origin) = spec.get("origin") {
+                    let mut report = base.clone();
+                    report["origin"] = origin.clone();
+                    report["authentication"] = spec
+                        .get("authentication")
+                        .unwrap_or(&case["authentication"])
+                        .clone();
+                    entry["report"] = report;
+                }
+                if let Some(failure) = spec.get("failure") {
+                    entry["failure"] = failure.clone();
+                }
+                entry
+            })
+            .collect();
+        json!({"schemaVersion": 3, "authentication": case["authentication"], "entries": entries})
+    };
+    let open = |value: &Value| parse_scan(&serde_json::to_vec(value).unwrap());
+    for case in &cases {
+        let scan = build(case);
+        assert_eq!(
+            open(&scan).is_ok(),
+            case["valid"] == true,
+            "{}",
+            case["name"]
+        );
+    }
+    let good = build(&cases[0]);
+    for (field, invalid) in [
+        ("schemaVersion", json!(1)),
+        ("schemaVersion", json!(4)),
+        ("schemaVersion", json!("3")),
+        ("authentication", json!("cookie")),
+        ("entries", json!({})),
+    ] {
+        let mut input = good.clone();
+        input[field] = invalid;
+        assert_eq!(open(&input).unwrap_err(), ImportError::Invalid, "{field}");
+    }
+    for field in ["schemaVersion", "authentication", "entries"] {
+        let mut input = good.clone();
+        input.as_object_mut().unwrap().remove(field);
+        assert_eq!(open(&input).unwrap_err(), ImportError::Invalid, "{field}");
+    }
+    let mut long = good.clone();
+    long["entries"][0]["address"] = json!(format!("https://example.test/{}", "a".repeat(4096)));
+    assert_eq!(open(&long).unwrap_err(), ImportError::Invalid);
+    let failed = open(&build(&cases[5])).unwrap();
+    assert_eq!(failed.failures(), 1);
+    assert_eq!(failed.entries[0].failure().unwrap().key, "error.timeout");
+    // At most as many addresses as one scan can check.
+    let entry = |n: usize| {
+        let mut entry = good["entries"][0].clone();
+        entry["address"] = json!(format!("https://example.test/{n}"));
+        entry
+    };
+    let mut full = good.clone();
+    full["entries"] = (0..MAX_SCAN_ADDRESSES).map(entry).collect();
+    assert_eq!(open(&full).unwrap().entries.len(), MAX_SCAN_ADDRESSES);
+    full["entries"]
+        .as_array_mut()
+        .unwrap()
+        .push(entry(MAX_SCAN_ADDRESSES));
+    assert_eq!(open(&full).unwrap_err(), ImportError::Invalid);
 }

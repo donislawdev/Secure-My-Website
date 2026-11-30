@@ -1,0 +1,73 @@
+.scan__summary {
+  color: var(--color-ink-muted);
+}
+
+.scan__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+/* One address per row: its number, the address, then its statuses. When the
+   row is too narrow, the statuses move below the address. */
+.scan__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  min-height: var(--size-control);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+
+.scan__entry:hover {
+  background: var(--color-hovered);
+  border-color: var(--color-edge-control);
+}
+
+.scan__entry[aria-current="true"] {
+  background: var(--color-selection);
+  border-color: var(--color-accent-edge);
+}
+
+.scan__position {
+  flex: none;
+  color: var(--color-ink-muted);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.scan__address {
+  flex: 1 1 var(--size-card-min);
+  min-width: var(--space-0);
+  font-family: var(--font-data);
+  overflow-wrap: anywhere;
+}
+
+.scan__result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-inline-start: auto;
+}
+
+.scan__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--status-color);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}

@@ -33,7 +33,7 @@ export function App() {
         >
           {t("import.title")}
         </Button>
-        {audit.report && !audit.comparison && (
+        {audit.scan && !audit.comparison && (
           <Button
             variant="quiet"
             icon="compare"

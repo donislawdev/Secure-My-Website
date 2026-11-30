@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import type { ClipboardEvent, ReactNode, Ref } from "react";
 import { Icon } from "./Icon";
 import "./form.css";
 
@@ -47,6 +47,7 @@ export function FormRow({
 
 export function TextInput({
   id,
+  label,
   value,
   placeholder,
   type = "text",
@@ -54,12 +55,16 @@ export function TextInput({
   large = false,
   disabled = false,
   required = false,
+  invalid = false,
   maxLength,
   describedBy,
   inputRef,
   onChange,
+  onPasteText,
 }: {
   id: string;
+  /** Names the field when no visible label points at it. */
+  label?: string | undefined;
   value?: string | undefined;
   placeholder?: string | undefined;
   type?: "text" | "password" | undefined;
@@ -67,10 +72,13 @@ export function TextInput({
   large?: boolean | undefined;
   disabled?: boolean | undefined;
   required?: boolean | undefined;
+  invalid?: boolean | undefined;
   maxLength?: number | undefined;
   describedBy?: string | undefined;
   inputRef?: Ref<HTMLInputElement> | undefined;
   onChange?: ((value: string) => void) | undefined;
+  /** Receives pasted text first. True means it was used and the field stays as it was. */
+  onPasteText?: ((text: string) => boolean) | undefined;
 }) {
   const classes = ["input", data && "input--data", large && "input--large"].filter(Boolean);
   return (
@@ -88,8 +96,16 @@ export function TextInput({
       maxLength={maxLength}
       required={required}
       disabled={disabled}
+      aria-label={label}
+      aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       onChange={onChange && ((event) => onChange(event.target.value))}
+      onPaste={
+        onPasteText &&
+        ((event: ClipboardEvent<HTMLInputElement>) => {
+          if (onPasteText(event.clipboardData.getData("text"))) event.preventDefault();
+        })
+      }
     />
   );
 }

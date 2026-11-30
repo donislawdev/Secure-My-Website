@@ -1,8 +1,8 @@
+mod support;
+use support::*;
+
 use header_audit::{
-    AuditError, Finding, Report, Status, evaluate,
-    export::{ReportFormat, render_report},
-    import::parse_report,
-    text::Language,
+    AuditError, Finding, Report, Status, evaluate, export::ReportFormat, text::Language,
 };
 use reqwest::{
     Url,
@@ -249,7 +249,6 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
     ] {
         let fields = headers(origin, credentials);
         let report = Report {
-            schema_version: 3,
             settings: Default::default(),
             http_version: None,
             http3_probe: header_audit::protocol::Http3Probe::NotTested,

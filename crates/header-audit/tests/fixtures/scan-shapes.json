@@ -1,0 +1,248 @@
+[
+  {
+    "name": "one address with a report",
+    "valid": true,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an address with a path",
+    "valid": true,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/login/a%20b", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an upgrade from HTTP on the default ports",
+    "valid": true,
+    "authentication": "none",
+    "entries": [{ "address": "http://example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "two addresses",
+    "valid": true,
+    "authentication": "none",
+    "entries": [
+      { "address": "https://example.test/a", "origin": "https://example.test" },
+      { "address": "https://other.test/", "origin": "https://other.test" }
+    ]
+  },
+  {
+    "name": "a failed address",
+    "valid": true,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/", "failure": { "key": "error.timeout" } }]
+  },
+  {
+    "name": "a failure with the HTTP/3 check",
+    "valid": true,
+    "authentication": "none",
+    "entries": [
+      {
+        "address": "https://example.test/",
+        "failure": { "key": "error.timeout", "initialOriginProbe": "confirmed" }
+      }
+    ]
+  },
+  {
+    "name": "a token on one origin",
+    "valid": true,
+    "authentication": "bearer",
+    "entries": [
+      { "address": "https://example.test/a", "origin": "https://example.test" },
+      { "address": "https://example.test/b", "origin": "https://example.test" }
+    ]
+  },
+  { "name": "no addresses", "valid": false, "authentication": "none", "entries": [] },
+  {
+    "name": "an empty address",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an address without a path",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an upper-case host",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://EXAMPLE.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a default port",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test:443/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an empty query",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/?", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a query",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/?q=1", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a fragment",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/#top", "origin": "https://example.test" }]
+  },
+  {
+    "name": "credentials",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://user@example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "another scheme",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "ftp://example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "no scheme",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a space",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/a b", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a report from another host",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://other.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an upgrade from another port",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "http://example.test:8080/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "an upgrade to another host",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "http://www.example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a repeated address",
+    "valid": false,
+    "authentication": "none",
+    "entries": [
+      { "address": "https://example.test/a", "origin": "https://example.test" },
+      { "address": "https://example.test/a", "failure": { "key": "error.timeout" } }
+    ]
+  },
+  {
+    "name": "both a report and a failure",
+    "valid": false,
+    "authentication": "none",
+    "entries": [
+      {
+        "address": "https://example.test/",
+        "origin": "https://example.test",
+        "failure": { "key": "error.timeout" }
+      }
+    ]
+  },
+  {
+    "name": "neither a report nor a failure",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/" }]
+  },
+  {
+    "name": "a failure without a key",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/", "failure": {} }]
+  },
+  {
+    "name": "a failure with a finding key",
+    "valid": false,
+    "authentication": "none",
+    "entries": [{ "address": "https://example.test/", "failure": { "key": "detail.cspMissing" } }]
+  },
+  {
+    "name": "a failure with an unknown key",
+    "valid": false,
+    "authentication": "none",
+    "entries": [
+      { "address": "https://example.test/", "failure": { "key": "error.notAResourceKey" } }
+    ]
+  },
+  {
+    "name": "an HTTP/3 check that did not run",
+    "valid": false,
+    "authentication": "none",
+    "entries": [
+      {
+        "address": "https://example.test/",
+        "failure": { "key": "error.timeout", "initialOriginProbe": "notTested" }
+      }
+    ]
+  },
+  {
+    "name": "an HTTP/3 check of an HTTP address",
+    "valid": false,
+    "authentication": "none",
+    "entries": [
+      {
+        "address": "http://example.test/",
+        "failure": { "key": "error.timeout", "initialOriginProbe": "confirmed" }
+      }
+    ]
+  },
+  {
+    "name": "a token on two origins",
+    "valid": false,
+    "authentication": "bearer",
+    "entries": [
+      { "address": "https://example.test/a", "origin": "https://example.test" },
+      { "address": "https://other.test/", "origin": "https://other.test" }
+    ]
+  },
+  {
+    "name": "a token after an upgrade",
+    "valid": false,
+    "authentication": "bearer",
+    "entries": [{ "address": "http://example.test/", "origin": "https://example.test" }]
+  },
+  {
+    "name": "a token scan with an anonymous report",
+    "valid": false,
+    "authentication": "bearer",
+    "entries": [
+      {
+        "address": "https://example.test/",
+        "origin": "https://example.test",
+        "authentication": "none"
+      }
+    ]
+  },
+  {
+    "name": "an anonymous scan with a token report",
+    "valid": false,
+    "authentication": "none",
+    "entries": [
+      {
+        "address": "https://example.test/",
+        "origin": "https://example.test",
+        "authentication": "bearer"
+      }
+    ]
+  }
+]

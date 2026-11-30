@@ -3,10 +3,12 @@ import { ComparisonView } from "./ComparisonView";
 import { ExportPanel } from "./ExportPanel";
 import { InspectPanel } from "./InspectPanel";
 import { ResultHeader } from "./ResultHeader";
-import { EmptyResult, FailedResult, WaitingResult } from "./ResultStates";
+import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./ResultStates";
+import { ScanOverview } from "./ScanOverview";
 import { useReveal } from "./useReveal";
 import type { useAudit } from "../useAudit";
-import type { Language, Translate } from "../i18n.ts";
+import { finalOrigin } from "../scan.ts";
+import { fill, type Language, type Translate } from "../i18n.ts";
 import "./result.css";
 
 /**
@@ -26,13 +28,32 @@ export function AuditScreen({
   onExportBusy: (busy: boolean) => void;
   t: Translate;
 }) {
-  const { busy, error, report, comparison, imported } = audit;
+  const { busy, error, scan, comparison, imported } = audit;
   const reveal = useReveal(audit.resultId);
+  const total = scan?.entries.length ?? 0;
+  const entry = scan?.entries[audit.selected];
+  const heading =
+    total > 1 ? fill(t("scan.entry"), { position: audit.selected + 1, total }) : undefined;
   return (
     <>
       <InspectPanel audit={audit} locked={exporting} t={t} />
-      {busy && <WaitingResult opening={audit.opening} t={t} />}
-      {error && !busy && <FailedResult error={error} probeKey={audit.initialProbeKey} t={t} />}
+      {busy && (
+        <WaitingResult
+          opening={audit.opening}
+          progress={audit.progress}
+          stopping={audit.stopping}
+          onStop={audit.stop}
+          t={t}
+        />
+      )}
+      {error && !busy && (
+        <FailedResult
+          error={error}
+          position={audit.errorPosition}
+          probeKey={audit.initialProbeKey}
+          t={t}
+        />
+      )}
       {comparison && !busy ? (
         <ComparisonView
           result={comparison}
@@ -40,7 +61,7 @@ export function AuditScreen({
           onBack={audit.closeComparison}
           t={t}
         />
-      ) : report && !busy ? (
+      ) : scan && entry && !busy ? (
         <div
           className="result-stack result-stack--revealed"
           key={audit.resultId}
@@ -48,18 +69,41 @@ export function AuditScreen({
           tabIndex={-1}
           aria-label={t("app.results")}
         >
-          <ResultHeader report={report} imported={imported} t={t} />
-          <ChecksPanel
-            findings={report.findings}
-            settings={report.settings}
-            filter={audit.statusFilter}
-            onFilter={audit.setStatusFilter}
-            t={t}
-          />
+          {total > 1 && (
+            <ScanOverview scan={scan} selected={audit.selected} onSelect={audit.select} t={t} />
+          )}
+          {entry.report ? (
+            <>
+              <ResultHeader
+                address={entry.address}
+                heading={heading}
+                finalOrigin={finalOrigin(entry)}
+                report={entry.report}
+                imported={imported}
+                t={t}
+              />
+              <ChecksPanel
+                key={audit.selected}
+                findings={entry.report.findings}
+                settings={entry.report.settings}
+                filter={audit.statusFilter}
+                onFilter={audit.setStatusFilter}
+                t={t}
+              />
+            </>
+          ) : (
+            <EntryFailurePanel
+              address={entry.address}
+              heading={heading}
+              failure={entry.failure}
+              t={t}
+            />
+          )}
           {!imported && (
             <ExportPanel
               language={language}
-              bearer={report.authentication === "bearer"}
+              bearer={scan.authentication === "bearer"}
+              addresses={total}
               disabled={busy}
               onBusyChange={onExportBusy}
               t={t}

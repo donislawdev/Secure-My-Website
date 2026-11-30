@@ -1,8 +1,8 @@
 use crate::{
     CorsExposure, ObservedSettings, Report,
     auth::RequestAuthentication,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, parse_report_value, render_report, report_json},
     text::Language,
 };
 use reqwest::{
@@ -18,7 +18,6 @@ pub(super) fn report(headers: &HeaderMap, status: u16, stopped: bool) -> Report 
     let findings =
         crate::rules::evaluate_chain(&url, &url, status, headers, stopped, &mut settings).unwrap();
     Report {
-        schema_version: 3,
         settings,
         http_version: None,
         http3_probe: crate::protocol::Http3Probe::NotTested,
@@ -63,7 +62,7 @@ fn cors_exposure_declarations_survive_reports_without_copying_response_values() 
         let r = report(&fields, 200, false);
         assert_eq!(r.findings[7].detail_key, "detail.corsMissing");
         let encoded = render_report(&r, ReportFormat::Json, Language::En).unwrap();
-        let json: Value = serde_json::from_slice(&encoded).unwrap();
+        let json: Value = report_json(&encoded);
         assert_eq!(json["settings"]["corsExposure"], case.expected);
         assert!(!String::from_utf8_lossy(&encoded).contains("secret"));
         let reopened = parse_report(&encoded).unwrap();
@@ -169,7 +168,7 @@ fn cors_exposure_obeys_response_scope_and_never_truncates_invalid_or_limited_lis
 fn cors_exposure_import_rejects_inconsistent_names_and_preserves_missing_observations() {
     let mut value =
         serde_json::to_value(report(&headers(&["etag,x-request-id".into()]), 200, false)).unwrap();
-    let parse = |value: &Value| parse_report(&serde_json::to_vec(value).unwrap());
+    let parse = |value: &Value| parse_report_value(value);
     assert!(parse(&value).is_ok());
     for exposure in [
         json!("unknown"),

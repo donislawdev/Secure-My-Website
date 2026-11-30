@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     ObservedSettings, Report,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, render_report},
     text::Language,
 };
 use reqwest::{Url, header::HeaderValue};
@@ -52,7 +52,6 @@ fn csp_inline_notes_follow_selected_lists_through_json_and_markdown() {
         );
         let report = Report {
             settings,
-            schema_version: 3,
             http_version: None,
             http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,

@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     ObservedSettings,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, render_report},
     text::Language,
 };
 use reqwest::header::HeaderValue;
@@ -60,7 +60,6 @@ fn csp_upgrade_survives_json_and_markdown_without_copying_arguments() {
         }
         let report = crate::Report {
             settings,
-            schema_version: 3,
             http_version: None,
             http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,

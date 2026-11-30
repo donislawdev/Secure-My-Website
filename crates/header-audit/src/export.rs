@@ -1,7 +1,7 @@
 //! Offline report rendering and publication without replacing existing files.
 
 use crate::auth::{BearerToken, RequestAuthentication};
-use crate::{Report, Status, text::Language};
+use crate::{Status, scan::ScanRun, text::Language};
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -11,6 +11,7 @@ use std::{
 };
 use zeroize::Zeroize;
 
+/// Budgets of one address. A scan gets one budget per address.
 const MAX_MARKDOWN_EXPORT_BYTES: usize = 524_288;
 /// The page repeats the Markdown content with markup and carries its stylesheet.
 const MAX_HTML_EXPORT_BYTES: usize = 1_048_576;
@@ -24,9 +25,10 @@ pub enum ReportFormat {
 }
 
 impl ReportFormat {
+    /// The budget of one address, so whatever saves also opens.
     fn max_export_bytes(self) -> usize {
         match self {
-            Self::Json => crate::import::MAX_IMPORT_BYTES,
+            Self::Json => crate::import::MAX_REPORT_BYTES,
             Self::Markdown => MAX_MARKDOWN_EXPORT_BYTES,
             Self::Html => MAX_HTML_EXPORT_BYTES,
         }
@@ -86,10 +88,10 @@ struct ReportBuffer {
 }
 
 impl ReportBuffer {
-    fn new(format: ReportFormat) -> Self {
+    fn new(format: ReportFormat, addresses: usize) -> Self {
         Self {
             bytes: Vec::new(),
-            limit: format.max_export_bytes(),
+            limit: format.max_export_bytes() * addresses.max(1),
         }
     }
 }
@@ -108,20 +110,20 @@ impl Write for ReportBuffer {
     }
 }
 
-/// Renders an existing observation without fetching or reassessing the target.
-/// JSON preserves the report schema. Markdown and HTML are views for people, not import formats.
-pub fn render_report(
-    report: &Report,
+/// Renders an existing scan without fetching or reassessing any address.
+/// JSON preserves the scan schema. Markdown and HTML are views for people, not import formats.
+pub fn render_scan(
+    scan: &ScanRun,
     format: ReportFormat,
     language: Language,
 ) -> Result<Vec<u8>, ExportError> {
-    let mut buffer = ReportBuffer::new(format);
-    render_into(report, format, language, None, &mut buffer)?;
+    let mut buffer = ReportBuffer::new(format, scan.entries.len());
+    render_into(scan, format, language, None, &mut buffer)?;
     Ok(buffer.bytes)
 }
 
 fn render_into(
-    report: &Report,
+    scan: &ScanRun,
     format: ReportFormat,
     language: Language,
     token: Option<&BearerToken>,
@@ -129,19 +131,16 @@ fn render_into(
 ) -> Result<(), ExportError> {
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
-    struct FileReport<'a> {
+    struct FileScan<'a> {
         #[serde(flatten)]
-        report: &'a Report,
+        scan: &'a ScanRun,
         #[serde(skip_serializing_if = "Option::is_none")]
         bearer_token: Option<&'a str>,
     }
     let bearer_token = token.map(BearerToken::for_file_export);
     match format {
         ReportFormat::Json => {
-            let file_report = FileReport {
-                report,
-                bearer_token,
-            };
+            let file_report = FileScan { scan, bearer_token };
             if serde_json::to_writer_pretty(&mut *buffer, &file_report).is_err()
                 || buffer.bytes.len() == buffer.limit
             {
@@ -155,7 +154,7 @@ fn render_into(
             writeln!(buffer).map_err(|_| ExportError::Render)?;
         }
         ReportFormat::Markdown => {
-            crate::render::markdown::render(report, language, buffer)
+            crate::render::markdown::render(scan, language, buffer)
                 .map_err(|_| ExportError::Render)?;
             if let Some(token) = bearer_token {
                 crate::render::markdown::token_section(buffer, language, token)
@@ -163,7 +162,7 @@ fn render_into(
             }
         }
         ReportFormat::Html => {
-            let page = crate::render::html::render(report, language);
+            let page = crate::render::html::render(scan, language);
             buffer
                 .write_all(page.body.as_bytes())
                 .map_err(|_| ExportError::Render)?;
@@ -182,31 +181,31 @@ fn render_into(
 /// Publishes a fully written report at a new path. Existing targets are never replaced.
 /// A crash may leave a temporary file in the destination directory. Filesystem-level
 /// durability and protection against a hostile writer of that directory are not promised.
-pub fn save_report(
-    report: &Report,
+pub fn save_scan(
+    scan: &ScanRun,
     format: ReportFormat,
     language: Language,
     path: &Path,
 ) -> Result<(), ExportError> {
-    let bytes = render_report(report, format, language)?;
+    let bytes = render_scan(scan, format, language)?;
     publish_new(path, |file| file.write_all(&bytes))
 }
 
 /// The credential is written only through this explicit file-only entry point.
-pub fn save_report_with_token(
-    report: &Report,
+pub fn save_scan_with_token(
+    scan: &ScanRun,
     format: ReportFormat,
     language: Language,
     path: &Path,
     token: &BearerToken,
 ) -> Result<(), ExportError> {
-    if report.authentication != RequestAuthentication::Bearer {
+    if scan.authentication != RequestAuthentication::Bearer {
         return Err(ExportError::Render);
     }
     // Preallocate so a resize cannot leave earlier copies in the allocator.
-    let mut buffer = ReportBuffer::new(format);
+    let mut buffer = ReportBuffer::new(format, scan.entries.len());
     buffer.bytes.reserve_exact(buffer.limit);
-    let result = render_into(report, format, language, Some(token), &mut buffer);
+    let result = render_into(scan, format, language, Some(token), &mut buffer);
     let bytes = zeroize::Zeroizing::new(buffer.bytes);
     result?;
     publish_new(path, |file| file.write_all(&bytes))
@@ -258,7 +257,7 @@ mod tests {
             ReportFormat::Markdown,
             ReportFormat::Html,
         ] {
-            let mut buffer = ReportBuffer::new(format);
+            let mut buffer = ReportBuffer::new(format, 1);
             let bytes = vec![b'x'; format.max_export_bytes()];
             buffer.write_all(&bytes).unwrap();
             assert!(buffer.write_all(b"y").is_err());

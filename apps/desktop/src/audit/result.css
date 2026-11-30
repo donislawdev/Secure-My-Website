@@ -48,10 +48,24 @@
 }
 
 .waiting {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.waiting__status {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   color: var(--color-ink-muted);
+}
+
+.waiting__address {
+  font-family: var(--font-data);
+  overflow-wrap: anywhere;
+}
+
+.waiting__actions {
+  display: flex;
 }
 
 .export__actions {

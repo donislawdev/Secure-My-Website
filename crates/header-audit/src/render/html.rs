@@ -7,8 +7,15 @@
 //! The colours, sizes and status marks are the window's (resources/), so a saved
 //! report looks like the result it came from.
 
-use super::{Tone, evidence, evidence_note, notices, response_facts, status_class, status_counts};
-use crate::{Report, Status, text::Language};
+use super::{
+    Tone, entry_heading, evidence, evidence_note, failure_lines, notices, present_counts,
+    response_facts, scan_summary, status_class, status_counts,
+};
+use crate::{
+    InspectionFailure, Report, Status,
+    scan::{ScanEntry, ScanOutcome, ScanRun},
+    text::Language,
+};
 use std::fmt::Write as _;
 
 const PALETTE: &str = include_str!("../../../../resources/palette.css");
@@ -67,9 +74,72 @@ fn status_label(out: &mut String, status: Status, language: Language) {
     out.push_str("</span>");
 }
 
-fn anchor(id: &str) -> String {
-    // Check ids are fixed identifiers of the audit, never response data.
-    format!("check-{id}")
+/// Where one report sits on the page. A scan of several addresses puts each report
+/// one heading level lower, under its address, with anchors that name the address.
+struct Placement {
+    /// The heading of the address.
+    address: &'static str,
+    /// The headings of the checks section and of each check.
+    section: &'static str,
+    /// The headings inside a check.
+    label: &'static str,
+    /// The position of the address in a scan of several, for unique anchors.
+    position: Option<usize>,
+}
+
+impl Placement {
+    const SINGLE: Self = Self {
+        address: "h1",
+        section: "h2",
+        label: "h3",
+        position: None,
+    };
+
+    const fn entry(position: usize) -> Self {
+        Self {
+            address: "h2",
+            section: "h3",
+            label: "h4",
+            position: Some(position),
+        }
+    }
+
+    fn anchor(&self, id: &str) -> String {
+        // Check ids and positions are fixed by the program, never response data.
+        match self.position {
+            Some(position) => format!("address-{position}-check-{id}"),
+            None => format!("check-{id}"),
+        }
+    }
+}
+
+fn address_anchor(position: usize) -> String {
+    format!("address-{position}")
+}
+
+/// The statuses of one report as glyph, count and word.
+fn counts(out: &mut String, report: &Report, language: Language) {
+    for (index, (status, count)) in present_counts(report).into_iter().enumerate() {
+        if index > 0 {
+            out.push(' ');
+        }
+        let _ = write!(out, "<span class=\"result {}\">", status_class(status));
+        glyph(out, status);
+        let _ = write!(out, "{count} ");
+        text(out, language.text(status.key()));
+        out.push_str("</span>");
+    }
+}
+
+fn not_checked(out: &mut String, language: Language) {
+    let _ = write!(
+        out,
+        "<span class=\"result {}\">",
+        status_class(Status::Warning)
+    );
+    glyph(out, Status::Warning);
+    text(out, language.text("scan.notChecked"));
+    out.push_str("</span>");
 }
 
 /// The page in two parts. A token section, when the reader asked for one, goes
@@ -160,8 +230,9 @@ fn cookie_table(out: &mut String, cookies: &crate::CookieInventory, language: La
     out.push_str("</tbody>\n</table></div>\n");
 }
 
-pub(crate) fn render(report: &Report, language: Language) -> Page {
+pub(crate) fn render(scan: &ScanRun, language: Language) -> Page {
     let t = |key| language.text(key);
+    let total = scan.entries.len();
     let mut out = String::with_capacity(64 * 1024);
     let lang = match language {
         Language::En => "en",
@@ -173,34 +244,152 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
     );
     text(&mut out, t("report.title"));
     out.push_str(" - ");
-    text(&mut out, &report.origin);
+    match scan.entries.as_slice() {
+        [only] => text(&mut out, &only.address),
+        _ => text(&mut out, &scan_summary(scan, language)),
+    }
     out.push_str("</title>\n<style>\n");
     for sheet in [PALETTE, TOKENS, STATUS, LAYOUT] {
         out.push_str(sheet);
         out.push('\n');
     }
     out.push_str("</style>\n</head>\n<body>\n<main class=\"report\">\n");
+    if let [only] = scan.entries.as_slice() {
+        out.push_str("<header class=\"card\">\n");
+        product(&mut out, language);
+        entry(&mut out, only, &Placement::SINGLE, language);
+    } else {
+        overview(&mut out, scan, language);
+        for (index, item) in scan.entries.iter().enumerate() {
+            let position = index + 1;
+            let _ = write!(
+                out,
+                "<header class=\"card\" id=\"{}\">\n<p class=\"position\">",
+                address_anchor(position)
+            );
+            text(&mut out, &entry_heading(position, total, language));
+            out.push_str("</p>\n");
+            entry(&mut out, item, &Placement::entry(position), language);
+        }
+    }
 
-    // Which response the checks describe.
-    out.push_str("<header class=\"card\">\n<p class=\"product\">");
-    brand(&mut out);
-    text(&mut out, t("app.name"));
+    let mut end = String::from("<footer class=\"footer\">\n<p>");
+    text(&mut end, t("app.scope"));
+    end.push_str("</p>\n<p>");
+    text(&mut end, t("report.privacy"));
+    end.push_str("</p>\n<p>");
+    text(&mut end, t("report.schema"));
+    let _ = write!(
+        end,
+        ": {}</p>\n</footer>\n</main>\n</body>\n</html>\n",
+        scan.schema_version
+    );
+    Page { body: out, end }
+}
+
+fn product(out: &mut String, language: Language) {
+    out.push_str("<p class=\"product\">");
+    brand(out);
+    text(out, language.text("app.name"));
     out.push_str(" · ");
-    text(&mut out, t("report.title"));
-    out.push_str("</p>\n<h1 class=\"origin\">");
-    text(&mut out, &report.origin);
+    text(out, language.text("report.title"));
+    out.push_str("</p>\n");
+}
+
+/// The first card of a scan of several addresses: every address with its counts, or
+/// that it has no report, each linked to its section.
+fn overview(out: &mut String, scan: &ScanRun, language: Language) {
+    let t = |key| language.text(key);
+    out.push_str("<header class=\"card\">\n");
+    product(out, language);
+    out.push_str("<h1>");
+    text(out, t("scan.title"));
     out.push_str("</h1>\n<p class=\"lead\">");
-    text(&mut out, t("report.lead"));
+    text(out, t("scan.lead"));
+    out.push_str("</p>\n<p>");
+    text(out, &scan_summary(scan, language));
+    out.push_str("</p>\n");
+    if scan.failures() > 0 {
+        out.push_str("<div class=\"notice notice--caution\"><strong>");
+        text(out, t("scan.incompleteTitle"));
+        out.push_str("</strong><p>");
+        text(out, t("scan.incomplete"));
+        out.push_str("</p></div>\n");
+    }
+    out.push_str("<div class=\"table-scroll\"><table class=\"overview\">\n<thead><tr><th scope=\"col\">#</th><th scope=\"col\">");
+    text(out, t("scan.address"));
+    out.push_str("</th><th scope=\"col\">");
+    text(out, t("report.result"));
+    out.push_str("</th></tr></thead>\n<tbody>\n");
+    for (index, item) in scan.entries.iter().enumerate() {
+        let position = index + 1;
+        let _ = write!(
+            out,
+            "<tr><td>{position}</td><td class=\"data\"><a href=\"#{}\">",
+            address_anchor(position)
+        );
+        text(out, &item.address);
+        out.push_str("</a></td><td>");
+        match item.report() {
+            Some(report) => counts(out, report, language),
+            None => not_checked(out, language),
+        }
+        out.push_str("</td></tr>\n");
+    }
+    out.push_str("</tbody>\n</table></div>\n</header>\n");
+}
+
+/// One address: the rest of its header card, then its checks or why it has none.
+fn entry(out: &mut String, item: &ScanEntry, placement: &Placement, language: Language) {
+    let _ = write!(out, "<{} class=\"origin\">", placement.address);
+    text(out, &item.address);
+    let _ = writeln!(out, "</{}>", placement.address);
+    match &item.outcome {
+        ScanOutcome::Report(report) => {
+            report_sections(out, report, item.final_origin(), placement, language);
+        }
+        ScanOutcome::Failure(failure) => {
+            failure_notice(out, failure, language);
+            out.push_str("</header>\n");
+        }
+    }
+}
+
+fn failure_notice(out: &mut String, failure: &InspectionFailure, language: Language) {
+    out.push_str("<div class=\"notice notice--caution\"><strong>");
+    text(out, language.text("scan.notChecked"));
+    out.push_str("</strong>");
+    for line in failure_lines(failure, language) {
+        out.push_str("<p>");
+        text(out, &line);
+        out.push_str("</p>");
+    }
+    out.push_str("</div>\n");
+}
+
+/// The facts and notices that close the header card, the checks card and one card per check.
+fn report_sections(
+    out: &mut String,
+    report: &Report,
+    final_origin: Option<&str>,
+    placement: &Placement,
+    language: Language,
+) {
+    let t = |key| language.text(key);
+    let section = placement.section;
+    let label = placement.label;
+    out.push_str("<p class=\"lead\">");
+    text(out, t("report.lead"));
     out.push_str("</p>\n<dl class=\"facts\">\n");
-    for fact in response_facts(report, language) {
+    for fact in response_facts(report, final_origin, language) {
         out.push_str("<div><dt>");
-        text(&mut out, fact.label);
+        text(out, fact.label);
         out.push_str(if fact.data {
             "</dt><dd class=\"data\">"
         } else {
             "</dt><dd>"
         });
-        text(&mut out, &fact.value);
+        text(out, &fact.value);
         out.push_str("</dd></div>\n");
     }
     out.push_str("</dl>\n");
@@ -211,25 +400,29 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
         });
         if let Some(title) = notice.title {
             out.push_str("<strong>");
-            text(&mut out, title);
+            text(out, title);
             out.push_str("</strong>");
         }
         out.push_str("<p>");
-        text(&mut out, notice.text);
+        text(out, notice.text);
         out.push_str("</p></div>\n");
     }
     out.push_str("</header>\n");
 
     // The answer to "is anything wrong here", then a table of contents.
     let ordered = super::by_priority(&report.findings);
-    out.push_str("<section class=\"card\" aria-labelledby=\"checks\">\n<h2 id=\"checks\">");
-    text(&mut out, t("checks.title"));
-    out.push_str("</h2>\n<ul class=\"counters\">\n");
+    let checks = placement.anchor("summary");
+    let _ = write!(
+        out,
+        "<section class=\"card\" aria-labelledby=\"{checks}\">\n<{section} id=\"{checks}\">"
+    );
+    text(out, t("checks.title"));
+    let _ = write!(out, "</{section}>\n<ul class=\"counters\">\n");
     for (status, count) in status_counts(&report.findings) {
         let _ = write!(out, "<li class=\"{}\"><strong>", status_class(status));
-        glyph(&mut out, status);
+        glyph(out, status);
         let _ = write!(out, "{count}</strong><span>");
-        text(&mut out, t(status.key()));
+        text(out, t(status.key()));
         out.push_str("</span></li>\n");
     }
     out.push_str("</ul>\n<div class=\"bar\" aria-hidden=\"true\">");
@@ -241,15 +434,19 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
         );
     }
     out.push_str("</div>\n<table class=\"overview\">\n<thead><tr><th scope=\"col\">");
-    text(&mut out, t("report.check"));
+    text(out, t("report.check"));
     out.push_str("</th><th scope=\"col\">");
-    text(&mut out, t("report.result"));
+    text(out, t("report.result"));
     out.push_str("</th></tr></thead>\n<tbody>\n");
     for finding in &ordered {
-        let _ = write!(out, "<tr><td><a href=\"#{}\">", anchor(finding.id));
-        text(&mut out, t(finding.title_key));
+        let _ = write!(
+            out,
+            "<tr><td><a href=\"#{}\">",
+            placement.anchor(finding.id)
+        );
+        text(out, t(finding.title_key));
         out.push_str("</a></td><td>");
-        status_label(&mut out, finding.status, language);
+        status_label(out, finding.status, language);
         out.push_str("</td></tr>\n");
     }
     out.push_str("</tbody>\n</table>\n</section>\n");
@@ -258,14 +455,14 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
     for finding in &ordered {
         let _ = write!(
             out,
-            "<section class=\"card check {}\" id=\"{}\">\n<div class=\"check__head\"><h2>",
+            "<section class=\"card check {}\" id=\"{}\">\n<div class=\"check__head\"><{section} class=\"check__title\">",
             status_class(finding.status),
-            anchor(finding.id)
+            placement.anchor(finding.id)
         );
-        glyph(&mut out, finding.status);
-        text(&mut out, t(finding.title_key));
-        out.push_str("</h2>");
-        status_label(&mut out, finding.status, language);
+        glyph(out, finding.status);
+        text(out, t(finding.title_key));
+        let _ = write!(out, "</{section}>");
+        status_label(out, finding.status, language);
         out.push_str("</div>\n<div class=\"check__grid\">\n");
         // Cookies get a table across the card. Their grid holds only the totals.
         let cookies = report
@@ -279,54 +476,44 @@ pub(crate) fn render(report: &Report, language: Language) -> Page {
         };
         let note = evidence_note(finding, &rows);
         if !rows.is_empty() || note.is_some() {
-            out.push_str("<div><h3>");
-            text(&mut out, t("finding.seen"));
-            out.push_str("</h3>");
+            let _ = write!(out, "<div><{label} class=\"check__label\">");
+            text(out, t("finding.seen"));
+            let _ = write!(out, "</{label}>");
             if !rows.is_empty() {
                 out.push_str("<dl class=\"evidence\">\n");
                 for (label, value) in &rows {
                     out.push_str("<div><dt>");
-                    text(&mut out, label);
+                    text(out, label);
                     out.push_str("</dt><dd>");
-                    text(&mut out, value);
+                    text(out, value);
                     out.push_str("</dd></div>\n");
                 }
                 out.push_str("</dl>");
             }
             if let Some(note) = note {
                 out.push_str("<p class=\"note\">");
-                text(&mut out, t(note));
+                text(out, t(note));
                 out.push_str("</p>");
             }
             out.push_str("</div>\n");
         }
-        out.push_str("<div><h3>");
-        text(&mut out, t("finding.meaning"));
-        out.push_str("</h3><p>");
-        text(&mut out, t(finding.detail_key));
-        out.push_str("</p></div>\n<div class=\"next\"><h3>");
-        text(&mut out, t("finding.nextStep"));
-        out.push_str("</h3><p>");
-        text(&mut out, t(finding.guidance_key));
+        let _ = write!(out, "<div><{label} class=\"check__label\">");
+        text(out, t("finding.meaning"));
+        let _ = write!(out, "</{label}><p>");
+        text(out, t(finding.detail_key));
+        let _ = write!(
+            out,
+            "</p></div>\n<div class=\"next\"><{label} class=\"check__label\">"
+        );
+        text(out, t("finding.nextStep"));
+        let _ = write!(out, "</{label}><p>");
+        text(out, t(finding.guidance_key));
         out.push_str("</p></div>\n</div>\n");
         if let Some(cookies) = cookies {
-            cookie_table(&mut out, cookies, language);
+            cookie_table(out, cookies, language);
         }
         out.push_str("</section>\n");
     }
-
-    let mut end = String::from("<footer class=\"footer\">\n<p>");
-    text(&mut end, t("app.scope"));
-    end.push_str("</p>\n<p>");
-    text(&mut end, t("report.privacy"));
-    end.push_str("</p>\n<p>");
-    text(&mut end, t("report.schema"));
-    let _ = write!(
-        end,
-        ": {}</p>\n</footer>\n</main>\n</body>\n</html>\n",
-        report.schema_version
-    );
-    Page { body: out, end }
 }
 
 #[cfg(test)]

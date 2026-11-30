@@ -48,7 +48,6 @@ export interface ResponseContext {
 }
 export interface Report extends ResponseContext {
   settings: ObservedSettings;
-  schemaVersion: 3;
   http3Probe: "notTested" | "confirmed" | "unconfirmed" | "timedOut" | "requiresHttps";
   headerCount: number;
   elapsedMs: number;
@@ -89,7 +88,7 @@ function isResponseContext(r: unknown): r is ResponseContext {
   );
 }
 
-function isFinding(a: unknown): a is Finding {
+export function isFinding(a: unknown): a is Finding {
   return (
     isRecord(a) &&
     typeof a.id === "string" &&
@@ -111,7 +110,6 @@ function isFinding(a: unknown): a is Finding {
 export function isReport(r: unknown): r is Report {
   if (!isRecord(r) || !isResponseContext(r)) return false;
   return (
-    r.schemaVersion === 3 &&
     isObservedSettings(r.settings) &&
     (r.http3Probe === "notTested" ||
       (r.http3Probe === "requiresHttps"

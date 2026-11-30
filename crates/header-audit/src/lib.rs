@@ -10,11 +10,14 @@ pub mod import;
 pub mod protocol;
 pub mod render;
 mod rules;
+pub mod scan;
 pub mod text;
 mod tls;
 
 #[cfg(test)]
 mod auth_transport_tests;
+#[cfg(test)]
+mod test_support;
 
 use auth::{BearerToken, RequestAuthentication};
 use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry};
@@ -64,7 +67,7 @@ pub const MAX_FIELDS: usize = 128;
 pub const MAX_HEADER_BYTES: usize = 65_536;
 pub const MAX_VALUE_BYTES: usize = 16_384;
 const MAX_REDIRECTS: usize = 5;
-const MAX_TARGET_BYTES: usize = 4096;
+pub(crate) const MAX_TARGET_BYTES: usize = 4096;
 const DEADLINE: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,7 +95,6 @@ pub struct Finding {
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub settings: ObservedSettings,
-    pub schema_version: u8,
     /// None for a protocol version this build does not name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_version: Option<protocol::HttpVersion>,
@@ -245,7 +247,7 @@ fn redirect_destination(from: &Url, headers: &HeaderMap) -> Result<Option<Url>, 
         .map_err(|_| AuditError::RedirectInvalid)
 }
 
-fn redirect_allowed(from: &Url, to: &Url) -> bool {
+pub(crate) fn redirect_allowed(from: &Url, to: &Url) -> bool {
     from.origin() == to.origin()
         || (from.host() == to.host()
             && from.scheme() == "http"
@@ -294,10 +296,12 @@ pub fn audit_with_bearer(input: &str, token: BearerToken) -> Result<Report, Audi
     inspect_response(input, Some(&token))
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectionFailure {
     pub key: &'static str,
+    /// The HTTP/3 check of the requested origin, when it ran after the audit failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub initial_origin_probe: Option<protocol::Http3Probe>,
 }
 
@@ -315,9 +319,24 @@ pub fn inspect(
     token: Option<&BearerToken>,
     probe_http3: bool,
 ) -> Result<Report, InspectionFailure> {
+    let mut probe = protocol::probe_origin;
+    inspect_with(
+        input,
+        token,
+        probe_http3.then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
+    )
+}
+
+/// One audit. `probe`, when given, runs the HTTP/3 check of an origin, so a scan can
+/// reuse one result for every address of that origin.
+pub(crate) fn inspect_with(
+    input: &str,
+    token: Option<&BearerToken>,
+    mut probe: Option<&mut dyn FnMut(&str) -> protocol::Http3Probe>,
+) -> Result<Report, InspectionFailure> {
     let mut audit = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
-        if probe_http3
+        if let Some(probe) = probe.as_mut()
             && matches!(
                 error,
                 AuditError::Connection
@@ -328,13 +347,12 @@ pub fn inspect(
             && let Ok(url) = parse_target(input)
             && url.scheme() == "https"
         {
-            failure.initial_origin_probe =
-                Some(protocol::probe_origin(&url.origin().ascii_serialization()));
+            failure.initial_origin_probe = Some(probe(&url.origin().ascii_serialization()));
         }
         failure
     })?;
-    if probe_http3 {
-        audit.http3_probe = protocol::probe_origin(&audit.origin);
+    if let Some(probe) = probe {
+        audit.http3_probe = probe(&audit.origin);
     }
     Ok(audit)
 }
@@ -440,7 +458,6 @@ fn collect(
         }
         let report = Report {
             settings,
-            schema_version: 3,
             http_version: protocol::HttpVersion::from_response(response.version()),
             http3_probe: protocol::Http3Probe::NotTested,
             authentication,

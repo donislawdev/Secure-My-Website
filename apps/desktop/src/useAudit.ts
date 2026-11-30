@@ -1,27 +1,49 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
-import { isReport, isReportComparison, probeResultKey } from "./model";
-import type { Report, ReportComparison, StatusFilter } from "./model";
+import { probeResultKey } from "./model";
+import type { StatusFilter } from "./model";
+import {
+  isScanComparison,
+  isScanRun,
+  type ScanComparison,
+  type ScanProgress,
+  type ScanRun,
+} from "./scan.ts";
+import { addressRows, type AddressRow } from "./addressRows.ts";
 import type { Language } from "./i18n.ts";
 import { comparisonSides } from "./comparisonSides.ts";
 
 export type Authentication = "none" | "bearer";
 
+function errorKey(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.startsWith("error.") && Object.hasOwn(en, value)
+    ? value
+    : fallback;
+}
+
 export function useAudit(exporting: boolean) {
-  const [url, setUrl] = useState("");
+  // One factory for the life of the window, so row keys stay unique.
+  const [rows] = useState(addressRows);
+  const [targets, setTargets] = useState<AddressRow[]>(rows.initial);
+  const [pasteTruncated, setPasteTruncated] = useState(false);
   const [probeHttp3, setProbeHttp3] = useState(false);
   const [authentication, setAuthentication] = useState<Authentication>("none");
   const tokenInput = useRef<HTMLInputElement>(null);
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [progress, setProgress] = useState<ScanProgress | null>(null);
+  const [stopping, setStopping] = useState(false);
   const [imported, setImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The form row an error is about, counted from one.
+  const [errorPosition, setErrorPosition] = useState<number | null>(null);
   const [initialProbeKey, setInitialProbeKey] = useState<string | null>(null);
-  const [report, setReport] = useState<Report | null>(null);
-  const [comparison, setComparison] = useState<ReportComparison | null>(null);
+  const [scan, setScan] = useState<ScanRun | null>(null);
+  const [selected, setSelected] = useState(0);
+  const [comparison, setComparison] = useState<ScanComparison | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   // Changes with every new result, so views keyed by it start fresh (closed rows).
   const [resultId, setResultId] = useState(0);
@@ -31,46 +53,72 @@ export function useAudit(exporting: boolean) {
     setAuthentication(value);
   }
 
-  async function scan(event: FormEvent) {
+  function showScan(result: ScanRun, fromFile: boolean) {
+    setScan(result);
+    setSelected(0);
+    setResultId((id) => id + 1);
+    setComparison(null);
+    setStatusFilter("all");
+    setImported(fromFile);
+  }
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
     if (active.current || exporting) return;
+    // Empty rows are left out. Positions in errors still count the rows on screen.
+    const sent = rows.filled(targets);
+    if (sent.length === 0) return;
     active.current = true;
     setError(null);
+    setErrorPosition(null);
     setInitialProbeKey(null);
-    setReport(null);
-
+    setScan(null);
     setComparison(null);
     setImported(false);
+    setProgress(null);
+    setStopping(false);
     setBusy(true);
     // Keep the secret out of React state and clear the input before invoking IPC.
     let bearerToken = authentication === "bearer" ? (tokenInput.current?.value ?? "") : null;
     if (tokenInput.current) tokenInput.current.value = "";
     try {
       if (!isTauri()) throw "error.desktopOnly";
-      const pending = invoke<unknown>("audit_url", { url, bearerToken, probeHttp3 });
+      const onProgress = new Channel<ScanProgress>();
+      onProgress.onmessage = setProgress;
+      const pending = invoke<unknown>("audit_scan", {
+        urls: sent.map((row) => row.url),
+        bearerToken,
+        probeHttp3,
+        onProgress,
+      });
       bearerToken = null;
       const result = await pending;
-      if (!isReport(result)) throw "error.response";
-      setReport(result);
-      setResultId((id) => id + 1);
-      setStatusFilter("all");
+      if (!isScanRun(result)) throw "error.response";
+      showScan(result, false);
     } catch (e: unknown) {
       const failure = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : null;
-      const key = failure?.key ?? e;
       const probe = failure?.initialOriginProbe;
       if (probe === "confirmed" || probe === "unconfirmed" || probe === "timedOut") {
         setInitialProbeKey(probeResultKey(probe));
       }
-      setError(
-        typeof key === "string" && key.startsWith("error.") && Object.hasOwn(en, key)
-          ? key
-          : "error.worker",
-      );
+      const index = failure?.index;
+      if (typeof index === "number" && Number.isInteger(index) && sent[index]) {
+        setErrorPosition(sent[index].position);
+      }
+      setError(errorKey(failure?.key ?? e, "error.worker"));
     } finally {
       bearerToken = null;
       active.current = false;
+      setProgress(null);
       setBusy(false);
     }
+  }
+
+  /** The scan finishes the address it is checking, then records the rest as stopped. */
+  function stop() {
+    if (!busy || opening || stopping || !isTauri()) return;
+    setStopping(true);
+    void invoke("stop_scan");
   }
 
   async function openReport(language: Language, mode: "open" | "compare" = "open") {
@@ -80,6 +128,7 @@ export function useAudit(exporting: boolean) {
     setInitialProbeKey(null);
     setBusy(true);
     setError(null);
+    setErrorPosition(null);
     // Opening a file must never transfer a token or fill a network target.
     if (tokenInput.current) tokenInput.current.value = "";
     try {
@@ -89,22 +138,14 @@ export function useAudit(exporting: boolean) {
       });
       if (result === null) return;
       if (mode === "compare") {
-        if (!isReportComparison(result)) throw "error.importInvalid";
+        if (!isScanComparison(result)) throw "error.importInvalid";
         setComparison(result);
         return;
       }
-      if (!isReport(result)) throw "error.importInvalid";
-      setReport(result);
-      setResultId((id) => id + 1);
-      setComparison(null);
-      setStatusFilter("all");
-      setImported(true);
+      if (!isScanRun(result)) throw "error.importInvalid";
+      showScan(result, true);
     } catch (e: unknown) {
-      setError(
-        typeof e === "string" && e.startsWith("error.") && Object.hasOwn(en, e)
-          ? e
-          : "error.importRead",
-      );
+      setError(errorKey(e, "error.importRead"));
     } finally {
       active.current = false;
       setOpening(false);
@@ -112,27 +153,50 @@ export function useAudit(exporting: boolean) {
     }
   }
 
+  function editTargets(next: AddressRow[]) {
+    setTargets(next);
+    setPasteTruncated(false);
+  }
+
   return {
-    url,
+    targets,
+    setTarget: (index: number, url: string) => editTargets(rows.set(targets, index, url)),
+    addTarget: () => editTargets(rows.add(targets)),
+    removeTarget: (index: number) => editTargets(rows.remove(targets, index)),
+    /** Spreads a pasted list over rows. False leaves an ordinary paste to the field. */
+    pasteTargets: (index: number, text: string) => {
+      const pasted = rows.paste(targets, index, text);
+      if (!pasted) return false;
+      setTargets(pasted.rows);
+      setPasteTruncated(pasted.truncated);
+      return true;
+    },
+    pasteTruncated,
+    canSubmit: rows.filled(targets).length > 0,
     probeHttp3,
     setProbeHttp3,
-    setUrl,
     authentication,
     changeAuthentication,
     tokenInput,
     busy,
     opening,
+    progress,
+    stopping,
+    stop,
     imported,
     openReport,
     error,
+    errorPosition,
     initialProbeKey,
-    report,
+    scan,
+    selected,
+    select: setSelected,
     resultId,
     comparison,
     comparisonSides: comparisonSides(imported),
     closeComparison: () => setComparison(null),
     statusFilter,
     setStatusFilter,
-    scan,
+    submit,
   };
 }

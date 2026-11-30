@@ -41,6 +41,7 @@ import "./disclosure.test.ts";
 import "./cache.test.ts";
 import "./legacy.test.ts";
 import "./isolation.test.ts";
+import "./scan.test.ts";
 
 const noSettings = { hsts: null, nosniff: null, framing: null, facts: [] };
 /** A parsed permission policy lists every catalog feature. */
@@ -688,7 +689,6 @@ test("comparison accepts matched check IDs and rejects invalid response contexts
 
 function report() {
   return {
-    schemaVersion: 3,
     settings: noSettings,
     http3Probe: "notTested",
     authentication: "none",
@@ -737,12 +737,6 @@ test("missing or unsupported guidance cannot silently become a desktop result", 
     const first = value.findings[0]!;
     Object.assign(first, { guidanceKey: key });
     assert.equal(isReport(value), false, `unexpected guidance: ${String(key)}`);
-  }
-});
-
-test("the desktop does not reinterpret old or future report schemas", () => {
-  for (const schemaVersion of [1, 2, 4, "3", null]) {
-    assert.equal(isReport({ ...report(), schemaVersion }), false);
   }
 });
 

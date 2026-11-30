@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     ObservedSettings,
-    export::{ReportFormat, render_report},
-    import::parse_report,
+    export::ReportFormat,
+    test_support::{parse_report, render_report},
     text::Language,
 };
 use reqwest::header::HeaderValue;
@@ -71,7 +71,6 @@ fn csp_trusted_policies_survive_saved_reports_with_case_sensitive_names_and_inde
         }
         let r = crate::Report {
             settings,
-            schema_version: 3,
             http_version: None,
             http3_probe: crate::protocol::Http3Probe::NotTested,
             authentication: crate::auth::RequestAuthentication::None,

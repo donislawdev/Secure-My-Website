@@ -6,8 +6,15 @@
 //! program's own sentences escape only the characters that would change their
 //! meaning, instead of every punctuation mark.
 
-use super::{Tone, evidence, evidence_note, notices, response_facts, status_counts, status_mark};
-use crate::{Report, Status, text::Language};
+use super::{
+    Tone, entry_heading, evidence, evidence_note, failure_lines, notices, present_counts,
+    response_facts, scan_summary, status_counts, status_mark,
+};
+use crate::{
+    Report, Status,
+    scan::{ScanOutcome, ScanRun},
+    text::Language,
+};
 use std::io::{self, Write};
 
 /// The program's own text, safe in a paragraph, a list item or a table cell.
@@ -59,16 +66,108 @@ fn status_text(language: Language, status: Status) -> String {
     )
 }
 
-pub(crate) fn render(report: &Report, language: Language, out: &mut impl Write) -> io::Result<()> {
+fn counts_text(language: Language, counts: &[(Status, usize)]) -> String {
+    counts
+        .iter()
+        .map(|(status, count)| {
+            format!(
+                "{} {count} {}",
+                status_mark(*status).text,
+                language.text(status.key())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// A scan of one address reads like a single report. Several addresses get a summary
+/// table first and a section each, one heading level lower.
+pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -> io::Result<()> {
     let t = |key| language.text(key);
     write!(out, "# ")?;
     text(out, t("report.title"))?;
     write!(out, "\n\n")?;
-    code(out, &report.origin)?;
+    let total = scan.entries.len();
+    let not_checked = format!(
+        "{} {}",
+        status_mark(Status::Warning).text,
+        t("scan.notChecked")
+    );
+    if total > 1 {
+        text(out, t("scan.lead"))?;
+        write!(out, "\n\n")?;
+        text(out, &scan_summary(scan, language))?;
+        write!(out, "\n\n")?;
+        if scan.failures() > 0 {
+            write!(out, "> {} **", status_mark(Status::Warning).text)?;
+            text(out, t("scan.incompleteTitle"))?;
+            write!(out, ".** ")?;
+            text(out, t("scan.incomplete"))?;
+            write!(out, "\n\n")?;
+        }
+        write!(out, "| # | ")?;
+        text(out, t("scan.address"))?;
+        write!(out, " | ")?;
+        text(out, t("report.result"))?;
+        writeln!(out, " |\n| --- | --- | --- |")?;
+        for (index, entry) in scan.entries.iter().enumerate() {
+            write!(out, "| {} | ", index + 1)?;
+            code(out, &entry.address)?;
+            write!(out, " | ")?;
+            match entry.report() {
+                Some(report) => text(out, &counts_text(language, &present_counts(report)))?,
+                None => text(out, &not_checked)?,
+            }
+            writeln!(out, " |")?;
+        }
+    }
+    let heading = if total > 1 { "###" } else { "##" };
+    for (index, entry) in scan.entries.iter().enumerate() {
+        if total > 1 {
+            write!(out, "\n## ")?;
+            text(out, &entry_heading(index + 1, total, language))?;
+            write!(out, "\n\n")?;
+        }
+        code(out, &entry.address)?;
+        write!(out, "\n\n")?;
+        match &entry.outcome {
+            ScanOutcome::Report(report) => {
+                render_report(report, entry.final_origin(), heading, language, out)?;
+            }
+            ScanOutcome::Failure(failure) => {
+                write!(out, "> **")?;
+                text(out, &not_checked)?;
+                write!(out, ".**")?;
+                for line in failure_lines(failure, language) {
+                    write!(out, " ")?;
+                    text(out, &line)?;
+                }
+                writeln!(out)?;
+            }
+        }
+    }
+
+    write!(out, "\n---\n\n")?;
+    text(out, t("app.scope"))?;
     write!(out, "\n\n")?;
+    text(out, t("report.privacy"))?;
+    write!(out, "\n\n")?;
+    text(out, t("report.schema"))?;
+    writeln!(out, ": {}", scan.schema_version)
+}
+
+/// One report under its address. `heading` opens the sections of its checks.
+fn render_report(
+    report: &Report,
+    final_origin: Option<&str>,
+    heading: &str,
+    language: Language,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let t = |key| language.text(key);
     text(out, t("report.lead"))?;
     write!(out, "\n\n")?;
-    for fact in response_facts(report, language) {
+    for fact in response_facts(report, final_origin, language) {
         write!(out, "- **")?;
         text(out, fact.label)?;
         write!(out, ":** ")?;
@@ -94,14 +193,13 @@ pub(crate) fn render(report: &Report, language: Language, out: &mut impl Write) 
     }
 
     let ordered = super::by_priority(&report.findings);
-    write!(out, "\n## ")?;
+    write!(out, "\n{heading} ")?;
     text(out, t("checks.title"))?;
     write!(out, "\n\n")?;
-    let totals: Vec<String> = status_counts(&report.findings)
-        .into_iter()
-        .map(|(status, count)| format!("{} {count} {}", status_mark(status).text, t(status.key())))
-        .collect();
-    text(out, &totals.join(" · "))?;
+    text(
+        out,
+        &counts_text(language, &status_counts(&report.findings)),
+    )?;
     write!(out, "\n\n| ")?;
     text(out, t("report.check"))?;
     write!(out, " | ")?;
@@ -116,7 +214,7 @@ pub(crate) fn render(report: &Report, language: Language, out: &mut impl Write) 
     }
 
     for finding in &ordered {
-        write!(out, "\n## {} ", status_mark(finding.status).text)?;
+        write!(out, "\n{heading} {} ", status_mark(finding.status).text)?;
         text(out, t(finding.title_key))?;
         write!(out, ": ")?;
         text(out, t(finding.status.key()))?;
@@ -163,14 +261,7 @@ pub(crate) fn render(report: &Report, language: Language, out: &mut impl Write) 
         text(out, t(finding.guidance_key))?;
         writeln!(out)?;
     }
-
-    write!(out, "\n---\n\n")?;
-    text(out, t("app.scope"))?;
-    write!(out, "\n\n")?;
-    text(out, t("report.privacy"))?;
-    write!(out, "\n\n")?;
-    text(out, t("report.schema"))?;
-    writeln!(out, ": {}", report.schema_version)
+    Ok(())
 }
 
 /// The credential, appended at the end when the reader asked for it.
