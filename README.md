@@ -16,7 +16,7 @@ Guidance is available offline in English and Polish from the shared resources. C
 
 ## Run the desktop app
 
-Install the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), Rust through rustup, and Node.js 26.12.1 or a compatible current Node release. Rust is pinned in `rust-toolchain.toml`; dependency versions are locked.
+Install the [Tauri system prerequisites](https://v2.tauri.app/start/prerequisites/), Rust through rustup, and Node.js 26.13.1 or a later Node.js 26 release. Rust is pinned in `rust-toolchain.toml`, and dependency versions are locked.
 
 ```sh
 npm ci --ignore-scripts
@@ -33,7 +33,7 @@ On Windows the executable is `target/debug/secure-my-website-desktop.exe`. It re
 
 ### Known Linux dependency limitation
 
-Checked on 2026-10-29: the Linux desktop dependency graph includes `glib 0.18.5` through Tauri's GTK3 stack. [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) describes undefined behavior in `VariantStrIter`. The fix is in `glib >=0.20.0`, but the current GTK3 graph requires the `0.18` line, whose latest published version is `0.18.5`. Adding a newer direct dependency would leave the affected version in the graph.
+Checked on 2026-11-30: the Linux desktop dependency graph includes `glib 0.18.5` through the GTK3 stack of Tauri 2.12. [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) describes undefined behavior in `VariantStrIter`. The fix is in `glib >=0.20.0`, but the GTK3 graph of Tauri 2.12 requires the `0.18` line, whose latest published version is `0.18.5`. Adding a newer direct dependency would leave the affected version in the graph. Tauri 2.13 moves to GTK bindings built on `glib 0.22`, but the desktop app can move to it only once a dialog plugin release for Tauri 2.13 is published.
 
 The alert remains open. This preview has not established that the affected API is unreachable. A Linux release requires a verified fix or separately reviewed mitigation. The CLI and Windows desktop runtime dependency graphs do not include this crate.
 

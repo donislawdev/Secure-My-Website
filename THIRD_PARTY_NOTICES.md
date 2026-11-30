@@ -2,9 +2,9 @@
 
 The original process supervisor dependency graph was checked on 2026-10-25. The MIT option is selected where packages offer multiple licenses. The following unmodified license texts include the notices found in the selected files. This inventory includes target-specific packages that are not all compiled on every operating system. No application binary is distributed at this stage. Packaging must include the notices applicable to its actual dependency graph and target.
 
-## bytes 1.12.1
+## bytes 1.12.2
 
-[Package source](https://docs.rs/crate/bytes/1.12.1/source/). Selected file: `LICENSE`.
+[Package source](https://docs.rs/crate/bytes/1.12.2/source/). Selected file: `LICENSE`.
 
 ```text
 Copyright (c) 2018 Carl Lerche
@@ -34,9 +34,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-## errno 0.3.14
+## errno 0.3.15
 
-[Package source](https://docs.rs/crate/errno/0.3.14/source/). Selected file: `LICENSE-MIT`.
+[Package source](https://docs.rs/crate/errno/0.3.15/source/). Selected file: `LICENSE-MIT`.
 
 ```text
 Copyright (c) 2014 Chris Wong
@@ -98,9 +98,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-## mio 1.2.4
+## mio 1.2.5
 
-[Package source](https://docs.rs/crate/mio/1.2.4/source/). Selected file: `LICENSE`.
+[Package source](https://docs.rs/crate/mio/1.2.5/source/). Selected file: `LICENSE`.
 
 ```text
 Copyright (c) 2014 Carl Lerche and other MIO contributors
@@ -124,9 +124,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## pin-project-lite 0.2.17
+## pin-project-lite 0.2.18
 
-[Package source](https://docs.rs/crate/pin-project-lite/0.2.17/source/). Selected file: `LICENSE-MIT`.
+[Package source](https://docs.rs/crate/pin-project-lite/0.2.18/source/). Selected file: `LICENSE-MIT`.
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -300,9 +300,11 @@ DEALINGS IN THE SOFTWARE.
     SOFTWARE
 ```
 
+The CLI reads the Windows console mode through windows-sys 0.101.0 and windows-link 0.101.0. Their `license-mit` files are identical to the windows-sys 0.61.2 and windows-link 0.2.1 texts above.
+
 ## Desktop and HTTP preview dependencies
 
-The preview adds reqwest 0.13.5, Tauri 2.12.5, tauri-build 2.7.4, serde and serde_json to the Rust graph. The frontend uses React/React DOM 19.3.1 and @tauri-apps/api 2.12.4; build tools include Vite 8.3.5, TypeScript 7.0.2 and @tauri-apps/cli 2.12.4. Exact resolved dependencies, including platform-specific packages, are recorded in Cargo.lock and package-lock.json. The MIT option is selected for the listed dual MIT/Apache dependencies. TypeScript is Apache-2.0.
+The preview adds reqwest 0.13.5, Tauri 2.12.7, tauri-build 2.7.6, serde and serde_json to the Rust graph. The frontend uses React/React DOM 19.3.1 and @tauri-apps/api 2.12.5. Build tools include Vite 8.4.0, TypeScript 7.0.2 and @tauri-apps/cli 2.12.6. Exact resolved dependencies, including platform-specific packages, are recorded in Cargo.lock and package-lock.json. The MIT option is selected for the listed dual MIT/Apache dependencies. TypeScript is Apache-2.0.
 
 The following unmodified MIT texts cover the bundled frontend libraries. Build tools and system webview/TLS components have their own notices. This source preview does not provide an installer or claim a complete target-specific binary distribution notice bundle; packaging must include all notices applicable to the actual shipped dependency graph.
 
@@ -421,7 +423,7 @@ SOFTWARE.
 
 Permissions-Policy parsing uses sfv with its RFC 8941 grammar. The certificate summary uses x509-parser to read the leaf certificate after the transport has verified it. These packages and the base64 version used by sfv offer an MIT license.
 
-`sfv-0.16.0/LICENSE-MIT`
+`sfv-0.16.1/LICENSE-MIT`
 
 ```text
 MIT License
@@ -453,12 +455,12 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-`base64-0.22.1/LICENSE-MIT`
+`base64-0.23.1/LICENSE-MIT`
 
 ```text
 The MIT License (MIT)
 
-Copyright (c) 2015 Alice Maz
+Copyright (c) 2025 Alice Maz, Marshall Pierce
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -513,7 +515,7 @@ DEALINGS IN THE SOFTWARE.
 
 The HTTPS client uses Rustls, ring, the platform certificate verifier and h2 for HTTP/2. The optional HTTP/3 check uses h3, h3-quinn and Quinn with the same certificate verification library. The selected notices below cover part of this graph. Exact dependency versions are in Cargo.lock.
 
-`h2-0.4.20/LICENSE`
+`h2-0.4.21/LICENSE`
 
 ```text
 Copyright (c) 2017 h2 authors
@@ -759,9 +761,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## zeroize 1.9.1
+## zeroize 1.9.2
 
-[Package source](https://docs.rs/crate/zeroize/1.9.1/source/). Selected file: `LICENSE-MIT`. Used to clear owned token input buffers. The tests use rcgen to issue temporary certificates.
+[Package source](https://docs.rs/crate/zeroize/1.9.2/source/). Selected file: `LICENSE-MIT`. Used to clear owned token input buffers. The tests use rcgen to issue temporary certificates.
 
 ```text
 Copyright (c) 2018-2026 The RustCrypto Project Developers

@@ -4,6 +4,8 @@
 
 ### Changes
 
+- Building from source now uses Rust 1.100.1 and Node.js 26.13.1. The desktop app uses Tauri 2.12.7, and the other dependencies are on their latest stable releases.
+
 - JSON reports use schema version 3. Until the first release, the format can change in incompatible ways without a new schema version, and reports saved by an earlier development build may not open.
 
 - Compare an audit with a baseline. `--baseline PATH` compares a new audit, or a report opened with `--report`, with a report saved earlier. The CLI exits with `1` only when a check has a warning the baseline did not have with the same explanation, so a CI job can fail on new problems while known ones are tracked. A missing or invalid baseline stops the run before any request. In the desktop app, an audit result can be compared with a saved report, and every comparison marks new warnings.
