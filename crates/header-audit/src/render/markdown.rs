@@ -37,6 +37,17 @@ fn text(out: &mut impl Write, value: &str) -> io::Result<()> {
 /// A value that looks like markup is written as escaped text instead, so the raw
 /// file never holds a tag even for a reader that pastes it somewhere unsafe.
 fn code(out: &mut impl Write, value: &str) -> io::Result<()> {
+    code_span(out, value, false)
+}
+
+/// A value as a code span in a table cell. A table splits its row at every `|` that
+/// is not escaped, also inside a code span, and removes the escape before the span is
+/// read. An address may hold a `|`, and a sitemap of the scanned site lists addresses.
+fn cell_code(out: &mut impl Write, value: &str) -> io::Result<()> {
+    code_span(out, value, true)
+}
+
+fn code_span(out: &mut impl Write, value: &str, cell: bool) -> io::Result<()> {
     if value.contains(['<', '>', '&']) {
         return text(out, value);
     }
@@ -54,6 +65,11 @@ fn code(out: &mut impl Write, value: &str) -> io::Result<()> {
         " "
     } else {
         ""
+    };
+    let value = if cell {
+        value.replace('|', "\\|")
+    } else {
+        value
     };
     write!(out, "{fence}{pad}{value}{pad}{fence}")
 }
@@ -112,7 +128,7 @@ pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -
         writeln!(out, " |\n| --- | --- | --- |")?;
         for (index, entry) in scan.entries.iter().enumerate() {
             write!(out, "| {} | ", index + 1)?;
-            code(out, &entry.address)?;
+            cell_code(out, &entry.address)?;
             write!(out, " | ")?;
             match entry.report() {
                 Some(report) => text(out, &counts_text(language, &present_counts(report)))?,
@@ -310,5 +326,19 @@ mod tests {
         assert_eq!(rendered(|out| code(out, "`x")), "`` `x ``");
         assert_eq!(rendered(|out| code(out, "a|b")), "`a|b`");
         assert_eq!(rendered(|out| code(out, "<b>")), r"\<b\>");
+    }
+
+    #[test]
+    fn a_value_in_a_table_cell_cannot_split_its_row() {
+        // A path can hold "|" and "[x](y)", so an unescaped pipe would put a link of
+        // the scanned site into the next column.
+        assert_eq!(
+            rendered(|out| cell_code(out, "https://a.example/x|[Fix](https://b.example)")),
+            r"`https://a.example/x\|[Fix](https://b.example)`"
+        );
+        assert_eq!(
+            rendered(|out| cell_code(out, "https://a.example/?a=1&b=|")),
+            r"https://a.example/?a=1\&b=\|"
+        );
     }
 }
