@@ -5,9 +5,10 @@ import { CookieEvidence } from "./CookieEvidence";
 import { DisclosureEvidence } from "./DisclosureEvidence";
 import { CspEvidence } from "./CspEvidence";
 import { PermissionEvidence } from "./PermissionEvidence";
+import { AcceptedSection, judgementOf, type Acceptance } from "./AcceptedSection";
 import { byPriority } from "./status.ts";
 import type { Finding, StatusFilter } from "../model.ts";
-import type { Translate } from "../i18n.ts";
+import { fill, type Translate } from "../i18n.ts";
 import {
   evidenceNote,
   observedSetting,
@@ -38,21 +39,33 @@ export function useOpenRows() {
   };
 }
 
+/** The status word of a row, and whether the project accepts the warning. */
+function statusText(finding: Finding, acceptance: Acceptance | undefined, t: Translate): string {
+  const status = t(`status.${finding.status}`);
+  const judgement = acceptance && judgementOf(finding, acceptance);
+  if (!judgement) return status;
+  const key = judgement.verdict === "accepted" ? "accepted.short" : "accepted.endedShort";
+  return fill(t("accepted.status"), { status, accepted: t(key) });
+}
+
 /**
  * The checks of one response. Each row opens in place to show what was seen,
- * what it means and the next step.
+ * what it means and the next step. With `acceptance`, a warning also says whether
+ * the project accepts it, and can be accepted.
  */
 export function CheckList({
   findings,
   settings,
   open,
   onToggle,
+  acceptance,
   t,
 }: {
   findings: readonly Finding[];
   settings: ObservedSettings;
   open: ReadonlySet<string>;
   onToggle: (id: string) => void;
+  acceptance?: Acceptance | undefined;
   t: Translate;
 }) {
   if (findings.length === 0) return <p className="checks__empty">{t("finding.emptyFilter")}</p>;
@@ -67,11 +80,11 @@ export function CheckList({
           subtitle={
             <span className="check__observed">{observedSetting(finding, settings, t)}</span>
           }
-          trailing={t(`status.${finding.status}`)}
+          trailing={statusText(finding, acceptance, t)}
           open={open.has(finding.id)}
           onToggle={() => onToggle(finding.id)}
         >
-          <CheckDetails finding={finding} settings={settings} t={t} />
+          <CheckDetails finding={finding} settings={settings} acceptance={acceptance} t={t} />
         </CheckRow>
       ))}
     </ul>
@@ -81,10 +94,12 @@ export function CheckList({
 function CheckDetails({
   finding,
   settings,
+  acceptance,
   t,
 }: {
   finding: Finding;
   settings: ObservedSettings;
+  acceptance: Acceptance | undefined;
   t: Translate;
 }) {
   const permissionPolicies = finding.id === "permissions" ? settings.permissionPolicies : undefined;
@@ -121,6 +136,9 @@ function CheckDetails({
           <p>{t(finding.guidanceKey)}</p>
         </section>
       </div>
+      {acceptance && finding.status === "warning" && (
+        <AcceptedSection finding={finding} acceptance={acceptance} t={t} />
+      )}
     </>
   );
 }

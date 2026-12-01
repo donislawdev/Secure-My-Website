@@ -1,10 +1,12 @@
 import { AddressList } from "./AddressList";
+import { AcceptedList } from "./AcceptedList";
 import { Button } from "../ui/Button";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../ui/Form";
 import { Panel } from "../ui/Panel";
 import { StatusLine } from "../ui/StatusLine";
 import type { Authentication, useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
+import type { AcceptedWarningsState } from "../useAcceptedWarnings";
 import { projectStatusText } from "../project.ts";
 import { maxScanAddresses } from "../scan.ts";
 import type { Translate } from "../i18n.ts";
@@ -17,11 +19,19 @@ import "./inspect.css";
 export function InspectPanel({
   audit,
   project,
+  accepted,
+  today,
+  unused,
   locked,
   t,
 }: {
   audit: ReturnType<typeof useAudit>;
   project: ReturnType<typeof useProjectFile>;
+  accepted: AcceptedWarningsState;
+  /** YYYY-MM-DD in UTC. */
+  today: string;
+  /** Accepted warnings that covered nothing in the scan on screen, zero-based. */
+  unused: readonly number[];
   locked: boolean;
   t: Translate;
 }) {
@@ -129,6 +139,18 @@ export function InspectPanel({
               label={t("protocol.option")}
               describedBy={audit.probeHttp3 ? "probe-help" : undefined}
               onChange={audit.setProbeHttp3}
+            />
+          </FormRow>
+          <FormRow label={t("accepted.title")} hint={t("accepted.hint")} hintId="accepted-hint">
+            <AcceptedList
+              list={accepted.list}
+              today={today}
+              unused={unused}
+              invalid={accepted.invalid}
+              disabled={disabled}
+              describedBy="accepted-hint"
+              onRemove={accepted.remove}
+              t={t}
             />
           </FormRow>
           <FormRow label={t("project.title")}>

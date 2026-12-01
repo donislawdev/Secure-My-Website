@@ -3,6 +3,7 @@
 mod state;
 
 use header_audit::{
+    accepted::{AcceptedWarningInput, AcceptedWarnings},
     export::{ReportFormat, save_scan, save_scan_with_token},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
     scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
@@ -183,9 +184,10 @@ async fn open_project(
     .map_err(|_| "error.worker")?
 }
 
-/// Saves the form as a project. The addresses are checked before the dialog opens,
-/// so a saved project always runs. The dialog asks before replacing a file, and the
-/// confirmed file is replaced in one step. The token field is never read.
+/// Saves the form as a project. The addresses and accepted warnings are checked
+/// before the dialog opens, so a saved project always runs. The dialog asks before
+/// replacing a file, and the confirmed file is replaced in one step. The token field
+/// is never read.
 #[tauri::command]
 async fn save_project(
     window: tauri::WebviewWindow,
@@ -193,8 +195,13 @@ async fn save_project(
     urls: Vec<String>,
     bearer: bool,
     probe_http3: bool,
+    accepted: Vec<AcceptedWarningInput>,
 ) -> Result<Option<String>, ProjectError> {
-    let project = ScanProject::new(ScanPlan::new(&urls, bearer)?, probe_http3);
+    let plan = ScanPlan::new(&urls, bearer)?;
+    let accepted = AcceptedWarnings::new(&accepted, plan.addresses())?;
+    let project = ScanProject::new(plan, probe_http3, accepted);
+    // Too large to open again is refused before the dialog, not after it.
+    project::render_project(&project)?;
     tauri::async_runtime::spawn_blocking(move || {
         let path = window
             .dialog()

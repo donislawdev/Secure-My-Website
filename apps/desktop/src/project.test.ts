@@ -20,6 +20,9 @@ const opened = {
     addresses: ["https://shop.example.test/", "https://shop.example.test/search?q=shoes"],
     authentication: "none",
     probeHttp3: false,
+    acceptedWarnings: [
+      { check: "hsts", detail: "detail.hstsMissing", reason: "Known.", lastDay: "2027-03-31" },
+    ],
   },
 };
 
@@ -38,6 +41,8 @@ test("only a complete project from the backend fills the form", () => {
     changed({ addresses: ["https://a.test/", 1] }),
     changed({ authentication: "Bearer" }),
     changed({ probeHttp3: "false" }),
+    changed({ acceptedWarnings: undefined }),
+    changed({ acceptedWarnings: [{ check: "hsts", detail: "detail.hstsMissing" }] }),
   ]) {
     assert.equal(isOpenedProject(broken), false, JSON.stringify(broken));
   }
@@ -72,6 +77,11 @@ test("errors from the backend keep only known keys and safe numbers", () => {
   assert.deepEqual(projectError(new Error("boom"), "error.projectRead"), {
     key: "error.projectRead",
   });
+  assert.deepEqual(projectError({ key: "error.acceptedOverlap", accepted: 3, first: 0 }, "x"), {
+    key: "error.acceptedOverlap",
+    accepted: 3,
+    first: 0,
+  });
 });
 
 test("every project line is filled text in both languages", () => {
@@ -96,6 +106,16 @@ test("every project line is filled text in both languages", () => {
       error: { key: "error.invalidUrl", index: 1 },
       address: { position: 5, source: "form" },
     },
+    {
+      kind: "error",
+      error: { key: "error.acceptedOverlap", accepted: 3, first: 0 },
+      accepted: { position: 4, source: "file" },
+    },
+    {
+      kind: "error",
+      error: { key: "error.projectValue", setting: "lastDay", accepted: 0 },
+      accepted: { position: 1, source: "form" },
+    },
   ];
   for (const language of ["en", "pl"] as const) {
     const t = translator(language);
@@ -108,6 +128,14 @@ test("every project line is filled text in both languages", () => {
   const t = translator("en");
   assert.match(projectStatusText(statuses[10] as ProjectStatus, t), /^Address 2 of the project: /);
   assert.match(projectStatusText(statuses[11] as ProjectStatus, t), /^Address 5: /);
+  assert.equal(
+    projectStatusText(statuses[12] as ProjectStatus, t),
+    "Accepted warning 4 of the project: It covers the same warning as accepted warning 1. Keep only one of them.",
+  );
+  assert.match(
+    projectStatusText(statuses[13] as ProjectStatus, t),
+    /^Accepted warning 1: .*YYYY-MM-DD/,
+  );
   // A name from the file that looks like a placeholder stays as it is.
   assert.match(
     projectErrorText({ key: "error.projectUnknown", setting: "{line}" }, t),

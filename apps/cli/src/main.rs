@@ -4,10 +4,13 @@ mod options;
 use color::color_output;
 use header_audit::{
     Status,
+    accepted::{self, AcceptedWarnings, Judge},
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
     project::{self, ProjectError, SaveMode, ScanProject},
-    render::terminal::{ComparisonSides, Style, write_comparison, write_scan},
+    render::terminal::{
+        ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
+    },
     scan::{self, ListedAddress, PlanError, ScanPlan, ScanRun},
     text::{Language, english as t},
 };
@@ -47,15 +50,15 @@ fn run() -> Result<u8, &'static str> {
         let report = header_audit::import::load_scan(&path).map_err(|e| e.key())?;
         if let Some(second_path) = comparison_path {
             let second = header_audit::import::load_scan(&second_path).map_err(|e| e.key())?;
-            return print_comparison(&report, &second, ComparisonSides::Files);
+            return print_comparison(&report, &second, ComparisonSides::Files, None);
         }
         if let Some(baseline_path) = baseline_path {
             let baseline = header_audit::import::load_scan(&baseline_path).map_err(|e| e.key())?;
-            return print_comparison(&baseline, &report, ComparisonSides::SavedBaseline);
+            return print_comparison(&baseline, &report, ComparisonSides::SavedBaseline, None);
         }
-        return print_scan(&report, true, status_filter);
+        return print_scan(&report, true, status_filter, None);
     }
-    let (plan, probe_http3) = if let Some(path) = &project_path {
+    let (plan, probe_http3, accepted) = if let Some(path) = &project_path {
         let project = match project::load_project(path) {
             Ok(project) => project,
             Err(error) => return report_project_error(&error),
@@ -67,7 +70,11 @@ fn run() -> Result<u8, &'static str> {
             (RequestAuthentication::None, true) => return Err("error.projectNoToken"),
             _ => {}
         }
-        (project.plan().clone(), project.probe_http3())
+        (
+            project.plan().clone(),
+            project.probe_http3(),
+            project.accepted().clone(),
+        )
     } else {
         let listed = list_path
             .map(|path| scan::read_address_list(&path))
@@ -77,12 +84,14 @@ fn run() -> Result<u8, &'static str> {
             None => targets.iter().map(String::as_str).collect(),
         };
         match ScanPlan::new(&inputs, bearer_stdin) {
-            Ok(plan) => (plan, probe_http3),
+            Ok(plan) => (plan, probe_http3, AcceptedWarnings::default()),
             Err(error) => return report_plan_error(error, listed.as_deref()),
         }
     };
+    // One day for the whole run, so a scan that passes midnight judges every warning alike.
+    let judge = accepted.on(accepted::today());
     if let Some(path) = save_project_path {
-        let project = ScanProject::new(plan, probe_http3);
+        let project = ScanProject::new(plan, probe_http3, accepted);
         if let Err(error) = project::save_project(&project, &path, SaveMode::NewFile) {
             return report_project_error(&error);
         }
@@ -127,6 +136,14 @@ fn run() -> Result<u8, &'static str> {
             _ => line(t("cli.dryRunText"))?,
         }
         line(t("cli.dryRunLimits"))?;
+        if !accepted.is_empty() {
+            let count = accepted.as_slice().len().to_string();
+            line(&t("cli.dryRunAccepted").replace("{count}", &count))?;
+            let ended = judge.ended();
+            if ended > 0 {
+                line(&t("cli.dryRunAcceptedEnded").replace("{count}", &ended.to_string()))?;
+            }
+        }
         if probe_http3 {
             line(t("protocol.probeHelp"))?;
         }
@@ -184,11 +201,13 @@ fn run() -> Result<u8, &'static str> {
     }
     let Some(format) = format else {
         return match &baseline {
-            Some(baseline) => print_comparison(baseline, &scan, ComparisonSides::AuditBaseline),
-            None => print_scan(&scan, false, status_filter),
+            Some(baseline) => {
+                print_comparison(baseline, &scan, ComparisonSides::AuditBaseline, Some(judge))
+            }
+            None => print_scan(&scan, false, status_filter, Some(judge)),
         };
     };
-    let code = scan_code(&scan, scan.warnings() > 0);
+    let code = scan_code(&scan, judge.review(&scan).open() > 0);
     if let Some(path) = output_path.filter(|p| p.as_os_str() != "-") {
         if include_token {
             save_scan_with_token(
@@ -204,8 +223,10 @@ fn run() -> Result<u8, &'static str> {
         .map_err(|e| e.key())?;
         writeln!(io::stderr().lock(), "{}", t("export.saved")).map_err(|_| "error.output")?;
         return match &baseline {
-            Some(baseline) => print_comparison(baseline, &scan, ComparisonSides::AuditBaseline),
-            None => Ok(code),
+            Some(baseline) => {
+                print_comparison(baseline, &scan, ComparisonSides::AuditBaseline, Some(judge))
+            }
+            None => explain_accepted(&scan, judge).map(|()| code),
         };
     }
     let bytes = render_scan(&scan, format, Language::En).map_err(|e| e.key())?;
@@ -213,7 +234,18 @@ fn run() -> Result<u8, &'static str> {
         .lock()
         .write_all(&bytes)
         .map_err(|_| "error.output")?;
+    explain_accepted(&scan, judge)?;
     Ok(code)
+}
+
+/// A report file keeps every warning. When the project accepts some of them, stderr
+/// says so, so a log shows why a scan with warnings can exit 0.
+fn explain_accepted(scan: &ScanRun, judge: Judge) -> Result<(), &'static str> {
+    if judge.accepted().is_empty() {
+        return Ok(());
+    }
+    write_accepted_summary(&mut io::stderr().lock(), scan, judge, Style::new(false))
+        .map_err(|_| "error.output")
 }
 
 /// Names the address at fault: its line in a list file, or its place among the arguments.
@@ -249,41 +281,50 @@ fn scan_code(scan: &ScanRun, warnings: bool) -> u8 {
     }
 }
 
-/// Exit 0 for a comparison of two files. Against a baseline, exit 1 for any new warning,
-/// or 3 when the newer scan is incomplete.
+/// Exit 0 for a comparison of two files. Against a baseline, exit 1 for any new warning
+/// the project does not accept, or 3 when the newer scan is incomplete.
 fn print_comparison(
     first: &ScanRun,
     second: &ScanRun,
     sides: ComparisonSides,
+    accepted: Option<Judge>,
 ) -> Result<u8, &'static str> {
     let result = header_audit::comparison::compare_scans(first, second).map_err(|e| e.key())?;
     write_comparison(
         &mut io::stdout().lock(),
         &result,
         sides,
+        accepted,
         Style::new(color_output()),
     )
     .map_err(|_| "error.output")?;
+    let open = accepted.map_or(result.new_warnings, |judge| {
+        judge.open_new_warnings(&result)
+    });
     Ok(match sides {
         ComparisonSides::Files => 0,
-        _ => scan_code(second, result.new_warnings > 0),
+        _ => scan_code(second, open > 0),
     })
 }
 
+/// Exit 1 for any warning the project does not accept, or 3 for an incomplete scan.
 fn print_scan(
     scan: &ScanRun,
     imported: bool,
     status_filter: Option<Status>,
+    accepted: Option<Judge>,
 ) -> Result<u8, &'static str> {
     write_scan(
         &mut io::stdout().lock(),
         scan,
         imported,
         status_filter,
+        accepted,
         Style::new(color_output()),
     )
     .map_err(|_| "error.output")?;
-    Ok(scan_code(scan, scan.warnings() > 0))
+    let open = accepted.map_or(scan.warnings(), |judge| judge.review(scan).open());
+    Ok(scan_code(scan, open > 0))
 }
 
 fn main() -> ExitCode {

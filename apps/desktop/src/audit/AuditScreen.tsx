@@ -8,6 +8,9 @@ import { ScanOverview } from "./ScanOverview";
 import { useReveal } from "./useReveal";
 import type { useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
+import type { AcceptedWarningsState } from "../useAcceptedWarnings";
+import type { Acceptance } from "./AcceptedSection";
+import { reviewScan, todayUtc } from "../accepted.ts";
 import { finalOrigin } from "../scan.ts";
 import { fill, type Language, type Translate } from "../i18n.ts";
 import "./result.css";
@@ -19,6 +22,7 @@ import "./result.css";
 export function AuditScreen({
   audit,
   project,
+  accepted,
   language,
   exporting,
   onExportBusy,
@@ -26,6 +30,7 @@ export function AuditScreen({
 }: {
   audit: ReturnType<typeof useAudit>;
   project: ReturnType<typeof useProjectFile>;
+  accepted: AcceptedWarningsState;
   language: Language;
   exporting: boolean;
   onExportBusy: (busy: boolean) => void;
@@ -37,9 +42,34 @@ export function AuditScreen({
   const entry = scan?.entries[audit.selected];
   const heading =
     total > 1 ? fill(t("scan.entry"), { position: audit.selected + 1, total }) : undefined;
+  // Accepted warnings judge only a scan run from this form. A report from a file may
+  // come from another project.
+  const today = todayUtc();
+  const judged = scan && !imported ? scan : null;
+  const acceptance: Acceptance | undefined =
+    judged && entry
+      ? {
+          page: entry.address,
+          several: total > 1,
+          today,
+          list: accepted.list,
+          disabled: busy || project.busy || exporting,
+          onAdd: accepted.add,
+          onRemove: accepted.remove,
+        }
+      : undefined;
+  const unused = judged ? reviewScan(accepted.list, judged, today).unused : [];
   return (
     <>
-      <InspectPanel audit={audit} project={project} locked={exporting} t={t} />
+      <InspectPanel
+        audit={audit}
+        project={project}
+        accepted={accepted}
+        today={today}
+        unused={unused}
+        locked={exporting}
+        t={t}
+      />
       {busy && (
         <WaitingResult
           opening={audit.opening}
@@ -91,6 +121,7 @@ export function AuditScreen({
                 settings={entry.report.settings}
                 filter={audit.statusFilter}
                 onFilter={audit.setStatusFilter}
+                acceptance={acceptance}
                 t={t}
               />
             </>

@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Language } from "./i18n.ts";
 import type { useAudit } from "./useAudit";
+import type { AcceptedWarningsState } from "./useAcceptedWarnings";
 import { isOpenedProject, projectError, type ProjectStatus } from "./project.ts";
 
 /**
  * Opens a project into the form and saves the form as a project. The backend shows
- * the file dialogs and checks the addresses. Opening only fills the form.
+ * the file dialogs and checks the addresses and accepted warnings. Opening only
+ * fills the form.
  */
-export function useProjectFile(audit: ReturnType<typeof useAudit>, language: Language) {
+export function useProjectFile(
+  audit: ReturnType<typeof useAudit>,
+  accepted: AcceptedWarningsState,
+  language: Language,
+) {
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<ProjectStatus>({ kind: "hint" });
@@ -43,6 +49,7 @@ export function useProjectFile(audit: ReturnType<typeof useAudit>, language: Lan
       }
       if (!isOpenedProject(result)) throw "error.projectRead";
       audit.loadProject(result.project);
+      accepted.load(result.project.acceptedWarnings);
       setStatus({
         kind: "opened",
         fileName: result.fileName,
@@ -50,11 +57,16 @@ export function useProjectFile(audit: ReturnType<typeof useAudit>, language: Lan
       });
     } catch (e: unknown) {
       const error = projectError(e, "error.projectRead");
-      setStatus(
-        error.index === undefined
-          ? { kind: "error", error }
-          : { kind: "error", error, address: { position: error.index + 1, source: "file" } },
-      );
+      setStatus({
+        kind: "error",
+        error,
+        ...(error.index !== undefined && {
+          address: { position: error.index + 1, source: "file" },
+        }),
+        ...(error.accepted !== undefined && {
+          accepted: { position: error.accepted + 1, source: "file" },
+        }),
+      });
     } finally {
       end();
     }
@@ -64,6 +76,7 @@ export function useProjectFile(audit: ReturnType<typeof useAudit>, language: Lan
     const request = audit.projectRequest();
     if (request.rows.length === 0 || !begin("saving")) return;
     audit.markInvalid(null);
+    accepted.markInvalid(null);
     try {
       if (!isTauri()) throw "error.desktopOnly";
       const saved = await invoke<unknown>("save_project", {
@@ -71,6 +84,7 @@ export function useProjectFile(audit: ReturnType<typeof useAudit>, language: Lan
         urls: request.rows.map((row) => row.url),
         bearer: request.bearer,
         probeHttp3: request.probeHttp3,
+        accepted: accepted.list,
       });
       if (saved === null) {
         setStatus({ kind: "cancelled" });
@@ -83,11 +97,16 @@ export function useProjectFile(audit: ReturnType<typeof useAudit>, language: Lan
       // The backend counts only the filled rows. The mark names the row on screen.
       const row = error.index === undefined ? undefined : request.rows[error.index];
       if (row) audit.markInvalid(row.position);
-      setStatus(
-        row
-          ? { kind: "error", error, address: { position: row.position, source: "form" } }
-          : { kind: "error", error },
-      );
+      const item = error.accepted;
+      if (item !== undefined && item < accepted.list.length) accepted.markInvalid(item);
+      setStatus({
+        kind: "error",
+        error,
+        ...(row && { address: { position: row.position, source: "form" } }),
+        ...(!row &&
+          item !== undefined &&
+          item < accepted.list.length && { accepted: { position: item + 1, source: "form" } }),
+      });
     } finally {
       end();
     }

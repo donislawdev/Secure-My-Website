@@ -10,7 +10,8 @@ use super::{
     response_facts, scan_summary, status_counts, status_mark,
 };
 use crate::{
-    InspectionFailure, Report, Status,
+    Finding, InspectionFailure, Report, Status,
+    accepted::{AcceptedWarning, Judge, Judgement, Verdict},
     comparison::{EntryComparison, EntrySide, ReportComparison, ResponseContext, ScanComparison},
     scan::{ScanOutcome, ScanRun},
     text::Language,
@@ -126,12 +127,14 @@ fn write_counts(out: &mut impl Write, counts: &[(Status, usize)], style: Style) 
 
 /// The whole scan, or only the checks with one status when `filter` is set. Several
 /// addresses get a heading each and a closing summary that names any address without
-/// a report.
+/// a report. With the accepted warnings of a project, each warning says whether one
+/// covers it, and a last summary says what they did.
 pub fn write_scan(
     out: &mut impl Write,
     scan: &ScanRun,
     imported: bool,
     filter: Option<Status>,
+    accepted: Option<Judge<'_>>,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
@@ -152,7 +155,11 @@ pub fn write_scan(
         writeln!(out)?;
         match &entry.outcome {
             ScanOutcome::Report(report) => {
-                write_report(out, report, entry.final_origin(), filter, style)?;
+                let page = Page {
+                    address: &entry.address,
+                    final_origin: entry.final_origin(),
+                };
+                write_report(out, report, page, filter, accepted, style)?;
             }
             ScanOutcome::Failure(failure) => write_failure(out, failure, style)?,
         }
@@ -160,7 +167,110 @@ pub fn write_scan(
     if total > 1 {
         write_scan_summary(out, scan, style)?;
     }
+    if let Some(judge) = accepted.filter(|judge| !judge.accepted().is_empty()) {
+        write_accepted_summary(out, scan, judge, style)?;
+    }
     Ok(())
+}
+
+/// The page a report is about, as the scan names it.
+#[derive(Clone, Copy)]
+struct Page<'a> {
+    address: &'a str,
+    final_origin: Option<&'a str>,
+}
+
+/// What the accepted warnings of a project did in a scan: how many warnings they
+/// cover, which have passed their last day and which match nothing. Printed after
+/// the report, or alone on stderr when the report goes to a file.
+pub fn write_accepted_summary(
+    out: &mut impl Write,
+    scan: &ScanRun,
+    judge: Judge<'_>,
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
+    let review = judge.review(scan);
+    writeln!(out)?;
+    style.strong(out, t("accepted.title"))?;
+    write!(out, "  ")?;
+    style.muted(
+        out,
+        &t("accepted.summary")
+            .replace("{accepted}", &review.accepted.to_string())
+            .replace("{warnings}", &review.warnings.to_string()),
+    )?;
+    writeln!(out)?;
+    let list = judge.accepted().as_slice();
+    let notes = review
+        .ended
+        .iter()
+        .map(|&index| (index, Status::Warning, "accepted.summaryEnded"))
+        .chain(
+            review
+                .unused
+                .iter()
+                .map(|&index| (index, Status::Info, "accepted.summaryUnused")),
+        );
+    for (index, status, key) in notes {
+        write!(out, "  ")?;
+        style.status(out, status, &status_mark(status).text)?;
+        write!(out, " ")?;
+        lines(out, &accepted_note(key, index, &list[index]), 4)?;
+    }
+    Ok(())
+}
+
+/// A sentence about one accepted warning, which names it by its place, check and page.
+fn accepted_note(key: &str, index: usize, accepted: &AcceptedWarning) -> String {
+    let t = |key| LANGUAGE.text(key);
+    LANGUAGE
+        .text(key)
+        .replace("{position}", &(index + 1).to_string())
+        .replace("{check}", t(&format!("check.{}", accepted.check())))
+        .replace(
+            "{lastDay}",
+            accepted.last_day().as_deref().unwrap_or_default(),
+        )
+        .replace(
+            "{address}",
+            accepted.address().unwrap_or(t("accepted.everyAddress")),
+        )
+}
+
+/// After a warning's title: that the project accepts it, or that the acceptance ended.
+fn write_accepted_tag(out: &mut impl Write, judgement: Judgement, style: Style) -> io::Result<()> {
+    style.muted(out, "  |  ")?;
+    match judgement.verdict {
+        Verdict::Accepted => style.muted(out, LANGUAGE.text("accepted.tag")),
+        Verdict::Ended => style.status(out, Status::Warning, LANGUAGE.text("accepted.endedTag")),
+    }
+}
+
+/// Under a warning: why the project accepts it and until when.
+fn write_accepted_line(out: &mut impl Write, judgement: Judgement, style: Style) -> io::Result<()> {
+    let accepted = judgement.accepted;
+    let key = match (judgement.verdict, accepted.last_day()) {
+        (Verdict::Ended, _) => "accepted.ended",
+        (Verdict::Accepted, Some(_)) => "accepted.through",
+        (Verdict::Accepted, None) => "accepted.always",
+    };
+    let label = accepted_note(key, judgement.index, accepted);
+    write!(out, "{INDENT}")?;
+    match judgement.verdict {
+        Verdict::Accepted => style.strong(out, &label)?,
+        Verdict::Ended => style.status(out, Status::Warning, &label)?,
+    }
+    write!(out, " ")?;
+    lines(out, accepted.reason(), INDENT.len())
+}
+
+fn judged<'a>(
+    accepted: Option<Judge<'a>>,
+    page: Option<&str>,
+    finding: &Finding,
+) -> Option<Judgement<'a>> {
+    accepted?.judge(page?, finding)
 }
 
 fn write_failure(
@@ -227,14 +337,15 @@ fn write_scan_summary(out: &mut impl Write, scan: &ScanRun, style: Style) -> io:
 fn write_report(
     out: &mut impl Write,
     report: &Report,
-    final_origin: Option<&str>,
+    page: Page,
     filter: Option<Status>,
+    accepted: Option<Judge<'_>>,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
     style.muted(out, t("report.lead"))?;
     write!(out, "\n\n")?;
-    let facts = response_facts(report, final_origin, LANGUAGE);
+    let facts = response_facts(report, page.final_origin, LANGUAGE);
     let column = facts
         .iter()
         .map(|fact| width(fact.label))
@@ -292,9 +403,13 @@ fn write_report(
     for finding in visible {
         writeln!(out)?;
         let label = status_label(finding.status);
+        let judgement = judged(accepted, Some(page.address), finding);
         style.status(out, finding.status, &label)?;
         write!(out, "{}", " ".repeat(column - width(&label)))?;
         style.strong(out, t(finding.title_key))?;
+        if let Some(judgement) = judgement {
+            write_accepted_tag(out, judgement, style)?;
+        }
         writeln!(out)?;
         write!(out, "{INDENT}")?;
         lines(out, t(finding.detail_key), INDENT.len())?;
@@ -314,6 +429,9 @@ fn write_report(
         style.strong(out, &format!("{}:", t("finding.nextStep")))?;
         write!(out, " ")?;
         lines(out, t(finding.guidance_key), INDENT.len())?;
+        if let Some(judgement) = judgement {
+            write_accepted_line(out, judgement, style)?;
+        }
     }
     Ok(())
 }
@@ -398,6 +516,7 @@ pub fn write_comparison(
     out: &mut impl Write,
     result: &ScanComparison,
     sides: ComparisonSides,
+    accepted: Option<Judge<'_>>,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
@@ -415,10 +534,11 @@ pub fn write_comparison(
             style.strong(out, address)?;
             write!(out, "\n\n")?;
         }
-        write_entry_comparison(out, entry, [first_side, second_side], style)?;
+        write_entry_comparison(out, entry, [first_side, second_side], accepted, style)?;
     }
     if sides != ComparisonSides::Files {
-        write_baseline_summary(out, result.new_warnings, result.repeated_warnings, style)?;
+        let open = accepted.map_or(result.new_warnings, |judge| judge.open_new_warnings(result));
+        write_baseline_summary(out, result, open, style)?;
     }
     Ok(())
 }
@@ -436,9 +556,12 @@ fn write_entry_comparison(
     out: &mut impl Write,
     entry: &EntryComparison,
     sides: [&'static str; 2],
+    accepted: Option<Judge<'_>>,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
+    // Accepted warnings are about the scan that has just run, the second side.
+    let page = entry.second.as_ref().map(|side| side.address.as_str());
     if let Some(result) = &entry.reports {
         write_contexts(out, result, [t(sides[0]), t(sides[1])], style)?;
         writeln!(out)?;
@@ -446,7 +569,7 @@ fn write_entry_comparison(
             plain(out, t("compare.noChanges"))?;
             writeln!(out)?;
         } else {
-            write_changes(out, result, sides, style)?;
+            write_changes(out, result, sides, (page, accepted), style)?;
         }
         return Ok(());
     }
@@ -464,13 +587,17 @@ fn write_entry_comparison(
         writeln!(out)?;
     }
     for finding in &entry.unmatched_warnings {
+        let judgement = judged(accepted, page, finding);
         write!(out, "{INDENT}")?;
         style.status(out, finding.status, &status_label(finding.status))?;
         write!(out, "  ")?;
         style.strong(out, t(finding.title_key))?;
-        style.muted(out, "  |  ")?;
-        style.status(out, Status::Warning, t("compare.newWarning"))?;
+        write_new_warning_tag(out, judgement, style)?;
         writeln!(out)?;
+        if let Some(judgement) = judgement {
+            write!(out, "{INDENT}")?;
+            write_accepted_line(out, judgement, style)?;
+        }
     }
     Ok(())
 }
@@ -521,10 +648,27 @@ fn write_contexts(
     Ok(())
 }
 
+/// A new warning, said quietly when the project accepts it.
+fn write_new_warning_tag(
+    out: &mut impl Write,
+    judgement: Option<Judgement>,
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
+    style.muted(out, "  |  ")?;
+    match judgement {
+        Some(judgement) if judgement.verdict == Verdict::Accepted => {
+            style.muted(out, t("compare.newWarningAccepted"))
+        }
+        _ => style.status(out, Status::Warning, t("compare.newWarning")),
+    }
+}
+
 fn write_changes(
     out: &mut impl Write,
     result: &ReportComparison,
     sides: [&'static str; 2],
+    (page, accepted): (Option<&str>, Option<Judge<'_>>),
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
@@ -546,9 +690,9 @@ fn write_changes(
             change.second.status,
             &status_label(change.second.status),
         )?;
+        let judgement = judged(accepted, page, &change.second);
         if change.new_warning {
-            style.muted(out, "  |  ")?;
-            style.status(out, Status::Warning, t("compare.newWarning"))?;
+            write_new_warning_tag(out, judgement, style)?;
         }
         writeln!(out)?;
         for (key, finding) in sides.into_iter().zip([&change.first, &change.second]) {
@@ -561,20 +705,25 @@ fn write_changes(
             write!(out, " ")?;
             lines(out, t(finding.guidance_key), INDENT.len() * 2)?;
         }
+        if let Some(judgement) = judgement {
+            write_accepted_line(out, judgement, style)?;
+        }
     }
     Ok(())
 }
 
-/// The gate result in words: a new warning fails it, a warning the baseline had does not.
+/// The gate result in words: a new warning fails it, unless the project accepts it.
+/// A warning the baseline had does not.
 fn write_baseline_summary(
     out: &mut impl Write,
-    new_warnings: usize,
-    repeated_warnings: usize,
+    result: &ScanComparison,
+    open: usize,
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
+    let (new_warnings, repeated_warnings) = (result.new_warnings, result.repeated_warnings);
     writeln!(out)?;
-    let status = if new_warnings > 0 {
+    let status = if open > 0 {
         Status::Warning
     } else {
         Status::Pass
@@ -586,6 +735,14 @@ fn write_baseline_summary(
         &t("compare.newWarnings").replace("{count}", &new_warnings.to_string()),
     )?;
     writeln!(out)?;
+    if open < new_warnings {
+        write!(out, "  ")?;
+        lines(
+            out,
+            &t("compare.acceptedNew").replace("{count}", &(new_warnings - open).to_string()),
+            2,
+        )?;
+    }
     if repeated_warnings > 0 {
         write!(out, "  ")?;
         lines(

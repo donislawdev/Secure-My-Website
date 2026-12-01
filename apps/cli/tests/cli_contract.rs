@@ -2247,6 +2247,141 @@ fn a_baseline_of_several_addresses_matches_each_address() {
 }
 
 #[test]
+fn accepted_warnings_of_a_project_keep_the_gate_open_until_their_last_day() {
+    use serde_json::{Value, json};
+    let t = header_audit::text::english;
+    const PLAIN: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    const REJECTED_COOKIE: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: __Host-sid=private-canary; Secure; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    static RESPONSES: [&str; 5] = [PLAIN, PLAIN, PLAIN, REJECTED_COOKIE, REJECTED_COOKIE];
+    let (server, worker) = serve_in_order(&RESPONSES);
+    let page = format!("{server}/");
+    let directory = tempfile::tempdir().unwrap();
+    let path = |name: &str| directory.path().join(name).to_str().unwrap().to_owned();
+    let (baseline, project, cookie) = (
+        path("baseline.json"),
+        path("shop.json"),
+        path("cookie.json"),
+    );
+    let warnings = |bytes: &[u8]| -> Vec<(String, String)> {
+        report_of(bytes)["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|finding| finding["status"] == "warning")
+            .map(|finding| {
+                let text = |name: &str| finding[name].as_str().unwrap().to_owned();
+                (text("id"), text("detailKey"))
+            })
+            .collect()
+    };
+    let accept = |found: &[(String, String)], last_day: &str| -> Vec<Value> {
+        found
+            .iter()
+            .map(|(check, detail)| {
+                json!({"check": check, "detail": detail, "address": page, "reason": "Known.", "lastDay": last_day})
+            })
+            .collect()
+    };
+    let write_project = |accepted: Vec<Value>| {
+        let file = json!({"schemaVersion": 1, "addresses": [page], "acceptedWarnings": accepted});
+        std::fs::write(&project, serde_json::to_vec(&file).unwrap()).unwrap();
+    };
+
+    let (code, _, _) = cli(&[&page, "--json", "--output", &baseline]);
+    assert_eq!(code, Some(1));
+    let known = warnings(&std::fs::read(&baseline).unwrap());
+    assert!(known.len() > 1, "{known:?}");
+    let count = known.len().to_string();
+
+    // Every warning accepted: exit 0, each says so, and one more that matches nothing
+    // is named as possibly not needed any more.
+    let mut accepted = accept(&known, "9999-12-31");
+    let unused = json!({"check": "hsts", "detail": known[0].1, "reason": "Old."});
+    accepted.push(unused.clone());
+    write_project(accepted);
+    let (code, stdout, stderr) = cli(&["--project", &project]);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert_eq!(
+        stdout
+            .matches(&format!("|  {}\n", t("accepted.tag")))
+            .count(),
+        known.len()
+    );
+    assert_eq!(
+        stdout
+            .matches(&t("accepted.through").replace("{lastDay}", "9999-12-31"))
+            .count(),
+        known.len()
+    );
+    assert!(
+        stdout.contains(
+            &t("accepted.summary")
+                .replace("{accepted}", &count)
+                .replace("{warnings}", &count)
+        )
+    );
+    let position = (known.len() + 1).to_string();
+    assert!(
+        stdout.contains(&format!(
+            "Accepted warning {position} ({}, {})",
+            t("check.hsts"),
+            t("accepted.everyAddress")
+        )),
+        "{stdout}"
+    );
+
+    // After its last day an accepted warning no longer keeps the gate open. The report
+    // file is unchanged evidence, and stderr says why the exit code is what it is.
+    let mut accepted = accept(&known, "9999-12-31");
+    accepted[0]["lastDay"] = json!("2000-01-01");
+    write_project(accepted);
+    let (code, stdout, stderr) = cli(&["--project", &project, "--json"]);
+    assert_eq!(code, Some(1), "{stderr}");
+    let report = stdout.into_bytes();
+    assert_eq!(warnings(&report), known);
+    let fewer = (known.len() - 1).to_string();
+    assert!(
+        stderr.contains(
+            &t("accepted.summary")
+                .replace("{accepted}", &fewer)
+                .replace("{warnings}", &count)
+        ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("had its last day on 2000-01-01"),
+        "{stderr}"
+    );
+    let (code, stdout, _) = cli(&["--project", &project, "--dry-run"]);
+    assert_eq!(code, Some(0));
+    assert!(stdout.contains(&t("cli.dryRunAccepted").replace("{count}", &count)));
+    assert!(stdout.contains(&t("cli.dryRunAcceptedEnded").replace("{count}", "1")));
+
+    // Against a baseline, a new warning the project accepts does not fail the gate.
+    write_project(accept(&known, "9999-12-31"));
+    let (code, _, stderr) = cli(&["--project", &project, "--json", "--output", &cookie]);
+    assert_eq!(code, Some(1), "{stderr}");
+    let all = warnings(&std::fs::read(&cookie).unwrap());
+    let new: Vec<_> = all
+        .iter()
+        .filter(|warning| !known.contains(warning))
+        .cloned()
+        .collect();
+    assert_eq!(new.len(), 1, "{all:?}");
+    write_project(accept(&all, "9999-12-31"));
+    let (code, stdout, stderr) = cli(&["--project", &project, "--baseline", &baseline]);
+    worker.join().unwrap();
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert!(
+        stdout.contains(&format!("|  {}", t("compare.newWarningAccepted"))),
+        "{stdout}"
+    );
+    assert!(stdout.contains(&t("compare.newWarnings").replace("{count}", "1")));
+    assert!(stdout.contains(&t("compare.acceptedNew").replace("{count}", "1")));
+    assert!(!stdout.contains("private-canary"));
+}
+
+#[test]
 fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
     let t = header_audit::text::english;
     static PAGES: [&str; 2] = [SCAN_PAGE; 2];
@@ -2267,7 +2402,7 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
     assert_eq!(
         saved,
         format!(
-            "{{\n  \"schemaVersion\": 1,\n  \"addresses\": [\n    \"{first}\",\n    \"{server}/search?q=kept\"\n  ],\n  \"authentication\": \"none\",\n  \"probeHttp3\": false\n}}\n"
+            "{{\n  \"schemaVersion\": 1,\n  \"addresses\": [\n    \"{first}\",\n    \"{server}/search?q=kept\"\n  ],\n  \"authentication\": \"none\",\n  \"probeHttp3\": false,\n  \"acceptedWarnings\": []\n}}\n"
         )
     );
     let (code, _, stderr) = cli(&[&first, "--save-project", project_arg]);

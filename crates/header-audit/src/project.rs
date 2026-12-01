@@ -6,6 +6,7 @@
 //! saved, without a word.
 
 use crate::{
+    accepted::{self, AcceptedWarningInput, AcceptedWarnings, MAX_ACCEPTED_WARNINGS},
     auth::RequestAuthentication,
     files::{self, Existing, PublishError, ReadError},
     scan::{PlanError, ScanPlan},
@@ -13,17 +14,24 @@ use crate::{
 };
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
-    de::{MapAccess, Visitor},
+    de::{IgnoredAny, MapAccess, Visitor},
 };
 use serde_json::Value;
-use std::{fmt, io::Write, path::Path};
+use std::{collections::HashSet, fmt, io::Write, path::Path};
 
 /// The version of the project format.
 pub const PROJECT_SCHEMA_VERSION: u8 = 1;
-/// Twenty addresses of up to 4096 bytes each, with room for the JSON around them.
-pub const MAX_PROJECT_BYTES: usize = 131_072;
+/// Twenty addresses and a hundred accepted warnings, each with an address of up to
+/// 4096 bytes and the longest reason, fit with room to spare.
+pub const MAX_PROJECT_BYTES: usize = 1_048_576;
 /// The settings a project can hold, in the order they are written.
-const SETTINGS: [&str; 4] = ["schemaVersion", "addresses", "authentication", "probeHttp3"];
+const SETTINGS: [&str; 5] = [
+    "schemaVersion",
+    "addresses",
+    "authentication",
+    "probeHttp3",
+    "acceptedWarnings",
+];
 /// A setting name from the file is shown at most this many characters long.
 const MAX_SHOWN_NAME_CHARS: usize = 64;
 
@@ -33,11 +41,17 @@ const MAX_SHOWN_NAME_CHARS: usize = 64;
 pub struct ScanProject {
     plan: ScanPlan,
     probe_http3: bool,
+    accepted: AcceptedWarnings,
 }
 
 impl ScanProject {
-    pub const fn new(plan: ScanPlan, probe_http3: bool) -> Self {
-        Self { plan, probe_http3 }
+    /// `accepted` must have been checked against the pages of `plan`.
+    pub const fn new(plan: ScanPlan, probe_http3: bool, accepted: AcceptedWarnings) -> Self {
+        Self {
+            plan,
+            probe_http3,
+            accepted,
+        }
     }
 
     pub const fn plan(&self) -> &ScanPlan {
@@ -46,6 +60,10 @@ impl ScanProject {
 
     pub const fn probe_http3(&self) -> bool {
         self.probe_http3
+    }
+
+    pub const fn accepted(&self) -> &AcceptedWarnings {
+        &self.accepted
     }
 }
 
@@ -58,12 +76,14 @@ impl Serialize for ScanProject {
             addresses: &'a [String],
             authentication: RequestAuthentication,
             probe_http3: bool,
+            accepted_warnings: &'a AcceptedWarnings,
         }
         FileProject {
             schema_version: PROJECT_SCHEMA_VERSION,
             addresses: self.plan.requests(),
             authentication: self.plan.authentication(),
             probe_http3: self.probe_http3,
+            accepted_warnings: &self.accepted,
         }
         .serialize(serializer)
     }
@@ -91,6 +111,12 @@ pub struct ProjectError {
     /// The one-based line of a JSON syntax error.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<usize>,
+    /// The zero-based position of the accepted warning the error is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<usize>,
+    /// The zero-based position of an earlier accepted warning for the same warning.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first: Option<usize>,
 }
 
 impl From<&'static str> for ProjectError {
@@ -100,6 +126,8 @@ impl From<&'static str> for ProjectError {
             setting: None,
             index: None,
             line: None,
+            accepted: None,
+            first: None,
         }
     }
 }
@@ -115,18 +143,29 @@ impl From<PlanError> for ProjectError {
 }
 
 impl ProjectError {
-    fn setting(key: &'static str, name: &str) -> Self {
+    pub(crate) fn setting(key: &'static str, name: &str) -> Self {
         Self {
             setting: Some(shown_name(name)),
             ..Self::from(key)
         }
     }
 
-    /// The whole message, with the setting, line or address filled in.
+    /// The same error, about the accepted warning at `index`.
+    pub(crate) fn in_accepted(self, index: usize) -> Self {
+        Self {
+            accepted: Some(index),
+            ..self
+        }
+    }
+
+    /// The whole message, with the setting, line, address or accepted warning filled in.
     pub fn message(&self, language: Language) -> String {
         let mut text = language.text(self.key).to_owned();
         if let Some(line) = self.line {
             text = text.replace("{line}", &line.to_string());
+        }
+        if let Some(first) = self.first {
+            text = text.replace("{first}", &(first + 1).to_string());
         }
         if let Some(setting) = &self.setting {
             // Filled last, so a name that looks like a placeholder stays as written.
@@ -135,13 +174,15 @@ impl ProjectError {
                 .replace("{expected}", language.text(&expected))
                 .replace("{setting}", setting);
         }
-        match self.index {
-            Some(index) => language
-                .text("project.addressError")
-                .replace("{position}", &(index + 1).to_string())
-                .replace("{message}", &text),
-            None => text,
-        }
+        let (key, position) = match (self.index, self.accepted) {
+            (Some(index), _) => ("project.addressError", index),
+            (None, Some(index)) => ("project.acceptedError", index),
+            (None, None) => return text,
+        };
+        language
+            .text(key)
+            .replace("{position}", &(position + 1).to_string())
+            .replace("{message}", &text)
     }
 }
 
@@ -165,9 +206,32 @@ fn shown_name(name: &str) -> String {
     shown
 }
 
-/// The settings of a file in their order, repeated names included. A map would keep
-/// only the last of two equal names without a word.
-struct Fields(Vec<(String, Value)>);
+/// The settings of an object in their order, repeated names included. A map would
+/// keep only the last of two equal names without a word.
+struct Fields(Vec<(String, Setting)>);
+
+/// The value of a setting. Each accepted warning is an object of its own, so its
+/// settings are read the same way as the project's.
+enum Setting {
+    Plain(Value),
+    List(ListValue),
+}
+
+/// The value of `acceptedWarnings`: a list, or anything else, which is wrong.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ListValue {
+    Items(Vec<Item>),
+    Other(IgnoredAny),
+}
+
+/// One item of `acceptedWarnings`: an object, or anything else, which is wrong.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Item {
+    Object(Fields),
+    Other(IgnoredAny),
+}
 
 impl<'de> Deserialize<'de> for Fields {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -181,14 +245,82 @@ impl<'de> Deserialize<'de> for Fields {
 
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Fields, A::Error> {
                 let mut fields = Vec::new();
-                while let Some(field) = map.next_entry::<String, Value>()? {
-                    fields.push(field);
+                while let Some(name) = map.next_key::<String>()? {
+                    let value = if name == "acceptedWarnings" {
+                        Setting::List(map.next_value()?)
+                    } else {
+                        Setting::Plain(map.next_value()?)
+                    };
+                    fields.push((name, value));
                 }
                 Ok(Fields(fields))
             }
         }
         deserializer.deserialize_map(FieldsVisitor)
     }
+}
+
+impl Fields {
+    fn get(&self, name: &str) -> Option<&Setting> {
+        self.0
+            .iter()
+            .find(|(seen, _)| seen == name)
+            .map(|(_, value)| value)
+    }
+
+    fn plain(&self, name: &str) -> Option<&Value> {
+        match self.get(name)? {
+            Setting::Plain(value) => Some(value),
+            Setting::List(_) => None,
+        }
+    }
+
+    /// The first name that appears twice. An object within the size limit can hold
+    /// thousands of names, so each is looked up once.
+    fn repeated(&self) -> Option<&str> {
+        let mut seen = HashSet::with_capacity(self.0.len());
+        self.0
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .find(|name| !seen.insert(*name))
+    }
+
+    fn unknown(&self, known: &[&str]) -> Option<&str> {
+        self.0
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .find(|name| !known.contains(name))
+    }
+}
+
+/// An accepted warning as written in the file, before its values are checked.
+fn accepted_input(item: &Item) -> Result<AcceptedWarningInput, ProjectError> {
+    let Item::Object(fields) = item else {
+        return Err(ProjectError::setting(
+            "error.projectValue",
+            "acceptedWarnings",
+        ));
+    };
+    if let Some(name) = fields.repeated() {
+        return Err(ProjectError::setting("error.projectRepeated", name));
+    }
+    if let Some(name) = fields.unknown(&accepted::FIELDS) {
+        return Err(ProjectError::setting("error.projectUnknown", name));
+    }
+    let text = |name: &str| match fields.get(name) {
+        None => Ok(None),
+        Some(Setting::Plain(Value::String(text))) => Ok(Some(text.clone())),
+        Some(_) => Err(ProjectError::setting("error.projectValue", name)),
+    };
+    let required =
+        |name: &str| text(name)?.ok_or_else(|| ProjectError::setting("error.projectMissing", name));
+    Ok(AcceptedWarningInput {
+        check: required("check")?,
+        detail: required("detail")?,
+        address: text("address")?,
+        reason: required("reason")?,
+        last_day: text("lastDay")?,
+    })
 }
 
 pub fn load_project(path: &Path) -> Result<ScanProject, ProjectError> {
@@ -208,37 +340,29 @@ pub fn parse_project(bytes: &[u8]) -> Result<ScanProject, ProjectError> {
     }
     let text = std::str::from_utf8(bytes).map_err(|_| "error.projectText")?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let Fields(fields) = serde_json::from_str(text).map_err(|error| match error.classify() {
+    let fields: Fields = serde_json::from_str(text).map_err(|error| match error.classify() {
         serde_json::error::Category::Data => ProjectError::from("error.projectObject"),
         _ => ProjectError {
             line: Some(error.line().max(1)),
             ..ProjectError::from("error.projectSyntax")
         },
     })?;
-    if fields.iter().any(|(name, _)| name == "entries") {
+    if fields.get("entries").is_some() {
         return Err("error.projectIsReport".into());
     }
-    // A file within the size limit can hold thousands of names, so look each one up once.
-    let mut seen = std::collections::HashSet::with_capacity(fields.len());
-    if let Some((name, _)) = fields.iter().find(|(name, _)| !seen.insert(name.as_str())) {
+    if let Some(name) = fields.repeated() {
         return Err(ProjectError::setting("error.projectRepeated", name));
     }
-    let field = |name: &str| {
-        fields
-            .iter()
-            .find(|(seen, _)| seen == name)
-            .map(|(_, value)| value)
-    };
     // A newer file gets the version message, not one for each setting it added.
-    if field("schemaVersion").and_then(Value::as_u64) != Some(u64::from(PROJECT_SCHEMA_VERSION)) {
+    if fields.plain("schemaVersion").and_then(Value::as_u64)
+        != Some(u64::from(PROJECT_SCHEMA_VERSION))
+    {
         return Err("error.projectVersion".into());
     }
-    if let Some((name, _)) = fields
-        .iter()
-        .find(|(name, _)| !SETTINGS.contains(&name.as_str()))
-    {
+    if let Some(name) = fields.unknown(&SETTINGS) {
         return Err(ProjectError::setting("error.projectUnknown", name));
     }
+    let field = |name: &str| fields.plain(name);
     let wrong = |name: &str| ProjectError::setting("error.projectValue", name);
     let addresses: Vec<&str> = match field("addresses") {
         None => return Err(ProjectError::setting("error.projectMissing", "addresses")),
@@ -259,16 +383,32 @@ pub fn parse_project(bytes: &[u8]) -> Result<ScanProject, ProjectError> {
         Some(Value::Bool(probe)) => *probe,
         Some(_) => return Err(wrong("probeHttp3")),
     };
+    let accepted: Vec<AcceptedWarningInput> = match fields.get("acceptedWarnings") {
+        None => Vec::new(),
+        Some(Setting::List(ListValue::Items(items))) if items.len() <= MAX_ACCEPTED_WARNINGS => {
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| accepted_input(item).map_err(|e| e.in_accepted(index)))
+                .collect::<Result<_, _>>()?
+        }
+        Some(_) => return Err(wrong("acceptedWarnings")),
+    };
     let plan = ScanPlan::new(&addresses, authentication == RequestAuthentication::Bearer)?;
-    Ok(ScanProject::new(plan, probe_http3))
+    let accepted = AcceptedWarnings::new(&accepted, plan.addresses())?;
+    Ok(ScanProject::new(plan, probe_http3, accepted))
 }
 
 /// The one form a project is written in: every setting in a fixed order, two-space
 /// indentation and a final newline, so saving the same project twice gives the same
-/// bytes and a file kept in version control changes only where the project did.
+/// bytes and a file kept in version control changes only where the project did. A
+/// project too large to be opened again is never written.
 pub fn render_project(project: &ScanProject) -> Result<Vec<u8>, ProjectError> {
     let mut bytes = serde_json::to_vec_pretty(project).map_err(|_| "error.projectWrite")?;
     bytes.push(b'\n');
+    if bytes.len() > MAX_PROJECT_BYTES {
+        return Err("error.projectSize".into());
+    }
     Ok(bytes)
 }
 

@@ -1,8 +1,12 @@
 use super::*;
-use crate::scan::MAX_SCAN_ADDRESSES;
+use crate::{accepted::AcceptedWarningInput, scan::MAX_SCAN_ADDRESSES};
 
 fn project(inputs: &[&str], bearer: bool, probe_http3: bool) -> ScanProject {
-    ScanProject::new(ScanPlan::new(inputs, bearer).unwrap(), probe_http3)
+    ScanProject::new(
+        ScanPlan::new(inputs, bearer).unwrap(),
+        probe_http3,
+        AcceptedWarnings::default(),
+    )
 }
 
 fn error(text: &str) -> ProjectError {
@@ -11,18 +15,36 @@ fn error(text: &str) -> ProjectError {
 
 #[test]
 fn a_project_is_written_in_one_canonical_form_and_reads_back_the_same() {
-    let saved = project(
+    let plan = ScanPlan::new(
         &[
             "Shop.Example.test/search?q=shoes#results",
             "http://shop.example.test:8080/a",
         ],
         false,
-        true,
-    );
+    )
+    .unwrap();
+    let accepted = AcceptedWarnings::new(
+        &[AcceptedWarningInput {
+            check: "hsts".into(),
+            detail: "detail.hstsHttp".into(),
+            address: Some("http://shop.example.test:8080/a".into()),
+            reason: "Served over HTTP until the move.".into(),
+            last_day: Some("2027-03-31".into()),
+        }],
+        plan.addresses(),
+    )
+    .unwrap();
+    let saved = ScanProject::new(plan, true, accepted);
     let bytes = render_project(&saved).unwrap();
     assert_eq!(
         String::from_utf8(bytes.clone()).unwrap(),
-        "{\n  \"schemaVersion\": 1,\n  \"addresses\": [\n    \"https://shop.example.test/search?q=shoes\",\n    \"http://shop.example.test:8080/a\"\n  ],\n  \"authentication\": \"none\",\n  \"probeHttp3\": true\n}\n"
+        "{\n  \"schemaVersion\": 1,\n  \"addresses\": [\n    \"https://shop.example.test/search?q=shoes\",\n    \"http://shop.example.test:8080/a\"\n  ],\n  \"authentication\": \"none\",\n  \"probeHttp3\": true,\n  \"acceptedWarnings\": [\n    {\n      \"check\": \"hsts\",\n      \"detail\": \"detail.hstsHttp\",\n      \"address\": \"http://shop.example.test:8080/a\",\n      \"reason\": \"Served over HTTP until the move.\",\n      \"lastDay\": \"2027-03-31\"\n    }\n  ]\n}\n"
+    );
+    let empty = render_project(&project(&["a.test"], false, false)).unwrap();
+    assert!(
+        String::from_utf8(empty)
+            .unwrap()
+            .ends_with("\"acceptedWarnings\": []\n}\n")
     );
     let read = parse_project(&bytes).unwrap();
     assert_eq!(read, saved);
@@ -226,15 +248,106 @@ fn messages_fill_the_setting_line_and_address() {
         "error.projectExists",
         "error.projectWrite",
         "project.addressError",
+        "project.acceptedError",
+        "error.acceptedAddress",
+        "error.acceptedOverlap",
     ] {
         for language in [Language::En, Language::Pl] {
             assert_ne!(language.text(key), key, "{key} has no text");
         }
     }
-    for name in SETTINGS.iter().skip(1) {
+    for name in SETTINGS.iter().skip(1).chain(&accepted::FIELDS) {
         let key = format!("project.expected.{name}");
         assert_ne!(Language::Pl.text(&key), key);
     }
+    let accepted = message(
+        ProjectError {
+            first: Some(0),
+            ..ProjectError::from("error.acceptedOverlap")
+        }
+        .in_accepted(3),
+    );
+    assert!(accepted.starts_with("Accepted warning 4 of the project: "));
+    assert!(accepted.contains("accepted warning 1.") && !accepted.contains('{'));
+}
+
+#[test]
+fn every_rejected_accepted_warning_in_a_file_names_its_place() {
+    let file = |accepted: &str| {
+        format!(
+            "{{\"schemaVersion\":1,\"addresses\":[\"shop.test\",\"shop.test/a\"],\"acceptedWarnings\":{accepted}}}"
+        )
+    };
+    let item = r#"{"check":"hsts","detail":"detail.hstsMissing","reason":"Known."}"#;
+    let at = |key: &'static str, name: &str, index: usize| {
+        ProjectError::setting(key, name).in_accepted(index)
+    };
+    let cases: Vec<(String, ProjectError)> = vec![
+        (
+            file("{}"),
+            ProjectError::setting("error.projectValue", "acceptedWarnings"),
+        ),
+        (
+            file(&format!("[{item},7]")),
+            at("error.projectValue", "acceptedWarnings", 1),
+        ),
+        (
+            file(
+                r#"[{"check":"hsts","check":"csp","detail":"detail.hstsMissing","reason":"Known."}]"#,
+            ),
+            at("error.projectRepeated", "check", 0),
+        ),
+        (
+            file(
+                r#"[{"check":"hsts","detail":"detail.hstsMissing","reason":"Known.","until":"2027-01-01"}]"#,
+            ),
+            at("error.projectUnknown", "until", 0),
+        ),
+        (
+            file(r#"[{"check":"hsts","detail":"detail.hstsMissing"}]"#),
+            at("error.projectMissing", "reason", 0),
+        ),
+        (
+            file(
+                r#"[{"check":"hsts","detail":"detail.hstsMissing","reason":"Known.","lastDay":20270101}]"#,
+            ),
+            at("error.projectValue", "lastDay", 0),
+        ),
+        (
+            file(
+                r#"[{"check":"hsts","detail":"detail.hstsMissing","reason":"Known.","address":null}]"#,
+            ),
+            at("error.projectValue", "address", 0),
+        ),
+        (
+            file(&format!("[{item},{item}]")),
+            ProjectError {
+                first: Some(0),
+                ..ProjectError::from("error.acceptedOverlap")
+            }
+            .in_accepted(1),
+        ),
+        (
+            file(&format!(
+                "[{}]",
+                vec![item; MAX_ACCEPTED_WARNINGS + 1].join(",")
+            )),
+            ProjectError::setting("error.projectValue", "acceptedWarnings"),
+        ),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(error(&text), expected, "{text}");
+    }
+    // A nested list keeps its name, so it is an unknown setting of the accepted warning.
+    assert_eq!(
+        error(&file(&format!(
+            "[{}]",
+            item.replace('}', r#","acceptedWarnings":[]}"#)
+        ))),
+        at("error.projectUnknown", "acceptedWarnings", 0)
+    );
+    let read = parse_project(file(&format!("[{item}]")).as_bytes()).unwrap();
+    assert_eq!(read.accepted().as_slice()[0].address(), None);
 }
 
 #[test]

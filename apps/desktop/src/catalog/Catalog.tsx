@@ -13,6 +13,9 @@ import en from "../../../../resources/en.json";
 import pl from "../../../../resources/pl.json";
 import fixture from "./fixture-report.json";
 import { AuditScreen } from "../audit/AuditScreen";
+import { AcceptedList } from "../audit/AcceptedList";
+import { AcceptedSection, type Acceptance } from "../audit/AcceptedSection";
+import { AcceptForm } from "../audit/AcceptForm";
 import { ChecksPanel } from "../audit/ChecksPanel";
 import { ComparisonView } from "../audit/ComparisonView";
 import { StatusLabel } from "../audit/StatusGlyph";
@@ -38,6 +41,8 @@ import { maxScanAddresses, type ScanComparison, type ScanRun } from "../scan.ts"
 import { translator, type Language, type Translate } from "../i18n.ts";
 import type { useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
+import { useAcceptedWarnings, type AcceptedWarningsState } from "../useAcceptedWarnings";
+import { maxReasonChars, todayUtc, type AcceptedWarning } from "../accepted.ts";
 import { projectStatusText, type ProjectStatus } from "../project.ts";
 import "./catalog.css";
 
@@ -300,6 +305,56 @@ function sceneAudit(partial: Partial<Audit>): Audit {
   };
 }
 
+function sceneAccepted(
+  list: readonly AcceptedWarning[] = [],
+  invalid: number | null = null,
+): AcceptedWarningsState {
+  return { list: [...list], add: noop, remove: noop, load: noop, invalid, markInvalid: noop };
+}
+
+/** The catalogue's own today, so ended and current acceptances stay as drawn. */
+const today = todayUtc();
+const page = address(liveReport);
+const longReason =
+  `${"Staging serves the old login page until the migration ends. ".repeat(8)}`.slice(
+    0,
+    maxReasonChars,
+  );
+
+/** One accepted warning in each state the form list draws. */
+const acceptedStates: AcceptedWarning[] = [
+  {
+    check: "https",
+    detail: "detail.cleartext",
+    address: page,
+    reason: "Staging runs on plain HTTP behind the VPN. Production uses HTTPS.",
+    lastDay: "9999-12-31",
+  },
+  {
+    check: "cookies",
+    detail: "detail.cookiesRejected",
+    reason: "The theme cookie is being replaced in the next release.",
+    lastDay: "2000-01-31",
+  },
+  { check: "hsts", detail: "detail.hstsMissing", reason: "Old acceptance from before the fix." },
+  {
+    check: "csp",
+    detail: "detail.cspInline",
+    address: address(liveReport, longPath),
+    reason: longReason,
+  },
+];
+
+function sceneAcceptance(list: readonly AcceptedWarning[], disabled = false): Acceptance {
+  return { page, several: true, today, list, disabled, onAdd: noop, onRemove: noop };
+}
+
+function warningOf(id: string): Finding {
+  const finding = liveReport.findings.find((item) => item.id === id);
+  if (finding?.status !== "warning") throw new Error(`The catalogue fixture has no ${id} warning`);
+  return finding;
+}
+
 function sceneProject(status: ProjectStatus = { kind: "hint" }, busy = false): ProjectFile {
   return { busy, status, open: async () => {}, save: async () => {} };
 }
@@ -340,6 +395,30 @@ const projectStatuses: [string, ProjectStatus][] = [
       kind: "error",
       error: { key: "error.addressRepeated", index: 3 },
       address: { position: 5, source: "form" },
+    },
+  ],
+  [
+    "accepted warning in the file",
+    {
+      kind: "error",
+      error: { key: "error.acceptedOverlap", accepted: 99, first: 0 },
+      accepted: { position: 100, source: "file" },
+    },
+  ],
+  [
+    "accepted warning in the form",
+    {
+      kind: "error",
+      error: { key: "error.acceptedAddress", accepted: 3 },
+      accepted: { position: 4, source: "form" },
+    },
+  ],
+  [
+    "wrong last day",
+    {
+      kind: "error",
+      error: { key: "error.projectValue", setting: "lastDay", accepted: 1 },
+      accepted: { position: 2, source: "file" },
     },
   ],
 ];
@@ -402,19 +481,23 @@ function rowsOf(scan: ScanRun) {
 function InteractiveResult({
   scan,
   imported,
+  initialAccepted = [],
   t,
   language,
 }: {
   scan: ScanRun;
   imported: boolean;
+  initialAccepted?: readonly AcceptedWarning[];
   t: Translate;
   language: Language;
 }) {
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [selected, setSelected] = useState(0);
+  const accepted = useAcceptedWarnings(initialAccepted);
   return (
     <AuditScreen
       project={sceneProject()}
+      accepted={accepted}
       audit={sceneAudit({
         targets: rowsOf(scan),
         scan,
@@ -603,6 +686,103 @@ export default function Catalog() {
         <StatusLine error>{t("error.exportExists")}</StatusLine>
       </Section>
 
+      <Section name="Accepted warnings: the list in the form, every state">
+        <FormGrid>
+          <FormRow
+            label={t("accepted.title")}
+            hint={t("accepted.hint")}
+            hintId="catalog-accepted-empty"
+          >
+            <AcceptedList
+              list={[]}
+              today={today}
+              unused={[]}
+              invalid={null}
+              disabled={false}
+              describedBy="catalog-accepted-empty"
+              onRemove={noop}
+              t={t}
+            />
+          </FormRow>
+          <FormRow
+            label={t("accepted.title")}
+            hint={t("accepted.hint")}
+            hintId="catalog-accepted-all"
+          >
+            <AcceptedList
+              list={acceptedStates}
+              today={today}
+              unused={[2]}
+              invalid={3}
+              disabled={false}
+              describedBy="catalog-accepted-all"
+              onRemove={noop}
+              t={t}
+            />
+          </FormRow>
+          <FormRow
+            label={t("accepted.title")}
+            hint={t("accepted.hint")}
+            hintId="catalog-accepted-off"
+          >
+            <AcceptedList
+              list={acceptedStates.slice(0, 2)}
+              today={today}
+              unused={[]}
+              invalid={null}
+              disabled
+              describedBy="catalog-accepted-off"
+              onRemove={noop}
+              t={t}
+            />
+          </FormRow>
+        </FormGrid>
+      </Section>
+
+      <Section name="Accepted warnings: under a warning, every state">
+        <Panel title={t("check.https")} description="Not accepted, then accepted, then disabled">
+          <AcceptedSection finding={warningOf("https")} acceptance={sceneAcceptance([])} t={t} />
+          <AcceptedSection
+            finding={warningOf("https")}
+            acceptance={sceneAcceptance(acceptedStates)}
+            t={t}
+          />
+          <AcceptedSection
+            finding={warningOf("https")}
+            acceptance={sceneAcceptance([], true)}
+            t={t}
+          />
+        </Panel>
+        <Panel title={t("check.cookies")} description="Acceptance ended, and the accept form">
+          <AcceptedSection
+            finding={warningOf("cookies")}
+            acceptance={sceneAcceptance(acceptedStates)}
+            t={t}
+          />
+          <AcceptForm
+            finding={warningOf("cookies")}
+            acceptance={sceneAcceptance(acceptedStates)}
+            initial={{ reason: "", scope: "every", lastDay: "", lastDayComplete: true }}
+            onDone={noop}
+            t={t}
+          />
+        </Panel>
+        <Panel title={t("check.https")} description="The accept form with every problem shown">
+          <AcceptForm
+            finding={warningOf("https")}
+            acceptance={sceneAcceptance(acceptedStates)}
+            initial={{ reason: "", scope: "page", lastDay: "2000-01-01", lastDayComplete: true }}
+            initialErrors={{
+              reason: "accepted.reasonMissing",
+              lastDay: "accepted.lastDayPast",
+              limit: "accepted.limit",
+            }}
+            onDone={noop}
+            t={t}
+          />
+        </Panel>
+      </Section>
+
       <Section name="Tags and facts">
         <Row>
           <Tag tone="accent">{t("result.tagLive")}</Tag>
@@ -660,6 +840,7 @@ export default function Catalog() {
 
       <Scene name="Screen: before the first inspection" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({})}
           language={language}
@@ -670,6 +851,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: waiting for the response" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({ targets: rowsOf(scanOf(liveReport)), busy: true })}
           language={language}
@@ -680,6 +862,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: the inspection failed" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
             targets: rowsOf(scanOf(liveReport)),
@@ -695,6 +878,19 @@ export default function Catalog() {
       <Scene name="Screen: live result" t={t} language={language}>
         <InteractiveResult scan={scanOf(liveReport)} imported={false} t={t} language={language} />
       </Scene>
+      <Scene
+        name="Screen: live result with one warning accepted and one acceptance ended"
+        t={t}
+        language={language}
+      >
+        <InteractiveResult
+          scan={scanOf(liveReport)}
+          imported={false}
+          initialAccepted={acceptedStates}
+          t={t}
+          language={language}
+        />
+      </Scene>
       <Scene name="Screen: saved report, Bearer 401, redirect stopped" t={t} language={language}>
         <InteractiveResult scan={scanOf(savedReport)} imported t={t} language={language} />
       </Scene>
@@ -704,6 +900,7 @@ export default function Catalog() {
         language={language}
       >
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
             targets: [...rowsOf(severalScan), { key: 9, url: "ftp://shop.example.test" }],
@@ -718,6 +915,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: the address limit reached by a pasted list" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
             targets: Array.from({ length: maxScanAddresses }, (_, key) => ({
@@ -734,6 +932,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: checking the third of four addresses" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
             targets: rowsOf(severalScan),
@@ -748,6 +947,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: stopping after the current address" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
             targets: rowsOf(severalScan),
@@ -763,6 +963,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: a project with a token opened into the form" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           audit={sceneAudit({ targets: rowsOf(severalScan), authentication: "bearer" })}
           project={sceneProject({ kind: "opened", fileName: "shop-api.json", bearer: true })}
           language={language}
@@ -773,6 +974,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: saving a project stopped at an invalid row" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           audit={sceneAudit({
             targets: [...rowsOf(severalScan), { key: 9, url: "ftp://shop.example.test" }],
             errorPosition: 5,
@@ -790,6 +992,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: choosing a project file" t={t} language={language}>
         <AuditScreen
+          accepted={sceneAccepted()}
           audit={sceneAudit({ targets: rowsOf(severalScan) })}
           project={sceneProject({ kind: "opening" }, true)}
           language={language}

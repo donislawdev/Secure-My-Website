@@ -2,6 +2,7 @@ import { Button } from "../ui/Button";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
 import { CheckList, useOpenRows, visibleFindings } from "./CheckList";
+import { judgementOf, type Acceptance } from "./AcceptedSection";
 import { byPriority, statusPriority } from "./status.ts";
 import { countFindingsByStatus, type Finding, type StatusFilter } from "../model.ts";
 import type { ObservedSettings } from "../observedSettings.ts";
@@ -17,15 +18,21 @@ export function ChecksPanel({
   settings,
   filter,
   onFilter,
+  acceptance,
   t,
 }: {
   findings: readonly Finding[];
   settings: ObservedSettings;
   filter: StatusFilter;
   onFilter: (filter: StatusFilter) => void;
+  /** The project's accepted warnings, for a scan run from the form. */
+  acceptance?: Acceptance | undefined;
   t: Translate;
 }) {
   const counts = countFindingsByStatus(findings);
+  const accepted = acceptance
+    ? findings.filter((f) => judgementOf(f, acceptance)?.verdict === "accepted").length
+    : 0;
   const shown = visibleFindings(findings, filter);
   const rows = useOpenRows();
   const allOpen = shown.length > 0 && shown.every((f) => rows.open.has(f.id));
@@ -82,6 +89,11 @@ export function ChecksPanel({
             />
           ))}
         </div>
+        {accepted > 0 && (
+          <p className="summary__filter">
+            {fill(t("accepted.pageSummary"), { accepted, warnings: counts.warning })}
+          </p>
+        )}
         {filter !== "all" && (
           <p className="summary__filter" role="status">
             {fill(t("checks.filtered"), {
@@ -97,6 +109,7 @@ export function ChecksPanel({
         settings={settings}
         open={rows.open}
         onToggle={rows.toggle}
+        acceptance={acceptance}
         t={t}
       />
     </Panel>

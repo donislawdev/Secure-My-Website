@@ -4,6 +4,8 @@
 
 ### Changes
 
+- Accept a known warning in a project, with a reason and an optional last day. An accepted warning stays in every report, but a CLI run of the project does not fail because of it until its last day. In the desktop app, accept a warning from its details in the results, and remove it from the list in the form. Project files can now be up to 1 MiB.
+
 - Save a scan as a project. A project file keeps the addresses, the access mode and the HTTP/3 option, never the token or results. The desktop app opens and saves projects from the inspection form, and the CLI runs one with `--project FILE` and writes one with `--save-project FILE`. `--dry-run` now also works without `--output` and checks the addresses or the project.
 
 - Building from source now uses Rust 1.100.1 and Node.js 26.13.1. The desktop app uses Tauri 2.12.7, and the other dependencies are on their latest stable releases.

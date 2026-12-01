@@ -257,6 +257,7 @@ fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
         &scan_of(&report),
         false,
         None,
+        None,
         header_audit::render::terminal::Style::new(false),
     )
     .unwrap();

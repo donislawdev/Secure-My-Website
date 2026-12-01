@@ -56,6 +56,12 @@
   font-size: var(--text-lead);
 }
 
+.input--date {
+  justify-self: start;
+  width: auto;
+  font-family: var(--font-data);
+}
+
 .input::placeholder {
   color: var(--color-ink-faint);
 }

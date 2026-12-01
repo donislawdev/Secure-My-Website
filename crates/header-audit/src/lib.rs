@@ -1,6 +1,7 @@
 //! One bounded HTTP observation shared by the desktop application and CLI.
 //! The target document is never executed, and response bodies are not consumed.
 
+pub mod accepted;
 pub mod auth;
 pub mod certificate;
 pub mod comparison;

@@ -52,7 +52,7 @@ cargo run --locked -p secure-my-website-cli -- --report report.json --status war
 cargo run --locked -p secure-my-website-cli -- --help
 ```
 
-Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, `2` means invalid input or a request/file/output failure, and `3` means an incomplete scan, in which at least one of several addresses has no result, as described in [Check several addresses at once](#check-several-addresses-at-once). Review/information findings alone do not change exit code `0`. With `--baseline`, exit code `1` means a new warning instead, as described in [Compare an audit with a baseline](#compare-an-audit-with-a-baseline). A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
+Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, `2` means invalid input or a request/file/output failure, and `3` means an incomplete scan, in which at least one of several addresses has no result, as described in [Check several addresses at once](#check-several-addresses-at-once). Review/information findings alone do not change exit code `0`. A warning that a project accepts does not count, as described in [Accept a warning in a project](#accept-a-warning-in-a-project). With `--baseline`, exit code `1` means a new warning instead, as described in [Compare an audit with a baseline](#compare-an-audit-with-a-baseline). A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
 
 In a terminal, the text view lists the response facts in a column and the checks with problems first. Each result has a glyph and a word: ▲ Attention needed, ◆ Review, i Information, ✓ Passed and - Not applicable. Colour is added only when the output is a terminal that shows it and `NO_COLOR` is not set. On Windows that means a console where colour codes are already turned on, such as PowerShell 7 or Windows Terminal. The program reads the console mode and never changes it. Piped and redirected output never contains colour codes.
 
@@ -91,7 +91,7 @@ secure-my-website --project shop.json --dry-run
 secure-my-website --project shop.json --json --output scan.json --baseline baseline.json
 ```
 
-A project is a small JSON file. The app writes every setting, in this order, with two-space indentation, so saving the same project again gives the same file. A hand-written project can leave out `authentication` (default `"none"`) and `probeHttp3` (default `false`).
+A project is a small JSON file. The app writes every setting, in this order, with two-space indentation, so saving the same project again gives the same file. A hand-written project can leave out `authentication` (default `"none"`), `probeHttp3` (default `false`) and `acceptedWarnings` (default none).
 
 ```json
 {
@@ -101,11 +101,36 @@ A project is a small JSON file. The app writes every setting, in this order, wit
     "https://example.com/search?q=shoes"
   ],
   "authentication": "none",
-  "probeHttp3": false
+  "probeHttp3": false,
+  "acceptedWarnings": []
 }
 ```
 
-Each address is saved as it will be requested, with `https://` added when the scheme was left out and without the part after `#`. The part after `?` is kept, because it is part of the request, so do not save addresses that carry secrets. A project file can be up to 128 KiB. A setting the app does not know, a setting given twice or a wrong value stops the CLI with exit code `2` before any request, and the message names the setting, the JSON line or the address. Until the first release, the project format can change in incompatible ways.
+Each address is saved as it will be requested, with `https://` added when the scheme was left out and without the part after `#`. The part after `?` is kept, because it is part of the request, so do not save addresses that carry secrets. A project file can be up to 1 MiB. A setting the app does not know, a setting given twice or a wrong value stops the CLI with exit code `2` before any request, and the message names the setting, the JSON line, the address or the accepted warning. Until the first release, the project format can change in incompatible ways.
+
+### Accept a warning in a project
+
+Some warnings are deliberate, for example a staging site without HSTS. A project can accept such a warning with a reason and, optionally, a last day. An accepted warning stays a warning in every report and every saved file. Only the exit code changes: a CLI run of the project does not return `1` because of it. After its last day, counted in UTC, the warning counts again.
+
+In the desktop app, open a warning in the results of a scan and choose **Accept warning**. Enter the reason, choose whether it applies to this address or to every address of the project, and optionally pick the last day. The form lists the accepted warnings, where you can remove them, and **Save project** writes them to the file. A report opened from a file is not judged by the accepted warnings in the form.
+
+In a project file, each accepted warning names one warning: `check` and `detail` are the `id` and the `detailKey` of the warning in a JSON report. When the same check later warns for another reason, that is another warning, and it is not accepted.
+
+```json
+"acceptedWarnings": [
+  {
+    "check": "hsts",
+    "detail": "detail.hstsMissing",
+    "address": "https://staging.example.com/",
+    "reason": "Staging has no HSTS by design. Production sends it.",
+    "lastDay": "2027-03-31"
+  }
+]
+```
+
+`address` is optional. It must be one of the project's addresses without the part after `?`, and without it the accepted warning covers every address of the project. `lastDay` is optional and written `YYYY-MM-DD`. Without it the warning stays accepted until you remove it. The reason is one line of up to 500 characters. A project can accept up to 100 warnings, and two accepted warnings for the same warning on the same address are an error.
+
+The CLI marks each accepted warning in the text output and ends with a summary: how many warnings are accepted, which acceptances have passed their last day and which matched no warning, for example because the problem was fixed. When the report goes to a file, or to stdout as JSON, Markdown or HTML, the summary goes to stderr. With `--baseline`, a new warning that the project accepts keeps exit code `0`.
 
 ## Open a saved report
 
@@ -138,7 +163,7 @@ secure-my-website https://example.com --json --output baseline.json
 secure-my-website https://example.com --baseline baseline.json
 ```
 
-The second command audits the site, then prints the comparison with the baseline instead of the full report. Exit code `0` means no new warnings, `1` means at least one, `2` means the baseline or the audit failed, and `3` means that an address of the current scan has no result. A scan of several addresses is compared address by address, as described in [Compare two saved reports](#compare-two-saved-reports). Warnings the baseline already had are counted in the output but keep exit code `0`. A warning is new when the baseline has no warning for that check with the same explanation. A different explanation, or a check the baseline did not record, counts as new.
+The second command audits the site, then prints the comparison with the baseline instead of the full report. Exit code `0` means no new warnings, `1` means at least one, `2` means the baseline or the audit failed, and `3` means that an address of the current scan has no result. A scan of several addresses is compared address by address, as described in [Compare two saved reports](#compare-two-saved-reports). Warnings the baseline already had are counted in the output but keep exit code `0`, and so do new warnings that the project accepts. A warning is new when the baseline has no warning for that check with the same explanation. A different explanation, or a check the baseline did not record, counts as new.
 
 The baseline is read before the token and before any request, so a missing or invalid file stops the run with exit code `2` and nothing is sent. To keep the new report as well, add a format and a file, for example `--json --output current.json`. The comparison still goes to stdout. To compare two files you already have, run `secure-my-website --report current.json --baseline baseline.json`.
 

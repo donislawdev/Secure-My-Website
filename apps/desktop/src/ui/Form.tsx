@@ -110,6 +110,51 @@ export function TextInput({
   );
 }
 
+/**
+ * A calendar day. The value is YYYY-MM-DD, or empty both for an empty field and for
+ * a date the user has not finished. Browsers report no change while a date is
+ * unfinished, so `unfinished` reads the field itself when the caller needs to know.
+ */
+export function DateInput({
+  id,
+  value,
+  min,
+  disabled = false,
+  invalid = false,
+  describedBy,
+  inputRef,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  min?: string | undefined;
+  disabled?: boolean | undefined;
+  invalid?: boolean | undefined;
+  describedBy?: string | undefined;
+  inputRef?: Ref<HTMLInputElement> | undefined;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <input
+      id={id}
+      ref={inputRef}
+      className="input input--date"
+      type="date"
+      value={value}
+      min={min}
+      disabled={disabled}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+/** Whether a date field holds a date the user has not finished. */
+export function unfinished(field: HTMLInputElement | null): boolean {
+  return field?.validity.badInput ?? false;
+}
+
 export function Checkbox({
   checked,
   disabled = false,

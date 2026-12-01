@@ -1,4 +1,5 @@
 import en from "../../../resources/en.json" with { type: "json" };
+import { isAcceptedList, type AcceptedWarning } from "./accepted.ts";
 import { maxScanAddresses } from "./scan.ts";
 import { fill, type Translate } from "./i18n.ts";
 
@@ -10,6 +11,7 @@ export interface ScanProject {
   addresses: string[];
   authentication: Authentication;
   probeHttp3: boolean;
+  acceptedWarnings: AcceptedWarning[];
 }
 
 export interface OpenedProject {
@@ -26,6 +28,16 @@ export interface ProjectError {
   index?: number;
   /** The line of a JSON syntax error. */
   line?: number;
+  /** The zero-based position of the accepted warning the error is about. */
+  accepted?: number;
+  /** The zero-based position of an earlier accepted warning for the same warning. */
+  first?: number;
+}
+
+/** A place in the file, or in the form, counted from one. */
+export interface ErrorPlace {
+  position: number;
+  source: "file" | "form";
 }
 
 /** What the line under the form says about project files. */
@@ -39,11 +51,24 @@ export type ProjectStatus =
   | {
       kind: "error";
       error: ProjectError;
-      /** An address of the file, or a row of the form, counted from one. */
-      address?: { position: number; source: "file" | "form" };
+      /** An address of the file, or a row of the form. */
+      address?: ErrorPlace;
+      /** An accepted warning of the file, or of the list in the form. */
+      accepted?: ErrorPlace;
     };
 
-const settingsWithValues = ["addresses", "authentication", "probeHttp3"];
+/** Settings whose wrong value has a description of the value expected. */
+const settingsWithValues = [
+  "addresses",
+  "authentication",
+  "probeHttp3",
+  "acceptedWarnings",
+  "check",
+  "detail",
+  "address",
+  "reason",
+  "lastDay",
+];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -64,7 +89,8 @@ export function isOpenedProject(value: unknown): value is OpenedProject {
     project.addresses.length <= maxScanAddresses &&
     project.addresses.every((address) => typeof address === "string") &&
     (project.authentication === "none" || project.authentication === "bearer") &&
-    typeof project.probeHttp3 === "boolean"
+    typeof project.probeHttp3 === "boolean" &&
+    isAcceptedList(project.acceptedWarnings)
   );
 }
 
@@ -79,6 +105,8 @@ export function projectError(value: unknown, fallback: string): ProjectError {
   if (typeof raw.setting === "string") error.setting = raw.setting;
   if (isCount(raw.index)) error.index = raw.index as number;
   if (isCount(raw.line)) error.line = raw.line as number;
+  if (isCount(raw.accepted)) error.accepted = raw.accepted as number;
+  if (isCount(raw.first)) error.first = raw.first as number;
   return error;
 }
 
@@ -86,6 +114,7 @@ export function projectError(value: unknown, fallback: string): ProjectError {
 export function projectErrorText(error: ProjectError, t: Translate): string {
   const values: Record<string, string | number> = {};
   if (error.line !== undefined) values.line = error.line;
+  if (error.first !== undefined) values.first = error.first + 1;
   if (error.setting !== undefined) {
     values.setting = error.setting;
     if (settingsWithValues.includes(error.setting)) {
@@ -115,10 +144,12 @@ export function projectStatusText(status: ProjectStatus, t: Translate): string {
       return t("project.cancelled");
     case "error": {
       const message = projectErrorText(status.error, t);
-      if (!status.address) return message;
-      const template =
-        status.address.source === "file" ? "project.addressError" : "scan.addressError";
-      return fill(t(template), { position: status.address.position, message });
+      const place = status.address ?? status.accepted;
+      if (!place) return message;
+      const templates = status.address
+        ? { file: "project.addressError", form: "scan.addressError" }
+        : { file: "project.acceptedError", form: "accepted.formError" };
+      return fill(t(templates[place.source]), { position: place.position, message });
     }
   }
 }
