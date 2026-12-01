@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { Callout } from "../ui/Callout";
+import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
 import { presentCounts, scanFailures, type ScanRun } from "../scan.ts";
@@ -7,26 +9,37 @@ import "./scan.css";
 
 /**
  * Every address of a scan with the statuses of its checks, or that it has no
- * report. Choosing an address shows its result below.
+ * report. Choosing an address shows its result below. As the first section of the
+ * result, it carries what can be done with the whole scan.
  */
 export function ScanOverview({
   scan,
   selected,
+  actions,
+  status,
   onSelect,
   t,
 }: {
   scan: ScanRun;
   selected: number;
+  actions?: ReactNode | undefined;
+  /** What saving the report said last. */
+  status?: ReactNode | undefined;
   onSelect: (index: number) => void;
   t: Translate;
 }) {
   const total = scan.entries.length;
   const failed = scanFailures(scan);
   return (
-    <Panel title={t("scan.title")} description={t("scan.lead")}>
+    <Panel
+      title={t("scan.title")}
+      help={<Hint label={t("hint.more")}>{t("scan.lead")}</Hint>}
+      actions={actions}
+    >
       <p className="scan__summary">
         {fill(t("scan.summary"), { total, checked: total - failed, failed })}
       </p>
+      {status}
       {failed > 0 && (
         <Callout tone="caution" title={t("scan.incompleteTitle")}>
           {t("scan.incomplete")}

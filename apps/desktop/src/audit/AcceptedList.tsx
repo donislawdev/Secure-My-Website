@@ -14,7 +14,6 @@ export function AcceptedList({
   unused,
   invalid,
   disabled,
-  describedBy,
   onRemove,
   t,
 }: {
@@ -26,7 +25,6 @@ export function AcceptedList({
   /** The position a save error is about, zero-based. */
   invalid: number | null;
   disabled: boolean;
-  describedBy: string;
   onRemove: (index: number) => void;
   t: Translate;
 }) {
@@ -34,7 +32,7 @@ export function AcceptedList({
     return <p className="accepted-list__empty">{t("accepted.empty")}</p>;
   }
   return (
-    <ol className="accepted-list" aria-describedby={describedBy}>
+    <ol className="accepted-list">
       {list.map((item, index) => {
         const position = index + 1;
         const check = t(`check.${item.check}`);

@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
+import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { Spinner } from "../ui/Spinner";
 import { checkIds, probeResultKey } from "../model.ts";
@@ -7,15 +9,21 @@ import type { EntryFailure, ScanProgress } from "../scan.ts";
 import { fill, type Translate } from "../i18n.ts";
 import "./result.css";
 
-/** Before the first result: what an inspection looks at, not an invented sample. */
+/**
+ * Before the first result: what an inspection looks at, not an invented sample.
+ * The checks are listed by name, and each icon tells what that check looks at.
+ */
 export function EmptyResult({ t }: { t: Translate }) {
   return (
-    <Panel title={t("empty.title")} description={t("empty.description")}>
+    <Panel
+      title={t("empty.title")}
+      help={<Hint label={t("hint.more")}>{t("empty.description")}</Hint>}
+    >
       <ul className="check-catalogue">
         {checkIds.map((id) => (
           <li key={id}>
-            <span className="check-catalogue__name">{t(`check.${id}`)}</span>
-            <span className="check-catalogue__purpose">{t(`purpose.${id}`)}</span>
+            <span>{t(`check.${id}`)}</span>
+            <Hint label={t("hint.more")}>{t(`purpose.${id}`)}</Hint>
           </li>
         ))}
       </ul>
@@ -98,11 +106,16 @@ export function EntryFailurePanel({
   address,
   heading,
   failure,
+  actions,
+  status,
   t,
 }: {
   address: string;
   heading?: string | undefined;
   failure: EntryFailure;
+  actions?: ReactNode | undefined;
+  /** What saving the report said last. */
+  status?: ReactNode | undefined;
   t: Translate;
 }) {
   return (
@@ -110,7 +123,9 @@ export function EntryFailurePanel({
       label={t("app.results")}
       title={<span className="result__origin">{address}</span>}
       description={heading}
+      actions={actions}
     >
+      {status}
       <Callout tone="caution" title={t("scan.notChecked")}>
         <p>{t(failure.key)}</p>
         {failure.initialOriginProbe && (

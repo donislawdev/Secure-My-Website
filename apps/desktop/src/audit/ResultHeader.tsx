@@ -1,14 +1,15 @@
+import type { ReactNode } from "react";
 import { Callout } from "../ui/Callout";
 import { Facts, type Fact } from "../ui/Facts";
 import { Panel } from "../ui/Panel";
-import { Tag } from "../ui/Tag";
 import { authenticationContextKey, probeResultKey, type Report } from "../model.ts";
 import { fill, type Translate } from "../i18n.ts";
 import "./result.css";
 
 /**
  * Which address and response the checks describe, and anything that limits what
- * they mean. In a scan of several addresses, `heading` says which one this is.
+ * they mean. In a scan of several addresses, `heading` says which one this is. In a
+ * scan of one address, the header also carries what can be done with the result.
  */
 export function ResultHeader({
   address,
@@ -16,6 +17,8 @@ export function ResultHeader({
   finalOrigin,
   report,
   imported,
+  actions,
+  status,
   t,
 }: {
   address: string;
@@ -24,6 +27,9 @@ export function ResultHeader({
   finalOrigin?: string | undefined;
   report: Report;
   imported: boolean;
+  actions?: ReactNode | undefined;
+  /** What saving the report said last. */
+  status?: ReactNode | undefined;
   t: Translate;
 }) {
   const origin: Fact[] = finalOrigin
@@ -60,14 +66,11 @@ export function ResultHeader({
     <Panel
       label={t("app.results")}
       title={<span className="result__origin">{address}</span>}
-      description={heading ?? (imported ? undefined : t("result.sourceLive"))}
-      actions={
-        <Tag tone={imported ? "neutral" : "accent"}>
-          {t(imported ? "result.tagFile" : "result.tagLive")}
-        </Tag>
-      }
+      description={heading}
+      actions={actions}
     >
       <Facts facts={facts} layout="strip" />
+      {status}
       {imported && <Callout>{t("import.notice")}</Callout>}
       {report.authentication === "bearer" && (
         <Callout tone={authCaution ? "caution" : "neutral"}>{t(authNotice)}</Callout>

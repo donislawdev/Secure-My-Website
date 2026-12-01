@@ -1,0 +1,69 @@
+.hint {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.hint__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  padding: var(--space-0);
+  border: var(--line-thin) solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink-faint);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast);
+}
+
+.hint__button:hover,
+.hint__button[aria-expanded="true"] {
+  background: var(--color-raised);
+  color: var(--color-accent-ink);
+}
+
+/* The bubble stays in the tree while hidden, so the icon is always described, but
+   takes no room, so it never widens the page. Its invisible top edge reaches the
+   icon, so the pointer can move onto the bubble without it closing. */
+.hint__bubble {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-start: calc(-1 * var(--space-2));
+  z-index: var(--layer-popover);
+  width: max-content;
+  max-width: var(--size-bubble);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-thin) solid var(--color-edge-control);
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  letter-spacing: normal;
+  text-align: start;
+  white-space: normal;
+  display: none;
+}
+
+.hint__bubble::before {
+  content: "";
+  position: absolute;
+  inset-inline: var(--space-0);
+  inset-block-end: 100%;
+  height: calc(var(--space-1) + var(--line-thin));
+}
+
+.hint__bubble--shown {
+  display: block;
+}
+
+.hint__bubble--start {
+  inset-inline-start: auto;
+  inset-inline-end: calc(-1 * var(--space-2));
+}

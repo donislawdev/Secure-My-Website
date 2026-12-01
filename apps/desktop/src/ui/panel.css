@@ -23,7 +23,15 @@
   min-width: var(--space-0);
 }
 
+.panel__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: var(--space-0);
+}
+
 .panel__title {
+  min-width: var(--space-0);
   font-size: var(--text-title);
 }
 

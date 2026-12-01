@@ -1,6 +1,7 @@
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Facts } from "../ui/Facts";
+import { Hint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import { Panel } from "../ui/Panel";
 import { Tag } from "../ui/Tag";
@@ -214,7 +215,7 @@ export function ComparisonView({
     <div className="result-stack">
       <Panel
         title={t(text.title)}
-        description={t("compare.scope")}
+        help={<Hint label={t("hint.more")}>{t("compare.scope")}</Hint>}
         actions={
           <Button icon="arrowLeft" onClick={onBack}>
             {t(text.back)}

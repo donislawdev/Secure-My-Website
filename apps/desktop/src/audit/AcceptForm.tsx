@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { DateInput, FormGrid, FormRow, SegmentedControl, TextInput, unfinished } from "../ui/Form";
 import { StatusLine } from "../ui/StatusLine";
@@ -101,18 +102,15 @@ export function AcceptForm({
           />
           {errors.lastDay && <StatusLine error>{t(errors.lastDay)}</StatusLine>}
         </FormRow>
-        <FormRow label="">
-          <div className="accept__actions">
-            <Button type="submit" variant="secondary" icon="check" disabled={acceptance.disabled}>
-              {t("accepted.add")}
-            </Button>
-            <Button variant="quiet" disabled={acceptance.disabled} onClick={onDone}>
-              {t("accepted.cancel")}
-            </Button>
-          </div>
-          {errors.limit && <StatusLine error>{t(errors.limit)}</StatusLine>}
-        </FormRow>
       </FormGrid>
+      <ActionBar note={errors.limit && <StatusLine error>{t(errors.limit)}</StatusLine>}>
+        <Button disabled={acceptance.disabled} onClick={onDone}>
+          {t("accepted.cancel")}
+        </Button>
+        <Button type="submit" variant="primary" icon="check" disabled={acceptance.disabled}>
+          {t("accepted.add")}
+        </Button>
+      </ActionBar>
     </form>
   );
 }

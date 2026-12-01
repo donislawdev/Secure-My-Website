@@ -81,26 +81,14 @@ export function AddressList({
         })}
       </ul>
       <ActionRow>
-        <Button
-          variant="quiet"
-          icon="plus"
-          disabled={disabled || rows.length >= limit}
-          onClick={onAdd}
-        >
+        <Button icon="plus" disabled={disabled || rows.length >= limit} onClick={onAdd}>
           {t("scan.add")}
         </Button>
         {actions}
         <span className="inspect__note" role="status">
-          {fill(
-            t(
-              truncated
-                ? "scan.pasteLimit"
-                : rows.length >= limit
-                  ? "scan.limit"
-                  : "scan.pasteHint",
-            ),
-            { limit },
-          )}
+          {truncated
+            ? fill(t("scan.pasteLimit"), { limit })
+            : rows.length >= limit && fill(t("scan.limit"), { limit })}
         </span>
       </ActionRow>
     </div>

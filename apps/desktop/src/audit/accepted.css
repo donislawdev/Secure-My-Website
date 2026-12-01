@@ -49,6 +49,11 @@
   overflow-wrap: anywhere;
 }
 
+.accept {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .accept__actions {
   display: flex;
   flex-wrap: wrap;

@@ -19,16 +19,20 @@ import { AcceptForm } from "../audit/AcceptForm";
 import { PageFinder } from "../audit/PageFinder";
 import { ChecksPanel } from "../audit/ChecksPanel";
 import { ComparisonView } from "../audit/ComparisonView";
+import { ResultActions, type ReportExport } from "../audit/ResultActions";
 import { StatusLabel } from "../audit/StatusGlyph";
 import { statusPriority } from "../audit/status.ts";
 import { AboutScreen } from "../shell/AboutScreen";
 import { AppBar, Page } from "../shell/AppBar";
 import { BrandMark } from "../shell/BrandMark";
+import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Facts } from "../ui/Facts";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, Select, TextInput } from "../ui/Form";
+import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
+import { Popover } from "../ui/Popover";
 import { StatusLine } from "../ui/StatusLine";
 import { Tag } from "../ui/Tag";
 import {
@@ -614,6 +618,12 @@ function Scene({
           actions={
             <>
               <Button variant="quiet" icon="folderOpen">
+                {t("project.open")}
+              </Button>
+              <Button variant="quiet" icon="save">
+                {t("project.save")}
+              </Button>
+              <Button variant="quiet" icon="file">
                 {t("import.title")}
               </Button>
               <Button variant="quiet" icon="info">
@@ -628,6 +638,13 @@ function Scene({
     </Section>
   );
 }
+
+const idleExport: ReportExport = {
+  busy: false,
+  message: null,
+  error: false,
+  save: async () => {},
+};
 
 /** Rows of the address form, all filled. */
 function rowsOf(scan: ScanRun) {
@@ -856,7 +873,6 @@ export default function Catalog() {
               unused={[]}
               invalid={null}
               disabled={false}
-              describedBy="catalog-accepted-empty"
               onRemove={noop}
               t={t}
             />
@@ -872,7 +888,6 @@ export default function Catalog() {
               unused={[2]}
               invalid={3}
               disabled={false}
-              describedBy="catalog-accepted-all"
               onRemove={noop}
               t={t}
             />
@@ -888,7 +903,6 @@ export default function Catalog() {
               unused={[]}
               invalid={null}
               disabled
-              describedBy="catalog-accepted-off"
               onRemove={noop}
               t={t}
             />
@@ -985,15 +999,109 @@ export default function Catalog() {
 
       <Panel
         title={t("empty.title")}
-        description="Panel with a title, description and actions"
-        actions={
-          <Button variant="quiet" icon="expand">
-            {t("checks.expandAll")}
-          </Button>
-        }
+        help={<Hint label={t("hint.more")}>{t("empty.description")}</Hint>}
+        description="Panel with a title, its hint, a description and actions"
+        actions={<Button icon="expand">{t("checks.expandAll")}</Button>}
       >
         <p>{longDetail}</p>
       </Panel>
+
+      <Section name="Hints: beside a label, a title and a note; the longest text; open after a click">
+        <FormGrid>
+          <FormRow
+            label={t("accepted.title")}
+            help={<Hint label={t("hint.more")}>{t("accepted.hint")}</Hint>}
+          >
+            <p>{t("accepted.empty")}</p>
+          </FormRow>
+          <FormRow
+            label={t("inspect.options")}
+            help={<Hint label={t("hint.more")}>{longDetail}</Hint>}
+          >
+            <Checkbox checked={false} label={t("protocol.option")} onChange={noop} />
+          </FormRow>
+        </FormGrid>
+      </Section>
+
+      <Section name="Action bars: a note and the main action last; no note; a long note; an error">
+        <ActionBar note={t("app.requestNote")}>
+          <Button variant="primary" size="large">
+            {t("inspect.start")}
+          </Button>
+        </ActionBar>
+        <ActionBar>
+          <Button>{t("accepted.cancel")}</Button>
+          <Button variant="primary" icon="check">
+            {t("accepted.add")}
+          </Button>
+        </ActionBar>
+        <ActionBar
+          note={
+            <>
+              <span>{longDetail}</span>
+              <Hint label={t("hint.more")}>{t("pages.useHint")}</Hint>
+            </>
+          }
+        >
+          <Button variant="primary" disabled>
+            {t("pages.use")}
+          </Button>
+        </ActionBar>
+        <ActionBar note={<StatusLine error>{t("accepted.limit")}</StatusLine>}>
+          <Button variant="primary" busy>
+            {t("inspect.running")}
+          </Button>
+        </ActionBar>
+      </Section>
+
+      <Section name="Result actions: live with a token and several addresses, from a file, disabled; a popover">
+        <Row>
+          <ResultActions
+            imported={false}
+            compareLabel={t("compare.savedAction")}
+            bearer
+            addresses={4}
+            exporter={idleExport}
+            disabled={false}
+            onCompare={noop}
+            t={t}
+          />
+        </Row>
+        <Row>
+          <ResultActions
+            imported
+            compareLabel={t("compare.action")}
+            bearer={false}
+            addresses={1}
+            exporter={idleExport}
+            disabled={false}
+            onCompare={noop}
+            t={t}
+          />
+        </Row>
+        <Row>
+          <ResultActions
+            imported={false}
+            compareLabel={t("compare.savedAction")}
+            bearer={false}
+            addresses={1}
+            exporter={idleExport}
+            disabled
+            onCompare={noop}
+            t={t}
+          />
+        </Row>
+        <Row>
+          <Popover label={t("pages.find")} icon="search">
+            {(close) => (
+              <>
+                <p>{longDetail}</p>
+                <Button onClick={close}>{t("pages.close")}</Button>
+              </>
+            )}
+          </Popover>
+        </Row>
+      </Section>
 
       <Section name="Find pages: every state of the section">
         <PageFinder pages={scenePages({ open: true })} disabled={false} t={t} />

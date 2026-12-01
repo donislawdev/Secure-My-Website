@@ -8,7 +8,6 @@ import { useProjectFile } from "./useProjectFile";
 import { useAcceptedWarnings } from "./useAcceptedWarnings";
 import { usePageSearch } from "./usePageSearch";
 import { translator, type Language } from "./i18n.ts";
-import { comparisonText } from "./comparisonSides.ts";
 
 export function App() {
   const [language, setLanguage] = useState<Language>("en");
@@ -24,6 +23,8 @@ export function App() {
   }, [language]);
   const locked = audit.busy || exporting || project.busy || pages.busy;
 
+  // Everything that opens or saves a file of the window is here, in one place. What
+  // acts on a result is in the header of that result.
   const actions =
     screen === "about" ? (
       <Button variant="quiet" icon="arrowLeft" onClick={() => setScreen("audit")}>
@@ -35,20 +36,26 @@ export function App() {
           variant="quiet"
           icon="folderOpen"
           disabled={locked}
+          onClick={() => void project.open()}
+        >
+          {t("project.open")}
+        </Button>
+        <Button
+          variant="quiet"
+          icon="save"
+          disabled={locked || !audit.canSubmit}
+          onClick={() => void project.save()}
+        >
+          {t("project.save")}
+        </Button>
+        <Button
+          variant="quiet"
+          icon="file"
+          disabled={locked}
           onClick={() => void audit.openReport(language)}
         >
           {t("import.title")}
         </Button>
-        {audit.scan && !audit.comparison && (
-          <Button
-            variant="quiet"
-            icon="compare"
-            disabled={locked}
-            onClick={() => void audit.openReport(language, "compare")}
-          >
-            {t(comparisonText[audit.comparisonSides].action)}
-          </Button>
-        )}
         <Button variant="quiet" icon="info" disabled={locked} onClick={() => setScreen("about")}>
           {t("app.about")}
         </Button>

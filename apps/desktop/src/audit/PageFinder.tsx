@@ -2,6 +2,7 @@ import { PageResult } from "./PageResult";
 import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { FormGrid, FormRow, TextInput } from "../ui/Form";
+import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusLine } from "../ui/StatusLine";
 import type { PageSearch } from "../usePageSearch";
@@ -29,10 +30,10 @@ export function PageFinder({
   return (
     <Panel
       title={t("pages.title")}
-      description={t("pages.description")}
+      help={<Hint label={t("hint.more")}>{t("pages.description")}</Hint>}
       busy={pages.busy}
       actions={
-        <Button variant="quiet" icon="close" disabled={pages.busy} onClick={pages.close}>
+        <Button icon="close" disabled={pages.busy} onClick={pages.close}>
           {t("pages.close")}
         </Button>
       }
@@ -41,8 +42,7 @@ export function PageFinder({
         <FormRow
           label={t("pages.sourceLabel")}
           htmlFor="pages-site"
-          hint={t("pages.sourceHint")}
-          hintId="pages-source-hint"
+          help={<Hint label={t("hint.more")}>{t("pages.sourceHint")}</Hint>}
         >
           <form className="page-finder__source" onSubmit={pages.submitSearch}>
             <TextInput
@@ -52,14 +52,12 @@ export function PageFinder({
               placeholder={t("pages.sitePlaceholder")}
               maxLength={4096}
               disabled={off}
-              describedBy="pages-source-hint"
               onChange={pages.setSite}
             />
             <Button type="submit" icon="search" busy={searching} disabled={off || !pages.canSearch}>
               {t(searching ? "pages.searching" : "pages.search")}
             </Button>
             <Button
-              variant="quiet"
               icon="folderOpen"
               busy={status.kind === "choosing"}
               disabled={off}
@@ -73,7 +71,7 @@ export function PageFinder({
               <StatusLine>
                 {fill(t("pages.statusSearching"), { address: status.address })}
               </StatusLine>
-              <Button variant="quiet" icon="stop" busy={pages.stopping} onClick={pages.stop}>
+              <Button icon="stop" busy={pages.stopping} onClick={pages.stop}>
                 {t(pages.stopping ? "pages.stopping" : "pages.stop")}
               </Button>
             </ActionRow>

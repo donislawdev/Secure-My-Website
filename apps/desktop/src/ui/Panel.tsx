@@ -8,6 +8,7 @@ import "./panel.css";
 export function Panel({
   title,
   titleLevel = 2,
+  help,
   description,
   actions,
   label,
@@ -16,6 +17,8 @@ export function Panel({
 }: {
   title?: ReactNode | undefined;
   titleLevel?: 1 | 2 | undefined;
+  /** A Hint beside the title, for what the section is about. */
+  help?: ReactNode | undefined;
   description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
   label?: string | undefined;
@@ -35,9 +38,12 @@ export function Panel({
         <header className="panel__header">
           <div className="panel__heading">
             {title && (
-              <Heading className="panel__title" id={headingId}>
-                {title}
-              </Heading>
+              <div className="panel__title-row">
+                <Heading className="panel__title" id={headingId}>
+                  {title}
+                </Heading>
+                {help}
+              </div>
             )}
             {description && <p className="panel__description">{description}</p>}
           </div>

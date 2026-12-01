@@ -1,0 +1,22 @@
+.popover {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Opens under the button and lines up with its end, because popovers sit at the end
+   of a header or a bar. */
+.popover__panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-1));
+  inset-inline-end: var(--space-0);
+  z-index: var(--layer-popover);
+  display: grid;
+  gap: var(--space-3);
+  width: max-content;
+  min-width: var(--size-card-min);
+  max-width: var(--size-popover);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-edge-control);
+  border-radius: var(--radius-medium);
+  background: var(--color-raised);
+}

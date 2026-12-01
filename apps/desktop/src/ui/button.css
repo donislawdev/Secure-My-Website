@@ -58,7 +58,10 @@
   color: var(--color-ink);
 }
 
+/* Quiet buttons stand in a toolbar, side by side, so they keep a narrow side
+   padding and the bar fits on one line in a window of the default width. */
 .button--quiet {
+  padding-inline: var(--space-2);
   background: transparent;
   color: var(--color-ink-muted);
 }

@@ -1,12 +1,14 @@
 import { ChecksPanel } from "./ChecksPanel";
 import { ComparisonView } from "./ComparisonView";
-import { ExportPanel } from "./ExportPanel";
 import { InspectPanel } from "./InspectPanel";
 import { PageFinder } from "./PageFinder";
+import { ResultActions } from "./ResultActions";
 import { ResultHeader } from "./ResultHeader";
 import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./ResultStates";
 import { ScanOverview } from "./ScanOverview";
 import { useReveal } from "./useReveal";
+import { StatusLine } from "../ui/StatusLine";
+import { useReportExport } from "../useReportExport";
 import type { useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
 import type { AcceptedWarningsState } from "../useAcceptedWarnings";
@@ -14,6 +16,7 @@ import type { PageSearch } from "../usePageSearch";
 import type { Acceptance } from "./AcceptedSection";
 import { reviewScan, todayUtc } from "../accepted.ts";
 import { finalOrigin } from "../scan.ts";
+import { comparisonText } from "../comparisonSides.ts";
 import { fill, type Language, type Translate } from "../i18n.ts";
 import "./result.css";
 
@@ -41,6 +44,7 @@ export function AuditScreen({
   t: Translate;
 }) {
   const { busy, error, scan, comparison, imported } = audit;
+  const exporter = useReportExport(language, onExportBusy, audit.resultId);
   const reveal = useReveal(audit.resultId);
   const revealPages = useReveal(pages.revealId);
   const total = scan?.entries.length ?? 0;
@@ -64,6 +68,24 @@ export function AuditScreen({
         }
       : undefined;
   const unused = judged ? reviewScan(accepted.list, judged, today).unused : [];
+  // What can be done with the result goes into the header of its first section: the
+  // list of addresses in a scan of several, the address itself in a scan of one.
+  const resultActions = scan && (
+    <ResultActions
+      imported={imported}
+      compareLabel={t(comparisonText[audit.comparisonSides].action)}
+      bearer={scan.authentication === "bearer"}
+      addresses={total}
+      exporter={exporter}
+      disabled={busy || project.busy || exporting || pages.busy}
+      onCompare={() => void audit.openReport(language, "compare")}
+      t={t}
+    />
+  );
+  const exportStatus = exporter.message && (
+    <StatusLine error={exporter.error}>{t(exporter.message)}</StatusLine>
+  );
+  const several = total > 1;
   return (
     <>
       <InspectPanel
@@ -113,8 +135,15 @@ export function AuditScreen({
           tabIndex={-1}
           aria-label={t("app.results")}
         >
-          {total > 1 && (
-            <ScanOverview scan={scan} selected={audit.selected} onSelect={audit.select} t={t} />
+          {several && (
+            <ScanOverview
+              scan={scan}
+              selected={audit.selected}
+              actions={resultActions}
+              status={exportStatus}
+              onSelect={audit.select}
+              t={t}
+            />
           )}
           {entry.report ? (
             <>
@@ -124,6 +153,8 @@ export function AuditScreen({
                 finalOrigin={finalOrigin(entry)}
                 report={entry.report}
                 imported={imported}
+                actions={several ? undefined : resultActions}
+                status={several ? undefined : exportStatus}
                 t={t}
               />
               <ChecksPanel
@@ -141,16 +172,8 @@ export function AuditScreen({
               address={entry.address}
               heading={heading}
               failure={entry.failure}
-              t={t}
-            />
-          )}
-          {!imported && (
-            <ExportPanel
-              language={language}
-              bearer={scan.authentication === "bearer"}
-              addresses={total}
-              disabled={busy}
-              onBusyChange={onExportBusy}
+              actions={several ? undefined : resultActions}
+              status={several ? undefined : exportStatus}
               t={t}
             />
           )}

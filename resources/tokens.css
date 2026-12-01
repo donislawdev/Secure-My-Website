@@ -16,9 +16,9 @@
   --text-caption: 0.75rem;
   --text-small: 0.8125rem;
   --text-body: 0.875rem;
-  --text-lead: 1rem;
-  --text-title: 1.25rem;
-  --text-display: 1.625rem;
+  --text-lead: 0.9375rem;
+  --text-title: 1.0625rem;
+  --text-display: 1.25rem;
   --weight-regular: 400;
   --weight-bold: 700;
   --leading-tight: 1.25;
@@ -49,6 +49,8 @@
   /* Dimensions. Layout is computed from these, never from a measured window. */
   --size-glyph: 1rem;
   --size-icon: 1rem;
+  /* The smallest press area, for an icon without a frame (WCAG 2.5.8). */
+  --size-target: 1.5rem;
   --size-brand: 1.75rem;
   --size-control: 2.25rem;
   --size-control-large: 2.75rem;
@@ -63,6 +65,9 @@
   --size-fact-min: 7.5rem;
   --size-card-min: 18rem;
   --size-page-list: 28rem;
+  --size-bubble: 22rem;
+  --size-popover: 26rem;
+  --size-check-name: 13rem;
   --size-select: 7rem;
   --size-spinner: 1rem;
 
@@ -74,5 +79,6 @@
   --duration-fast: 120ms;
   --duration-medium: 200ms;
   --duration-spin: 800ms;
+  --layer-popover: 5;
   --layer-appbar: 10;
 }

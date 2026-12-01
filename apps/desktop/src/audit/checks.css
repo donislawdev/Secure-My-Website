@@ -118,6 +118,12 @@
   max-width: var(--size-prose);
 }
 
+.check__heading-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .check__heading {
   color: var(--color-ink-muted);
   font-size: var(--text-caption);

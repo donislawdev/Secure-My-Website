@@ -1,7 +1,9 @@
 import { AddressList } from "./AddressList";
 import { AcceptedList } from "./AcceptedList";
+import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../ui/Form";
+import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusLine } from "../ui/StatusLine";
 import type { Authentication, useAudit } from "../useAudit";
@@ -14,8 +16,9 @@ import type { Translate } from "../i18n.ts";
 import "./inspect.css";
 
 /**
- * The one main action of the window: which addresses to inspect and how. A project
- * file keeps the same form for later, here or in the CLI.
+ * The one main action of the window: which addresses to inspect and how. The form
+ * ends with what the inspection sends and the button that starts it. Explanations
+ * wait behind the information icons, so the form shows only what to fill in.
  */
 export function InspectPanel({
   audit,
@@ -40,76 +43,44 @@ export function InspectPanel({
 }) {
   const disabled = audit.busy || project.busy || locked;
   const bearer = audit.authentication === "bearer";
+  const help = (text: string) => <Hint label={t("hint.more")}>{text}</Hint>;
   return (
     <Panel
       title={t("inspect.title")}
       titleLevel={1}
-      description={t("inspect.description")}
+      help={help(t("inspect.description"))}
       busy={project.busy}
-      actions={
-        <>
-          <Button
-            variant="quiet"
-            icon="folderOpen"
-            disabled={disabled}
-            onClick={() => void project.open()}
-          >
-            {t("project.open")}
-          </Button>
-          <Button
-            variant="quiet"
-            icon="save"
-            disabled={disabled || !audit.canSubmit}
-            onClick={() => void project.save()}
-          >
-            {t("project.save")}
-          </Button>
-        </>
-      }
     >
       <form className="inspect" onSubmit={audit.submit} aria-busy={audit.busy}>
         <FormGrid>
           <FormRow
             label={t(audit.targets.length > 1 ? "scan.addresses" : "app.inputLabel")}
             htmlFor="target-url-0"
-            hint={t(bearer ? "auth.requestNote" : "app.requestNote")}
-            hintId="target-note"
+            help={help(t("scan.pasteHint"))}
           >
-            <div className="inspect__address">
-              <AddressList
-                rows={audit.targets}
-                limit={maxScanAddresses}
-                disabled={disabled}
-                invalidPosition={audit.errorPosition}
-                truncated={audit.pasteTruncated}
-                describedBy="target-note"
-                onChange={audit.setTarget}
-                onAdd={audit.addTarget}
-                onRemove={audit.removeTarget}
-                onPaste={audit.pasteTargets}
-                actions={
-                  <Button
-                    variant="quiet"
-                    icon="search"
-                    disabled={disabled}
-                    expanded={pages.open}
-                    onClick={pages.open ? pages.close : pages.show}
-                  >
-                    {t("pages.find")}
-                  </Button>
-                }
-                t={t}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="large"
-                busy={audit.busy && !audit.opening}
-                disabled={disabled || !audit.canSubmit}
-              >
-                {t(audit.busy && !audit.opening ? "inspect.running" : "inspect.start")}
-              </Button>
-            </div>
+            <AddressList
+              rows={audit.targets}
+              limit={maxScanAddresses}
+              disabled={disabled}
+              invalidPosition={audit.errorPosition}
+              truncated={audit.pasteTruncated}
+              describedBy="target-note"
+              onChange={audit.setTarget}
+              onAdd={audit.addTarget}
+              onRemove={audit.removeTarget}
+              onPaste={audit.pasteTargets}
+              actions={
+                <Button
+                  icon="search"
+                  disabled={disabled}
+                  expanded={pages.open}
+                  onClick={pages.open ? pages.close : pages.show}
+                >
+                  {t("pages.find")}
+                </Button>
+              }
+              t={t}
+            />
           </FormRow>
           <FormRow label={t("auth.mode")} labelId="access-label">
             <SegmentedControl<Authentication>
@@ -128,8 +99,7 @@ export function InspectPanel({
             <FormRow
               label={t("auth.token")}
               htmlFor="bearer-token"
-              hint={t("auth.inputNote")}
-              hintId="bearer-note"
+              help={help(t("auth.inputNote"))}
             >
               <TextInput
                 id="bearer-token"
@@ -138,41 +108,47 @@ export function InspectPanel({
                 maxLength={8192}
                 required
                 disabled={disabled}
-                describedBy="bearer-note"
               />
             </FormRow>
           )}
-          <FormRow
-            label={t("inspect.options")}
-            hint={audit.probeHttp3 ? t("protocol.probeHelp") : undefined}
-            hintId="probe-help"
-          >
+          <FormRow label={t("inspect.options")} help={help(t("protocol.probeHelp"))}>
             <Checkbox
               checked={audit.probeHttp3}
               disabled={disabled}
               label={t("protocol.option")}
-              describedBy={audit.probeHttp3 ? "probe-help" : undefined}
               onChange={audit.setProbeHttp3}
             />
           </FormRow>
-          <FormRow label={t("accepted.title")} hint={t("accepted.hint")} hintId="accepted-hint">
+          <FormRow label={t("accepted.title")} help={help(t("accepted.hint"))}>
             <AcceptedList
               list={accepted.list}
               today={today}
               unused={unused}
               invalid={accepted.invalid}
               disabled={disabled}
-              describedBy="accepted-hint"
               onRemove={accepted.remove}
               t={t}
             />
           </FormRow>
-          <FormRow label={t("project.title")}>
-            <StatusLine error={project.status.kind === "error"}>
-              {projectStatusText(project.status, t)}
-            </StatusLine>
-          </FormRow>
+          {project.status.kind !== "hint" && (
+            <FormRow label={t("project.title")}>
+              <StatusLine error={project.status.kind === "error"}>
+                {projectStatusText(project.status, t)}
+              </StatusLine>
+            </FormRow>
+          )}
         </FormGrid>
+        <ActionBar note={t(bearer ? "auth.requestNote" : "app.requestNote")} noteId="target-note">
+          <Button
+            type="submit"
+            variant="primary"
+            size="large"
+            busy={audit.busy && !audit.opening}
+            disabled={disabled || !audit.canSubmit}
+          >
+            {t(audit.busy && !audit.opening ? "inspect.running" : "inspect.start")}
+          </Button>
+        </ActionBar>
       </form>
     </Panel>
   );

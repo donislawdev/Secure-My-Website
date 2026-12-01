@@ -4,11 +4,26 @@ import en from "../../../resources/en.json";
 import type { Language } from "./i18n.ts";
 import type { ReportFormat } from "./exportFormats.ts";
 
-export function useReportExport(language: Language, onBusyChange: (busy: boolean) => void) {
+/**
+ * Saves the result on screen to a new file and keeps what happened last. A new
+ * result (another `result` value) starts without a message, so a line about the
+ * previous file never sits under a result it does not describe.
+ */
+export function useReportExport(
+  language: Language,
+  onBusyChange: (busy: boolean) => void,
+  result: unknown,
+) {
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [messageFor, setMessageFor] = useState(result);
+  if (messageFor !== result) {
+    setMessageFor(result);
+    setMessage(null);
+    setError(false);
+  }
 
   async function save(format: ReportFormat, includeToken: boolean) {
     if (active.current) return;

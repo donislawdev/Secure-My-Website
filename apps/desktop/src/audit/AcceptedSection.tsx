@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Facts } from "../ui/Facts";
+import { Hint } from "../ui/Hint";
 import { AcceptForm } from "./AcceptForm";
 import {
   acceptedScopeText,
@@ -51,7 +52,6 @@ export function AcceptedSection({
   const judgement = judgementOf(finding, acceptance);
   const remove = judgement && (
     <Button
-      variant="quiet"
       icon="close"
       disabled={acceptance.disabled}
       onClick={() => acceptance.onRemove(judgement.index)}
@@ -61,7 +61,10 @@ export function AcceptedSection({
   );
   return (
     <section className="check__section">
-      <h4 className="check__heading">{t("accepted.sectionTitle")}</h4>
+      <div className="check__heading-row">
+        <h4 className="check__heading">{t("accepted.sectionTitle")}</h4>
+        <Hint label={t("hint.more")}>{t("accepted.sectionHelp")}</Hint>
+      </div>
       {draft ? (
         <AcceptForm
           finding={finding}
@@ -88,7 +91,6 @@ export function AcceptedSection({
               },
             ]}
           />
-          <p className="check__note">{t("accepted.sectionNote")}</p>
           <div className="accept__actions">{remove}</div>
         </>
       ) : judgement ? (
@@ -101,7 +103,6 @@ export function AcceptedSection({
           </Callout>
           <div className="accept__actions">
             <Button
-              variant="quiet"
               icon="check"
               disabled={acceptance.disabled}
               onClick={() =>
@@ -122,7 +123,6 @@ export function AcceptedSection({
           <p className="check__note">{t("accepted.none")}</p>
           <div className="accept__actions">
             <Button
-              variant="quiet"
               icon="check"
               disabled={acceptance.disabled}
               onClick={() => setDraft(emptyDraft)}

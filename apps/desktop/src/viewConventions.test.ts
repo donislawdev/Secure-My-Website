@@ -134,7 +134,7 @@ test("keys built at run time exist for every value they can take", () => {
     ...cookieNotes.map((note) => `cookie.${note}`),
     ...Object.values(sameSiteKeys),
     ...languages.map((language) => `language.${language}`),
-    ...reportFormats.map((format) => `export.${format}`),
+    ...reportFormats.flatMap((format) => [`export.${format}`, `export.${format}Use`]),
     ...Object.values(comparisonText).flatMap((text) => Object.values(text)),
     ...["none", "bearer"].map((mode) => `auth.${mode}`),
   ];

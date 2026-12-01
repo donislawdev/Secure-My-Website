@@ -11,6 +11,7 @@ export function FormRow({
   label,
   htmlFor,
   labelId,
+  help,
   hint,
   hintId,
   children,
@@ -18,21 +19,27 @@ export function FormRow({
   label: string;
   htmlFor?: string | undefined;
   labelId?: string | undefined;
+  /** A Hint beside the label, for an explanation that need not stay on screen. */
+  help?: ReactNode | undefined;
+  /** A short line under the value, for what the reader must see while filling it. */
   hint?: ReactNode | undefined;
   hintId?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <div className="form-row">
-      {htmlFor ? (
-        <label className="form-row__label" htmlFor={htmlFor} id={labelId}>
-          {label}
-        </label>
-      ) : (
-        <span className="form-row__label" id={labelId}>
-          {label}
-        </span>
-      )}
+      <div className="form-row__head">
+        {htmlFor ? (
+          <label className="form-row__label" htmlFor={htmlFor} id={labelId}>
+            {label}
+          </label>
+        ) : (
+          <span className="form-row__label" id={labelId}>
+            {label}
+          </span>
+        )}
+        {help}
+      </div>
       <div className="form-row__value">
         {children}
         {hint && (

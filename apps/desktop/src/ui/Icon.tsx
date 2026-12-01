@@ -7,6 +7,7 @@ import "./icon.css";
 const paths = {
   chevronRight: "M6 3.5 10.5 8 6 12.5",
   chevronDown: "M3.5 6 8 10.5 12.5 6",
+  chevronUp: "M3.5 10 8 5.5 12.5 10",
   arrowLeft: "M13 8H3.5M7.5 4 3.5 8l4 4",
   folderOpen: "M1.5 4.5v8h11l2-5.5H4L2.5 12.5M1.5 4.5V3h4l1.5 1.5h6V7",
   compare: "M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3",

@@ -1,4 +1,5 @@
 import { Button } from "../ui/Button";
+import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
 import { CheckList, useOpenRows, visibleFindings } from "./CheckList";
@@ -39,10 +40,9 @@ export function ChecksPanel({
   return (
     <Panel
       title={t("checks.title")}
-      description={t("checks.description")}
+      help={<Hint label={t("hint.more")}>{t("checks.description")}</Hint>}
       actions={
         <Button
-          variant="quiet"
           icon={allOpen ? "collapse" : "expand"}
           disabled={shown.length === 0}
           onClick={() => rows.setAll(allOpen ? [] : shown.map((f) => f.id))}

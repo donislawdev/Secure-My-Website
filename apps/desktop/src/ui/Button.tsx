@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Icon, type IconName } from "./Icon";
 import { Spinner } from "./Spinner";
 import "./button.css";
@@ -22,6 +22,8 @@ export function Button({
   describedBy,
   controls,
   expanded,
+  chevron = false,
+  buttonRef,
   onClick,
 }: {
   children: ReactNode;
@@ -37,10 +39,14 @@ export function Button({
   describedBy?: string | undefined;
   controls?: string | undefined;
   expanded?: boolean | undefined;
+  /** An arrow after the label, for a button that opens a panel under itself. */
+  chevron?: boolean | undefined;
+  buttonRef?: Ref<HTMLButtonElement> | undefined;
   onClick?: (() => void) | undefined;
 }) {
   return (
     <button
+      ref={buttonRef}
       type={type}
       className={`button button--${variant} button--${size}${labelHidden ? " button--icon" : ""}`}
       disabled={disabled || busy}
@@ -53,6 +59,7 @@ export function Button({
     >
       {busy ? <Spinner /> : icon && <Icon name={icon} />}
       <span className={labelHidden ? "visually-hidden" : "button__label"}>{children}</span>
+      {chevron && <Icon name={expanded ? "chevronUp" : "chevronDown"} />}
     </button>
   );
 }

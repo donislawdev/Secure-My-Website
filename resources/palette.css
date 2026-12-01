@@ -2,9 +2,11 @@
  * The colours of the window and of the HTML report, one source for both.
  * Contrast pairs are checked by themeContrast.test.ts against WCAG ratios.
  *
- * Surfaces, inks and status hues are the ones the owner's other applications use,
- * so the window, its report and the sibling tools speak one palette. Violet is this
- * product's own colour: green, amber and blue already carry statuses here.
+ * Surfaces, inks and most status hues are the ones the owner's other applications
+ * use, so the window, its report and the sibling tools speak one palette. Azure is
+ * this product's own colour. It is lighter and greener than the blue of the sibling
+ * certificate tool, so the two stay apart. Review is violet here, so a status is
+ * never read as a button or a selection.
  */
 
 :root {
@@ -31,19 +33,19 @@
 
   /* The product colour: the main action, focus, selection and links. Hover and
      press go darker, so white words stay above 4.5:1. */
-  --color-accent: #715ad4;
-  --color-accent-hovered: #654dc5;
-  --color-accent-pressed: #5b43b6;
+  --color-accent: #0b72c0;
+  --color-accent-hovered: #0a67ad;
+  --color-accent-pressed: #095c9c;
   --color-on-accent: #ffffff;
-  --color-accent-ink: #b4a2ff;
-  --color-focus: #b4a2ff;
-  --color-selection: #322f50;
+  --color-accent-ink: #6cc0f5;
+  --color-focus: #6cc0f5;
+  --color-selection: #19344b;
 
   /* Status hues carry a status and nothing else. Every use sits beside a glyph
      and a word, so a reader who cannot tell hues apart loses only the tint. */
   --color-pass: #56d364;
   --color-warning: #e3b341;
-  --color-review: #7cb7ff;
+  --color-review: #b392f0;
   --color-info: #a0a6ad;
   --color-not-applicable: #8f969e;
   --color-error: #ff8d8d;
@@ -53,16 +55,16 @@
   --color-pass-edge: #366c40;
   --color-warning-tint: #3a352a;
   --color-warning-edge: #715e31;
-  --color-review-tint: #2b3644;
-  --color-review-edge: #456081;
+  --color-review-tint: #333142;
+  --color-review-edge: #5d507b;
   --color-info-tint: #303439;
   --color-info-edge: #55595f;
   --color-not-applicable-tint: #2e3137;
   --color-not-applicable-edge: #4d5258;
   --color-error-tint: #3e3034;
   --color-error-edge: #7d4e51;
-  --color-accent-tint: #333344;
-  --color-accent-edge: #5d5781;
+  --color-accent-tint: #1b2c3c;
+  --color-accent-edge: #164367;
 }
 
 /* The HTML report follows the reader's colour scheme and prints light. The window
@@ -86,17 +88,17 @@
     --color-ink-disabled: #9aa0a6;
     --color-ink-on-status: #ffffff;
 
-    --color-accent: #5b43b6;
-    --color-accent-hovered: #4f39a3;
-    --color-accent-pressed: #44308f;
+    --color-accent: #0a5fa3;
+    --color-accent-hovered: #09548f;
+    --color-accent-pressed: #08487c;
     --color-on-accent: #ffffff;
-    --color-accent-ink: #5b43b6;
-    --color-focus: #5b43b6;
-    --color-selection: #e4e2f2;
+    --color-accent-ink: #0a5fa3;
+    --color-focus: #0a5fa3;
+    --color-selection: #dde9f2;
 
     --color-pass: #08602d;
     --color-warning: #7a5500;
-    --color-review: #0b5cad;
+    --color-review: #6f42c1;
     --color-info: #5a5f66;
     --color-not-applicable: #63686f;
     --color-error: #a4001a;
@@ -106,15 +108,15 @@
     --color-pass-edge: #a3c3b2;
     --color-warning-tint: #edebe6;
     --color-warning-edge: #cbbfa3;
-    --color-review-tint: #e4ecf4;
-    --color-review-edge: #a4c1df;
+    --color-review-tint: #ece9f5;
+    --color-review-edge: #c7b8e6;
     --color-info-tint: #eaecee;
     --color-info-edge: #c0c2c6;
     --color-not-applicable-tint: #ebecef;
     --color-not-applicable-edge: #c3c6c9;
     --color-error-tint: #f0e4e8;
     --color-error-edge: #daa1ac;
-    --color-accent-tint: #ebeaf5;
-    --color-accent-edge: #c0b9e2;
+    --color-accent-tint: #e4ecf3;
+    --color-accent-edge: #a4c2dc;
   }
 }

@@ -1,19 +1,10 @@
 .inspect {
   display: grid;
-}
-
-/* The address fields take the row and the button keeps its size beside the
-   first one. When the row is too narrow for both, the button moves below. */
-.inspect__address {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-5);
 }
 
 .inspect__addresses {
   display: grid;
-  flex: 1 1 var(--size-card-min);
   gap: var(--space-2);
   min-width: var(--space-0);
 }
