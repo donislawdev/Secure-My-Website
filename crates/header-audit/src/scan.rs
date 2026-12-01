@@ -18,8 +18,9 @@ use std::{
 /// Addresses in one scan. Each can take the whole audit deadline and the HTTP/3
 /// check, so the limit also bounds how long a scan can run.
 pub const MAX_SCAN_ADDRESSES: usize = 20;
-/// Size of an address list file.
-pub const MAX_ADDRESS_LIST_BYTES: usize = 65_536;
+/// Size of an address list file. Large enough for a saved list of found pages, most of
+/// it commented out, which is read back as it is.
+pub const MAX_ADDRESS_LIST_BYTES: usize = 8 * 1024 * 1024;
 /// The version of the saved scan format.
 pub const SCHEMA_VERSION: u8 = 3;
 
@@ -375,7 +376,7 @@ pub struct ListedAddress {
 /// surrounding spaces are ignored, and a UTF-8 BOM is accepted. The file is not
 /// checked against the scan limits here, so the caller can name the line at fault.
 pub fn read_address_list(path: &Path) -> Result<Vec<ListedAddress>, &'static str> {
-    let mut bytes = Vec::with_capacity(MAX_ADDRESS_LIST_BYTES + 1);
+    let mut bytes = Vec::new();
     files::read_limited(path, MAX_ADDRESS_LIST_BYTES, &mut bytes).map_err(|error| match error {
         ReadError::Read => "error.addressListRead",
         ReadError::TooLarge => "error.addressListSize",

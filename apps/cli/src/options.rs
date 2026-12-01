@@ -13,6 +13,11 @@ pub struct Options {
     pub list_path: Option<PathBuf>,
     pub project_path: Option<PathBuf>,
     pub save_project_path: Option<PathBuf>,
+    /// A site or sitemap address whose pages are searched before the scan.
+    pub sitemap: Option<String>,
+    /// A sitemap, CSV or text file of pages.
+    pub pages_path: Option<PathBuf>,
+    pub save_list_path: Option<PathBuf>,
     pub status_filter: Option<Status>,
     pub dry_run: bool,
     pub bearer_stdin: bool,
@@ -61,9 +66,23 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
                 return Err("error.arguments");
             }
             options.output_path = Some(PathBuf::from(path));
+        } else if arg == "--sitemap" && options.sitemap.is_none() {
+            let address = arguments
+                .next()
+                .and_then(|value| value.to_str())
+                .filter(|value| !value.is_empty() && !value.starts_with('-'))
+                .ok_or("error.arguments")?;
+            options.sitemap = Some(address.to_owned());
         } else if matches!(
             arg,
-            "--report" | "--compare" | "--baseline" | "--url-list" | "--project" | "--save-project"
+            "--report"
+                | "--compare"
+                | "--baseline"
+                | "--url-list"
+                | "--project"
+                | "--save-project"
+                | "--pages-from"
+                | "--save-url-list"
         ) {
             let slot = match arg {
                 "--report" => &mut options.report_path,
@@ -71,6 +90,8 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
                 "--baseline" => &mut options.baseline_path,
                 "--url-list" => &mut options.list_path,
                 "--project" => &mut options.project_path,
+                "--pages-from" => &mut options.pages_path,
+                "--save-url-list" => &mut options.save_list_path,
                 _ => &mut options.save_project_path,
             };
             let path = arguments.next().ok_or("error.arguments")?;
@@ -120,6 +141,9 @@ impl Options {
                 !self.targets.is_empty()
                     || self.list_path.is_some()
                     || self.project_path.is_some()
+                    || self.sitemap.is_some()
+                    || self.pages_path.is_some()
+                    || self.save_list_path.is_some()
                     || self.save_project_path.is_some()
                     || self.bearer_stdin
                     || self.probe_http3
@@ -127,15 +151,34 @@ impl Options {
                     || self.dry_run,
             );
         }
-        // The addresses come from the arguments, a list file or a project, only one of them.
+        // The addresses come from the arguments, a list file, a project or found pages,
+        // only one of them.
         let sources = usize::from(!self.targets.is_empty())
             + usize::from(self.list_path.is_some())
-            + usize::from(self.project_path.is_some());
+            + usize::from(self.project_path.is_some())
+            + usize::from(self.sitemap.is_some())
+            + usize::from(self.pages_path.is_some());
         fail(sources != 1)?;
+        if self.save_list_path.is_some() {
+            // Saving the found pages as a list replaces the scan and writes nothing else.
+            return fail(
+                (self.sitemap.is_none() && self.pages_path.is_none())
+                    || self.save_project_path.is_some()
+                    || self.format.is_some()
+                    || self.output_path.is_some()
+                    || self.baseline_path.is_some()
+                    || self.status_filter.is_some()
+                    || self.dry_run
+                    || self.bearer_stdin
+                    || self.include_token
+                    || self.probe_http3,
+            );
+        }
         // A project carries its own HTTP/3 setting.
         fail(self.project_path.is_some() && self.probe_http3)?;
         if self.save_project_path.is_some() {
-            // Saving a project sends nothing and writes no report.
+            // Saving a project audits nothing and writes no report. Found pages are
+            // searched first, which may send requests for sitemaps.
             return fail(
                 self.project_path.is_some()
                     || self.format.is_some()

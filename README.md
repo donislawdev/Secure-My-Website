@@ -60,7 +60,7 @@ For CLI text output, add `--status warning` to a URL or to `--report PATH`. Othe
 
 One scan checks up to 20 addresses, one after another in the order you give them, with the same settings, and writes one report. In the desktop app, select **Add address** under the address field, or paste a list with one address per line into a field. Each address then has its own field with a remove button. While a scan runs, the window shows which address it is checking, and **Stop after this address** records the remaining addresses as not checked. The result lists every address with the statuses of its checks. Select an address to see its checks below the list.
 
-In the CLI, give several addresses, or put them in a UTF-8 text file with one address per line and pass it with `--url-list`. The file can be up to 64 KiB. Blank lines and lines that start with `#` are skipped. The CLI prints one progress line for each address to stderr.
+In the CLI, give several addresses, or put them in a UTF-8 text file with one address per line and pass it with `--url-list`. The file can be up to 8 MiB. Blank lines and lines that start with `#` are skipped. The CLI prints one progress line for each address to stderr.
 
 ```sh
 secure-my-website https://example.com/ https://example.com/login --json --output scan.json
@@ -70,6 +70,22 @@ secure-my-website --url-list pages.txt --baseline baseline.json
 The whole list is checked before the first request. An invalid address, an address that is on the list twice or more than 20 addresses stop the scan with exit code `2`, and the message names the address, or the line of the file. Two addresses that differ only after `?` or `#` count as the same address, because the report does not keep that part. With a token, every address must use HTTPS with the same scheme, host and port, so one token never goes to a second site.
 
 Each address has its own 15-second limit and redirect budget. When an address fails, the scan continues and the report says why that address has no result. The CLI then exits with code `3`, even when other addresses have warnings, so a CI job never passes on part of the list. A scan of a single address that fails exits with code `2` and writes no report, as before. The optional HTTP/3 check runs once for each origin of the scan.
+
+### Find pages in a sitemap or a file
+
+A site often has more pages than one scan checks. The CLI can find them in the sitemaps of the site, or read them from a file, and check a suggested sample.
+
+```sh
+secure-my-website --sitemap https://example.com/ --json --output scan.json
+secure-my-website --pages-from pages.csv --save-url-list pages.txt
+secure-my-website --url-list pages.txt
+```
+
+`--sitemap` takes the address of the site or of a sitemap. For a site, the CLI reads the `Sitemap:` lines of its `robots.txt`, or `/sitemap.xml` when there are none, and follows sitemap index files. It requests only the same site, or its HTTPS version on the same host, never sends a token, and stops after 50 sitemaps or 60 seconds. Sitemaps on another host are not downloaded. `--pages-from` reads a file instead and sends nothing until the scan: a sitemap (`.xml` or `.xml.gz`), a CSV file or a text list with one address per line. In a CSV file the addresses come from a column named `url` or `address`, or else from the first column of full `http://` or `https://` addresses. A file can be up to 50 MiB.
+
+Up to 10,000 pages are kept, each once. Addresses that differ only after `?` or `#` count as one page, as in a scan. The suggested sample is the home page, then one page from each section of the site, named by the first part of the path, and from each level under it, up to 20 pages. It is a starting point, not a list of every page template. The CLI prints how many pages it found and what it left out, such as repeated addresses, addresses on another site or sitemaps it could not read, then checks the sample like an address list.
+
+To choose other pages, `--save-url-list FILE` saves every page found as an address list instead of scanning. The suggested pages are active and the others are commented out with `#`, grouped by section. Add or remove `#` in front of an address, then check the list with `--url-list`. Finding a page is not checking it: only the pages in the scan get a report.
 
 ## Save a scan as a project
 
@@ -208,6 +224,7 @@ Append `/no-content` to see the four HTML checks marked as not applicable on a 2
 ## Request and data boundaries
 
 - The header audit sends GET requests and drops response bodies. The optional HTTP/3 check sends a separate anonymous HEAD request.
+- `--sitemap` reads the bodies of `robots.txt` and sitemaps, up to 512 KiB and 50 MiB each, without a token and only from the site searched. Entities declared inside a sitemap are never expanded. The pages found are checked by ordinary audits.
 - No credentials unless an explicit Bearer token is provided. No cookies, environment/system proxy, automatic retries, JavaScript, third-party assets or telemetry.
 - TLS certificate verification stays enabled. There is no option to disable it.
 - An anonymous audit follows at most five redirects in total, within the same origin or from default HTTP to default HTTPS on the same host. Other hosts/ports and HTTPS downgrades are not followed. Bearer requests follow no redirects.

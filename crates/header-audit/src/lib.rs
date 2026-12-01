@@ -9,6 +9,7 @@ pub mod evidence;
 pub mod export;
 mod files;
 pub mod import;
+pub mod pages;
 pub mod project;
 pub mod protocol;
 pub mod render;
@@ -69,7 +70,7 @@ pub const CHECK_IDS: [&str; 13] = [
 pub const MAX_FIELDS: usize = 128;
 pub const MAX_HEADER_BYTES: usize = 65_536;
 pub const MAX_VALUE_BYTES: usize = 16_384;
-const MAX_REDIRECTS: usize = 5;
+pub(crate) const MAX_REDIRECTS: usize = 5;
 pub(crate) const MAX_TARGET_BYTES: usize = 4096;
 const DEADLINE: Duration = Duration::from_secs(15);
 
@@ -226,7 +227,10 @@ fn validate_http_target(mut url: Url) -> Result<Url, AuditError> {
     Ok(url)
 }
 
-fn redirect_destination(from: &Url, headers: &HeaderMap) -> Result<Option<Url>, AuditError> {
+pub(crate) fn redirect_destination(
+    from: &Url,
+    headers: &HeaderMap,
+) -> Result<Option<Url>, AuditError> {
     let mut locations = headers.get_all("location").iter();
     let Some(location) = locations.next() else {
         return Ok(None);
@@ -259,7 +263,7 @@ pub(crate) fn redirect_allowed(from: &Url, to: &Url) -> bool {
             && to.port_or_known_default() == Some(443))
 }
 
-fn transport_error(error: reqwest::Error) -> AuditError {
+pub(crate) fn transport_error(error: reqwest::Error) -> AuditError {
     // Never expose the underlying Error, which may retain the URL or headers.
     if error.is_timeout() {
         AuditError::Timeout
@@ -376,7 +380,7 @@ fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<Report, 
     )
 }
 
-fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
+pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
     Client::builder()
         .tls_backend_preconfigured(tls)
         .tls_info(true)

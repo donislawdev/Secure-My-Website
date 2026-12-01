@@ -7,6 +7,7 @@ use header_audit::{
     accepted::{self, AcceptedWarnings, Judge},
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
+    pages::{self, FoundPages, PagesError},
     project::{self, ProjectError, SaveMode, ScanProject},
     render::terminal::{
         ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
@@ -39,6 +40,9 @@ fn run() -> Result<u8, &'static str> {
         list_path,
         project_path,
         save_project_path,
+        sitemap,
+        pages_path,
+        save_list_path,
         status_filter,
         dry_run,
         bearer_stdin,
@@ -58,6 +62,42 @@ fn run() -> Result<u8, &'static str> {
         }
         return print_scan(&report, true, status_filter, None);
     }
+    // Pages found in a sitemap or a file stand in for the address list.
+    let found = if let Some(address) = &sitemap {
+        if dry_run {
+            // A dry run sends nothing, so only the address is checked.
+            header_audit::parse_target(address).map_err(|error| error.key())?;
+            let line = t("cli.dryRunSitemap").replace("{address}", address);
+            writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
+            return Ok(0);
+        }
+        let line = t("cli.pagesSearching").replace("{address}", address);
+        writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
+        match pages::find_on_site(address, &AtomicBool::new(false)) {
+            Ok(found) => Some(found),
+            Err(error) => return report_pages_error(error),
+        }
+    } else if let Some(path) = &pages_path {
+        match pages::read_pages_file(path) {
+            Ok(found) => Some(found),
+            Err(error) => return report_pages_error(error),
+        }
+    } else {
+        None
+    };
+    if let Some(found) = &found {
+        if !explain_found(found)? {
+            return Ok(2);
+        }
+        if let Some(path) = &save_list_path {
+            if let Err(error) = pages::save_url_list(found, path) {
+                return report_pages_error(error);
+            }
+            let line = t("cli.pagesSaved").replace("{count}", &found.suggested.len().to_string());
+            writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
+            return Ok(0);
+        }
+    }
     let (plan, probe_http3, accepted) = if let Some(path) = &project_path {
         let project = match project::load_project(path) {
             Ok(project) => project,
@@ -75,6 +115,11 @@ fn run() -> Result<u8, &'static str> {
             project.probe_http3(),
             project.accepted().clone(),
         )
+    } else if let Some(found) = &found {
+        match ScanPlan::new(&found.suggested_addresses(), bearer_stdin) {
+            Ok(plan) => (plan, probe_http3, AcceptedWarnings::default()),
+            Err(error) => return report_plan_error(error, None),
+        }
     } else {
         let listed = list_path
             .map(|path| scan::read_address_list(&path))
@@ -165,6 +210,10 @@ fn run() -> Result<u8, &'static str> {
     } else {
         None
     };
+    if let Some(found) = &found {
+        let line = t("cli.pagesChecking").replace("{count}", &found.suggested.len().to_string());
+        writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
+    }
     let total = plan.addresses().len();
     let scan = scan::run(
         &plan,
@@ -262,6 +311,27 @@ fn report_plan_error(
     }
     .replace("{message}", t(error.key));
     writeln!(io::stderr().lock(), "{message}").map_err(|_| "error.output")?;
+    Ok(2)
+}
+
+/// Writes what was found and what was left out to stderr. False when nothing usable
+/// was found, after saying why.
+fn explain_found(found: &FoundPages) -> Result<bool, &'static str> {
+    let mut err = io::stderr().lock();
+    let mut line = |text: &str| writeln!(err, "{text}").map_err(|_| "error.output");
+    line(&found.summary())?;
+    for note in found.note_lines() {
+        line(&note)?;
+    }
+    if found.pages.is_empty() {
+        line(t("pages.noPages"))?;
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+fn report_pages_error(error: PagesError) -> Result<u8, &'static str> {
+    writeln!(io::stderr().lock(), "{}", error.message()).map_err(|_| "error.output")?;
     Ok(2)
 }
 

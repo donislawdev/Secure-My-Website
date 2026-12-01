@@ -1,0 +1,181 @@
+//! Pages listed in a local file: a sitemap (plain or gzip), a CSV file or a text list.
+//! Reading a file sends nothing, so a sitemap index in a file is not followed.
+
+use super::{
+    Collector, Column, FileFormat, FoundPages, MAX_PAGES_FILE_BYTES, MAX_SITEMAP_BYTES, PageSource,
+    PagesError, absolute,
+    sitemap::{self, Kind},
+    typed,
+};
+use crate::files::{self, ReadError};
+use std::path::Path;
+
+/// Header names of a CSV column of addresses, compared without regard to case.
+const ADDRESS_HEADERS: [&str; 9] = [
+    "url",
+    "urls",
+    "address",
+    "addresses",
+    "loc",
+    "location",
+    "page",
+    "page url",
+    "link",
+];
+/// A longer header is not shown, it is more likely data than a name.
+const MAX_COLUMN_NAME_CHARS: usize = 64;
+
+pub fn read_pages_file(path: &Path) -> Result<FoundPages, PagesError> {
+    let mut bytes = Vec::new();
+    files::read_limited(path, MAX_PAGES_FILE_BYTES, &mut bytes).map_err(|error| match error {
+        ReadError::Read => "pages.fileRead",
+        ReadError::TooLarge => "pages.fileSize",
+    })?;
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .map(str::to_ascii_lowercase);
+    parse_pages_file(&bytes, extension.as_deref())
+}
+
+/// `extension` is the file name extension in lower case. It decides only between CSV
+/// and a text list. A sitemap is recognised by its content.
+pub fn parse_pages_file(bytes: &[u8], extension: Option<&str>) -> Result<FoundPages, PagesError> {
+    if bytes.len() > MAX_PAGES_FILE_BYTES {
+        return Err("pages.fileSize".into());
+    }
+    let content = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let starts_xml = content
+        .iter()
+        .find(|byte| !byte.is_ascii_whitespace())
+        .is_some_and(|byte| *byte == b'<');
+    if bytes.starts_with(&[0x1f, 0x8b]) || starts_xml {
+        return read_sitemap(bytes);
+    }
+    let text = std::str::from_utf8(content).map_err(|_| "pages.fileText")?;
+    match extension {
+        Some("csv") => read_table(text, None),
+        Some("tsv") => read_table(text, Some(b'\t')),
+        _ => Ok(read_text(text)),
+    }
+}
+
+fn read_sitemap(bytes: &[u8]) -> Result<FoundPages, PagesError> {
+    let mut collector = Collector::new(None);
+    let mut sitemaps = 0;
+    let kind = sitemap::read(bytes, MAX_SITEMAP_BYTES, &mut |kind, loc| match kind {
+        Kind::Pages => collector.offer(loc.and_then(absolute)),
+        Kind::Index => sitemaps += 1,
+    })
+    .map_err(|error| PagesError::from(error.key()))?;
+    if kind == Kind::Index {
+        return Err(PagesError {
+            key: "pages.fileIndex",
+            count: Some(sitemaps),
+        });
+    }
+    Ok(collector.finish(PageSource::File {
+        format: FileFormat::Sitemap,
+        column: None,
+    }))
+}
+
+/// One address per line, as in an address list for a scan: blank lines and lines
+/// starting with `#` are skipped, and a missing scheme means HTTPS.
+fn read_text(text: &str) -> FoundPages {
+    let mut collector = Collector::new(None);
+    for line in text.lines().map(str::trim) {
+        if !line.is_empty() && !line.starts_with('#') {
+            collector.offer(typed(line));
+        }
+    }
+    collector.finish(PageSource::File {
+        format: FileFormat::Text,
+        column: None,
+    })
+}
+
+fn read_table(text: &str, delimiter: Option<u8>) -> Result<FoundPages, PagesError> {
+    let delimiter = delimiter.unwrap_or_else(|| guess_delimiter(text));
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(delimiter)
+        .has_headers(false)
+        .flexible(true)
+        .from_reader(text.as_bytes());
+    let mut rows = reader
+        .records()
+        .map(|row| row.map_err(|_| PagesError::from("pages.csv")))
+        // A row of empty cells is a blank line, not an entry.
+        .filter(|row| !matches!(row, Ok(row) if row.iter().all(|cell| cell.trim().is_empty())));
+    let mut collector = Collector::new(None);
+    let Some(first) = rows.next().transpose()? else {
+        return Ok(collector.finish(table_source(None)));
+    };
+    let first_address = first.iter().position(|cell| absolute(cell).is_some());
+    let column = if let Some(number) = first_address {
+        // The first row already lists an address, so the file has no header.
+        collector.offer(absolute(&first[number]));
+        Column {
+            number: number + 1,
+            name: None,
+        }
+    } else if let Some(number) = first
+        .iter()
+        .position(|cell| ADDRESS_HEADERS.contains(&cell.trim().to_ascii_lowercase().as_str()))
+    {
+        Column {
+            number: number + 1,
+            name: column_name(&first[number]),
+        }
+    } else {
+        // No known header: the first column with an address in the first data row.
+        let Some(row) = rows.next().transpose()? else {
+            return Err("pages.noColumn".into());
+        };
+        let Some(number) = row.iter().position(|cell| absolute(cell).is_some()) else {
+            return Err("pages.noColumn".into());
+        };
+        collector.offer(absolute(&row[number]));
+        Column {
+            number: number + 1,
+            name: first.get(number).and_then(column_name),
+        }
+    };
+    for row in rows {
+        collector.offer(row?.get(column.number - 1).and_then(absolute));
+    }
+    Ok(collector.finish(table_source(Some(column))))
+}
+
+fn table_source(column: Option<Column>) -> PageSource {
+    PageSource::File {
+        format: FileFormat::Csv,
+        column,
+    }
+}
+
+fn column_name(cell: &str) -> Option<String> {
+    let name = cell.trim();
+    (!name.is_empty()
+        && name.chars().count() <= MAX_COLUMN_NAME_CHARS
+        && !name.chars().any(char::is_control))
+    .then(|| name.to_owned())
+}
+
+/// The most frequent of comma, semicolon and tab in the first line. Spreadsheets in
+/// many languages save CSV with semicolons.
+fn guess_delimiter(text: &str) -> u8 {
+    let line = text.lines().next().unwrap_or_default();
+    [b',', b';', b'\t']
+        .into_iter()
+        .map(|delimiter| {
+            (
+                line.bytes().filter(|byte| *byte == delimiter).count(),
+                delimiter,
+            )
+        })
+        // On a tie the earlier one wins: max_by_key keeps the last maximum, so reverse.
+        .rev()
+        .max_by_key(|(count, _)| *count)
+        .map_or(b',', |(_, delimiter)| delimiter)
+}
