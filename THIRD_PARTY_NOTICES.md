@@ -304,7 +304,7 @@ The CLI reads the Windows console mode through windows-sys 0.101.0 and windows-l
 
 ## Desktop and HTTP preview dependencies
 
-The preview adds reqwest 0.13.5, Tauri 2.12.7, tauri-build 2.7.6, serde and serde_json to the Rust graph. The frontend uses React/React DOM 19.3.1 and @tauri-apps/api 2.12.5. Build tools include Vite 8.4.0, TypeScript 7.0.2 and @tauri-apps/cli 2.12.6. Exact resolved dependencies, including platform-specific packages, are recorded in Cargo.lock and package-lock.json. The MIT option is selected for the listed dual MIT/Apache dependencies. TypeScript is Apache-2.0.
+The preview adds reqwest 0.13.5, Tauri 2.13.0, tauri-build 2.8.0, serde and serde_json to the Rust graph. The frontend uses React/React DOM 19.3.1 and @tauri-apps/api 2.13.0. Build tools include Vite 8.4.0, TypeScript 7.0.2 and @tauri-apps/cli 2.13.0. Exact resolved dependencies, including platform-specific packages, are recorded in Cargo.lock and package-lock.json. The MIT option is selected for the listed dual MIT/Apache dependencies. TypeScript is Apache-2.0.
 
 The following unmodified MIT texts cover the bundled frontend libraries. Build tools and system webview/TLS components have their own notices. This source preview does not provide an installer or claim a complete target-specific binary distribution notice bundle; packaging must include all notices applicable to the actual shipped dependency graph.
 
@@ -649,37 +649,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### tauri-plugin-dialog 2.8.4
+### tauri-plugin-dialog 2.9.0
 
-[Package source](https://docs.rs/crate/tauri-plugin-dialog/2.8.4/source/). Selected file: `LICENSE_MIT`.
-
-```text
-MIT License
-
-Copyright (c) 2017 - Present Tauri Apps Contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### tauri-plugin-fs 2.7.1
-
-[Package source](https://docs.rs/crate/tauri-plugin-fs/2.7.1/source/). Selected file: `LICENSE_MIT`.
+[Package source](https://docs.rs/crate/tauri-plugin-dialog/2.9.0/source/). Selected file: `LICENSE_MIT`.
 
 ```text
 MIT License
@@ -705,9 +677,37 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### rfd 0.17.2
+### tauri-plugin-fs 2.8.0
 
-[Package source](https://docs.rs/crate/rfd/0.17.2/source/). Selected file: `LICENSE`.
+[Package source](https://docs.rs/crate/tauri-plugin-fs/2.8.0/source/). Selected file: `LICENSE_MIT`.
+
+```text
+MIT License
+
+Copyright (c) 2017 - Present Tauri Apps Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### rfd 0.18.0
+
+[Package source](https://docs.rs/crate/rfd/0.18.0/source/). Selected file: `LICENSE`.
 
 ```text
 MIT License
@@ -733,9 +733,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### tauri-plugin 2.7.2
+### tauri-plugin 2.8.0
 
-[License from its recorded source revision](https://raw.githubusercontent.com/tauri-apps/tauri/59b63ab500da9859f12d8888c3298bc29bba0b92/LICENSE-MIT). Selected file: `LICENSE-MIT`.
+[License from its recorded source revision](https://raw.githubusercontent.com/tauri-apps/tauri/9379ff12ec0d87b969bb3e845acc5e34f19f5b31/LICENSE-MIT). Selected file: `LICENSE-MIT`.
 
 ```text
 MIT License

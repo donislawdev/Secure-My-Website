@@ -6,12 +6,12 @@ publish = false
 license = "GPL-3.0-only"
 
 [build-dependencies]
-tauri-build = { version = "=2.7.6", features = [] }
+tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
 header-audit = { path = "../../../crates/header-audit" }
-tauri = { version = "=2.12.7", features = [] }
-tauri-plugin-dialog = "=2.8.4"
+tauri = { version = "=2.13.0", features = [] }
+tauri-plugin-dialog = "=2.9.0"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

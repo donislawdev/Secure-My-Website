@@ -8,7 +8,7 @@
 
 - Save a scan as a project. A project file keeps the addresses, the access mode and the HTTP/3 option, never the token or results. The desktop app opens and saves projects from the inspection form, and the CLI runs one with `--project FILE` and writes one with `--save-project FILE`. `--dry-run` now also works without `--output` and checks the addresses or the project.
 
-- Building from source now uses Rust 1.100.1 and Node.js 26.13.1. The desktop app uses Tauri 2.12.7, and the other dependencies are on their latest stable releases.
+- Building from source now uses Rust 1.100.1 and Node.js 26.13.1. The desktop app uses Tauri 2.13.0, and the other dependencies are on their latest stable releases.
 
 - JSON reports use schema version 3. Until the first release, the format can change in incompatible ways without a new schema version, and reports saved by an earlier development build may not open.
 
