@@ -19,7 +19,8 @@
         "minWidth": 700,
         "minHeight": 600,
         "theme": "Dark",
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "browserAcceleratorKeys": false
       }
     ],
     "security": {
