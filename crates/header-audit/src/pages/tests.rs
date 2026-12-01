@@ -347,10 +347,14 @@ fn the_page_limit_keeps_the_first_pages_and_counts_the_others() {
     assert_eq!(found.notes.listed, MAX_FOUND_PAGES + 1);
 }
 
+/// A canned answer: the status, a redirect target and the body, or why the request
+/// failed.
+type Answer = Result<(u16, Option<&'static str>, Vec<u8>), AuditError>;
+
 /// Answers from a table of responses and records the requests.
 #[derive(Default)]
 struct Fake {
-    responses: HashMap<String, Result<(u16, Option<&'static str>, Vec<u8>), AuditError>>,
+    responses: HashMap<String, Answer>,
     requested: Vec<String>,
 }
 
