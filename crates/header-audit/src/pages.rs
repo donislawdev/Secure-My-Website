@@ -90,6 +90,8 @@ pub struct PageNotes {
     pub repeated: usize,
     /// Not a usable http or https address.
     pub invalid: usize,
+    /// Not UTF-8 text, for example a CSV file saved in the code page of the system.
+    pub not_text: usize,
     /// On another site than the one searched.
     pub other_site: usize,
     /// Listed after the page limit was reached. Not kept and not checked for repeats.
@@ -150,6 +152,7 @@ impl FoundPages {
         count("pages.noteSitemapsRead", notes.sitemaps_read);
         count("pages.noteRepeated", notes.repeated);
         count("pages.noteInvalid", notes.invalid);
+        count("pages.noteNotText", notes.not_text);
         count("pages.noteOtherSite", notes.other_site);
         count("pages.noteOverLimit", notes.over_limit);
         count("pages.noteSitemapsFailed", notes.sitemaps_failed);
@@ -309,6 +312,12 @@ impl Collector {
             section,
             level,
         });
+    }
+
+    /// Records one listed entry that is not UTF-8 text, so it cannot be read.
+    pub(crate) fn not_text(&mut self) {
+        self.notes.listed += 1;
+        self.notes.not_text += 1;
     }
 
     /// True once an address was refused for the page limits.

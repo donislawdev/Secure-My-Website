@@ -4,7 +4,7 @@
 
 ### Changes
 
-- Find the pages to scan in a sitemap. `--sitemap ADDRESS` reads the sitemaps of a site, `--pages-from FILE` reads a sitemap, CSV or text file, and the CLI checks a suggested sample of up to 20 pages: the home page and one page from each section and level of the site. `--save-url-list FILE` saves every page found as an address list to edit and check with `--url-list`, which now reads files up to 8 MiB.
+- Find the pages to scan in a sitemap. `--sitemap ADDRESS` reads the sitemaps of a site, `--pages-from FILE` reads a sitemap, CSV or text file, and the CLI checks a suggested sample of up to 20 pages: the home page and one page from each section and level of the site. `--save-url-list FILE` saves every page found as an address list to edit and check with `--url-list`, which now reads files up to 8 MiB. Entries of a CSV or text file that are not UTF-8 are skipped and counted.
 
 - Keyboard shortcuts of the built-in browser no longer work in the desktop app window on Windows. F5 and Ctrl+R no longer reload the window and clear the results. Find on page (Ctrl+F) and print (Ctrl+P) are off as well. Copy, paste and the other text editing shortcuts keep working.
 

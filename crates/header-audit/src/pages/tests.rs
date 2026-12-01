@@ -216,10 +216,56 @@ fn a_file_is_read_as_a_sitemap_by_its_content() {
     let index = "<sitemapindex><sitemap><loc>https://shop.test/a.xml</loc></sitemap><sitemap><loc>https://shop.test/b.xml</loc></sitemap></sitemapindex>";
     let error = parse_pages_file(index.as_bytes(), Some("xml")).unwrap_err();
     assert_eq!((error.key, error.count), ("pages.fileIndex", Some(2)));
+    // Excel saves "Unicode text" as UTF-16, in either byte order.
+    for bom in [[0xff, 0xfe], [0xfe, 0xff]] {
+        let mut bytes = bom.to_vec();
+        bytes.extend_from_slice(b"h\0t\0t\0p\0");
+        assert_eq!(
+            parse_pages_file(&bytes, Some("txt")),
+            Err("pages.fileUtf16".into())
+        );
+    }
+}
+
+#[test]
+fn entries_that_are_not_utf8_are_counted_and_the_others_are_read() {
+    // A semicolon CSV saved by a spreadsheet in a Windows code page: a title, the
+    // header of another column and one address hold a byte that is not UTF-8.
+    let found = parse_pages_file(
+        b"Title \xb3;url\r\nHome \xb3;https://shop.test/\r\nOld;https://shop.test/old\xb3\r\nAbout;https://shop.test/about\r\n",
+        Some("csv"),
+    )
+    .unwrap();
     assert_eq!(
-        parse_pages_file(b"https://shop.test/\xff", None),
-        Err("pages.fileText".into())
+        addresses(&found),
+        ["https://shop.test/", "https://shop.test/about"]
     );
+    let notes = &found.notes;
+    assert_eq!((notes.listed, notes.not_text, notes.invalid), (3, 1, 0));
+    assert!(
+        found
+            .note_lines()
+            .iter()
+            .any(|line| line.contains("not UTF-8"))
+    );
+    // In a text list a comment in another encoding is still a comment.
+    let found = parse_pages_file(
+        b"# Pages \xb3\nhttps://shop.test/\nhttps://shop.test/old\xb3\n",
+        Some("txt"),
+    )
+    .unwrap();
+    assert_eq!(addresses(&found), ["https://shop.test/"]);
+    assert_eq!((found.notes.listed, found.notes.not_text), (2, 1));
+    // A header that would reorder the line it is shown on is not shown.
+    let found = file("\u{202e}url\nhttps://shop.test/\n", Some("csv"));
+    let PageSource::File {
+        column: Some(column),
+        ..
+    } = &found.source
+    else {
+        panic!("a CSV source names its column");
+    };
+    assert_eq!((column.number, column.name.as_deref()), (1, None));
 }
 
 fn page(address: &str) -> FoundPage {

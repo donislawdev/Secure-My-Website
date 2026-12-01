@@ -4,8 +4,11 @@
 //! project only says that it does not fail a check, and only until its last day ends.
 
 use crate::{
-    CHECK_IDS, Finding, Status, comparison::ScanComparison, project::ProjectError, scan::ScanRun,
-    text::resource_key,
+    CHECK_IDS, Finding, Status,
+    comparison::ScanComparison,
+    project::ProjectError,
+    scan::ScanRun,
+    text::{is_hidden, resource_key},
 };
 use serde::{Deserialize, Serialize, Serializer};
 use time::{Date, Month, OffsetDateTime};
@@ -155,15 +158,7 @@ fn page(address: &str, pages: &[String]) -> Result<String, ProjectError> {
 pub fn valid_reason(reason: &str) -> bool {
     !reason.is_empty()
         && reason.chars().count() <= MAX_REASON_CHARS
-        && !reason
-            .chars()
-            .any(|ch| ch.is_control() || is_direction_control(ch))
-}
-
-/// Characters that reorder the text around them. In a reason they could make a
-/// terminal show something other than what the file says.
-const fn is_direction_control(ch: char) -> bool {
-    matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        && !reason.chars().any(is_hidden)
 }
 
 /// A calendar day written `YYYY-MM-DD`, the only form a project accepts.

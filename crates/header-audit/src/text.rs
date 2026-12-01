@@ -41,3 +41,11 @@ pub(crate) fn resource_key(key: &str, prefix: &str) -> Option<&'static str> {
 pub fn english(key: &str) -> &str {
     Language::En.text(key)
 }
+
+/// True for a character a terminal or window does not show as itself: a control
+/// character, or one that reorders the text around it. Text a person writes or a file
+/// names, shown on one line, must not hold one, or the screen could show something
+/// other than what the file says.
+pub(crate) fn is_hidden(ch: char) -> bool {
+    ch.is_control() || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
