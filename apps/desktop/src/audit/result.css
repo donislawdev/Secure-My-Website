@@ -11,14 +11,6 @@
 
 /* A new result is scrolled to below the sticky bar and receives focus for
    screen readers. It is not a control, so it draws no focus ring. */
-.result-stack--revealed {
-  scroll-margin-top: calc(var(--size-appbar) + var(--space-5));
-}
-
-.result-stack--revealed:focus {
-  outline: none;
-}
-
 .check-catalogue {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--size-card-min), 1fr));

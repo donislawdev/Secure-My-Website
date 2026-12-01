@@ -164,6 +164,13 @@ export function useAudit(exporting: boolean) {
     setErrorPosition(null);
   }
 
+  /** Puts chosen pages in the address fields in place of the addresses there. */
+  function loadAddresses(urls: readonly string[]) {
+    setTargets(rows.from(urls));
+    setPasteTruncated(false);
+    setErrorPosition(null);
+  }
+
   function editTargets(next: AddressRow[]) {
     setTargets(next);
     setPasteTruncated(false);
@@ -191,6 +198,7 @@ export function useAudit(exporting: boolean) {
       probeHttp3,
     }),
     loadProject,
+    loadAddresses,
     /** Marks the row an error is about, counted from one, or clears the mark. */
     markInvalid: setErrorPosition,
     probeHttp3,

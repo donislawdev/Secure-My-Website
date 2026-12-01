@@ -6,6 +6,7 @@ import { Button } from "./ui/Button";
 import { useAudit } from "./useAudit";
 import { useProjectFile } from "./useProjectFile";
 import { useAcceptedWarnings } from "./useAcceptedWarnings";
+import { usePageSearch } from "./usePageSearch";
 import { translator, type Language } from "./i18n.ts";
 import { comparisonText } from "./comparisonSides.ts";
 
@@ -16,11 +17,12 @@ export function App() {
   const audit = useAudit(exporting);
   const accepted = useAcceptedWarnings();
   const project = useProjectFile(audit, accepted, language);
+  const pages = usePageSearch(audit, language);
   const t = useMemo(() => translator(language), [language]);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  const locked = audit.busy || exporting || project.busy;
+  const locked = audit.busy || exporting || project.busy || pages.busy;
 
   const actions =
     screen === "about" ? (
@@ -70,6 +72,7 @@ export function App() {
             audit={audit}
             project={project}
             accepted={accepted}
+            pages={pages}
             language={language}
             exporting={exporting}
             onExportBusy={setExporting}

@@ -16,6 +16,7 @@ import { AuditScreen } from "../audit/AuditScreen";
 import { AcceptedList } from "../audit/AcceptedList";
 import { AcceptedSection, type Acceptance } from "../audit/AcceptedSection";
 import { AcceptForm } from "../audit/AcceptForm";
+import { PageFinder } from "../audit/PageFinder";
 import { ChecksPanel } from "../audit/ChecksPanel";
 import { ComparisonView } from "../audit/ComparisonView";
 import { StatusLabel } from "../audit/StatusGlyph";
@@ -44,6 +45,15 @@ import type { useProjectFile } from "../useProjectFile";
 import { useAcceptedWarnings, type AcceptedWarningsState } from "../useAcceptedWarnings";
 import { maxReasonChars, todayUtc, type AcceptedWarning } from "../accepted.ts";
 import { projectStatusText, type ProjectStatus } from "../project.ts";
+import {
+  suggestedSelection,
+  toggled,
+  type FoundPage,
+  type PageChoice,
+  type PageNote,
+  type Selection,
+} from "../pages.ts";
+import type { PageSearch } from "../usePageSearch";
 import "./catalog.css";
 
 type Audit = ReturnType<typeof useAudit>;
@@ -300,6 +310,7 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     submit: async (event: FormEvent) => event.preventDefault(),
     projectRequest: () => ({ rows: [], bearer: false, probeHttp3: false }),
     loadProject: noop,
+    loadAddresses: noop,
     markInvalid: noop,
     ...partial,
   };
@@ -357,6 +368,151 @@ function warningOf(id: string): Finding {
 
 function sceneProject(status: ProjectStatus = { kind: "hint" }, busy = false): ProjectFile {
   return { busy, status, open: async () => {}, save: async () => {} };
+}
+
+function scenePages(partial: Partial<PageSearch> = {}): PageSearch {
+  return {
+    open: false,
+    revealId: 0,
+    show: noop,
+    close: noop,
+    site: "",
+    setSite: noop,
+    canSearch: false,
+    status: { kind: "idle" },
+    busy: false,
+    stopping: false,
+    submitSearch: (event: FormEvent) => event.preventDefault(),
+    openFile: noop,
+    stop: noop,
+    filter: "",
+    setFilter: noop,
+    selection: new Set(),
+    toggle: noop,
+    selectSuggested: noop,
+    clearSelection: noop,
+    use: noop,
+    ...partial,
+  };
+}
+
+const shop = "https://shop.example.test";
+
+/** Pages of a synthetic shop: a home page, a long blog, nested products and edge cases. */
+const shopPages: FoundPage[] = (() => {
+  const paths = [
+    "",
+    ...Array.from({ length: 150 }, (_, n) => `blog/post-${n + 1}`),
+    ...Array.from({ length: 30 }, (_, n) => `shop/category-${n % 5}/product-${n + 1}`),
+    "about",
+    `docs/${"very-long-path-segment-without-a-break-".repeat(12)}end`,
+  ];
+  return paths.map((path) => ({
+    address: `${shop}/${path}`,
+    section: `${shop}/${path.split("/")[0]}`,
+    level: path === "" ? 0 : path.split("/").length,
+  }));
+})();
+
+const count = (key: string, value: number): PageNote => ({
+  key,
+  values: { count: String(value) },
+});
+
+/** A search of a site that hit every limit, with every note a search can give. */
+const siteChoice: PageChoice = {
+  pages: shopPages,
+  suggested: [0, 1, 151, 181, 182, 152],
+  source: { key: "pages.sourceSite", values: { origin: shop } },
+  notes: [
+    count("pages.noteSitemapsRead", 50),
+    count("pages.noteRepeated", 1204),
+    count("pages.noteInvalid", 3),
+    count("pages.noteOtherSite", 48),
+    count("pages.noteOverLimit", 2311),
+    count("pages.noteSitemapsFailed", 2),
+    count("pages.noteSitemapsSkipped", 38),
+    { key: "pages.noteNotSitemap", values: {} },
+    { key: "pages.noteOutOfTime", values: {} },
+  ],
+  mayMissPages: true,
+};
+
+/** A CSV file read without trouble, with the longest column name shown. */
+const fileChoice: PageChoice = {
+  pages: shopPages.slice(0, 40),
+  suggested: [0, 1],
+  source: { key: "pages.sourceCsvFile", values: {} },
+  notes: [
+    count("pages.noteNotText", 7),
+    {
+      key: "pages.noteColumnNamed",
+      values: { name: "Canonical page address ".repeat(3).slice(0, 64), number: "12" },
+    },
+  ],
+  mayMissPages: false,
+  fileName: `${"staging-shop-sitemap-export-".repeat(3)}pages.csv`,
+};
+
+/** Every page in a section of its own, more than the list draws. */
+const flatChoice: PageChoice = {
+  pages: Array.from({ length: 600 }, (_, n) => ({
+    address: `${shop}/post-${n + 1}`,
+    section: `${shop}/post-${n + 1}`,
+    level: 1,
+  })),
+  suggested: Array.from({ length: 20 }, (_, n) => n),
+  source: { key: "pages.sourceSitemap", values: { address: `${shop}/sitemap-posts.xml` } },
+  notes: [],
+  mayMissPages: false,
+};
+
+/** A file whose addresses are all on other sites. */
+const emptyChoice: PageChoice = {
+  pages: [],
+  suggested: [],
+  source: { key: "pages.sourceTextFile", values: {} },
+  notes: [count("pages.noteOtherSite", 12)],
+  mayMissPages: false,
+  fileName: "pages.txt",
+};
+
+/** Found pages with a working filter and selection. */
+function InteractivePages({
+  choice,
+  initialFilter = "",
+  initialSelection,
+  disabled = false,
+  t,
+}: {
+  choice: PageChoice;
+  initialFilter?: string;
+  initialSelection?: Selection;
+  disabled?: boolean;
+  t: Translate;
+}) {
+  const [filter, setFilter] = useState(initialFilter);
+  const [selection, setSelection] = useState<Selection>(
+    initialSelection ?? suggestedSelection(choice),
+  );
+  return (
+    <PageFinder
+      pages={scenePages({
+        open: true,
+        site: shop,
+        canSearch: true,
+        status: { kind: "found", choice },
+        filter,
+        setFilter,
+        selection,
+        toggle: (index, on) => setSelection((current) => toggled(current, index, on)),
+        selectSuggested: () => setSelection(suggestedSelection(choice)),
+        clearSelection: () => setSelection(new Set()),
+      })}
+      disabled={disabled}
+      t={t}
+    />
+  );
 }
 
 const longFileName = `${"staging-shop-checkout-and-account-pages-".repeat(3)}project.json`;
@@ -496,6 +652,7 @@ function InteractiveResult({
   const accepted = useAcceptedWarnings(initialAccepted);
   return (
     <AuditScreen
+      pages={scenePages()}
       project={sceneProject()}
       accepted={accepted}
       audit={sceneAudit({
@@ -838,8 +995,85 @@ export default function Catalog() {
         <p>{longDetail}</p>
       </Panel>
 
+      <Section name="Find pages: every state of the section">
+        <PageFinder pages={scenePages({ open: true })} disabled={false} t={t} />
+        <PageFinder
+          pages={scenePages({ open: true, site: longOrigin, canSearch: true })}
+          disabled={false}
+          t={t}
+        />
+        <PageFinder
+          pages={scenePages({
+            open: true,
+            site: longOrigin,
+            canSearch: true,
+            busy: true,
+            status: { kind: "searching", address: longOrigin },
+          })}
+          disabled={false}
+          t={t}
+        />
+        <PageFinder
+          pages={scenePages({
+            open: true,
+            site: shop,
+            canSearch: true,
+            busy: true,
+            stopping: true,
+            status: { kind: "searching", address: shop },
+          })}
+          disabled={false}
+          t={t}
+        />
+        <PageFinder
+          pages={scenePages({ open: true, busy: true, status: { kind: "choosing" } })}
+          disabled={false}
+          t={t}
+        />
+        <PageFinder
+          pages={scenePages({
+            open: true,
+            site: shop,
+            canSearch: true,
+            status: { kind: "error", error: { key: "pages.fileIndex", count: 12 } },
+          })}
+          disabled={false}
+          t={t}
+        />
+        <PageFinder
+          pages={scenePages({
+            open: true,
+            site: shop,
+            canSearch: true,
+            status: { kind: "error", error: { key: "pages.sitemapOtherHost" } },
+          })}
+          disabled
+          t={t}
+        />
+      </Section>
+
+      <Section name="Find pages: found in a site with every note, the section limit and the longest address">
+        <InteractivePages choice={siteChoice} t={t} />
+      </Section>
+
+      <Section name="Find pages: a CSV file with a scan full of pages, then a filter without a match">
+        <InteractivePages
+          choice={fileChoice}
+          initialSelection={new Set(Array.from({ length: maxScanAddresses }, (_, n) => n))}
+          t={t}
+        />
+        <InteractivePages choice={fileChoice} initialFilter="no-such-page" t={t} />
+      </Section>
+
+      <Section name="Find pages: more sections than the list draws, an empty result, and disabled">
+        <InteractivePages choice={flatChoice} t={t} />
+        <InteractivePages choice={emptyChoice} t={t} />
+        <InteractivePages choice={fileChoice} disabled t={t} />
+      </Section>
+
       <Scene name="Screen: before the first inspection" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({})}
@@ -851,6 +1085,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: waiting for the response" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({ targets: rowsOf(scanOf(liveReport)), busy: true })}
@@ -862,6 +1097,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: the inspection failed" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
@@ -900,6 +1136,7 @@ export default function Catalog() {
         language={language}
       >
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
@@ -915,6 +1152,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: the address limit reached by a pasted list" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
@@ -932,6 +1170,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: checking the third of four addresses" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
@@ -947,6 +1186,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: stopping after the current address" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({
@@ -963,6 +1203,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: a project with a token opened into the form" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           audit={sceneAudit({ targets: rowsOf(severalScan), authentication: "bearer" })}
           project={sceneProject({ kind: "opened", fileName: "shop-api.json", bearer: true })}
@@ -974,6 +1215,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: saving a project stopped at an invalid row" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           audit={sceneAudit({
             targets: [...rowsOf(severalScan), { key: 9, url: "ftp://shop.example.test" }],
@@ -992,9 +1234,28 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: choosing a project file" t={t} language={language}>
         <AuditScreen
+          pages={scenePages()}
           accepted={sceneAccepted()}
           audit={sceneAudit({ targets: rowsOf(severalScan) })}
           project={sceneProject({ kind: "opening" }, true)}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: choosing pages found in a sitemap" t={t} language={language}>
+        <AuditScreen
+          pages={scenePages({
+            open: true,
+            site: shop,
+            canSearch: true,
+            status: { kind: "found", choice: siteChoice },
+            selection: suggestedSelection(siteChoice),
+          })}
+          accepted={sceneAccepted()}
+          audit={sceneAudit({ targets: [{ key: 0, url: shop }] })}
+          project={sceneProject()}
           language={language}
           exporting={false}
           onExportBusy={noop}

@@ -20,6 +20,7 @@ const paths = {
   file: "M3.5 1.5h6l3 3v10h-9ZM9.5 1.5v3h3",
   plus: "M8 3v10M3 8h10",
   close: "M4 4l8 8M12 4l-8 8",
+  search: "M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM10.5 10.5 14 14",
 } as const;
 
 export type IconName = keyof typeof paths;

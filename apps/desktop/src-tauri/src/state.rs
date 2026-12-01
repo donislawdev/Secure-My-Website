@@ -55,8 +55,16 @@ impl ApplicationState {
         Ok(guard)
     }
 
-    /// Asks the running scan to stop before its next address. The address being
-    /// checked finishes first.
+    /// A search for pages holds the window busy like a scan and stops the same way,
+    /// but the result on screen stays.
+    pub fn begin_search(&self) -> Result<OperationGuard, &'static str> {
+        let guard = self.begin()?;
+        self.0.stop.store(false, Ordering::Release);
+        Ok(guard)
+    }
+
+    /// Asks the running scan to stop before its next address, or the running search
+    /// for pages at once. The address being checked finishes first.
     pub fn request_stop(&self) {
         self.0.stop.store(true, Ordering::Release);
     }
@@ -185,6 +193,21 @@ mod tests {
         state.request_stop();
         assert!(state.stop_flag().load(Ordering::Acquire));
         drop(audit);
+    }
+
+    #[test]
+    fn a_search_for_pages_keeps_the_result_and_clears_an_old_stop_request() {
+        let state = ApplicationState::default();
+        let audit = state.begin_audit().unwrap();
+        state.complete_audit(&scan(), None).unwrap();
+        drop(audit);
+        state.request_stop();
+        let search = state.begin_search().unwrap();
+        assert!(!state.stop_flag().load(Ordering::Acquire));
+        assert!(matches!(state.begin_audit(), Err("error.busy")));
+        assert!(matches!(state.begin_search(), Err("error.busy")));
+        drop(search);
+        assert!(state.begin_export(false).is_ok());
     }
 
     #[test]

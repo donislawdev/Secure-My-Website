@@ -42,6 +42,30 @@ pub fn english(key: &str) -> &str {
     Language::En.text(key)
 }
 
+/// Fills the `{name}` placeholders of a template in one pass, so text inside a value,
+/// such as a column header from a file, is never read as another placeholder. An
+/// unknown placeholder stays as it is.
+pub(crate) fn fill(template: &str, values: &BTreeMap<&str, String>) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        let value = after
+            .find('}')
+            .and_then(|end| values.get(&after[..end]).map(|value| (value, end)));
+        if let Some((value, end)) = value {
+            out.push_str(value);
+            rest = &after[end + 1..];
+        } else {
+            out.push('{');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// True for a character a terminal or window does not show as itself: a control
 /// character, or one that reorders the text around it. Text a person writes or a file
 /// names, shown on one line, must not hold one, or the screen could show something

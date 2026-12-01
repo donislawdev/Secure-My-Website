@@ -73,7 +73,9 @@ Each address has its own 15-second limit and redirect budget. When an address fa
 
 ### Find pages in a sitemap or a file
 
-A site often has more pages than one scan checks. The CLI can find them in the sitemaps of the site, or read them from a file, and check a suggested sample.
+A site often has more pages than one scan checks. The desktop app and the CLI can find them in the sitemaps of the site, or read them from a file, and suggest a sample to check.
+
+In the desktop app, select **Find pages** under the address fields. Enter the site or the address of a sitemap and select **Search the site**, or select **Open a file**. The app lists the pages found by section, with the suggested sample already selected, and says what it left out. Filter the list by part of an address, select up to 20 pages, then select **Use selected pages**. They replace the addresses in the form, and nothing is checked until you select **Inspect**. **Stop** ends a search. The list shows up to 100 pages of each section and 400 pages in all, and the filter finds the others. The app searches and reads files the same way as the CLI described below.
 
 ```sh
 secure-my-website --sitemap https://example.com/ --json --output scan.json

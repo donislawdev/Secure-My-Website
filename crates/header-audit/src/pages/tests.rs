@@ -9,8 +9,11 @@ use crate::{AuditError, scan::parse_address_list};
 use reqwest::Url;
 use std::{
     collections::HashMap,
-    io::Write,
-    sync::atomic::AtomicBool,
+    io::{Read, Write},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -266,6 +269,26 @@ fn entries_that_are_not_utf8_are_counted_and_the_others_are_read() {
         panic!("a CSV source names its column");
     };
     assert_eq!((column.number, column.name.as_deref()), (1, None));
+    // The window gets each text as a key with its values.
+    let choice = file("Title;url\nHome;https://shop.test/\n", Some("csv"))
+        .into_choice(Some("pages.csv".into()));
+    assert_eq!(
+        serde_json::to_value(&choice).unwrap(),
+        serde_json::json!({
+            "pages": [{"address": "https://shop.test/", "section": "https://shop.test/", "level": 0}],
+            "suggested": [0],
+            "source": {"key": "pages.sourceCsvFile", "values": {}},
+            "notes": [{"key": "pages.noteColumnNamed", "values": {"name": "url", "number": "2"}}],
+            "mayMissPages": false,
+            "fileName": "pages.csv"
+        })
+    );
+    // A header is shown as it is, never read as a placeholder of the message.
+    let found = file("{number}\nhttps://shop.test/\n", Some("csv"));
+    assert_eq!(
+        found.note_lines().last().map(String::as_str),
+        Some("Addresses read from column 1, \"{number}\".")
+    );
 }
 
 fn page(address: &str) -> FoundPage {
@@ -368,6 +391,65 @@ fn run(fake: &mut Fake, input: &str) -> Result<super::FoundPages, super::PagesEr
         Instant::now() + Duration::from_secs(60),
         &AtomicBool::new(false),
     )
+}
+
+/// A site whose every answer is a sitemap that never ends. The first read sets the
+/// stop flag, as a person pressing Stop during a long download.
+struct EndlessSite {
+    stop: Arc<AtomicBool>,
+    given: Arc<AtomicUsize>,
+}
+
+struct Endless {
+    stop: Arc<AtomicBool>,
+    given: Arc<AtomicUsize>,
+}
+
+impl Read for Endless {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let entry: &[u8] = if self.given.load(Ordering::Relaxed) == 0 {
+            b"<urlset>"
+        } else {
+            b"<url><loc>https://shop.test/a</loc></url>"
+        };
+        self.stop.store(true, Ordering::Release);
+        let count = entry.len().min(buf.len());
+        buf[..count].copy_from_slice(&entry[..count]);
+        self.given.fetch_add(count, Ordering::Relaxed);
+        Ok(count)
+    }
+}
+
+impl Fetch for EndlessSite {
+    fn get(&mut self, _: &Url, _: Duration) -> Result<Response, AuditError> {
+        Ok(Response {
+            status: 200,
+            location: None,
+            body: Box::new(Endless {
+                stop: Arc::clone(&self.stop),
+                given: Arc::clone(&self.given),
+            }),
+        })
+    }
+}
+
+#[test]
+fn a_stop_ends_the_search_while_a_long_sitemap_is_read() {
+    let stop = Arc::new(AtomicBool::new(false));
+    let given = Arc::new(AtomicUsize::new(0));
+    let mut site = EndlessSite {
+        stop: Arc::clone(&stop),
+        given: Arc::clone(&given),
+    };
+    let result = search(
+        &crate::parse_target("https://shop.test/sitemap.xml").unwrap(),
+        &mut site,
+        Instant::now() + Duration::from_secs(60),
+        &stop,
+    );
+    assert_eq!(result, Err("pages.stopped".into()));
+    // Without the stop the sitemap would be read up to its 50 MiB limit.
+    assert!(given.load(Ordering::Relaxed) < 64 * 1024);
 }
 
 fn urlset(pages: &[&str]) -> String {

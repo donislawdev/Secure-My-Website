@@ -2,6 +2,7 @@ import { ChecksPanel } from "./ChecksPanel";
 import { ComparisonView } from "./ComparisonView";
 import { ExportPanel } from "./ExportPanel";
 import { InspectPanel } from "./InspectPanel";
+import { PageFinder } from "./PageFinder";
 import { ResultHeader } from "./ResultHeader";
 import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./ResultStates";
 import { ScanOverview } from "./ScanOverview";
@@ -9,6 +10,7 @@ import { useReveal } from "./useReveal";
 import type { useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
 import type { AcceptedWarningsState } from "../useAcceptedWarnings";
+import type { PageSearch } from "../usePageSearch";
 import type { Acceptance } from "./AcceptedSection";
 import { reviewScan, todayUtc } from "../accepted.ts";
 import { finalOrigin } from "../scan.ts";
@@ -23,6 +25,7 @@ export function AuditScreen({
   audit,
   project,
   accepted,
+  pages,
   language,
   exporting,
   onExportBusy,
@@ -31,6 +34,7 @@ export function AuditScreen({
   audit: ReturnType<typeof useAudit>;
   project: ReturnType<typeof useProjectFile>;
   accepted: AcceptedWarningsState;
+  pages: PageSearch;
   language: Language;
   exporting: boolean;
   onExportBusy: (busy: boolean) => void;
@@ -38,6 +42,7 @@ export function AuditScreen({
 }) {
   const { busy, error, scan, comparison, imported } = audit;
   const reveal = useReveal(audit.resultId);
+  const revealPages = useReveal(pages.revealId);
   const total = scan?.entries.length ?? 0;
   const entry = scan?.entries[audit.selected];
   const heading =
@@ -65,11 +70,17 @@ export function AuditScreen({
         audit={audit}
         project={project}
         accepted={accepted}
+        pages={pages}
         today={today}
         unused={unused}
-        locked={exporting}
+        locked={exporting || pages.busy}
         t={t}
       />
+      {pages.open && (
+        <div className="revealed" ref={revealPages} tabIndex={-1}>
+          <PageFinder pages={pages} disabled={busy || project.busy || exporting} t={t} />
+        </div>
+      )}
       {busy && (
         <WaitingResult
           opening={audit.opening}
@@ -96,7 +107,7 @@ export function AuditScreen({
         />
       ) : scan && entry && !busy ? (
         <div
-          className="result-stack result-stack--revealed"
+          className="result-stack revealed"
           key={audit.resultId}
           ref={reveal}
           tabIndex={-1}

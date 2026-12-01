@@ -15,10 +15,13 @@ pub use file::{parse_pages_file, read_pages_file};
 pub use list::{render_url_list, save_url_list};
 pub use site::{SEARCH_DEADLINE, find_on_site};
 
-use crate::{MAX_TARGET_BYTES, scan, text::english as t};
+use crate::{
+    MAX_TARGET_BYTES, scan,
+    text::{english as t, fill},
+};
 use reqwest::Url;
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Pages kept from one source. Later addresses are counted, not kept.
 pub const MAX_FOUND_PAGES: usize = 10_000;
@@ -140,13 +143,13 @@ impl FoundPages {
             .collect()
     }
 
-    /// One English line for each note worth telling, for the CLI and saved lists.
-    pub fn note_lines(&self) -> Vec<String> {
+    /// Each note worth telling, in the order the CLI prints them.
+    pub fn shown_notes(&self) -> Vec<Note> {
         let notes = &self.notes;
-        let mut lines = Vec::new();
-        let mut count = |key: &str, value: usize| {
+        let mut shown = Vec::new();
+        let mut count = |key: &'static str, value: usize| {
             if value > 0 {
-                lines.push(t(key).replace("{count}", &value.to_string()));
+                shown.push(Note::new(key).with("count", value));
             }
         };
         count("pages.noteSitemapsRead", notes.sitemaps_read);
@@ -158,34 +161,72 @@ impl FoundPages {
         count("pages.noteSitemapsFailed", notes.sitemaps_failed);
         count("pages.noteSitemapsSkipped", notes.sitemaps_skipped);
         if notes.not_sitemap {
-            lines.push(t("pages.noteNotSitemap").to_owned());
+            shown.push(Note::new("pages.noteNotSitemap"));
         }
         if notes.out_of_time {
-            lines.push(t("pages.noteOutOfTime").to_owned());
+            shown.push(Note::new("pages.noteOutOfTime"));
         }
         if let PageSource::File {
             column: Some(column),
             ..
         } = &self.source
         {
-            lines.push(column_line(column));
+            shown.push(
+                match &column.name {
+                    Some(name) => Note::new("pages.noteColumnNamed").with("name", name),
+                    None => Note::new("pages.noteColumn"),
+                }
+                .with("number", column.number),
+            );
         }
-        lines
+        shown
+    }
+
+    /// One English line for each note worth telling, for the CLI and saved lists.
+    pub fn note_lines(&self) -> Vec<String> {
+        self.shown_notes().iter().map(Note::english).collect()
+    }
+
+    /// Some pages of the source may be missing: a sitemap failed or was not
+    /// requested, the page limit was reached or the time ran out.
+    pub const fn may_miss_pages(&self) -> bool {
+        let notes = &self.notes;
+        notes.sitemaps_failed > 0
+            || notes.sitemaps_skipped > 0
+            || notes.over_limit > 0
+            || notes.out_of_time
+    }
+
+    /// Where the pages came from.
+    pub fn source_note(&self) -> Note {
+        match &self.source {
+            PageSource::Site { origin } => Note::new("pages.sourceSite").with("origin", origin),
+            PageSource::Sitemap { address } => {
+                Note::new("pages.sourceSitemap").with("address", address)
+            }
+            PageSource::File { format, .. } => Note::new(match format {
+                FileFormat::Sitemap => "pages.sourceSitemapFile",
+                FileFormat::Csv => "pages.sourceCsvFile",
+                FileFormat::Text => "pages.sourceTextFile",
+            }),
+        }
     }
 
     /// Where the pages came from, in English.
     pub fn source_text(&self) -> String {
-        match &self.source {
-            PageSource::Site { origin } => t("pages.sourceSite").replace("{origin}", origin),
-            PageSource::Sitemap { address } => {
-                t("pages.sourceSitemap").replace("{address}", address)
-            }
-            PageSource::File { format, .. } => t(match format {
-                FileFormat::Sitemap => "pages.sourceSitemapFile",
-                FileFormat::Csv => "pages.sourceCsvFile",
-                FileFormat::Text => "pages.sourceTextFile",
-            })
-            .to_owned(),
+        self.source_note().english()
+    }
+
+    /// The pages to choose from, with their texts as resource keys. `file_name` names
+    /// the file they were read from.
+    pub fn into_choice(self, file_name: Option<String>) -> PageChoice {
+        PageChoice {
+            source: self.source_note(),
+            notes: self.shown_notes(),
+            may_miss_pages: self.may_miss_pages(),
+            pages: self.pages,
+            suggested: self.suggested,
+            file_name,
         }
     }
 
@@ -198,12 +239,45 @@ impl FoundPages {
     }
 }
 
-fn column_line(column: &Column) -> String {
-    match &column.name {
-        Some(name) => t("pages.noteColumnNamed")
-            .replace("{name}", name)
-            .replace("{number}", &column.number.to_string()),
-        None => t("pages.noteColumn").replace("{number}", &column.number.to_string()),
+/// Found pages to choose from, with every text about them as a resource key, so a
+/// window can show them in its own language.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageChoice {
+    pub pages: Vec<FoundPage>,
+    /// Positions in `pages` of the suggested sample, in the order it was picked.
+    pub suggested: Vec<usize>,
+    pub source: Note,
+    pub notes: Vec<Note>,
+    pub may_miss_pages: bool,
+    /// The name of the file the pages were read from, never its folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_name: Option<String>,
+}
+
+/// A text about found pages: a resource key and the values of its placeholders, so
+/// the window can show it in its own language. `english` gives the CLI text.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Note {
+    pub key: &'static str,
+    pub values: BTreeMap<&'static str, String>,
+}
+
+impl Note {
+    const fn new(key: &'static str) -> Self {
+        Self {
+            key,
+            values: BTreeMap::new(),
+        }
+    }
+
+    fn with(mut self, name: &'static str, value: impl ToString) -> Self {
+        self.values.insert(name, value.to_string());
+        self
+    }
+
+    pub fn english(&self) -> String {
+        fill(t(self.key), &self.values)
     }
 }
 

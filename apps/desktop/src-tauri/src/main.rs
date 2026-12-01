@@ -5,6 +5,7 @@ mod state;
 use header_audit::{
     accepted::{AcceptedWarningInput, AcceptedWarnings},
     export::{ReportFormat, save_scan, save_scan_with_token},
+    pages::{self, PageChoice, PagesError},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
     scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
     text::Language,
@@ -55,10 +56,60 @@ async fn audit_scan(
     .map_err(|_| "error.worker")?
 }
 
-/// Stops the running scan before its next address. The current address finishes.
+/// Stops the running scan before its next address, where the current address
+/// finishes, or the running search for pages at once.
 #[tauri::command]
 fn stop_scan(state: State<'_, ApplicationState>) {
     state.request_stop();
+}
+
+/// Finds the pages of a site in its sitemaps, always without a token. `input` is the
+/// site or the address of a sitemap.
+#[tauri::command]
+async fn find_pages(
+    input: String,
+    state: State<'_, ApplicationState>,
+) -> Result<PageChoice, PagesError> {
+    let guard = state.begin_search()?;
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        pages::find_on_site(&input, state.stop_flag()).map(|found| found.into_choice(None))
+    })
+    .await
+    .map_err(|_| PagesError::from("error.worker"))?
+}
+
+/// Reads the pages listed in a sitemap, CSV file or text list chosen in a dialog.
+/// Reading a file sends nothing.
+#[tauri::command]
+async fn open_pages_file(
+    window: tauri::WebviewWindow,
+    state: State<'_, ApplicationState>,
+    language: Language,
+) -> Result<Option<PageChoice>, PagesError> {
+    let guard = state.begin_search()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        let path = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(language.text("pages.fileDialog"))
+            .add_filter(
+                language.text("pages.fileType"),
+                &["xml", "gz", "csv", "tsv", "txt"],
+            )
+            .blocking_pick_file();
+        let Some(path) = path else { return Ok(None) };
+        let path = path
+            .into_path()
+            .map_err(|_| PagesError::from("pages.fileRead"))?;
+        let found = pages::read_pages_file(&path)?;
+        Ok(Some(found.into_choice(Some(file_name(&path)))))
+    })
+    .await
+    .map_err(|_| PagesError::from("error.worker"))?
 }
 
 #[tauri::command]
@@ -248,6 +299,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             audit_scan,
             stop_scan,
+            find_pages,
+            open_pages_file,
             export_report,
             open_report,
             compare_report,

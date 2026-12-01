@@ -1,0 +1,83 @@
+/* The address of the site takes the row and its buttons keep their size beside it.
+   When the row is too narrow, the buttons move below. */
+.page-finder__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-finder__source > .input {
+  flex: 1 1 var(--size-card-min);
+  width: auto;
+}
+
+.page-finder__summary {
+  font-weight: var(--weight-bold);
+}
+
+.page-finder__note,
+.page-list__note {
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  overflow-wrap: anywhere;
+}
+
+.page-finder__notes {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-0);
+  padding-inline-start: var(--space-4);
+}
+
+/* The list scrolls inside a frame of its own, so the form keeps its place. */
+.page-list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  max-height: var(--size-page-list);
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+}
+
+.page-list__section {
+  display: grid;
+  gap: var(--space-1);
+  min-width: var(--space-0);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  border: none;
+}
+
+.page-list__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-0);
+}
+
+.page-list__name {
+  min-width: var(--space-0);
+  font-family: var(--font-data);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.page-list__pages {
+  display: grid;
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.page-list__page {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: var(--space-0);
+}

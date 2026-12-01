@@ -7,6 +7,7 @@ import { StatusLine } from "../ui/StatusLine";
 import type { Authentication, useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
 import type { AcceptedWarningsState } from "../useAcceptedWarnings";
+import type { PageSearch } from "../usePageSearch";
 import { projectStatusText } from "../project.ts";
 import { maxScanAddresses } from "../scan.ts";
 import type { Translate } from "../i18n.ts";
@@ -20,6 +21,7 @@ export function InspectPanel({
   audit,
   project,
   accepted,
+  pages,
   today,
   unused,
   locked,
@@ -28,6 +30,7 @@ export function InspectPanel({
   audit: ReturnType<typeof useAudit>;
   project: ReturnType<typeof useProjectFile>;
   accepted: AcceptedWarningsState;
+  pages: PageSearch;
   /** YYYY-MM-DD in UTC. */
   today: string;
   /** Accepted warnings that covered nothing in the scan on screen, zero-based. */
@@ -84,6 +87,17 @@ export function InspectPanel({
                 onAdd={audit.addTarget}
                 onRemove={audit.removeTarget}
                 onPaste={audit.pasteTargets}
+                actions={
+                  <Button
+                    variant="quiet"
+                    icon="search"
+                    disabled={disabled}
+                    expanded={pages.open}
+                    onClick={pages.open ? pages.close : pages.show}
+                  >
+                    {t("pages.find")}
+                  </Button>
+                }
                 t={t}
               />
               <Button

@@ -10,7 +10,7 @@ use crate::{AuditError, MAX_REDIRECTS, scan};
 use reqwest::{Url, blocking::Client};
 use std::{
     collections::{HashSet, VecDeque},
-    io::Read,
+    io::{self, Read},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
@@ -85,6 +85,7 @@ enum DocumentError {
     /// Not HTTP 200 after the permitted redirects.
     Status,
     Sitemap(SitemapError),
+    Stopped,
 }
 
 impl DocumentError {
@@ -93,20 +94,40 @@ impl DocumentError {
             Self::Request(error) => error.key(),
             Self::Status => "pages.status",
             Self::Sitemap(error) => error.key(),
+            Self::Stopped => "pages.stopped",
         }
     }
 
-    /// The site did not answer at all, so searching it further is pointless.
-    const fn unreachable(self) -> bool {
+    /// The search was stopped, or the site did not answer at all, so searching it
+    /// further is pointless.
+    const fn ends_search(self) -> bool {
         matches!(
             self,
-            Self::Request(
-                AuditError::Connection
-                    | AuditError::Timeout
-                    | AuditError::Tls(_)
-                    | AuditError::TlsSetup
-            )
+            Self::Stopped
+                | Self::Request(
+                    AuditError::Connection
+                        | AuditError::Timeout
+                        | AuditError::Tls(_)
+                        | AuditError::TlsSetup
+                )
         )
+    }
+}
+
+/// A response body that fails once the search is stopped, so a stop does not wait
+/// for a long sitemap to end.
+struct Stoppable<'a, R> {
+    inner: R,
+    stop: &'a AtomicBool,
+}
+
+impl<R: Read> Read for Stoppable<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.stop.load(Ordering::Acquire) {
+            // Not ErrorKind::Interrupted, which readers retry.
+            return Err(io::Error::other("stopped"));
+        }
+        self.inner.read(buf)
     }
 }
 
@@ -133,7 +154,7 @@ pub(crate) fn search(
     if target.path() != "/" {
         known.insert(target.as_str().to_owned());
         let mut children = Vec::new();
-        match read_document(fetch, target, deadline, &mut collector, &mut children) {
+        match read_document(fetch, target, deadline, stop, &mut collector, &mut children) {
             Ok(()) => {
                 collector.notes.sitemaps_read += 1;
                 source = PageSource::Sitemap {
@@ -141,15 +162,15 @@ pub(crate) fn search(
                 };
                 enqueue(&site, children, &mut queue, &mut known, &mut collector);
             }
-            Err(error) if error.unreachable() => return Err(error.key().into()),
+            Err(error) if error.ends_search() => return Err(error.key().into()),
             Err(_) => collector.notes.not_sitemap = true,
         }
     }
     if matches!(source, PageSource::Site { .. }) {
         let robots_url = site.join("robots.txt").expect("a fixed relative path");
-        let listed = match open(fetch, &robots_url, deadline) {
-            Ok(body) => read_robots(body, &robots_url),
-            Err(error) if error.unreachable() => return Err(error.key().into()),
+        let listed = match open(fetch, &robots_url, deadline, stop) {
+            Ok(body) => read_robots(Stoppable { inner: body, stop }, &robots_url),
+            Err(error) if error.ends_search() => return Err(error.key().into()),
             Err(_) => Vec::new(),
         };
         enqueue(&site, listed, &mut queue, &mut known, &mut collector);
@@ -173,11 +194,12 @@ pub(crate) fn search(
             break;
         }
         let mut children = Vec::new();
-        match read_document(fetch, &url, deadline, &mut collector, &mut children) {
+        match read_document(fetch, &url, deadline, stop, &mut collector, &mut children) {
             Ok(()) => {
                 collector.notes.sitemaps_read += 1;
                 enqueue(&site, children, &mut queue, &mut known, &mut collector);
             }
+            Err(_) if stop.load(Ordering::Acquire) => return Err("pages.stopped".into()),
             Err(error) => {
                 collector.notes.sitemaps_failed += 1;
                 collector.notes.out_of_time |= error == DocumentError::Request(AuditError::Timeout);
@@ -233,7 +255,7 @@ fn enqueue<S: AsRef<str>>(
     }
 }
 
-fn read_robots(body: Box<dyn Read>, robots_url: &Url) -> Vec<String> {
+fn read_robots(body: impl Read, robots_url: &Url) -> Vec<String> {
     let mut bytes = Vec::new();
     if body.take(MAX_ROBOTS_BYTES).read_to_end(&mut bytes).is_err() {
         return Vec::new();
@@ -253,11 +275,13 @@ fn read_document(
     fetch: &mut dyn Fetch,
     url: &Url,
     deadline: Instant,
+    stop: &AtomicBool,
     collector: &mut Collector,
     children: &mut Vec<String>,
 ) -> Result<(), DocumentError> {
-    let body = open(fetch, url, deadline)?;
+    let inner = open(fetch, url, deadline, stop)?;
     let mut over = 0;
+    let body = Stoppable { inner, stop };
     sitemap::read(body, MAX_SITEMAP_BYTES, &mut |kind, loc| match kind {
         Kind::Pages => collector.offer(loc.and_then(absolute)),
         Kind::Index => match loc {
@@ -276,10 +300,14 @@ fn open(
     fetch: &mut dyn Fetch,
     url: &Url,
     deadline: Instant,
+    stop: &AtomicBool,
 ) -> Result<Box<dyn Read>, DocumentError> {
     let mut target = url.clone();
     let mut previous: Vec<Url> = Vec::new();
     loop {
+        if stop.load(Ordering::Acquire) {
+            return Err(DocumentError::Stopped);
+        }
         let remaining = deadline
             .checked_duration_since(Instant::now())
             .filter(|left| !left.is_zero())

@@ -141,6 +141,16 @@
   background: var(--color-surface);
 }
 
+.checkbox--data {
+  min-width: var(--space-0);
+}
+
+.checkbox--data .checkbox__label {
+  min-width: var(--space-0);
+  font-family: var(--font-data);
+  overflow-wrap: anywhere;
+}
+
 .checkbox:has(.checkbox__input:disabled) {
   cursor: default;
   color: var(--color-ink-disabled);

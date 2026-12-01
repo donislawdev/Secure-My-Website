@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { TextInput } from "../ui/Form";
 import type { AddressRow } from "../addressRows.ts";
@@ -20,6 +22,7 @@ export function AddressList({
   onAdd,
   onRemove,
   onPaste,
+  actions,
   t,
 }: {
   rows: readonly AddressRow[];
@@ -34,6 +37,8 @@ export function AddressList({
   onAdd: () => void;
   onRemove: (index: number) => void;
   onPaste: (index: number, text: string) => boolean;
+  /** More ways to fill the list, beside the button that adds a field. */
+  actions?: ReactNode | undefined;
   t: Translate;
 }) {
   const several = rows.length > 1;
@@ -75,7 +80,7 @@ export function AddressList({
           );
         })}
       </ul>
-      <div className="inspect__more">
+      <ActionRow>
         <Button
           variant="quiet"
           icon="plus"
@@ -84,6 +89,7 @@ export function AddressList({
         >
           {t("scan.add")}
         </Button>
+        {actions}
         <span className="inspect__note" role="status">
           {fill(
             t(
@@ -96,7 +102,7 @@ export function AddressList({
             { limit },
           )}
         </span>
-      </div>
+      </ActionRow>
     </div>
   );
 }

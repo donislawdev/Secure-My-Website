@@ -119,6 +119,16 @@ textarea {
   background: var(--color-selection);
 }
 
+/* A part of the screen that useReveal scrolls to and focuses once it appears. It
+   stops below the app bar, and the focus itself draws no ring. */
+.revealed {
+  scroll-margin-top: calc(var(--size-appbar) + var(--space-5));
+}
+
+.revealed:focus {
+  outline: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: var(--line-thin);

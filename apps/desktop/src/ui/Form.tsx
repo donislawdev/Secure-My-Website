@@ -159,17 +159,20 @@ export function Checkbox({
   checked,
   disabled = false,
   label,
+  data = false,
   describedBy,
   onChange,
 }: {
   checked: boolean;
   disabled?: boolean | undefined;
   label: string;
+  /** The label is a value such as an address: set like data and wrapped anywhere. */
+  data?: boolean | undefined;
   describedBy?: string | undefined;
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="checkbox">
+    <label className={data ? "checkbox checkbox--data" : "checkbox"}>
       <input
         type="checkbox"
         className="checkbox__input"
