@@ -25,6 +25,7 @@ import { Callout } from "../ui/Callout";
 import { Facts } from "../ui/Facts";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, Select, TextInput } from "../ui/Form";
 import { Panel } from "../ui/Panel";
+import { StatusLine } from "../ui/StatusLine";
 import { Tag } from "../ui/Tag";
 import {
   isReport,
@@ -36,9 +37,12 @@ import {
 import { maxScanAddresses, type ScanComparison, type ScanRun } from "../scan.ts";
 import { translator, type Language, type Translate } from "../i18n.ts";
 import type { useAudit } from "../useAudit";
+import type { useProjectFile } from "../useProjectFile";
+import { projectStatusText, type ProjectStatus } from "../project.ts";
 import "./catalog.css";
 
 type Audit = ReturnType<typeof useAudit>;
+type ProjectFile = ReturnType<typeof useProjectFile>;
 
 const noop = () => {};
 
@@ -289,9 +293,56 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     statusFilter: "all",
     setStatusFilter: noop,
     submit: async (event: FormEvent) => event.preventDefault(),
+    projectRequest: () => ({ rows: [], bearer: false, probeHttp3: false }),
+    loadProject: noop,
+    markInvalid: noop,
     ...partial,
   };
 }
+
+function sceneProject(status: ProjectStatus = { kind: "hint" }, busy = false): ProjectFile {
+  return { busy, status, open: async () => {}, save: async () => {} };
+}
+
+const longFileName = `${"staging-shop-checkout-and-account-pages-".repeat(3)}project.json`;
+
+/** Every line the form can show about project files, with the longest values. */
+const projectStatuses: [string, ProjectStatus][] = [
+  ["hint", { kind: "hint" }],
+  ["opening", { kind: "opening" }],
+  ["saving", { kind: "saving" }],
+  ["opened", { kind: "opened", fileName: "shop.json", bearer: false }],
+  ["opened with token", { kind: "opened", fileName: longFileName, bearer: true }],
+  ["saved", { kind: "saved", fileName: "shop.json", bearer: false }],
+  ["saved with token", { kind: "saved", fileName: longFileName, bearer: true }],
+  ["cancelled", { kind: "cancelled" }],
+  ["wrong value", { kind: "error", error: { key: "error.projectValue", setting: "probeHttp3" } }],
+  [
+    "unknown long name",
+    {
+      kind: "error",
+      error: { key: "error.projectUnknown", setting: `${"x".repeat(64)}...` },
+    },
+  ],
+  ["syntax", { kind: "error", error: { key: "error.projectSyntax", line: 1204 } }],
+  ["report instead", { kind: "error", error: { key: "error.projectIsReport" } }],
+  [
+    "address in the file",
+    {
+      kind: "error",
+      error: { key: "error.bearerOneOrigin", index: 19 },
+      address: { position: 20, source: "file" },
+    },
+  ],
+  [
+    "row of the form",
+    {
+      kind: "error",
+      error: { key: "error.addressRepeated", index: 3 },
+      address: { position: 5, source: "form" },
+    },
+  ],
+];
 
 function Section({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -363,6 +414,7 @@ function InteractiveResult({
   const [selected, setSelected] = useState(0);
   return (
     <AuditScreen
+      project={sceneProject()}
       audit={sceneAudit({
         targets: rowsOf(scan),
         scan,
@@ -541,6 +593,16 @@ export default function Catalog() {
         </Callout>
       </Section>
 
+      <Section name="Status lines: every project file state, report saving">
+        {projectStatuses.map(([label, status]) => (
+          <StatusLine key={label} error={status.kind === "error"}>
+            {projectStatusText(status, t)}
+          </StatusLine>
+        ))}
+        <StatusLine>{t("export.newFile")}</StatusLine>
+        <StatusLine error>{t("error.exportExists")}</StatusLine>
+      </Section>
+
       <Section name="Tags and facts">
         <Row>
           <Tag tone="accent">{t("result.tagLive")}</Tag>
@@ -598,6 +660,7 @@ export default function Catalog() {
 
       <Scene name="Screen: before the first inspection" t={t} language={language}>
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({})}
           language={language}
           exporting={false}
@@ -607,6 +670,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: waiting for the response" t={t} language={language}>
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({ targets: rowsOf(scanOf(liveReport)), busy: true })}
           language={language}
           exporting={false}
@@ -616,6 +680,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: the inspection failed" t={t} language={language}>
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({
             targets: rowsOf(scanOf(liveReport)),
             error: "error.tlsUnknownIssuer",
@@ -639,6 +704,7 @@ export default function Catalog() {
         language={language}
       >
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({
             targets: [...rowsOf(severalScan), { key: 9, url: "ftp://shop.example.test" }],
             error: "error.invalidUrl",
@@ -652,6 +718,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: the address limit reached by a pasted list" t={t} language={language}>
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({
             targets: Array.from({ length: maxScanAddresses }, (_, key) => ({
               key,
@@ -667,6 +734,7 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: checking the third of four addresses" t={t} language={language}>
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({
             targets: rowsOf(severalScan),
             busy: true,
@@ -680,12 +748,50 @@ export default function Catalog() {
       </Scene>
       <Scene name="Screen: stopping after the current address" t={t} language={language}>
         <AuditScreen
+          project={sceneProject()}
           audit={sceneAudit({
             targets: rowsOf(severalScan),
             busy: true,
             stopping: true,
             progress: { position: 2, total: 4, address: address(liveReport, "/account") },
           })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: a project with a token opened into the form" t={t} language={language}>
+        <AuditScreen
+          audit={sceneAudit({ targets: rowsOf(severalScan), authentication: "bearer" })}
+          project={sceneProject({ kind: "opened", fileName: "shop-api.json", bearer: true })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: saving a project stopped at an invalid row" t={t} language={language}>
+        <AuditScreen
+          audit={sceneAudit({
+            targets: [...rowsOf(severalScan), { key: 9, url: "ftp://shop.example.test" }],
+            errorPosition: 5,
+          })}
+          project={sceneProject({
+            kind: "error",
+            error: { key: "error.invalidUrl", index: 4 },
+            address: { position: 5, source: "form" },
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: choosing a project file" t={t} language={language}>
+        <AuditScreen
+          audit={sceneAudit({ targets: rowsOf(severalScan) })}
+          project={sceneProject({ kind: "opening" }, true)}
           language={language}
           exporting={false}
           onExportBusy={noop}

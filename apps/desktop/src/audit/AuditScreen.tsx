@@ -7,6 +7,7 @@ import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./R
 import { ScanOverview } from "./ScanOverview";
 import { useReveal } from "./useReveal";
 import type { useAudit } from "../useAudit";
+import type { useProjectFile } from "../useProjectFile";
 import { finalOrigin } from "../scan.ts";
 import { fill, type Language, type Translate } from "../i18n.ts";
 import "./result.css";
@@ -17,12 +18,14 @@ import "./result.css";
  */
 export function AuditScreen({
   audit,
+  project,
   language,
   exporting,
   onExportBusy,
   t,
 }: {
   audit: ReturnType<typeof useAudit>;
+  project: ReturnType<typeof useProjectFile>;
   language: Language;
   exporting: boolean;
   onExportBusy: (busy: boolean) => void;
@@ -36,7 +39,7 @@ export function AuditScreen({
     total > 1 ? fill(t("scan.entry"), { position: audit.selected + 1, total }) : undefined;
   return (
     <>
-      <InspectPanel audit={audit} locked={exporting} t={t} />
+      <InspectPanel audit={audit} project={project} locked={exporting} t={t} />
       {busy && (
         <WaitingResult
           opening={audit.opening}

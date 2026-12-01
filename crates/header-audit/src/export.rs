@@ -1,11 +1,11 @@
 //! Offline report rendering and publication without replacing existing files.
 
 use crate::auth::{BearerToken, RequestAuthentication};
+use crate::files::{Existing, PublishError, publish};
 use crate::{Status, scan::ScanRun, text::Language};
 
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::File,
     io::{self, Write},
     path::Path,
 };
@@ -188,7 +188,9 @@ pub fn save_scan(
     path: &Path,
 ) -> Result<(), ExportError> {
     let bytes = render_scan(scan, format, language)?;
-    publish_new(path, |file| file.write_all(&bytes))
+    Ok(publish(path, Existing::Keep, |file| {
+        file.write_all(&bytes)
+    })?)
 }
 
 /// The credential is written only through this explicit file-only entry point.
@@ -208,42 +210,19 @@ pub fn save_scan_with_token(
     let result = render_into(scan, format, language, Some(token), &mut buffer);
     let bytes = zeroize::Zeroizing::new(buffer.bytes);
     result?;
-    publish_new(path, |file| file.write_all(&bytes))
+    Ok(publish(path, Existing::Keep, |file| {
+        file.write_all(&bytes)
+    })?)
 }
 
-fn publish_new(
-    path: &Path,
-    write: impl FnOnce(&mut File) -> io::Result<()>,
-) -> Result<(), ExportError> {
-    let name = path.file_name().ok_or(ExportError::InvalidPath)?;
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        // Alternate data streams are not independent report files.
-        if name.encode_wide().any(|ch| ch == u16::from(b':')) {
-            return Err(ExportError::InvalidPath);
+impl From<PublishError> for ExportError {
+    fn from(error: PublishError) -> Self {
+        match error {
+            PublishError::InvalidPath => Self::InvalidPath,
+            PublishError::Exists => Self::Exists,
+            PublishError::Write => Self::Write,
         }
     }
-    let _ = name;
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let mut temp = tempfile::Builder::new()
-        .prefix(".smw-report-")
-        .tempfile_in(parent)
-        .map_err(|_| ExportError::Write)?;
-    write(temp.as_file_mut()).map_err(|_| ExportError::Write)?;
-    temp.as_file_mut().flush().map_err(|_| ExportError::Write)?;
-    temp.as_file().sync_all().map_err(|_| ExportError::Write)?;
-    temp.persist_noclobber(path).map_err(|error| {
-        if error.error.kind() == io::ErrorKind::AlreadyExists || path.symlink_metadata().is_ok() {
-            ExportError::Exists
-        } else {
-            ExportError::Write
-        }
-    })?;
-    Ok(())
 }
 
 #[cfg(test)]
@@ -264,34 +243,5 @@ mod tests {
             assert_eq!(buffer.bytes, bytes);
             assert_eq!(buffer.write(&[]).unwrap(), 0);
         }
-    }
-
-    #[test]
-    fn a_failed_writer_never_publishes_partial_contents() {
-        let directory = tempfile::tempdir().unwrap();
-        let target = directory.path().join("report.json");
-        let result = publish_new(&target, |file| {
-            file.write_all(b"partial report")?;
-            Err(io::Error::other("simulated write failure"))
-        });
-        assert_eq!(result, Err(ExportError::Write));
-        assert!(!target.exists());
-        assert_eq!(directory.path().read_dir().unwrap().count(), 0);
-    }
-
-    #[test]
-    fn a_target_created_during_the_write_is_never_replaced() {
-        let directory = tempfile::tempdir().unwrap();
-        let target = directory.path().join("report.json");
-        let result = publish_new(&target, |file| {
-            file.write_all(b"complete report")?;
-            std::fs::write(&target, b"created by another writer")
-        });
-        assert_eq!(result, Err(ExportError::Exists));
-        assert_eq!(
-            std::fs::read(&target).unwrap(),
-            b"created by another writer"
-        );
-        assert_eq!(directory.path().read_dir().unwrap().count(), 1);
     }
 }

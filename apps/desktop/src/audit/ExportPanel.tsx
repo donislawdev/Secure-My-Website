@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "../ui/Button";
 import { Checkbox } from "../ui/Form";
 import { Panel } from "../ui/Panel";
+import { StatusLine } from "../ui/StatusLine";
 import { useReportExport } from "../useReportExport";
 import { reportFormats } from "../exportFormats.ts";
 import { fill, type Language, type Translate } from "../i18n.ts";
@@ -55,12 +56,7 @@ export function ExportPanel({
           onChange={setIncludeToken}
         />
       )}
-      <p
-        role={error ? "alert" : "status"}
-        className={error ? "export__status export__status--error" : "export__status"}
-      >
-        {t(message ?? "export.newFile")}
-      </p>
+      <StatusLine error={error}>{t(message ?? "export.newFile")}</StatusLine>
     </Panel>
   );
 }

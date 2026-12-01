@@ -12,10 +12,11 @@ import {
   type ScanRun,
 } from "./scan.ts";
 import { addressRows, type AddressRow } from "./addressRows.ts";
+import type { Authentication, ScanProject } from "./project.ts";
 import type { Language } from "./i18n.ts";
 import { comparisonSides } from "./comparisonSides.ts";
 
-export type Authentication = "none" | "bearer";
+export type { Authentication } from "./project.ts";
 
 function errorKey(value: unknown, fallback: string): string {
   return typeof value === "string" && value.startsWith("error.") && Object.hasOwn(en, value)
@@ -153,6 +154,16 @@ export function useAudit(exporting: boolean) {
     }
   }
 
+  /** Fills the form from a project. Nothing is sent, and the token field starts empty. */
+  function loadProject(project: ScanProject) {
+    if (tokenInput.current) tokenInput.current.value = "";
+    setTargets(rows.from(project.addresses));
+    setPasteTruncated(false);
+    setAuthentication(project.authentication);
+    setProbeHttp3(project.probeHttp3);
+    setErrorPosition(null);
+  }
+
   function editTargets(next: AddressRow[]) {
     setTargets(next);
     setPasteTruncated(false);
@@ -173,6 +184,15 @@ export function useAudit(exporting: boolean) {
     },
     pasteTruncated,
     canSubmit: rows.filled(targets).length > 0,
+    /** What a project would save: the filled rows and the options, never the token. */
+    projectRequest: () => ({
+      rows: rows.filled(targets),
+      bearer: authentication === "bearer",
+      probeHttp3,
+    }),
+    loadProject,
+    /** Marks the row an error is about, counted from one, or clears the mark. */
+    markInvalid: setErrorPosition,
     probeHttp3,
     setProbeHttp3,
     authentication,

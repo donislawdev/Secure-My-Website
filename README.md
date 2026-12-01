@@ -77,6 +77,36 @@ The whole list is checked before the first request. An invalid address, an addre
 
 Each address has its own 15-second limit and redirect budget. When an address fails, the scan continues and the report says why that address has no result. The CLI then exits with code `3`, even when other addresses have warnings, so a CI job never passes on part of the list. A scan of a single address that fails exits with code `2` and writes no report, as before. The optional HTTP/3 check runs once for each origin of the scan.
 
+## Save a scan as a project
+
+A project file keeps the addresses of a scan and its options, so the same scan can be opened again in the desktop app or run by the CLI, for example in CI. It never holds the access token or any result.
+
+In the desktop app, **Save project** at the top of the form saves the filled addresses, the access mode and the HTTP/3 option. The addresses are checked first, as when you inspect, and an invalid one is marked in the form. The save dialog asks before it replaces a file. **Open project** fills the form from a project file and sends nothing. When the project uses a token, the token field stays empty until you enter the token.
+
+In the CLI, `--save-project FILE` saves the addresses from the arguments or from `--url-list`, with `--probe-http3` and `--bearer-stdin`, and sends no request. It reads no token and never replaces an existing file. `--project FILE` runs the saved scan. Add `--bearer-stdin` exactly when the project uses a token. `--dry-run` checks a project and shows its plan without a request.
+
+```sh
+secure-my-website https://example.com/ https://example.com/login --save-project shop.json
+secure-my-website --project shop.json --dry-run
+secure-my-website --project shop.json --json --output scan.json --baseline baseline.json
+```
+
+A project is a small JSON file. The app writes every setting, in this order, with two-space indentation, so saving the same project again gives the same file. A hand-written project can leave out `authentication` (default `"none"`) and `probeHttp3` (default `false`).
+
+```json
+{
+  "schemaVersion": 1,
+  "addresses": [
+    "https://example.com/",
+    "https://example.com/search?q=shoes"
+  ],
+  "authentication": "none",
+  "probeHttp3": false
+}
+```
+
+Each address is saved as it will be requested, with `https://` added when the scheme was left out and without the part after `#`. The part after `?` is kept, because it is part of the request, so do not save addresses that carry secrets. A project file can be up to 128 KiB. A setting the app does not know, a setting given twice or a wrong value stops the CLI with exit code `2` before any request, and the message names the setting, the JSON line or the address. Until the first release, the project format can change in incompatible ways.
+
 ## Open a saved report
 
 Select **Open report** in the desktop app and choose a JSON report, or run `secure-my-website --report report.json`. This displays a saved schema 3 report without sending HTTP requests, reading a token, reassessing findings or filling in the audit form. Cancelling the file dialog or opening an invalid file keeps the previous result. Opening a file clears any token waiting in the desktop form.
@@ -122,7 +152,7 @@ After a desktop audit, select **HTML**, **Markdown** or **JSON** under **Save re
 
 The HTML report is one file to open in any browser, print or attach to a ticket. It follows the reader's light or dark system setting and prints light. It contains no scripts, fonts or images and loads nothing when opened. Its own Content-Security-Policy blocks any request. The Markdown report suits issues, pull requests and wikis. Values from the response are set as code, so they never turn into links or markup. Cancelling the dialog keeps your results. Starting another audit clears the previous result, including when the new audit fails.
 
-In the CLI, combine `--output PATH` with `--json`, `--markdown` or `--html`. The parent directory must exist. Omit `--output` or use `--output -` to write to stdout. `--dry-run` requires `--output` and prints a text plan without sending requests or creating files. It exits with `0` for a valid plan and does not test network access, permissions or disk space.
+In the CLI, combine `--output PATH` with `--json`, `--markdown` or `--html`. The parent directory must exist. Omit `--output` or use `--output -` to write to stdout. `--dry-run` prints a text plan without sending requests or creating files. With a report format it also requires `--output`. It exits with `0` for a valid plan and does not test network access, permissions or disk space.
 
 Existing files, directories and links are never replaced. A report is prepared in memory within the current output limits for each address of the scan: 256 KiB for JSON, 512 KiB for Markdown and 1 MiB for HTML, including an explicitly included token. Markdown and HTML have larger budgets for translated explanations and HTML also carries its stylesheet. These are bounds for the current report, not a permanent cap on future audit features. The report is written to a temporary file in the destination directory and published only after the full content is written and synchronized. A failed write does not publish a partial report under the chosen filename. An abrupt shutdown can leave a temporary file. This does not guarantee filesystem durability after a power loss or protection against another process changing a shared destination directory. Use a directory you control.
 

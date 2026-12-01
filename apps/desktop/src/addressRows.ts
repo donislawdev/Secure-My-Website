@@ -21,6 +21,9 @@ export function addressRows() {
   const row = (url: string): AddressRow => ({ key: next++, url });
   return {
     initial: (): AddressRow[] => [row("")],
+    /** Rows for a list of addresses, such as an opened project. */
+    from: (urls: readonly string[]): AddressRow[] =>
+      urls.length > 0 ? urls.slice(0, maxScanAddresses).map(row) : [row("")],
     set: (rows: readonly AddressRow[], index: number, url: string) =>
       rows.map((item, i) => (i === index ? { ...item, url } : item)),
     add: (rows: readonly AddressRow[]) =>

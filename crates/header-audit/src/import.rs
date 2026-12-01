@@ -12,7 +12,7 @@ use crate::{
 };
 use reqwest::Url;
 use serde::{Deserialize, de::IgnoredAny};
-use std::{fs::File, io::Read, path::Path};
+use std::path::Path;
 
 /// The budget of one address in a saved scan. It grows with the report so the
 /// largest audit still saves.
@@ -26,6 +26,8 @@ pub enum ImportError {
     Read,
     TooLarge,
     Invalid,
+    /// The file is a scan project, which holds settings, not results.
+    Project,
 }
 
 impl ImportError {
@@ -34,6 +36,7 @@ impl ImportError {
             Self::Read => "error.importRead",
             Self::TooLarge => "error.importLimit",
             Self::Invalid => "error.importInvalid",
+            Self::Project => "error.importIsProject",
         }
     }
 }
@@ -50,6 +53,13 @@ struct InputScan {
 #[derive(Deserialize)]
 struct InputShape {
     entries: Vec<IgnoredAny>,
+}
+
+/// A scan project has addresses where a saved scan has entries.
+#[derive(Deserialize)]
+struct ProjectShape {
+    #[serde(rename = "addresses")]
+    _addresses: IgnoredAny,
 }
 
 #[derive(Deserialize)]
@@ -239,26 +249,17 @@ struct InputFinding {
 /// Reads at most the limit plus one byte, even if the file grows after metadata.
 /// Use regular files in a directory you control. Filesystem calls have no deadline.
 pub fn load_scan(path: &Path) -> Result<ScanRun, ImportError> {
-    check_metadata(&std::fs::metadata(path).map_err(|_| ImportError::Read)?)?;
-    let file = File::open(path).map_err(|_| ImportError::Read)?;
-    check_metadata(&file.metadata().map_err(|_| ImportError::Read)?)?;
     // The file may contain an explicitly exported token. Discard it during
     // deserialization and clear the owned input buffer when viewing finishes.
+    // The buffer never grows, so no earlier copy is left behind.
     let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(MAX_IMPORT_BYTES + 1));
-    file.take((MAX_IMPORT_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|_| ImportError::Read)?;
+    crate::files::read_limited(path, MAX_IMPORT_BYTES, &mut bytes).map_err(
+        |error| match error {
+            crate::files::ReadError::Read => ImportError::Read,
+            crate::files::ReadError::TooLarge => ImportError::TooLarge,
+        },
+    )?;
     parse_scan(&bytes)
-}
-
-fn check_metadata(metadata: &std::fs::Metadata) -> Result<(), ImportError> {
-    if !metadata.is_file() {
-        return Err(ImportError::Read);
-    }
-    if metadata.len() > MAX_IMPORT_BYTES as u64 {
-        return Err(ImportError::TooLarge);
-    }
-    Ok(())
 }
 
 /// Unknown fields are ignored for viewing. Callers must not export this projection
@@ -272,7 +273,13 @@ pub fn parse_scan(bytes: &[u8]) -> Result<ScanRun, ImportError> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     // Count the entries first, so each one keeps the budget of a single report
     // before any of them is read into memory.
-    let shape: InputShape = serde_json::from_str(text).map_err(|_| ImportError::Invalid)?;
+    let shape: InputShape = serde_json::from_str(text).map_err(|_| {
+        if serde_json::from_str::<ProjectShape>(text).is_ok() {
+            ImportError::Project
+        } else {
+            ImportError::Invalid
+        }
+    })?;
     if shape.entries.is_empty() || shape.entries.len() > MAX_SCAN_ADDRESSES {
         return Err(ImportError::Invalid);
     }

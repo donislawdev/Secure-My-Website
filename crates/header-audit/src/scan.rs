@@ -5,13 +5,12 @@
 use crate::{
     InspectionFailure, Report, Status,
     auth::{BearerToken, RequestAuthentication},
+    files::{self, ReadError},
     protocol::{self, Http3Probe},
 };
 use reqwest::Url;
 use serde::Serialize;
 use std::{
-    fs::File,
-    io::Read,
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -202,7 +201,7 @@ impl PlanError {
         }
     }
 
-    const fn at(key: &'static str, index: usize) -> Self {
+    pub(crate) const fn at(key: &'static str, index: usize) -> Self {
         Self {
             key,
             index: Some(index),
@@ -213,9 +212,10 @@ impl PlanError {
 
 /// A checked list of addresses. Every address is valid and unique, and with a token
 /// every address uses HTTPS on one origin, so a mistyped host cannot receive it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScanPlan {
-    inputs: Vec<String>,
+    /// The canonical URL each request goes to, query included.
+    requests: Vec<String>,
     addresses: Vec<String>,
     authentication: RequestAuthentication,
 }
@@ -228,11 +228,17 @@ impl ScanPlan {
         if inputs.len() > MAX_SCAN_ADDRESSES {
             return Err(PlanError::list("error.addressListLimit"));
         }
+        let mut requests = Vec::with_capacity(inputs.len());
         let mut addresses: Vec<String> = Vec::with_capacity(inputs.len());
         let mut token_origin = None;
         for (index, input) in inputs.iter().enumerate() {
             let url = crate::parse_target(input.as_ref())
                 .map_err(|error| PlanError::at(error.key(), index))?;
+            // The canonical form can be longer than what was typed, for example after
+            // punycode or percent-encoding. It is what is requested, saved and read back.
+            if url.as_str().len() > crate::MAX_TARGET_BYTES {
+                return Err(PlanError::at(crate::AuditError::InvalidUrl.key(), index));
+            }
             if bearer {
                 if url.scheme() != "https" {
                     return Err(PlanError::at("error.bearerHttps", index));
@@ -251,9 +257,10 @@ impl ScanPlan {
                 });
             }
             addresses.push(address);
+            requests.push(url.into());
         }
         Ok(Self {
-            inputs: inputs.iter().map(|i| i.as_ref().to_owned()).collect(),
+            requests,
             addresses,
             authentication: if bearer {
                 RequestAuthentication::Bearer
@@ -266,6 +273,12 @@ impl ScanPlan {
     /// The addresses as the report will name them, in list order.
     pub fn addresses(&self) -> &[String] {
         &self.addresses
+    }
+
+    /// The canonical URLs the scan requests, in list order. Unlike [`Self::addresses`]
+    /// they keep the query, so a saved project repeats the same requests.
+    pub fn requests(&self) -> &[String] {
+        &self.requests
     }
 
     pub const fn authentication(&self) -> RequestAuthentication {
@@ -323,8 +336,8 @@ pub(crate) fn run_with(
     };
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
-    let mut entries = Vec::with_capacity(plan.inputs.len());
-    for (index, (input, address)) in plan.inputs.iter().zip(&plan.addresses).enumerate() {
+    let mut entries = Vec::with_capacity(plan.requests.len());
+    for (index, (request, address)) in plan.requests.iter().zip(&plan.addresses).enumerate() {
         let outcome = if mismatch {
             ScanOutcome::Failure(InspectionFailure::from("error.tokenInput"))
         } else if stop.load(Ordering::Acquire) {
@@ -333,7 +346,7 @@ pub(crate) fn run_with(
             progress(index);
             let probe: Option<&mut dyn FnMut(&str) -> Http3Probe> =
                 if probe_http3 { Some(&mut probe) } else { None };
-            match crate::inspect_with(input, token, probe) {
+            match crate::inspect_with(request, token, probe) {
                 Ok(report) => ScanOutcome::Report(Box::new(report)),
                 Err(failure) => ScanOutcome::Failure(failure),
             }
@@ -362,23 +375,11 @@ pub struct ListedAddress {
 /// surrounding spaces are ignored, and a UTF-8 BOM is accepted. The file is not
 /// checked against the scan limits here, so the caller can name the line at fault.
 pub fn read_address_list(path: &Path) -> Result<Vec<ListedAddress>, &'static str> {
-    let check = |metadata: std::fs::Metadata| {
-        if !metadata.is_file() {
-            Err("error.addressListRead")
-        } else if metadata.len() > MAX_ADDRESS_LIST_BYTES as u64 {
-            Err("error.addressListSize")
-        } else {
-            Ok(())
-        }
-    };
-    check(std::fs::metadata(path).map_err(|_| "error.addressListRead")?)?;
-    let file = File::open(path).map_err(|_| "error.addressListRead")?;
-    check(file.metadata().map_err(|_| "error.addressListRead")?)?;
-    // Read at most one byte over the limit, even if the file grows after the check.
     let mut bytes = Vec::with_capacity(MAX_ADDRESS_LIST_BYTES + 1);
-    file.take((MAX_ADDRESS_LIST_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "error.addressListRead")?;
+    files::read_limited(path, MAX_ADDRESS_LIST_BYTES, &mut bytes).map_err(|error| match error {
+        ReadError::Read => "error.addressListRead",
+        ReadError::TooLarge => "error.addressListSize",
+    })?;
     parse_address_list(&bytes)
 }
 

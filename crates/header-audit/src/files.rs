@@ -1,0 +1,198 @@
+//! Bounded reading and atomic publishing of the files the application reads and
+//! writes: address lists, saved scans and scan projects.
+
+use std::{
+    fs::File,
+    io::{self, Read, Write},
+    path::Path,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReadError {
+    /// Missing, not a regular file, or not readable.
+    Read,
+    TooLarge,
+}
+
+/// Reads a regular file of at most `limit` bytes into `bytes`. At most one byte over
+/// the limit is read, even if the file grows after its size was checked.
+pub(crate) fn read_limited(
+    path: &Path,
+    limit: usize,
+    bytes: &mut Vec<u8>,
+) -> Result<(), ReadError> {
+    let check = |metadata: std::fs::Metadata| {
+        if !metadata.is_file() {
+            Err(ReadError::Read)
+        } else if metadata.len() > limit as u64 {
+            Err(ReadError::TooLarge)
+        } else {
+            Ok(())
+        }
+    };
+    check(std::fs::metadata(path).map_err(|_| ReadError::Read)?)?;
+    let file = File::open(path).map_err(|_| ReadError::Read)?;
+    check(file.metadata().map_err(|_| ReadError::Read)?)?;
+    file.take(limit as u64 + 1)
+        .read_to_end(bytes)
+        .map_err(|_| ReadError::Read)?;
+    if bytes.len() > limit {
+        return Err(ReadError::TooLarge);
+    }
+    Ok(())
+}
+
+/// What publishing does when the path already names a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Existing {
+    /// Fail and leave the existing file as it was.
+    Keep,
+    /// Replace it in one step. Only for a destination the user confirmed.
+    Replace,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PublishError {
+    InvalidPath,
+    Exists,
+    Write,
+}
+
+/// Writes the whole file next to its destination first, then moves it into place,
+/// so an interrupted write never leaves a partial or empty file at `path`. A crash may
+/// leave a temporary file in the destination directory. Filesystem-level durability
+/// and protection against a hostile writer of that directory are not promised.
+pub(crate) fn publish(
+    path: &Path,
+    existing: Existing,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> Result<(), PublishError> {
+    let name = path.file_name().ok_or(PublishError::InvalidPath)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        // Alternate data streams are not independent files.
+        if name.encode_wide().any(|ch| ch == u16::from(b':')) {
+            return Err(PublishError::InvalidPath);
+        }
+    }
+    let _ = name;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut temp = tempfile::Builder::new()
+        .prefix(".smw-")
+        .tempfile_in(parent)
+        .map_err(|_| PublishError::Write)?;
+    write(temp.as_file_mut()).map_err(|_| PublishError::Write)?;
+    temp.as_file_mut()
+        .flush()
+        .map_err(|_| PublishError::Write)?;
+    temp.as_file().sync_all().map_err(|_| PublishError::Write)?;
+    match existing {
+        Existing::Keep => temp.persist_noclobber(path).map_err(|error| {
+            if error.error.kind() == io::ErrorKind::AlreadyExists || path.symlink_metadata().is_ok()
+            {
+                PublishError::Exists
+            } else {
+                PublishError::Write
+            }
+        })?,
+        Existing::Replace => {
+            // Only a regular file is replaced, never a directory or a link.
+            if path
+                .symlink_metadata()
+                .is_ok_and(|metadata| !metadata.file_type().is_file())
+            {
+                return Err(PublishError::InvalidPath);
+            }
+            temp.persist(path).map_err(|_| PublishError::Write)?
+        }
+    };
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_writer_never_publishes_partial_contents() {
+        for existing in [Existing::Keep, Existing::Replace] {
+            let directory = tempfile::tempdir().unwrap();
+            let target = directory.path().join("report.json");
+            let result = publish(&target, existing, |file| {
+                file.write_all(b"partial report")?;
+                Err(io::Error::other("simulated write failure"))
+            });
+            assert_eq!(result, Err(PublishError::Write));
+            assert!(!target.exists());
+            assert_eq!(directory.path().read_dir().unwrap().count(), 0);
+        }
+    }
+
+    #[test]
+    fn a_target_created_during_the_write_is_never_replaced() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("report.json");
+        let result = publish(&target, Existing::Keep, |file| {
+            file.write_all(b"complete report")?;
+            std::fs::write(&target, b"created by another writer")
+        });
+        assert_eq!(result, Err(PublishError::Exists));
+        assert_eq!(
+            std::fs::read(&target).unwrap(),
+            b"created by another writer"
+        );
+        assert_eq!(directory.path().read_dir().unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_confirmed_destination_is_replaced_whole_or_left_alone() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("project.json");
+        std::fs::write(&target, b"old project").unwrap();
+        let failed = publish(&target, Existing::Replace, |file| {
+            file.write_all(b"new")?;
+            Err(io::Error::other("simulated write failure"))
+        });
+        assert_eq!(failed, Err(PublishError::Write));
+        assert_eq!(std::fs::read(&target).unwrap(), b"old project");
+        publish(&target, Existing::Replace, |file| {
+            file.write_all(b"new project")
+        })
+        .unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"new project");
+        assert_eq!(directory.path().read_dir().unwrap().count(), 1);
+        // A directory at the destination is not a file to replace.
+        let folder = directory.path().join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(
+            publish(&folder, Existing::Replace, |file| file.write_all(b"x")),
+            Err(PublishError::InvalidPath)
+        );
+        assert!(folder.is_dir());
+    }
+
+    #[test]
+    fn a_limited_read_takes_the_exact_limit_and_refuses_one_byte_more() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("file");
+        std::fs::write(&path, vec![b'x'; 8]).unwrap();
+        let mut bytes = Vec::new();
+        read_limited(&path, 8, &mut bytes).unwrap();
+        assert_eq!(bytes.len(), 8);
+        let mut bytes = Vec::new();
+        assert_eq!(read_limited(&path, 7, &mut bytes), Err(ReadError::TooLarge));
+        let mut bytes = Vec::new();
+        assert_eq!(
+            read_limited(directory.path(), 8, &mut bytes),
+            Err(ReadError::Read)
+        );
+        assert_eq!(
+            read_limited(&directory.path().join("missing"), 8, &mut bytes),
+            Err(ReadError::Read)
+        );
+    }
+}

@@ -79,12 +79,3 @@
   font-size: var(--text-small);
   max-width: var(--size-prose);
 }
-
-.export__status {
-  color: var(--color-ink-muted);
-  font-size: var(--text-small);
-}
-
-.export__status--error {
-  color: var(--color-error);
-}

@@ -2,25 +2,58 @@ import { AddressList } from "./AddressList";
 import { Button } from "../ui/Button";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../ui/Form";
 import { Panel } from "../ui/Panel";
+import { StatusLine } from "../ui/StatusLine";
 import type { Authentication, useAudit } from "../useAudit";
+import type { useProjectFile } from "../useProjectFile";
+import { projectStatusText } from "../project.ts";
 import { maxScanAddresses } from "../scan.ts";
 import type { Translate } from "../i18n.ts";
 import "./inspect.css";
 
-/** The one main action of the window: which addresses to inspect and how. */
+/**
+ * The one main action of the window: which addresses to inspect and how. A project
+ * file keeps the same form for later, here or in the CLI.
+ */
 export function InspectPanel({
   audit,
+  project,
   locked,
   t,
 }: {
   audit: ReturnType<typeof useAudit>;
+  project: ReturnType<typeof useProjectFile>;
   locked: boolean;
   t: Translate;
 }) {
-  const disabled = audit.busy || locked;
+  const disabled = audit.busy || project.busy || locked;
   const bearer = audit.authentication === "bearer";
   return (
-    <Panel title={t("inspect.title")} titleLevel={1} description={t("inspect.description")}>
+    <Panel
+      title={t("inspect.title")}
+      titleLevel={1}
+      description={t("inspect.description")}
+      busy={project.busy}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            icon="folderOpen"
+            disabled={disabled}
+            onClick={() => void project.open()}
+          >
+            {t("project.open")}
+          </Button>
+          <Button
+            variant="quiet"
+            icon="save"
+            disabled={disabled || !audit.canSubmit}
+            onClick={() => void project.save()}
+          >
+            {t("project.save")}
+          </Button>
+        </>
+      }
+    >
       <form className="inspect" onSubmit={audit.submit} aria-busy={audit.busy}>
         <FormGrid>
           <FormRow
@@ -97,6 +130,11 @@ export function InspectPanel({
               describedBy={audit.probeHttp3 ? "probe-help" : undefined}
               onChange={audit.setProbeHttp3}
             />
+          </FormRow>
+          <FormRow label={t("project.title")}>
+            <StatusLine error={project.status.kind === "error"}>
+              {projectStatusText(project.status, t)}
+            </StatusLine>
           </FormRow>
         </FormGrid>
       </form>

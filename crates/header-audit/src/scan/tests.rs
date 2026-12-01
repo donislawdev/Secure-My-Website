@@ -322,3 +322,16 @@ fn the_window_learns_which_address_failed_and_which_one_is_being_checked() {
     let stopped = run(&one, None, false, &AtomicBool::new(true), |_| {});
     assert_eq!(stopped.only_failure().unwrap().key, "error.scanStopped");
 }
+
+#[test]
+fn an_address_whose_canonical_form_outgrows_the_limit_is_refused_before_any_request() {
+    // Typed within the limit, but the scheme and percent-encoding make the request longer,
+    // and a report naming it could not be opened again.
+    let typed = format!("example.test/{}", "é".repeat(2_030));
+    assert!(typed.len() <= 4096);
+    let error = ScanPlan::new(&["https://example.test/", typed.as_str()], false).unwrap_err();
+    assert_eq!((error.key, error.index), ("error.invalidUrl", Some(1)));
+    let plan = ScanPlan::new(&["Example.TEST/a?b=1#c"], false).unwrap();
+    assert_eq!(plan.requests(), ["https://example.test/a?b=1"]);
+    assert_eq!(plan.addresses(), ["https://example.test/a"]);
+}

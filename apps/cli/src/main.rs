@@ -1,17 +1,19 @@
 mod color;
+mod options;
 
 use color::color_output;
 use header_audit::{
     Status,
-    auth::BearerToken,
-    export::{ReportFormat, render_scan, save_scan, save_scan_with_token},
+    auth::{BearerToken, RequestAuthentication},
+    export::{render_scan, save_scan, save_scan_with_token},
+    project::{self, ProjectError, SaveMode, ScanProject},
     render::terminal::{ComparisonSides, Style, write_comparison, write_scan},
     scan::{self, ListedAddress, PlanError, ScanPlan, ScanRun},
     text::{Language, english as t},
 };
+use options::Options;
 use std::{
     io::{self, IsTerminal, Write},
-    path::PathBuf,
     process::ExitCode,
     sync::atomic::AtomicBool,
 };
@@ -25,110 +27,23 @@ fn run() -> Result<u8, &'static str> {
         writeln!(io::stdout().lock(), "{}", t("cli.help")).map_err(|_| "error.output")?;
         return Ok(0);
     }
-    let mut format = None;
-    let mut output_path = None;
-    let mut report_path = None;
-    let mut comparison_path = None;
-    let mut baseline_path = None;
-    let mut list_path = None;
-    let mut status_filter = None;
-    let mut dry_run = false;
-    let mut bearer_stdin = false;
-    let mut include_token = false;
-    let mut probe_http3 = false;
-    let mut targets = Vec::new();
-    let mut arguments = args.iter();
-    while let Some(arg) = arguments.next() {
-        let arg = arg.to_str().ok_or("error.arguments")?;
-        if matches!(arg, "--json" | "--markdown" | "--html") && format.is_none() {
-            format = Some(match arg {
-                "--json" => ReportFormat::Json,
-                "--markdown" => ReportFormat::Markdown,
-                _ => ReportFormat::Html,
-            });
-        } else if arg == "--include-token" && !include_token {
-            include_token = true;
-        } else if arg == "--dry-run" && !dry_run {
-            dry_run = true;
-        } else if arg == "--probe-http3" && !probe_http3 {
-            probe_http3 = true;
-        } else if arg == "--bearer-stdin" && !bearer_stdin {
-            bearer_stdin = true;
-        } else if arg == "--status" && status_filter.is_none() {
-            status_filter = Some(match arguments.next().and_then(|value| value.to_str()) {
-                Some("pass") => Status::Pass,
-                Some("warning") => Status::Warning,
-                Some("review") => Status::Review,
-                Some("info") => Status::Info,
-                Some("not-applicable") => Status::NotApplicable,
-                _ => return Err("error.statusFilter"),
-            });
-        } else if arg == "--output" && output_path.is_none() {
-            let path = arguments.next().ok_or("error.arguments")?;
-            if path.is_empty()
-                || path
-                    .to_str()
-                    .is_some_and(|s| s != "-" && s.starts_with('-'))
-            {
-                return Err("error.arguments");
-            }
-            output_path = Some(PathBuf::from(path));
-        } else if matches!(arg, "--report" | "--compare" | "--baseline" | "--url-list") {
-            let slot = match arg {
-                "--report" => &mut report_path,
-                "--compare" => &mut comparison_path,
-                "--baseline" => &mut baseline_path,
-                _ => &mut list_path,
-            };
-            let path = arguments.next().ok_or("error.arguments")?;
-            if slot.is_some() || path.is_empty() || path.as_encoded_bytes().starts_with(b"-") {
-                return Err("error.arguments");
-            }
-            *slot = Some(PathBuf::from(path));
-        } else if arg.starts_with('-') {
-            return Err("error.arguments");
-        } else {
-            targets.push(arg);
-        }
-    }
-    if include_token
-        && (!bearer_stdin
-            || output_path
-                .as_ref()
-                .is_none_or(|path| path.as_os_str() == "-"))
-    {
-        return Err("error.tokenExport");
-    }
-    if (output_path.is_some() && format.is_none()) || (status_filter.is_some() && format.is_some())
-    {
-        return Err("error.arguments");
-    }
-    if comparison_path.is_some() && (report_path.is_none() || status_filter.is_some()) {
-        return Err("error.arguments");
-    }
-    if baseline_path.is_some() && (comparison_path.is_some() || status_filter.is_some()) {
-        return Err("error.arguments");
-    }
-    // The comparison takes stdout, so a report in a file format needs a file of its own.
-    if baseline_path.is_some()
-        && report_path.is_none()
-        && format.is_some()
-        && output_path
-            .as_ref()
-            .is_none_or(|path| path.as_os_str() == "-")
-    {
-        return Err("error.baselineOutput");
-    }
+    let Options {
+        format,
+        output_path,
+        report_path,
+        comparison_path,
+        baseline_path,
+        list_path,
+        project_path,
+        save_project_path,
+        status_filter,
+        dry_run,
+        bearer_stdin,
+        include_token,
+        probe_http3,
+        targets,
+    } = options::parse(&args)?;
     if let Some(path) = report_path {
-        if !targets.is_empty()
-            || list_path.is_some()
-            || bearer_stdin
-            || probe_http3
-            || format.is_some()
-            || dry_run
-        {
-            return Err("error.arguments");
-        }
         let report = header_audit::import::load_scan(&path).map_err(|e| e.key())?;
         if let Some(second_path) = comparison_path {
             let second = header_audit::import::load_scan(&second_path).map_err(|e| e.key())?;
@@ -140,61 +55,86 @@ fn run() -> Result<u8, &'static str> {
         }
         return print_scan(&report, true, status_filter);
     }
-    // The addresses come from the arguments or from a file, never from both.
-    let listed: Option<Vec<ListedAddress>> = match list_path {
-        Some(_) if !targets.is_empty() => return Err("error.arguments"),
-        Some(path) => Some(scan::read_address_list(&path)?),
-        None if targets.is_empty() => return Err("error.arguments"),
-        None => None,
+    let (plan, probe_http3) = if let Some(path) = &project_path {
+        let project = match project::load_project(path) {
+            Ok(project) => project,
+            Err(error) => return report_project_error(&error),
+        };
+        // The token flag must say what the project does, so a token is never read for
+        // a project that sends none, and never missing from one that needs it.
+        match (project.plan().authentication(), bearer_stdin) {
+            (RequestAuthentication::Bearer, false) => return Err("error.projectToken"),
+            (RequestAuthentication::None, true) => return Err("error.projectNoToken"),
+            _ => {}
+        }
+        (project.plan().clone(), project.probe_http3())
+    } else {
+        let listed = list_path
+            .map(|path| scan::read_address_list(&path))
+            .transpose()?;
+        let inputs: Vec<&str> = match &listed {
+            Some(listed) => listed.iter().map(|item| item.address.as_str()).collect(),
+            None => targets.iter().map(String::as_str).collect(),
+        };
+        match ScanPlan::new(&inputs, bearer_stdin) {
+            Ok(plan) => (plan, probe_http3),
+            Err(error) => return report_plan_error(error, listed.as_deref()),
+        }
     };
-    let inputs: Vec<&str> = match &listed {
-        Some(listed) => listed.iter().map(|item| item.address.as_str()).collect(),
-        None => targets,
-    };
-    let plan = match ScanPlan::new(&inputs, bearer_stdin) {
-        Ok(plan) => plan,
-        Err(error) => return report_plan_error(error, listed.as_deref()),
-    };
+    if let Some(path) = save_project_path {
+        let project = ScanProject::new(plan, probe_http3);
+        if let Err(error) = project::save_project(&project, &path, SaveMode::NewFile) {
+            return report_project_error(&error);
+        }
+        writeln!(io::stderr().lock(), "{}", t("cli.projectSaved")).map_err(|_| "error.output")?;
+        return Ok(0);
+    }
     // Read before the token and the network, so a missing or invalid baseline costs nothing.
     let baseline = baseline_path
         .as_ref()
         .map(|path| header_audit::import::load_scan(path).map_err(|e| e.key()))
         .transpose()?;
     if dry_run {
-        let path = output_path.as_ref().ok_or("error.arguments")?;
-        let format = format.ok_or("error.arguments")?;
         let addresses: Vec<String> = plan
             .addresses()
             .iter()
             .enumerate()
             .map(|(index, address)| format!("  {}. {address}", index + 1))
             .collect();
-        let plan_text = t("cli.dryRun")
-            .replace("{count}", &plan.addresses().len().to_string())
-            .replace("{addresses}", &addresses.join("\n"))
-            .replace("{format}", format.extension())
-            .replace(
-                "{authentication}",
-                t(if bearer_stdin {
-                    "auth.bearer"
-                } else {
-                    "auth.none"
-                }),
-            )
-            .replace("{destination}", &format!("{:?}", path.as_os_str()));
-        writeln!(io::stdout().lock(), "{plan_text}").map_err(|_| "error.output")?;
+        let mut out = io::stdout().lock();
+        let mut line = |text: &str| writeln!(out, "{text}").map_err(|_| "error.output");
+        line(
+            &t("cli.dryRun")
+                .replace("{count}", &plan.addresses().len().to_string())
+                .replace(
+                    "{addresses}",
+                    &addresses.join(
+                        "
+",
+                    ),
+                )
+                .replace("{authentication}", t(plan.authentication().key())),
+        )?;
+        if let Some(path) = &project_path {
+            line(&t("cli.dryRunProject").replace("{path}", &format!("{:?}", path.as_os_str())))?;
+        }
+        match (format, &output_path) {
+            (Some(format), Some(path)) => line(
+                &t("cli.dryRunFile")
+                    .replace("{format}", format.extension())
+                    .replace("{destination}", &format!("{:?}", path.as_os_str())),
+            )?,
+            _ => line(t("cli.dryRunText"))?,
+        }
+        line(t("cli.dryRunLimits"))?;
         if probe_http3 {
-            writeln!(io::stdout().lock(), "{}", t("protocol.probeHelp"))
-                .map_err(|_| "error.output")?;
+            line(t("protocol.probeHelp"))?;
         }
         if include_token {
-            writeln!(io::stdout().lock(), "{}", t("export.includeToken"))
-                .map_err(|_| "error.output")?;
+            line(t("export.includeToken"))?;
         }
         if let Some(path) = &baseline_path {
-            let line =
-                t("cli.dryRunBaseline").replace("{path}", &format!("{:?}", path.as_os_str()));
-            writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
+            line(&t("cli.dryRunBaseline").replace("{path}", &format!("{:?}", path.as_os_str())))?;
         }
         return Ok(0);
     }
@@ -290,6 +230,12 @@ fn report_plan_error(
     }
     .replace("{message}", t(error.key));
     writeln!(io::stderr().lock(), "{message}").map_err(|_| "error.output")?;
+    Ok(2)
+}
+
+/// Says what in the project is wrong: the setting, the line or the address.
+fn report_project_error(error: &ProjectError) -> Result<u8, &'static str> {
+    writeln!(io::stderr().lock(), "{}", error.message(Language::En)).map_err(|_| "error.output")?;
     Ok(2)
 }
 

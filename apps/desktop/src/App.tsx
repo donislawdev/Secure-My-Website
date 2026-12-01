@@ -4,6 +4,7 @@ import { AboutScreen } from "./shell/AboutScreen";
 import { AppBar, Page } from "./shell/AppBar";
 import { Button } from "./ui/Button";
 import { useAudit } from "./useAudit";
+import { useProjectFile } from "./useProjectFile";
 import { translator, type Language } from "./i18n.ts";
 import { comparisonText } from "./comparisonSides.ts";
 
@@ -12,11 +13,12 @@ export function App() {
   const [screen, setScreen] = useState<"audit" | "about">("audit");
   const [exporting, setExporting] = useState(false);
   const audit = useAudit(exporting);
+  const project = useProjectFile(audit, language);
   const t = useMemo(() => translator(language), [language]);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  const locked = audit.busy || exporting;
+  const locked = audit.busy || exporting || project.busy;
 
   const actions =
     screen === "about" ? (
@@ -64,6 +66,7 @@ export function App() {
         ) : (
           <AuditScreen
             audit={audit}
+            project={project}
             language={language}
             exporting={exporting}
             onExportBusy={setExporting}

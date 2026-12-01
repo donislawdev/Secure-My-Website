@@ -17,6 +17,7 @@ import permissionFeatures from "../../../resources/permission-features.json" wit
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 import cspHostCases from "../../../crates/header-audit/tests/fixtures/csp-host-sources.json" with { type: "json" };
+import "./project.test.ts";
 import "./cspSelection.test.ts";
 import "./corsMaxAge.test.ts";
 import "./cspDuplicates.test.ts";

@@ -1830,14 +1830,13 @@ fn invalid_export_options_and_dry_run_do_not_make_requests_or_create_files() {
         vec!["--json", "--output"],
         vec!["--output", "report.json"],
         vec!["--json", "--output", "--markdown"],
-        vec!["--dry-run"],
+        vec!["--json", "--dry-run"],
         vec!["--json", "--output", "a", "--output", "b"],
         vec!["--status"],
         vec!["--status", "private-canary"],
         vec!["--status", "review", "--status", "review"],
         vec!["--status", "warning", "--markdown"],
         vec!["--json", "--status", "info", "--output", "-"],
-        vec!["--status", "pass", "--dry-run"],
     ] {
         let result = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
             .arg(&url)
@@ -1854,7 +1853,7 @@ fn invalid_export_options_and_dry_run_do_not_make_requests_or_create_files() {
     }
     let directory = tempfile::tempdir().unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
-        .arg(url)
+        .arg(&url)
         .args(["--json", "--dry-run", "--output"])
         .arg(directory.path().join("report.json"))
         .output()
@@ -1865,6 +1864,13 @@ fn invalid_export_options_and_dry_run_do_not_make_requests_or_create_files() {
     assert!(text.contains("no requests sent and no files created"));
     assert!(!text.contains("private-canary"));
     assert_eq!(directory.path().read_dir().unwrap().count(), 0);
+    // Without a report format the preview describes text output.
+    for args in [vec!["--dry-run"], vec!["--status", "pass", "--dry-run"]] {
+        let (code, stdout, stderr) = cli(&[&[url.as_str()][..], &args].concat());
+        assert_eq!((code, stderr.as_str()), (Some(0), ""));
+        assert!(stdout.contains(header_audit::text::english("cli.dryRunText")));
+        assert!(!stdout.contains("private-canary"));
+    }
     assert_eq!(
         trap.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
@@ -2238,4 +2244,156 @@ fn a_baseline_of_several_addresses_matches_each_address() {
     ]);
     assert_eq!(code, Some(0));
     assert_eq!(worker.join().unwrap().len(), 5);
+}
+
+#[test]
+fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
+    let t = header_audit::text::english;
+    static PAGES: [&str; 2] = [SCAN_PAGE; 2];
+    let (server, worker) = serve_recording(&PAGES);
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("shop.json");
+    let project_arg = project.to_str().unwrap();
+    let first = format!("{server}/");
+    let search = format!("{server}/search?q=kept#dropped");
+
+    // Saving sends nothing, reads no token and keeps each URL as it will be requested.
+    let (code, stdout, stderr) = cli(&[&first, &search, "--save-project", project_arg]);
+    assert_eq!(
+        (code, stdout.as_str(), stderr.trim_end()),
+        (Some(0), "", t("cli.projectSaved"))
+    );
+    let saved = std::fs::read_to_string(&project).unwrap();
+    assert_eq!(
+        saved,
+        format!(
+            "{{\n  \"schemaVersion\": 1,\n  \"addresses\": [\n    \"{first}\",\n    \"{server}/search?q=kept\"\n  ],\n  \"authentication\": \"none\",\n  \"probeHttp3\": false\n}}\n"
+        )
+    );
+    let (code, _, stderr) = cli(&[&first, "--save-project", project_arg]);
+    assert_eq!(
+        (code, stderr.trim_end()),
+        (Some(2), t("error.projectExists"))
+    );
+    assert_eq!(std::fs::read_to_string(&project).unwrap(), saved);
+
+    // The preview checks the project without a request.
+    let (code, stdout, _) = cli(&["--project", project_arg, "--dry-run"]);
+    assert_eq!(code, Some(0));
+    assert!(
+        stdout.contains(&format!(
+            "Addresses (2):\n  1. {first}\n  2. {server}/search\n"
+        )),
+        "{stdout}"
+    );
+    assert!(stdout.contains("Project file (escaped)") && stdout.contains(t("cli.dryRunText")));
+
+    // Running it requests the saved URLs, query included, in order.
+    let (code, report, stderr) = cli(&["--project", project_arg, "--json"]);
+    assert!(matches!(code, Some(0 | 1)), "{stderr}");
+    let scan: serde_json::Value = serde_json::from_str(&report).unwrap();
+    let addresses: Vec<_> = scan["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["address"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(addresses, [first.clone(), format!("{server}/search")]);
+    assert_eq!(
+        worker.join().unwrap(),
+        ["GET / HTTP/1.1", "GET /search?q=kept HTTP/1.1"]
+    );
+
+    // A report and a project each say what the other file is.
+    let report_path = directory.path().join("report.json");
+    std::fs::write(&report_path, &report).unwrap();
+    let (code, _, stderr) = cli(&["--project", report_path.to_str().unwrap()]);
+    assert_eq!(
+        (code, stderr.trim_end()),
+        (Some(2), t("error.projectIsReport"))
+    );
+    let (code, _, stderr) = cli(&["--report", project_arg]);
+    assert_eq!(
+        (code, stderr.trim_end()),
+        (Some(2), t("error.importIsProject"))
+    );
+
+    // Problems name the setting, the line or the address, before any request.
+    let broken = directory.path().join("broken.json");
+    let broken_arg = broken.to_str().unwrap();
+    let address_error = |position: &str, key: &str| {
+        t("project.addressError")
+            .replace("{position}", position)
+            .replace("{message}", t(key))
+    };
+    for (contents, extra, expected) in [
+        (
+            r#"{"schemaVersion":1,"addresses":["https://a.test/"],"probeHTTP3":true}"#,
+            None,
+            t("error.projectUnknown").replace("{setting}", "probeHTTP3"),
+        ),
+        (
+            r#"{"schemaVersion":1,"addresses":["https://a.test/","ftp://a.test/"]}"#,
+            None,
+            address_error("2", "error.invalidUrl"),
+        ),
+        (
+            "{\n  \"schemaVersion\": 1,\n  \"addresses\": [\"a.test\"],,\n}",
+            None,
+            t("error.projectSyntax").replace("{line}", "3"),
+        ),
+        (
+            r#"{"schemaVersion":1,"addresses":["https://a.test/"]}"#,
+            Some("--bearer-stdin"),
+            t("error.projectNoToken").to_owned(),
+        ),
+        (
+            r#"{"schemaVersion":1,"addresses":["https://a.test/"],"authentication":"bearer"}"#,
+            None,
+            t("error.projectToken").to_owned(),
+        ),
+    ] {
+        std::fs::write(&broken, contents).unwrap();
+        let mut args = vec!["--project", broken_arg, "--json"];
+        args.extend(extra);
+        let (code, stdout, stderr) = cli(&args);
+        assert_eq!((code, stdout.as_str()), (Some(2), ""), "{contents}");
+        assert_eq!(stderr.trim_end(), expected);
+    }
+
+    // A project is the only source of its addresses and settings.
+    let other = directory.path().join("other.json");
+    for args in [
+        vec!["--project", project_arg, "https://a.test/"],
+        vec!["--project", project_arg, "--probe-http3"],
+        vec!["--project", project_arg, "--url-list", project_arg],
+        vec![
+            "--project",
+            project_arg,
+            "--save-project",
+            other.to_str().unwrap(),
+        ],
+        vec![
+            "https://a.test/",
+            "--save-project",
+            other.to_str().unwrap(),
+            "--json",
+        ],
+        vec![
+            "https://a.test/",
+            "--save-project",
+            other.to_str().unwrap(),
+            "--dry-run",
+        ],
+        vec!["--report", project_arg, "--project", project_arg],
+        vec!["--project", "--json"],
+    ] {
+        let (code, _, stderr) = cli(&args);
+        assert_eq!(
+            (code, stderr.trim_end()),
+            (Some(2), t("error.arguments")),
+            "{args:?}"
+        );
+    }
+    assert!(!other.exists());
 }

@@ -4,10 +4,12 @@ mod state;
 
 use header_audit::{
     export::{ReportFormat, save_scan, save_scan_with_token},
+    project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
     scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
     text::Language,
 };
 use state::ApplicationState;
+use std::path::Path;
 use tauri::{State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
@@ -154,6 +156,70 @@ async fn export_report(
     .map_err(|_| "error.worker")?
 }
 
+/// Reads a project chosen in a dialog. Opening only fills the form: nothing is
+/// requested, and the window never takes a token from a file.
+#[tauri::command]
+async fn open_project(
+    window: tauri::WebviewWindow,
+    language: Language,
+) -> Result<Option<OpenedProject>, ProjectError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(language.text("project.open"))
+            .add_filter(language.text("project.fileType"), &["json"])
+            .blocking_pick_file();
+        let Some(path) = path else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "error.projectRead")?;
+        let project = project::load_project(&path)?;
+        Ok(Some(OpenedProject {
+            file_name: file_name(&path),
+            project,
+        }))
+    })
+    .await
+    .map_err(|_| "error.worker")?
+}
+
+/// Saves the form as a project. The addresses are checked before the dialog opens,
+/// so a saved project always runs. The dialog asks before replacing a file, and the
+/// confirmed file is replaced in one step. The token field is never read.
+#[tauri::command]
+async fn save_project(
+    window: tauri::WebviewWindow,
+    language: Language,
+    urls: Vec<String>,
+    bearer: bool,
+    probe_http3: bool,
+) -> Result<Option<String>, ProjectError> {
+    let project = ScanProject::new(ScanPlan::new(&urls, bearer)?, probe_http3);
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(language.text("project.save"))
+            .add_filter(language.text("project.fileType"), &["json"])
+            .set_file_name("scan-project.json")
+            .blocking_save_file();
+        let Some(path) = path else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "error.projectPath")?;
+        project::save_project(&project, &path, SaveMode::Replace)?;
+        Ok(Some(file_name(&path)))
+    })
+    .await
+    .map_err(|_| "error.worker")?
+}
+
+/// The name of a chosen file, for the status line. Never its folder.
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 /// Which view the window opens with. The component catalogue is a development
 /// view for checking every control in every state, reached only by a launch flag.
 #[tauri::command]
@@ -178,6 +244,8 @@ fn main() {
             export_report,
             open_report,
             compare_report,
+            open_project,
+            save_project,
             launch_view
         ])
         .run(tauri::generate_context!());
