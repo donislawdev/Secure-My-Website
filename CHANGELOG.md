@@ -4,6 +4,8 @@
 
 ### Changes
 
+- The desktop app has a new look. Azure replaces violet as its colour, and the review status is now violet. Explanations wait behind information icons beside labels and titles, so the form shows only what to fill in. Buttons have fixed places: opening and saving a project and opening a report are in the top bar, saving and comparing a result are in the header of the result, and the main action of a form is at its bottom right.
+
 - Find the pages to scan in a sitemap. `--sitemap ADDRESS` reads the sitemaps of a site, `--pages-from FILE` reads a sitemap, CSV or text file, and the CLI checks a suggested sample of up to 20 pages: the home page and one page from each section and level of the site. `--save-url-list FILE` saves every page found as an address list to edit and check with `--url-list`, which now reads files up to 8 MiB. Entries of a CSV or text file that are not UTF-8 are skipped and counted.
 
 - The desktop app finds pages too. Find pages under the address fields searches a site or opens a sitemap, CSV or text file, then lists the pages found by section with the suggested sample selected. Filter the list, choose up to 20 pages and use them as the addresses of the scan.
@@ -12,7 +14,7 @@
 
 - Accept a known warning in a project, with a reason and an optional last day. An accepted warning stays in every report, but a CLI run of the project does not fail because of it until its last day. In the desktop app, accept a warning from its details in the results, and remove it from the list in the form. Project files can now be up to 1 MiB.
 
-- Save a scan as a project. A project file keeps the addresses, the access mode and the HTTP/3 option, never the token or results. The desktop app opens and saves projects from the inspection form, and the CLI runs one with `--project FILE` and writes one with `--save-project FILE`. `--dry-run` now also works without `--output` and checks the addresses or the project.
+- Save a scan as a project. A project file keeps the addresses, the access mode and the HTTP/3 option, never the token or results. The desktop app opens and saves projects from its top bar, and the CLI runs one with `--project FILE` and writes one with `--save-project FILE`. `--dry-run` now also works without `--output` and checks the addresses or the project.
 
 - Building from source now uses Rust 1.100.1 and Node.js 26.13.1. The desktop app uses Tauri 2.13.0, and the other dependencies are on their latest stable releases.
 

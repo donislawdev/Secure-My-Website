@@ -93,7 +93,7 @@ To choose other pages, `--save-url-list FILE` saves every page found as an addre
 
 A project file keeps the addresses of a scan and its options, so the same scan can be opened again in the desktop app or run by the CLI, for example in CI. It never holds the access token or any result.
 
-In the desktop app, **Save project** at the top of the form saves the filled addresses, the access mode and the HTTP/3 option. The addresses are checked first, as when you inspect, and an invalid one is marked in the form. The save dialog asks before it replaces a file. **Open project** fills the form from a project file and sends nothing. When the project uses a token, the token field stays empty until you enter the token.
+In the desktop app, **Save project** in the top bar saves the filled addresses, the access mode and the HTTP/3 option. The addresses are checked first, as when you inspect, and an invalid one is marked in the form. The save dialog asks before it replaces a file. **Open project** fills the form from a project file and sends nothing. When the project uses a token, the token field stays empty until you enter the token.
 
 In the CLI, `--save-project FILE` saves the addresses from the arguments or from `--url-list`, with `--probe-http3` and `--bearer-stdin`, and sends no request. It reads no token and never replaces an existing file. `--project FILE` runs the saved scan. Add `--bearer-stdin` exactly when the project uses a token. `--dry-run` checks a project and shows its plan without a request.
 
@@ -185,7 +185,7 @@ In the desktop app, select **Compare with a saved report** after an audit. The s
 
 ## Save a report
 
-After a desktop audit, select **HTML**, **Markdown** or **JSON** under **Save report** and choose a new filename in the system dialog. Export uses the last completed result without another network request. HTML and Markdown use the current interface language.
+After a desktop audit, select **Save report** in the header of the result, then **HTML**, **Markdown** or **JSON**, and choose a new filename in the system dialog. Export uses the last completed result without another network request. HTML and Markdown use the current interface language.
 
 The HTML report is one file to open in any browser, print or attach to a ticket. It follows the reader's light or dark system setting and prints light. It contains no scripts, fonts or images and loads nothing when opened. Its own Content-Security-Policy blocks any request. The Markdown report suits issues, pull requests and wikis. Values from the response are set as code, so they never turn into links or markup. Cancelling the dialog keeps your results. Starting another audit clears the previous result, including when the new audit fails.
 
