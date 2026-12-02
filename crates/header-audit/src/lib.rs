@@ -21,6 +21,8 @@ mod tls;
 #[cfg(test)]
 mod auth_transport_tests;
 #[cfg(test)]
+mod social_preview;
+#[cfg(test)]
 mod test_support;
 
 use auth::{BearerToken, RequestAuthentication};

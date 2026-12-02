@@ -1,0 +1,243 @@
+/* The social preview card. Every value is a token, the card's own sizes are in
+   resources/social-tokens.css, and the status colours come from status.css. */
+
+.social {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(var(--space-0), 1fr) var(--social-result-column);
+  gap: var(--space-7);
+  align-items: center;
+  width: var(--social-width);
+  height: var(--social-height);
+  padding: var(--social-inset-block) var(--social-inset-inline);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 100% 0%, var(--color-accent-tint), transparent 55%), var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+}
+
+.social__pitch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  height: 100%;
+}
+
+.social__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.social__brand .brand-mark {
+  width: var(--social-brand);
+  height: var(--social-brand);
+}
+
+.social__name {
+  font-size: var(--social-text-name);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.social__surfaces {
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-thin) solid var(--color-accent-edge);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-ink);
+  font-size: var(--social-text-body);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.social__headline {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-0);
+  font-size: var(--social-text-headline);
+  font-weight: var(--weight-bold);
+  line-height: var(--social-leading-headline);
+  letter-spacing: var(--social-tracking-headline);
+}
+
+.social__accent {
+  color: var(--color-accent-ink);
+}
+
+.social__lead {
+  margin: var(--space-0);
+  color: var(--color-ink-muted);
+  font-size: var(--social-text-lead);
+  line-height: var(--leading-tight);
+}
+
+.social__points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+  font-size: var(--social-text-title);
+}
+
+.social__points li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.social__points li::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: var(--social-bullet);
+  height: var(--social-bullet);
+  border-radius: var(--radius-small);
+  background: var(--color-accent);
+}
+
+.social__detail {
+  color: var(--color-ink-muted);
+}
+
+.social__detail::before {
+  content: " - ";
+}
+
+.social__footer {
+  display: flex;
+  margin: auto var(--space-0) var(--space-0);
+  color: var(--color-ink-faint);
+  font-size: var(--social-text-footer);
+}
+
+.social__footer span {
+  white-space: nowrap;
+}
+
+.social__footer span + span::before {
+  content: "·";
+  margin-inline: var(--space-3);
+}
+
+.social__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.social__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.social__address {
+  margin: var(--space-0);
+  color: var(--color-ink-muted);
+  font-family: var(--font-data);
+  font-size: var(--social-text-data);
+  font-weight: var(--weight-bold);
+}
+
+.social__counters {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.social__counter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.social__count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--social-text-count);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.social__label {
+  color: var(--color-ink-muted);
+  font-size: var(--social-text-caption);
+  white-space: nowrap;
+}
+
+.social .status-glyph {
+  width: var(--social-glyph);
+  height: var(--social-glyph);
+}
+
+.social__bar {
+  display: flex;
+  gap: var(--line-focus);
+  height: var(--social-bar);
+}
+
+.social__segment {
+  flex: 1 1 var(--space-0);
+  border-radius: var(--radius-small);
+  background: var(--status-color);
+}
+
+.social__rows {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  border-top: var(--line-thin) solid var(--color-edge);
+  list-style: none;
+}
+
+.social__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--line-thin) solid var(--color-edge);
+  border-left: var(--social-line-status) solid var(--status-color);
+}
+
+.social__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: var(--space-0);
+}
+
+.social__title {
+  font-size: var(--social-text-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+/* It wraps rather than cutting a word off: the card never hides part of what
+   the program said. */
+.social__observed {
+  color: var(--color-ink-muted);
+  font-family: var(--font-data);
+  font-size: var(--social-text-data);
+  overflow-wrap: anywhere;
+}
+
+.social__more {
+  margin: var(--space-0);
+  color: var(--color-ink-muted);
+  font-size: var(--social-text-body);
+}
+
+.social__caption {
+  margin: var(--space-0);
+  color: var(--color-ink-faint);
+  font-size: var(--social-text-caption);
+}

@@ -20,7 +20,15 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 1420,
     strictPort: true,
-    fs: { allow: [local("./"), local("../../resources"), local("../../node_modules")] },
+    fs: {
+      allow: [
+        local("./"),
+        local("../../resources"),
+        local("../../node_modules"),
+        // The example report of the social preview.
+        local("../../.github/social-preview"),
+      ],
+    },
   },
   build: { outDir: local("../../dist"), emptyOutDir: true, target: "es2022" },
 });

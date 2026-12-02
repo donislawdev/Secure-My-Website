@@ -38,6 +38,7 @@ import "./corsRequestNotes.test.ts";
 import "./corsRequests.test.ts";
 import "./viewConventions.test.ts";
 import "./themeContrast.test.ts";
+import "./social/content.test.ts";
 import "./cookies.test.ts";
 import "./disclosure.test.ts";
 import "./cache.test.ts";

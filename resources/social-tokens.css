@@ -1,0 +1,30 @@
+/*
+ * Design values of the repository's social preview (apps/desktop/src/social),
+ * apart from tokens.css so the HTML report, which embeds tokens.css, does not
+ * carry them. GitHub shows the picture best at 1280 by 640 pixels and people
+ * read it small, so its type is large. Colours come from palette.css.
+ */
+
+:root {
+  --social-width: 80rem;
+  --social-height: 40rem;
+  --social-inset-inline: 4rem;
+  --social-inset-block: 3rem;
+  --social-result-column: 34rem;
+  --social-brand: 3rem;
+  --social-glyph: 1.5rem;
+  --social-bullet: 0.5rem;
+  --social-bar: 0.625rem;
+  --social-line-status: 0.25rem;
+  --social-text-headline: 3.5rem;
+  --social-text-name: 1.875rem;
+  --social-text-count: 1.75rem;
+  --social-text-lead: 1.25rem;
+  --social-text-title: 1.25rem;
+  --social-text-body: 1.125rem;
+  --social-text-footer: 1rem;
+  --social-text-data: 0.9375rem;
+  --social-text-caption: 0.9375rem;
+  --social-leading-headline: 1.05;
+  --social-tracking-headline: -0.025em;
+}

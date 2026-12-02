@@ -1,0 +1,14 @@
+# The response of the example site on the social preview: the headers that
+# https://shop.example/ sends with a 200 answer, one to a line. The site does
+# not exist. The engine's answer to these headers is example-report.json.
+content-type: text/html; charset=utf-8
+strict-transport-security: max-age=31536000; includeSubDomains
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.shop.example; object-src 'none'; base-uri 'self'
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+access-control-allow-origin: *
+set-cookie: session=3f9a1c; Path=/; HttpOnly
+cache-control: public, max-age=600
+x-xss-protection: 1; mode=block
+server: nginx/1.25.3
+x-powered-by: PHP/8.2.12

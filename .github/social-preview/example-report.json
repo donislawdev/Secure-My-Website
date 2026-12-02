@@ -1,0 +1,256 @@
+{
+  "authentication": "none",
+  "elapsedMs": 212,
+  "findings": [
+    {
+      "detailKey": "detail.https",
+      "guidanceKey": "guidance.https",
+      "id": "https",
+      "status": "pass",
+      "titleKey": "check.https"
+    },
+    {
+      "detailKey": "detail.hsts",
+      "guidanceKey": "guidance.hsts",
+      "id": "hsts",
+      "status": "pass",
+      "titleKey": "check.hsts"
+    },
+    {
+      "detailKey": "detail.cspInline",
+      "guidanceKey": "guidance.cspScriptKeywords",
+      "id": "csp",
+      "status": "review",
+      "titleKey": "check.csp"
+    },
+    {
+      "detailKey": "detail.nosniff",
+      "guidanceKey": "guidance.nosniff",
+      "id": "nosniff",
+      "status": "pass",
+      "titleKey": "check.nosniff"
+    },
+    {
+      "detailKey": "detail.referrerStrictOriginCrossOrigin",
+      "guidanceKey": "guidance.referrer",
+      "id": "referrer",
+      "status": "pass",
+      "titleKey": "check.referrer"
+    },
+    {
+      "detailKey": "detail.framingMissing",
+      "guidanceKey": "guidance.framing",
+      "id": "framing",
+      "status": "warning",
+      "titleKey": "check.framing"
+    },
+    {
+      "detailKey": "detail.permissionsMissing",
+      "guidanceKey": "guidance.permissions",
+      "id": "permissions",
+      "status": "info",
+      "titleKey": "check.permissions"
+    },
+    {
+      "detailKey": "detail.corsWildcard",
+      "guidanceKey": "guidance.cors",
+      "id": "cors",
+      "status": "review",
+      "titleKey": "check.cors"
+    },
+    {
+      "detailKey": "detail.isolationOpenerDefault",
+      "guidanceKey": "guidance.isolationOpenerDefault",
+      "id": "isolation",
+      "status": "info",
+      "titleKey": "check.isolation"
+    },
+    {
+      "detailKey": "detail.legacyXss",
+      "guidanceKey": "guidance.legacy",
+      "id": "legacy",
+      "status": "review",
+      "titleKey": "check.legacy"
+    },
+    {
+      "detailKey": "detail.cookiesUnencrypted",
+      "guidanceKey": "guidance.cookiesUnencrypted",
+      "id": "cookies",
+      "status": "warning",
+      "titleKey": "check.cookies"
+    },
+    {
+      "detailKey": "detail.disclosureVersion",
+      "guidanceKey": "guidance.disclosure",
+      "id": "disclosure",
+      "status": "review",
+      "titleKey": "check.disclosure"
+    },
+    {
+      "detailKey": "detail.cacheCookieShared",
+      "guidanceKey": "guidance.cacheCookie",
+      "id": "cache",
+      "status": "review",
+      "titleKey": "check.cache"
+    }
+  ],
+  "headerCount": 11,
+  "http3Probe": "notTested",
+  "httpStatus": 200,
+  "httpVersion": "HTTP/2",
+  "origin": "https://shop.example",
+  "redirectStopped": false,
+  "redirectsFollowed": 0,
+  "settings": {
+    "cache": {
+      "browser": {
+        "reuses": "600"
+      },
+      "directives": [
+        "public",
+        "max-age"
+      ],
+      "notes": [],
+      "otherDirectives": 0,
+      "shared": {
+        "reuses": "600"
+      },
+      "sharedCookie": {
+        "reuses": "600"
+      }
+    },
+    "certificate": null,
+    "contentType": {
+      "mediaType": "text/html"
+    },
+    "cookies": {
+      "observed": 1,
+      "records": [
+        {
+          "channel": "https",
+          "domain": null,
+          "effect": "session",
+          "httpOnly": true,
+          "name": "session",
+          "notes": [
+            "notSecure",
+            "sameSiteAbsent"
+          ],
+          "path": "root",
+          "sameSite": "absent",
+          "secure": false,
+          "status": "warning"
+        }
+      ]
+    },
+    "corsExposure": "missing",
+    "corsMaxAge": "missing",
+    "corsOrigin": null,
+    "corsRequests": {
+      "headers": "missing",
+      "methods": "missing"
+    },
+    "csp": {
+      "enforced": {
+        "policies": [
+          {
+            "directives": {
+              "base-uri": [
+                "value.cspSelf"
+              ],
+              "default-src": [
+                "value.cspSelf"
+              ],
+              "object-src": [
+                "value.cspNone"
+              ],
+              "script-src": [
+                "value.cspSelf",
+                "value.cspInline",
+                "value.cspHosts"
+              ]
+            },
+            "duplicateDirectives": {},
+            "hostSources": {
+              "script-src": [
+                {
+                  "pathOmitted": false,
+                  "source": "https://cdn.shop.example"
+                }
+              ]
+            },
+            "otherDirectives": false
+          }
+        ]
+      }
+    },
+    "disclosure": {
+      "observed": 2,
+      "records": [
+        {
+          "finalResponse": true,
+          "header": "Server",
+          "reveals": "version",
+          "value": "nginx/1.25.3"
+        },
+        {
+          "finalResponse": true,
+          "header": "X-Powered-By",
+          "reveals": "version",
+          "value": "PHP/8.2.12"
+        }
+      ]
+    },
+    "facts": [
+      {
+        "labelKey": "fact.hsts.preload",
+        "valueKey": "value.flagAbsent"
+      },
+      {
+        "labelKey": "fact.csp.mode",
+        "valueKey": "value.enforcement"
+      },
+      {
+        "labelKey": "fact.csp.elementWildcard",
+        "valueKey": "value.flagAbsent"
+      },
+      {
+        "labelKey": "fact.framing.xfo",
+        "valueKey": "value.undeclared"
+      },
+      {
+        "labelKey": "fact.cors.vary",
+        "valueKey": "value.undeclared"
+      }
+    ],
+    "framing": null,
+    "hsts": {
+      "includeSubdomains": true,
+      "maxAgeSeconds": "31536000"
+    },
+    "isolation": {
+      "embedder": "missing",
+      "embedderReportOnly": "missing",
+      "opener": "missing",
+      "openerReportOnly": "missing",
+      "resource": "missing",
+      "secureContext": true
+    },
+    "legacy": {
+      "headers": [
+        "X-XSS-Protection"
+      ],
+      "xssProtection": {
+        "modes": [
+          "block"
+        ],
+        "repeated": false
+      }
+    },
+    "nosniff": null,
+    "permissionPolicies": {
+      "enforced": "missing",
+      "reportOnly": "missing"
+    }
+  }
+}
