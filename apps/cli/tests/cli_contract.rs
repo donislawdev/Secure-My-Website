@@ -1065,6 +1065,25 @@ fn help_and_invalid_arguments_work_without_a_network_request() {
 }
 
 #[test]
+fn version_names_the_program_and_every_file_format() {
+    let output = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        format!(
+            "secure-my-website {}\nReport format: {}\nProject file format: {}\n",
+            env!("CARGO_PKG_VERSION"),
+            header_audit::scan::SCHEMA_VERSION,
+            header_audit::project::PROJECT_SCHEMA_VERSION
+        )
+    );
+}
+
+#[test]
 fn redirect_loops_report_a_safe_error_and_do_not_publish_partial_results() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("audit.json");

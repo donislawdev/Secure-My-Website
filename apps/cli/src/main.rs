@@ -31,6 +31,15 @@ fn run() -> Result<u8, &'static str> {
         writeln!(io::stdout().lock(), "{}", t("cli.help")).map_err(|_| "error.output")?;
         return Ok(0);
     }
+    if args.len() == 1 && args[0] == "--version" {
+        // Every format the program writes, so a CI log shows what produced a file.
+        let line = t("cli.version")
+            .replace("{version}", env!("CARGO_PKG_VERSION"))
+            .replace("{report}", &scan::SCHEMA_VERSION.to_string())
+            .replace("{project}", &project::PROJECT_SCHEMA_VERSION.to_string());
+        writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
+        return Ok(0);
+    }
     let Options {
         format,
         output_path,

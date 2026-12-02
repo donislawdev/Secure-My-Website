@@ -4,6 +4,10 @@
 
 ### Changes
 
+- A new icon: a peanut in its shell, on both programs, in the top bar of the desktop app and at the top of HTML reports. Windows shows a simpler drawing at small sizes, so the icon stays clear in the taskbar.
+
+- Both programs describe themselves on Windows. File properties show the product, the version, the author and the copyright, and the About screen of the desktop app names the author. `secure-my-website --version` prints the version of the program, of the report format and of the project file format.
+
 - The desktop app has a new look. Azure replaces violet as its colour, and the review status is now violet. Explanations wait behind information icons beside labels and titles, so the form shows only what to fill in. Buttons have fixed places: opening and saving a project and opening a report are in the top bar, saving and comparing a result are in the header of the result, and the main action of a form is at its bottom right.
 
 - Find the pages to scan in a sitemap. `--sitemap ADDRESS` reads the sitemaps of a site, `--pages-from FILE` reads a sitemap, CSV or text file, and the CLI checks a suggested sample of up to 20 pages: the home page and one page from each section and level of the site. `--save-url-list FILE` saves every page found as an address list to edit and check with `--url-list`, which now reads files up to 8 MiB. Entries of a CSV or text file that are not UTF-8 are skipped and counted.

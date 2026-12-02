@@ -28,5 +28,10 @@
       "devCsp": "default-src 'self'; connect-src ipc: http://ipc.localhost ws://127.0.0.1:1420 http://127.0.0.1:1420; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'"
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+  "bundle": {
+    "active": false,
+    "publisher": "DonislawDev",
+    "copyright": "Copyright © 2026 DonislawDev. GPL-3.0-only",
+    "icon": ["icons/icon.ico", "icons/icon.png"]
+  }
 }

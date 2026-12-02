@@ -44,7 +44,10 @@ cargo run --locked -p secure-my-website-cli -- --url-list pages.txt --html --out
 cargo run --locked -p secure-my-website-cli -- --report report.json
 cargo run --locked -p secure-my-website-cli -- --report report.json --status warning
 cargo run --locked -p secure-my-website-cli -- --help
+cargo run --locked -p secure-my-website-cli -- --version
 ```
+
+`--version` prints the version of the program and of the two file formats it writes: the report format of the JSON files and the project file format. Keep it in CI logs, so a result can later be traced to the program and the format that produced it.
 
 Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, `2` means invalid input or a request/file/output failure, and `3` means an incomplete scan, in which at least one of several addresses has no result, as described in [Check several addresses at once](#check-several-addresses-at-once). Review/information findings alone do not change exit code `0`. A warning that a project accepts does not count, as described in [Accept a warning in a project](#accept-a-warning-in-a-project). With `--baseline`, exit code `1` means a new warning instead, as described in [Compare an audit with a baseline](#compare-an-audit-with-a-baseline). A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
 

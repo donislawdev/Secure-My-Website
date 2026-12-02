@@ -73,7 +73,7 @@ export function App() {
       />
       <Page label={t(screen === "about" ? "about.title" : "inspect.title")}>
         {screen === "about" ? (
-          <AboutScreen version={__APP_VERSION__} t={t} />
+          <AboutScreen version={__APP_VERSION__} author={__APP_AUTHOR__} t={t} />
         ) : (
           <AuditScreen
             audit={audit}

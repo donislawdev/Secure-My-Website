@@ -3,7 +3,15 @@ import { Panel } from "../ui/Panel";
 import type { Translate } from "../i18n.ts";
 import "./shell.css";
 
-export function AboutScreen({ version, t }: { version: string; t: Translate }) {
+export function AboutScreen({
+  version,
+  author,
+  t,
+}: {
+  version: string;
+  author: string;
+  t: Translate;
+}) {
   return (
     <>
       <Panel title={t("about.title")} titleLevel={1} description={t("about.lead")}>
@@ -23,6 +31,7 @@ export function AboutScreen({ version, t }: { version: string; t: Translate }) {
         <Facts
           facts={[
             { key: "version", label: t("about.version"), value: version, data: true },
+            { key: "author", label: t("about.author"), value: author },
             { key: "license", label: t("about.license"), value: t("about.licenseValue") },
           ]}
         />

@@ -3,18 +3,3 @@
   width: var(--size-brand);
   height: var(--size-brand);
 }
-
-.brand-mark__shackle {
-  fill: none;
-  stroke: var(--color-accent-ink);
-  stroke-width: var(--line-status);
-  stroke-linecap: round;
-}
-
-.brand-mark__body {
-  fill: var(--color-accent);
-}
-
-.brand-mark__bean {
-  fill: var(--color-ink-on-status);
-}

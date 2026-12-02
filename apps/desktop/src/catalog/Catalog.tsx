@@ -1387,7 +1387,7 @@ export default function Catalog() {
         <ComparisonView result={scanComparison} sides="saved" onBack={noop} t={t} />
       </Scene>
       <Scene name="Screen: about" t={t} language={language}>
-        <AboutScreen version={__APP_VERSION__} t={t} />
+        <AboutScreen version={__APP_VERSION__} author={__APP_AUTHOR__} t={t} />
       </Scene>
     </div>
   );

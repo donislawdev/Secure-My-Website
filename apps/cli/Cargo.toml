@@ -12,6 +12,17 @@ path = "src/main.rs"
 [dependencies]
 header-audit = { path = "../../crates/header-audit" }
 
+# The build script puts the icon and the file details into the Windows executable.
+# tauri-winres (MIT) is the resource writer the window's own build already uses
+# through tauri-build, at the same version, so both executables are described by
+# one tool and nothing new enters the dependency graph. Version checked against
+# crates.io on 2026-12-02: 0.3.7 is the newest. Nothing from it is linked into the
+# program, only the compiled resource. serde_json reads the window's configuration,
+# where the product name, the author and the copyright are written once.
+[build-dependencies]
+serde_json = "1.0"
+tauri-winres = "=0.3.7"
+
 [dev-dependencies]
 serde_json = "1.0"
 tempfile = "=3.27.0"

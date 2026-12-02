@@ -22,7 +22,9 @@ const PALETTE: &str = include_str!("../../../../resources/palette.css");
 const TOKENS: &str = include_str!("../../../../resources/tokens.css");
 const STATUS: &str = include_str!("../../../../resources/status.css");
 const LAYOUT: &str = include_str!("../../../../resources/report.css");
-const BRAND: &str = include_str!("../../../../resources/brand-mark.json");
+/// The product mark, the small drawing of the application icon. It carries its own
+/// colours and no ids, so it can stand inline in any report.
+const BRAND: &str = include_str!("../../../../resources/brand-mark.svg");
 
 fn text(out: &mut String, value: &str) {
     for ch in super::visible(value) {
@@ -51,20 +53,7 @@ fn glyph(out: &mut String, status: Status) {
 }
 
 fn brand(out: &mut String) {
-    #[derive(serde::Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Brand {
-        view_box: String,
-        shackle: String,
-        body: String,
-        bean: String,
-    }
-    let brand: Brand = serde_json::from_str(BRAND).expect("bundled brand mark must be valid");
-    let _ = write!(
-        out,
-        "<svg viewBox=\"{}\" aria-hidden=\"true\"><path class=\"brand__shackle\" d=\"{}\"/><path class=\"brand__body\" d=\"{}\"/><path class=\"brand__bean\" d=\"{}\"/></svg>",
-        brand.view_box, brand.shackle, brand.body, brand.bean
-    );
+    out.push_str(BRAND.trim_end());
 }
 
 fn status_label(out: &mut String, status: Status, language: Language) {
