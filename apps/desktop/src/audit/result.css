@@ -53,24 +53,26 @@
 }
 
 /* The formats in the Save report panel: a button each, with what it is for. */
+/* One column of buttons as wide as the widest, one column of uses beside it. */
 .export-menu {
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-3);
   margin: var(--space-0);
   padding: var(--space-0);
   list-style: none;
 }
 
 .export-menu__item {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-3);
   margin: var(--space-0);
 }
 
 .export-menu__item > .button {
   justify-content: flex-start;
-  min-width: var(--size-select);
 }
 
 .export-menu__use,
