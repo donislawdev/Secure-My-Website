@@ -29,7 +29,7 @@ To build a local standalone development executable without an installer:
 npm run desktop:build
 ```
 
-On Windows the executable is `target/debug/secure-my-website-desktop.exe`. It requires the WebView2 runtime. The Linux desktop uses Tauri's WebKitGTK dependencies. The macOS desktop uses the system webview. The audit uses Rustls with platform certificate verification.
+On Windows the executable is `target/debug/secure-my-website-desktop.exe`. It requires the WebView2 runtime. GitHub and Donate in the top bar open the project's repository and its support page in your default browser, and the window opens no other page. When no browser starts, the window shows the address to open by hand. The Linux desktop uses Tauri's WebKitGTK dependencies. The macOS desktop uses the system webview. The audit uses Rustls with platform certificate verification.
 
 ## Run the CLI
 

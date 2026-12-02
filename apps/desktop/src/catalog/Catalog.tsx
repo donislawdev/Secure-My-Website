@@ -25,6 +25,7 @@ import { statusPriority } from "../audit/status.ts";
 import { AboutScreen } from "../shell/AboutScreen";
 import { AppBar, Page } from "../shell/AppBar";
 import { BrandMark } from "../shell/BrandMark";
+import { LinkFailureLine, ProjectLinks } from "../shell/ProjectLinks";
 import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
@@ -626,6 +627,7 @@ function Scene({
               <Button variant="quiet" icon="file">
                 {t("import.title")}
               </Button>
+              <ProjectLinks onOpen={noop} t={t} />
               <Button variant="quiet" icon="info">
                 {t("app.about")}
               </Button>
@@ -1052,6 +1054,17 @@ export default function Catalog() {
             {t("inspect.running")}
           </Button>
         </ActionBar>
+      </Section>
+
+      <Section name="Project links: GitHub and Donate; the line when the browser did not open; in a browser preview">
+        <Row>
+          <ProjectLinks onOpen={noop} t={t} />
+        </Row>
+        <LinkFailureLine
+          failure={{ address: "https://github.com/donislawdev/Secure-My-Website" }}
+          t={t}
+        />
+        <LinkFailureLine failure={{ key: "error.desktopOnly" }} t={t} />
       </Section>
 
       <Section name="Result actions: live with a token and several addresses, from a file, disabled; a popover">

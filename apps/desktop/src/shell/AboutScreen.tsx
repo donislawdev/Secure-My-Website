@@ -1,3 +1,4 @@
+import { CheckCatalogue } from "../audit/CheckCatalogue";
 import { Facts } from "../ui/Facts";
 import { Panel } from "../ui/Panel";
 import type { Translate } from "../i18n.ts";
@@ -18,6 +19,8 @@ export function AboutScreen({
         <div className="about">
           <h2>{t("about.doesTitle")}</h2>
           <p>{t("about.does")}</p>
+          <h2>{t("about.checksTitle")}</h2>
+          <CheckCatalogue t={t} />
           <h2>{t("about.doesNotTitle")}</h2>
           <p>{t("about.doesNot")}</p>
           <h2>{t("about.privacyTitle")}</h2>

@@ -271,6 +271,34 @@ async fn save_project(
     .map_err(|_| "error.worker")?
 }
 
+/// The project's repository and its support page: the only addresses the window
+/// opens in the browser. The window asks for a page by command, never by address,
+/// so nothing it shows or receives can choose another one.
+const SOURCE_PAGE: &str = "https://github.com/donislawdev/Secure-My-Website";
+const SUPPORT_PAGE: &str = "https://donislawdev.com/support/";
+
+/// Opens the repository in the default browser.
+#[tauri::command]
+async fn open_source_page() -> Result<(), &'static str> {
+    open_in_browser(SOURCE_PAGE).await
+}
+
+/// Opens the support page in the default browser.
+#[tauri::command]
+async fn open_support_page() -> Result<(), &'static str> {
+    open_in_browser(SUPPORT_PAGE).await
+}
+
+/// When no browser opens, the address comes back, so the window can show it to be
+/// opened by hand. Starting a browser can wait on the system, so it runs off the
+/// window's thread.
+async fn open_in_browser(page: &'static str) -> Result<(), &'static str> {
+    tauri::async_runtime::spawn_blocking(move || webbrowser::open(page))
+        .await
+        .map_err(|_| page)?
+        .map_err(|_| page)
+}
+
 /// The name of a chosen file, for the status line. Never its folder.
 fn file_name(path: &Path) -> String {
     path.file_name()
@@ -306,6 +334,8 @@ fn main() {
             compare_report,
             open_project,
             save_project,
+            open_source_page,
+            open_support_page,
             launch_view
         ])
         .run(tauri::generate_context!());

@@ -9,28 +9,6 @@
   min-width: var(--space-0);
 }
 
-/* The checks by name only, what each one looks at waits behind its icon. */
-.check-catalogue {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--size-check-name), 1fr));
-  gap: var(--space-2);
-  margin: var(--space-0);
-  padding: var(--space-0);
-  list-style: none;
-}
-
-.check-catalogue > li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: var(--space-0);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  border: var(--line-thin) solid var(--color-edge);
-  border-radius: var(--radius-medium);
-  background: var(--color-sunken);
-}
-
 .waiting {
   display: grid;
   gap: var(--space-3);

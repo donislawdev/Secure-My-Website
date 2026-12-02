@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AuditScreen } from "./audit/AuditScreen";
 import { AboutScreen } from "./shell/AboutScreen";
 import { AppBar, Page } from "./shell/AppBar";
+import { LinkFailureLine, ProjectLinks } from "./shell/ProjectLinks";
 import { Button } from "./ui/Button";
+import { useProjectLinks } from "./useProjectLinks";
 import { useAudit } from "./useAudit";
 import { useProjectFile } from "./useProjectFile";
 import { useAcceptedWarnings } from "./useAcceptedWarnings";
@@ -21,15 +23,21 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+  const links = useProjectLinks();
   const locked = audit.busy || exporting || project.busy || pages.busy;
 
-  // Everything that opens or saves a file of the window is here, in one place. What
-  // acts on a result is in the header of that result.
+  // Everything that opens or saves a file of the window is here, in one place, then
+  // the project's pages and About. What acts on a result is in the header of that
+  // result. Opening a page in the browser never waits for the window, so it is never
+  // locked.
   const actions =
     screen === "about" ? (
-      <Button variant="quiet" icon="arrowLeft" onClick={() => setScreen("audit")}>
-        {t("app.back")}
-      </Button>
+      <>
+        <Button variant="quiet" icon="arrowLeft" onClick={() => setScreen("audit")}>
+          {t("app.back")}
+        </Button>
+        <ProjectLinks onOpen={(page) => void links.open(page)} t={t} />
+      </>
     ) : (
       <>
         <Button
@@ -56,6 +64,7 @@ export function App() {
         >
           {t("import.title")}
         </Button>
+        <ProjectLinks onOpen={(page) => void links.open(page)} t={t} />
         <Button variant="quiet" icon="info" disabled={locked} onClick={() => setScreen("about")}>
           {t("app.about")}
         </Button>
@@ -72,6 +81,7 @@ export function App() {
         t={t}
       />
       <Page label={t(screen === "about" ? "about.title" : "inspect.title")}>
+        {links.failure && <LinkFailureLine failure={links.failure} t={t} />}
         {screen === "about" ? (
           <AboutScreen version={__APP_VERSION__} author={__APP_AUTHOR__} t={t} />
         ) : (

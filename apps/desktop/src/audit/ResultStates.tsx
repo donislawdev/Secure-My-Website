@@ -4,7 +4,8 @@ import { Callout } from "../ui/Callout";
 import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { Spinner } from "../ui/Spinner";
-import { checkIds, probeResultKey } from "../model.ts";
+import { CheckCatalogue } from "./CheckCatalogue";
+import { probeResultKey } from "../model.ts";
 import type { EntryFailure, ScanProgress } from "../scan.ts";
 import { fill, type Translate } from "../i18n.ts";
 import "./result.css";
@@ -19,14 +20,7 @@ export function EmptyResult({ t }: { t: Translate }) {
       title={t("empty.title")}
       help={<Hint label={t("hint.more")}>{t("empty.description")}</Hint>}
     >
-      <ul className="check-catalogue">
-        {checkIds.map((id) => (
-          <li key={id}>
-            <span>{t(`check.${id}`)}</span>
-            <Hint label={t("hint.more")}>{t(`purpose.${id}`)}</Hint>
-          </li>
-        ))}
-      </ul>
+      <CheckCatalogue t={t} />
     </Panel>
   );
 }

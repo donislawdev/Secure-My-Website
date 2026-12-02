@@ -12,6 +12,14 @@ tauri-build = { version = "=2.8.0", features = [] }
 header-audit = { path = "../../../crates/header-audit" }
 tauri = { version = "=2.13.0", features = [] }
 tauri-plugin-dialog = "=2.9.0"
+# Opens the project's repository and its support page in the default browser when
+# GitHub or Donate is clicked in the top bar. The two addresses are constants in
+# main.rs, so the window can open no other page. Naughty Keyboard opens its two
+# links with the same crate. Version checked against crates.io
+# on 2026-12-02: 1.2.8 is the newest. Licence MIT OR Apache-2.0, compatible with
+# GPL-3.0, a library and not a dataset. On Windows and Linux it needs only `log` and
+# `url`, which the program already links.
+webbrowser = "=1.2.8"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

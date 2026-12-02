@@ -22,6 +22,8 @@ const paths = {
   plus: "M8 3v10M3 8h10",
   close: "M4 4l8 8M12 4l-8 8",
   search: "M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM10.5 10.5 14 14",
+  code: "M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5",
+  heart: "M8 13.5S2 10 2 6.25A3 3 0 0 1 8 5a3 3 0 0 1 6 1.25C14 10 8 13.5 8 13.5Z",
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -4,6 +4,8 @@
 
 ### Changes
 
+- GitHub and Donate in the top bar of the desktop app open the project's repository and its support page in the browser. When no browser starts, the window shows the address to open by hand. The About screen now describes the program as it is: up to 20 addresses in one scan, finding pages in sitemaps or a file, and every check by name, with what each one looks at behind its information icon.
+
 - A new icon: a peanut in its shell, on both programs, in the top bar of the desktop app and at the top of HTML reports. Windows shows a simpler drawing at small sizes, so the icon stays clear in the taskbar.
 
 - Both programs describe themselves on Windows. File properties show the product, the version, the author and the copyright, and the About screen of the desktop app names the author. `secure-my-website --version` prints the version of the program, of the report format and of the project file format.
