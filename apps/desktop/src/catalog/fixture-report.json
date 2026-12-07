@@ -417,7 +417,7 @@
     },
     {
       "id": "csp",
-      "status": "review",
+      "status": "warning",
       "titleKey": "check.csp",
       "detailKey": "detail.cspInline",
       "guidanceKey": "guidance.cspScriptKeywords"

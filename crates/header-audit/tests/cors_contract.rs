@@ -37,43 +37,74 @@ fn cors(headers: &HeaderMap) -> Finding {
 
 #[test]
 fn cors_declarations_distinguish_sharing_without_claiming_browser_access() {
-    for (origin, credentials, detail, guidance) in [
-        (None, None, "detail.corsMissing", "guidance.cors"),
+    for (origin, credentials, status, detail, guidance) in [
+        (
+            None,
+            None,
+            Status::Info,
+            "detail.corsMissing",
+            "guidance.cors",
+        ),
         (
             None,
             Some("true"),
+            Status::Info,
             "detail.corsCredentialsWithoutOrigin",
             "guidance.corsCredentials",
         ),
-        (Some("*"), None, "detail.corsWildcard", "guidance.cors"),
+        (
+            None,
+            Some("false"),
+            Status::Info,
+            "detail.corsCredentialsWithoutOrigin",
+            "guidance.corsCredentials",
+        ),
+        (
+            Some("*"),
+            None,
+            Status::Review,
+            "detail.corsWildcard",
+            "guidance.cors",
+        ),
         (
             Some("*"),
             Some("true"),
+            Status::Review,
             "detail.corsWildcardCredentials",
             "guidance.corsWildcardCredentials",
         ),
-        (Some("null"), None, "detail.corsNull", "guidance.corsNull"),
+        (
+            Some("null"),
+            None,
+            Status::Review,
+            "detail.corsNull",
+            "guidance.corsNull",
+        ),
         (
             Some("null"),
             Some("true"),
+            Status::Warning,
             "detail.corsNullCredentials",
             "guidance.corsNull",
         ),
         (
             Some("https://client.example"),
             None,
+            Status::Info,
             "detail.corsExplicit",
             "guidance.cors",
         ),
         (
             Some("https://client.example"),
             Some("true"),
+            Status::Review,
             "detail.corsExplicitCredentials",
             "guidance.cors",
         ),
         (
             Some(" \t*\t "),
             Some("\ttrue "),
+            Status::Review,
             "detail.corsWildcardCredentials",
             "guidance.corsWildcardCredentials",
         ),
@@ -81,14 +112,7 @@ fn cors_declarations_distinguish_sharing_without_claiming_browser_access() {
         let result = cors(&headers(origin, credentials));
         assert_eq!(result.detail_key, detail);
         assert_eq!(result.guidance_key, guidance);
-        assert_eq!(
-            result.status,
-            if origin.is_none() && credentials.is_none() {
-                Status::Info
-            } else {
-                Status::Review
-            }
-        );
+        assert_eq!(result.status, status, "{detail}");
     }
     for origin in ["*", "null", "https://client.example"] {
         for credentials in [

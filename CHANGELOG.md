@@ -4,6 +4,16 @@
 
 ### Changes
 
+- Results now match how serious each finding is, in line with the scoring of the Mozilla HTTP Observatory:
+  - A Content Security Policy that limits scripts passes. A policy that lets injected scripts run needs attention: `unsafe-inline` without a nonce, a hash or `strict-dynamic`, a script source of `*`, `http:`, `https:` or `data:`, no script directive at all, or an empty policy. `unsafe-inline` next to a nonce, a hash or `strict-dynamic` no longer counts, because browsers ignore it there.
+  - HSTS with a `max-age` under six months calls for review.
+  - An `http://` address that moves to HTTPS passes. Whether that first request is protected is the HSTS result.
+  - `frame-ancestors` that allows `*`, `http:` or `https:` needs attention, because any site can embed the page, even when `X-Frame-Options` says otherwise. A list of named sites passes.
+  - `Access-Control-Allow-Origin: null` with credentials needs attention, because any site can send requests from a sandboxed frame whose origin is null. One named origin without credentials, and `Access-Control-Allow-Credentials` without `Access-Control-Allow-Origin`, are information.
+  - A Permissions-Policy that restricts a checked browser feature passes. A policy that restricts none of them, or only reports, is information, like a missing one.
+
+  Because some results changed, a CLI run or a `--baseline` comparison can end with a different exit code than before.
+
 - GitHub and Donate in the top bar of the desktop app open the project's repository and its support page in the browser. When no browser starts, the window shows the address to open by hand. The About screen now describes the program as it is: up to 20 addresses in one scan, finding pages in sitemaps or a file, and every check by name, with what each one looks at behind its information icon.
 
 - A new icon: a peanut in its shell, on both programs, in the top bar of the desktop app and at the top of HTML reports. Windows shows a simpler drawing at small sizes, so the icon stays clear in the taskbar.

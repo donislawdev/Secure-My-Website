@@ -17,17 +17,17 @@ Reports
 HTML, Markdown and JSON
 Free, GPL-3.0 · no account, no telemetry · Windows, macOS, Linux
 https://shop.example/
-2 Attention needed
-5 Review
+3 Attention needed
+4 Review
 2 Information
 4 Passed
-bar: warning warning review review review review review info info pass pass pass pass
+bar: warning warning warning review review review review info info pass pass pass pass
+warning: Content-Security-Policy
+Enforcing: 1 · Report-Only: 0 · 'unsafe-inline'
 warning: Frame protection
 No recognized embedding restriction
 warning: Cookies
 Cookies can travel without encryption
-review: Content-Security-Policy
-Enforcing: 1 · Report-Only: 0 · 'unsafe-inline'
 review: Cross-origin access (CORS)
 Origin: *
 + 9 more checks

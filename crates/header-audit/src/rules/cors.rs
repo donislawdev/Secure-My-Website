@@ -126,15 +126,16 @@ pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettin
         return finding("cors", Status::Review, "detail.corsUncertain");
     };
     let Some(origin) = origin else {
-        return if credentials.is_some() {
-            finding(
-                "cors",
-                Status::Review,
-                "detail.corsCredentialsWithoutOrigin",
-            )
-        } else {
-            finding("cors", Status::Info, "detail.corsMissing")
-        };
+        // Without Allow-Origin the response shares nothing, credentials or not.
+        return finding(
+            "cors",
+            Status::Info,
+            if credentials.is_some() {
+                "detail.corsCredentialsWithoutOrigin"
+            } else {
+                "detail.corsMissing"
+            },
+        );
     };
     if !matches!(origin, "*" | "null") {
         if !supported_origin(origin) {
@@ -146,13 +147,16 @@ pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettin
     if credentials.is_some_and(|value| value != "true") {
         return finding("cors", Status::Review, "detail.corsCredentialsInvalid");
     }
-    let detail = match (origin, credentials.is_some()) {
-        ("*", true) => "detail.corsWildcardCredentials",
-        ("*", false) => "detail.corsWildcard",
-        ("null", true) => "detail.corsNullCredentials",
-        ("null", false) => "detail.corsNull",
-        (_, true) => "detail.corsExplicitCredentials",
-        (_, false) => "detail.corsExplicit",
+    // A page of any site can get the origin null in a sandboxed frame, so null with
+    // credentials lets any site read what a signed-in visitor sees. One named origin
+    // without credentials is a deliberate, narrow permission.
+    let (status, detail) = match (origin, credentials.is_some()) {
+        ("*", true) => (Status::Review, "detail.corsWildcardCredentials"),
+        ("*", false) => (Status::Review, "detail.corsWildcard"),
+        ("null", true) => (Status::Warning, "detail.corsNullCredentials"),
+        ("null", false) => (Status::Review, "detail.corsNull"),
+        (_, true) => (Status::Review, "detail.corsExplicitCredentials"),
+        (_, false) => (Status::Info, "detail.corsExplicit"),
     };
-    finding("cors", Status::Review, detail)
+    finding("cors", status, detail)
 }

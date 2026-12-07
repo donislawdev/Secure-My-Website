@@ -761,6 +761,7 @@ test("the desktop accepts detailed CORS findings", () => {
 test("the desktop accepts detailed CSP findings", () => {
   for (const [detailKey, guidanceKey] of [
     ["detail.cspScriptSources", "guidance.csp"],
+    ["detail.cspBroadSources", "guidance.cspBroadSources"],
     ["detail.cspScriptPartial", "guidance.csp"],
     ["detail.cspNoScriptPolicy", "guidance.csp"],
     ["detail.cspEmpty", "guidance.csp"],

@@ -361,7 +361,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
             let last_response = if stopped {
                 "301 Moved Permanently\r\nLocation: http://upgrade.test/out"
             } else {
-                "200 OK\r\nStrict-Transport-Security: max-age=3600\r\nX-Content-Type-Options: nosniff\r\nContent-Type: application/json"
+                "200 OK\r\nStrict-Transport-Security: max-age=31536000\r\nX-Content-Type-Options: nosniff\r\nContent-Type: application/json"
             };
             for (path, response) in [
                 (
@@ -398,7 +398,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         if stopped {
             assert!(desktop["settings"]["hsts"].is_null());
         } else {
-            assert_eq!(desktop["settings"]["hsts"]["maxAgeSeconds"], "3600");
+            assert_eq!(desktop["settings"]["hsts"]["maxAgeSeconds"], "31536000");
             assert_eq!(desktop["settings"]["hsts"]["includeSubdomains"], false);
         }
         assert_eq!(report.origin, "https://upgrade.test");
@@ -407,7 +407,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
         let finding = |id| report.findings.iter().find(|f| f.id == id).unwrap();
         let transport = finding("https");
         let expected = if entry_scheme == "http" {
-            (Status::Warning, "detail.httpsAfterHttp")
+            (Status::Pass, "detail.httpsAfterHttp")
         } else {
             (Status::Pass, "detail.https")
         };
@@ -425,14 +425,8 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
             );
         } else {
             assert_eq!(finding("hsts").status, Status::Pass);
-            assert_eq!(
-                report
-                    .findings
-                    .iter()
-                    .filter(|f| f.status == Status::Warning)
-                    .count(),
-                usize::from(entry_scheme == "http")
-            );
+            // A redirect to HTTPS is not a warning, HSTS judges the first request.
+            assert!(report.findings.iter().all(|f| f.status != Status::Warning));
         }
         let bytes = render_report(&report, ReportFormat::Json, Language::En).unwrap();
         let json = std::str::from_utf8(&bytes).unwrap();

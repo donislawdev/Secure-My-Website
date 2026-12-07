@@ -20,7 +20,7 @@
       "detailKey": "detail.cspInline",
       "guidanceKey": "guidance.cspScriptKeywords",
       "id": "csp",
-      "status": "review",
+      "status": "warning",
       "titleKey": "check.csp"
     },
     {

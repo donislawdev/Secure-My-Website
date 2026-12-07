@@ -25,10 +25,14 @@ pub(super) fn evaluate(headers: &HeaderMap, settings: &mut ObservedSettings) -> 
         (Missing, Parsed(_)) => "detail.permissionsReportOnly",
         (Parsed(features), _) => features.detail(),
     };
-    let status = if matches!((&enforced, &report_only), (Missing, Missing)) {
-        Status::Info
-    } else {
-        Status::Review
+    // Declared restrictions pass. A header that changes nothing for the checked
+    // features, or only reports, is no different from no header at all.
+    let status = match detail {
+        "detail.permissionsFeatures" => Status::Pass,
+        "detail.permissionsMissing"
+        | "detail.permissionsOther"
+        | "detail.permissionsReportOnly" => Status::Info,
+        _ => Status::Review,
     };
     settings.permission_policies = Some(PermissionPolicies {
         enforced,

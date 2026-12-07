@@ -1463,10 +1463,11 @@ fn responses_without_a_document_keep_their_scope_in_saved_and_live_output() {
 fn csp_script_details_survive_http_and_all_cli_output_formats() {
     for (response, detail, guidance, expected_text) in [
         (
+            // The nonce makes browsers ignore unsafe-inline, unsafe-eval remains.
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-inline' 'unsafe-eval' 'nonce-private-canary'\r\nContent-Length: 0\r\n\r\n",
-            "detail.cspInlineEval",
+            "detail.cspEval",
             "guidance.cspScriptKeywords",
-            "not confirmation of script execution or XSS",
+            "No string evaluation or script injection was tested",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-eval'\r\nContent-Security-Policy: script-src 'none'\r\nContent-Length: 0\r\n\r\n",
@@ -1502,21 +1503,24 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
 
 #[test]
 fn cors_details_survive_http_and_all_cli_output_formats() {
-    for (response, detail, guidance, expected_text) in [
+    for (response, status, detail, guidance, expected_text) in [
         (
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: null\r\nAccess-Control-Allow-Credentials: true\r\nContent-Length: 0\r\n\r\n",
+            "warning",
             "detail.corsNullCredentials",
             "guidance.corsNull",
-            "does not establish that protected data is accessible",
+            "a sandboxed frame whose origin is null",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: https://allowed.example\r\nX-Internal: private-canary\r\nAccess-Control-Allow-Credentials: True\r\nContent-Length: 0\r\n\r\n",
+            "review",
             "detail.corsCredentialsInvalid",
             "guidance.corsCredentials",
             "not the exact lowercase token true",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n",
+            "review",
             "detail.corsUncertain",
             "guidance.corsInspect",
             "repeated or contains unsupported bytes",
@@ -1537,7 +1541,7 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
                 let findings = json["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
                 let finding = findings.iter().find(|f| f["id"] == "cors").unwrap();
-                assert_eq!(finding["status"], "review");
+                assert_eq!(finding["status"], status);
                 assert_eq!(finding["detailKey"], detail);
                 assert_eq!(finding["guidanceKey"], guidance);
             } else {
@@ -1678,8 +1682,8 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
             let findings = report["findings"].as_array().unwrap();
             assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
             let finding = findings.iter().find(|f| f["id"] == "framing").unwrap();
-            assert_eq!(finding["status"], "review");
-            assert_eq!(finding["detailKey"], "detail.framingCspSources");
+            assert_eq!(finding["status"], "warning");
+            assert_eq!(finding["detailKey"], "detail.framingCspAny");
         } else {
             assert!(text.contains("takes precedence"));
         }

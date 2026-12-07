@@ -141,6 +141,16 @@ impl InventoryBuilder {
     }
 }
 
+/// The category of one source expression, the same one the inventory records, so
+/// the verdict and the details never disagree about what a source is.
+pub(super) fn source_category(token: &str) -> &'static str {
+    match TOKENS.iter().find(|(s, _)| s.eq_ignore_ascii_case(token)) {
+        Some(&(_, key)) => key,
+        None if project(token).is_some() => "value.cspHosts",
+        None => opaque_source_category(token),
+    }
+}
+
 fn categories(source: &str, budget: &mut HostBudget) -> Option<(Vec<String>, Vec<HostSource>)> {
     let mut present = [false; TOKENS.len()];
     let mut additional = std::collections::BTreeSet::new();

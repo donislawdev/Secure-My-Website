@@ -108,12 +108,14 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
       return "state.unknown";
     }
     case "detail.hsts":
+    case "detail.hstsShort":
     case "detail.hstsPreloadRequirements":
     case "detail.hstsLimited":
     case "detail.cspEmpty":
     case "detail.cspNoScriptPolicy":
     case "detail.cspScriptPartial":
     case "detail.cspScriptSources":
+    case "detail.cspBroadSources":
     case "detail.cspInline":
     case "detail.cspEval":
     case "detail.cspInlineEval":
@@ -160,6 +162,7 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.framingCspDeny":
     case "detail.framingCspSelf":
     case "detail.framingCspSources":
+    case "detail.framingCspAny":
     case "detail.cookies":
     case "detail.cookiesRejected":
     case "detail.cookiesUnencrypted":

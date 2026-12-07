@@ -296,7 +296,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
     let url = Url::parse("https://example.test/").unwrap();
     let mut populated = headers(&["text/html"]);
     for (name, value) in [
-        ("strict-transport-security", "max-age=600"),
+        ("strict-transport-security", "max-age=31536000"),
         ("content-security-policy", "frame-ancestors 'none'"),
         ("referrer-policy", "unsafe-url"),
         ("permissions-policy", "camera=()"),

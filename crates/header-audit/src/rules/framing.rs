@@ -36,7 +36,10 @@ pub(super) fn evaluate(
     let (status, detail) = match inspection.map(|value| value.frames) {
         Ok(FrameAncestors::Deny) => (Status::Pass, "detail.framingCspDeny"),
         Ok(FrameAncestors::SameOrigin) => (Status::Pass, "detail.framingCspSelf"),
-        Ok(FrameAncestors::Other) => (Status::Review, "detail.framingCspSources"),
+        Ok(FrameAncestors::Listed) => (Status::Pass, "detail.framingCspSources"),
+        // frame-ancestors takes precedence over X-Frame-Options, so `*` leaves the
+        // page open to embedding even when X-Frame-Options says otherwise.
+        Ok(FrameAncestors::Any) => (Status::Warning, "detail.framingCspAny"),
         Err(Issue::Uncertain) => (Status::Review, "detail.framingCspUncertain"),
         Err(Issue::Limited) => (Status::Review, "detail.framingCspLimited"),
         Ok(FrameAncestors::Absent) => match xfo {

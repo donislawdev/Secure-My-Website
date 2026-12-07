@@ -37,7 +37,7 @@ fn each_check_has_guidance_without_changing_its_assessment() {
         let mut fields = vec![("content-type", "text/html")];
         if populated {
             fields.extend([
-                ("strict-transport-security", "max-age=3600"),
+                ("strict-transport-security", "max-age=31536000"),
                 ("content-security-policy", "frame-ancestors 'none'"),
                 ("x-content-type-options", "nosniff"),
                 ("referrer-policy", "no-referrer"),
@@ -52,14 +52,15 @@ fn each_check_has_guidance_without_changing_its_assessment() {
         for (id, absent, present, key) in [
             ("https", Status::Pass, Status::Pass, "guidance.https"),
             ("hsts", Status::Warning, Status::Pass, "guidance.hsts"),
-            ("csp", Status::Warning, Status::Review, "guidance.csp"),
+            // A policy without a script directive leaves scripts open.
+            ("csp", Status::Warning, Status::Warning, "guidance.csp"),
             ("nosniff", Status::Warning, Status::Pass, "guidance.nosniff"),
             ("referrer", Status::Info, Status::Pass, "guidance.referrer"),
             ("framing", Status::Warning, Status::Pass, "guidance.framing"),
             (
                 "permissions",
                 Status::Info,
-                Status::Review,
+                Status::Pass,
                 "guidance.permissions",
             ),
             ("cors", Status::Info, Status::Review, "guidance.cors"),

@@ -33,20 +33,45 @@ fn framing(headers: &HeaderMap) -> Finding {
 }
 
 #[test]
-fn enforced_frame_ancestors_overrides_xfo_even_when_the_source_list_is_broad() {
+fn enforced_frame_ancestors_overrides_xfo_and_any_site_is_a_warning() {
     let finding = framing(&headers(&["frame-ancestors *"], Some("DENY")));
-    assert_eq!(finding.status, Status::Review);
-    assert_eq!(finding.detail_key, "detail.framingCspSources");
-    for policy in [
-        "frame-ancestors 'none' *",
-        "frame-ancestors https:",
-        "frame-ancestors 'self' https://partner.test",
-        "frame-ancestors invalid-source",
+    assert_eq!(finding.status, Status::Warning);
+    assert_eq!(finding.detail_key, "detail.framingCspAny");
+    for (policy, status, detail) in [
+        (
+            "frame-ancestors 'none' *",
+            Status::Warning,
+            "detail.framingCspAny",
+        ),
+        (
+            "frame-ancestors https:",
+            Status::Warning,
+            "detail.framingCspAny",
+        ),
+        (
+            "frame-ancestors 'self' HTTP:",
+            Status::Warning,
+            "detail.framingCspAny",
+        ),
+        (
+            "frame-ancestors 'self' https://partner.test",
+            Status::Pass,
+            "detail.framingCspSources",
+        ),
+        (
+            "frame-ancestors https://*.partner.test",
+            Status::Pass,
+            "detail.framingCspSources",
+        ),
+        (
+            "frame-ancestors invalid-source",
+            Status::Pass,
+            "detail.framingCspSources",
+        ),
     ] {
-        assert_eq!(
-            framing(&headers(&[policy], Some("SAMEORIGIN"))).status,
-            Status::Review
-        );
+        let finding = framing(&headers(&[policy], Some("SAMEORIGIN")));
+        assert_eq!(finding.status, status, "{policy}");
+        assert_eq!(finding.detail_key, detail, "{policy}");
     }
 }
 
@@ -98,7 +123,7 @@ fn the_first_directive_wins_but_independent_policies_restrict_together() {
             None
         ))
         .status,
-        Status::Review
+        Status::Warning
     );
     assert_eq!(
         framing(&headers(

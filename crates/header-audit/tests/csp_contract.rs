@@ -31,11 +31,24 @@ fn findings(headers: &HeaderMap, stopped: bool) -> Vec<Finding> {
     .unwrap()
 }
 
+/// Scripts limited pass, scripts left open are a warning, the rest needs a look.
+fn expected_status(detail: &str) -> Status {
+    match detail {
+        "detail.cspScriptSources" => Status::Pass,
+        "detail.cspEmpty"
+        | "detail.cspNoScriptPolicy"
+        | "detail.cspInline"
+        | "detail.cspInlineEval"
+        | "detail.cspBroadSources" => Status::Warning,
+        _ => Status::Review,
+    }
+}
+
 fn check(policies: &[&str], detail: &str) {
     let results = findings(&headers(policies), false);
     assert_eq!(results.len(), header_audit::CHECK_IDS.len());
     let csp = results.iter().find(|f| f.id == "csp").unwrap();
-    assert_eq!(csp.status, Status::Review, "{policies:?}");
+    assert_eq!(csp.status, expected_status(detail), "{policies:?}");
     assert_eq!(csp.detail_key, detail, "{policies:?}");
     for language in [Language::En, Language::Pl] {
         for key in [csp.detail_key, csp.guidance_key] {
@@ -69,8 +82,47 @@ fn csp_distinguishes_absent_report_only_empty_and_script_declarations() {
         ("script-src-elem 'self'", "detail.cspScriptPartial"),
         ("script-src-attr", "detail.cspScriptPartial"),
         ("default-src 'none'", "detail.cspScriptSources"),
-        ("script-src * data:", "detail.cspScriptSources"),
+        ("script-src * data:", "detail.cspBroadSources"),
+        ("default-src https:", "detail.cspBroadSources"),
+        (
+            "script-src 'self' HTTP: 'unsafe-eval'",
+            "detail.cspBroadSources",
+        ),
+        (
+            "script-src-elem data:; script-src 'none'",
+            "detail.cspBroadSources",
+        ),
+        (
+            "script-src-attr *; script-src 'none'",
+            "detail.cspScriptSources",
+        ),
+        (
+            "script-src https: 'nonce-abc' 'strict-dynamic'",
+            "detail.cspScriptSources",
+        ),
         ("script-src 'unsafe-inline'", "detail.cspInline"),
+        (
+            "script-src 'unsafe-inline' 'nonce-abc'",
+            "detail.cspScriptSources",
+        ),
+        (
+            "script-src 'unsafe-inline' 'SHA256-YWJj'",
+            "detail.cspScriptSources",
+        ),
+        (
+            "script-src 'unsafe-inline' 'strict-dynamic'",
+            "detail.cspScriptSources",
+        ),
+        ("script-src 'unsafe-inline' 'nonce-'", "detail.cspInline"),
+        ("script-src 'unsafe-inline' 'sha1-YWJj'", "detail.cspInline"),
+        (
+            "script-src 'nonce-abc'; script-src-attr 'unsafe-inline'",
+            "detail.cspInline",
+        ),
+        (
+            "script-src 'unsafe-inline' 'unsafe-eval' 'nonce-abc'",
+            "detail.cspEval",
+        ),
         ("script-src 'unsafe-eval'", "detail.cspEval"),
         (
             "default-src 'unsafe-inline' 'unsafe-eval'",
@@ -82,7 +134,7 @@ fn csp_distinguishes_absent_report_only_empty_and_script_declarations() {
         ),
         (
             "script-src 'unsafe-inline' 'nonce-abc' 'sha256-YWJj' 'strict-dynamic'",
-            "detail.cspInline",
+            "detail.cspScriptSources",
         ),
         (
             "report-uri /script-src/'unsafe-eval'; style-src 'unsafe-inline'",

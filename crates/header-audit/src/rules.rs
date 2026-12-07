@@ -19,6 +19,9 @@ pub(crate) mod legacy;
 mod permissions;
 mod referrer;
 
+/// An HSTS lifetime below six months (15,768,000 seconds) is judged short.
+const HSTS_MIN_SECONDS: u64 = 15_768_000;
+
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
     let title_key = match id {
         "https" => "check.https",
@@ -158,9 +161,11 @@ fn evaluate_policies(
     settings: &mut ObservedSettings,
 ) -> Result<Vec<Finding>, AuditError> {
     validate_headers(headers)?;
-    // The collector permits HTTP-to-HTTPS upgrades and refuses downgrades.
+    // The collector permits HTTP-to-HTTPS upgrades and refuses downgrades. Moving a
+    // visitor from HTTP to HTTPS is what a site should do. Only HSTS protects that
+    // first request, and the HSTS check judges it.
     let (transport, detail) = match (entry.scheme(), response_url.scheme()) {
-        ("http", "https") => (Status::Warning, "detail.httpsAfterHttp"),
+        ("http", "https") => (Status::Pass, "detail.httpsAfterHttp"),
         (_, "https") => (Status::Pass, "detail.https"),
         _ => (Status::Warning, "detail.cleartext"),
     };
@@ -313,6 +318,11 @@ fn hsts(
                                 || matches!(age, HstsMaxAge::Seconds(seconds) if seconds < 31_536_000)) =>
                         {
                             (Status::Review, "detail.hstsPreloadRequirements")
+                        }
+                        // Six months, the Mozilla HTTP Observatory minimum. A short
+                        // lifetime is normal while rolling HSTS out.
+                        HstsMaxAge::Seconds(seconds) if seconds < HSTS_MIN_SECONDS => {
+                            (Status::Review, "detail.hstsShort")
                         }
                         _ => (Status::Pass, "detail.hsts"),
                     }
@@ -590,14 +600,20 @@ mod tests {
                 } else {
                     (policies.report_only, policies.enforced)
                 };
+                // Both modes parsed and the enforced one restricts the camera.
+                let expected = if state == parsed {
+                    Status::Pass
+                } else {
+                    Status::Review
+                };
                 assert_eq!(changed, state);
                 assert_eq!(preserved, parsed);
-                assert_eq!(findings[6].status, Status::Review);
+                assert_eq!(findings[6].status, expected);
             }
         }
         let (findings, settings) = inspect(&[(REPORTED, "camera=()")], 200, false);
         assert_eq!(findings[6].detail_key, "detail.permissionsReportOnly");
-        assert_eq!(findings[6].status, Status::Review);
+        assert_eq!(findings[6].status, Status::Info);
         assert_eq!(
             settings.permission_policies.unwrap(),
             PermissionPolicies {
@@ -897,8 +913,10 @@ mod tests {
     #[test]
     fn preload_is_a_validated_flag_and_the_duration_target_applies_only_to_submission() {
         for (policy, flag, detail) in [
-            ("max-age=1; x=\"; preload\"", false, "detail.hsts"),
-            ("max-age=1; preload=true", false, "detail.hsts"),
+            ("max-age=1; x=\"; preload\"", false, "detail.hstsShort"),
+            ("max-age=1; preload=true", false, "detail.hstsShort"),
+            ("max-age=15767999", false, "detail.hstsShort"),
+            ("max-age=15768000", false, "detail.hsts"),
             ("max-age=1; PRELOAD", true, "detail.hstsPreloadRequirements"),
             (
                 "max-age=31535999; preload; includesubdomains",
