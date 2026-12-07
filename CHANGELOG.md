@@ -18,6 +18,10 @@
 
 - Within each status, the most serious problems now come first, in the desktop app, in HTML and Markdown reports and in the CLI. A missing HTTPS connection comes before cookies without encryption, which come before a missing Content Security Policy, and so on, in line with how much the Mozilla HTTP Observatory deducts for each problem. Checks of the same weight keep their usual order.
 
+- Results are easier to read for someone who sees the program for the first time. The result of each address opens with one sentence that says whether the site is in order, then lists up to three problems to fix first. Checks come in groups: To fix, Worth a look and In order. Results that need nothing, information and not applicable, wait folded under Nothing to do. Only a problem or a setting worth a look says what to do, also when two reports are compared. Technical details, such as the response facts and what each check saw, are folded in the desktop app and in HTML reports and come at the end of Markdown reports and CLI text. Folded parts of an HTML report open with a click and need no script.
+
+  Three status names change: Attention needed is now To fix, Review is now Worth a look and Passed is now In order. JSON reports keep the same status values. The desktop app no longer filters results by status, because the groups take its place. `--status` in the CLI still shows the checks of one status.
+
 - GitHub and Donate in the top bar of the desktop app open the project's repository and its support page in the browser. When no browser starts, the window shows the address to open by hand. The About screen now describes the program as it is: up to 20 addresses in one scan, finding pages in sitemaps or a file, and every check by name, with what each one looks at behind its information icon.
 
 - A new icon: a peanut in its shell, on both programs, in the top bar of the desktop app and at the top of HTML reports. Windows shows a simpler drawing at small sizes, so the icon stays clear in the taskbar.

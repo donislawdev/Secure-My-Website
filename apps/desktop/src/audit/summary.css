@@ -7,6 +7,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--size-fact-min), 1fr));
   gap: var(--space-2);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.summary__counters > li + li {
+  margin-top: var(--space-0);
 }
 
 .counter {
@@ -18,26 +25,6 @@
   border-radius: var(--radius-medium);
   background: var(--color-sunken);
   color: var(--color-ink);
-  text-align: start;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast),
-    border-color var(--duration-fast);
-}
-
-.counter:hover:enabled {
-  border-color: var(--color-edge-control);
-  background: var(--color-raised);
-}
-
-.counter[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-selection);
-}
-
-.counter:disabled {
-  cursor: default;
-  color: var(--color-ink-disabled);
 }
 
 .counter__value {
@@ -50,18 +37,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-.counter:disabled .status-glyph {
-  --status-color: var(--color-ink-disabled);
-}
-
 .counter__label {
   color: var(--color-ink-muted);
   font-size: var(--text-small);
   line-height: var(--leading-tight);
 }
 
-.counter:disabled .counter__label {
+/* A group with no checks stays in its place, so the counters never move. */
+.counter--none,
+.counter--none .counter__label {
   color: var(--color-ink-disabled);
+}
+
+.counter--none .status-glyph {
+  --status-color: var(--color-ink-disabled);
 }
 
 /* One segment per check, in the same order as the list. The counters above
@@ -76,14 +65,9 @@
   flex: 1 1 var(--space-0);
   border-radius: var(--radius-small);
   background: var(--status-color);
-  transition: opacity var(--duration-medium);
 }
 
-.summary__segment--dimmed {
-  opacity: var(--opacity-dimmed);
-}
-
-.summary__filter {
+.summary__note {
   color: var(--color-ink-muted);
   font-size: var(--text-small);
 }

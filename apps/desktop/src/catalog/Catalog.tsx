@@ -18,6 +18,9 @@ import { AcceptedSection, type Acceptance } from "../audit/AcceptedSection";
 import { AcceptForm } from "../audit/AcceptForm";
 import { PageFinder } from "../audit/PageFinder";
 import { ChecksPanel } from "../audit/ChecksPanel";
+import { useOpenRows } from "../audit/CheckList";
+import { Verdict } from "../audit/Verdict";
+import { summary } from "../audit/summary.ts";
 import { ComparisonView } from "../audit/ComparisonView";
 import { ResultActions, type ReportExport } from "../audit/ResultActions";
 import { StatusLabel } from "../audit/StatusGlyph";
@@ -29,6 +32,7 @@ import { LinkFailureLine, ProjectLinks } from "../shell/ProjectLinks";
 import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
+import { Disclosure } from "../ui/Disclosure";
 import { Facts } from "../ui/Facts";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, Select, TextInput } from "../ui/Form";
 import { Hint } from "../ui/Hint";
@@ -41,7 +45,6 @@ import {
   type Finding,
   type Report,
   type ReportComparison,
-  type StatusFilter,
 } from "../model.ts";
 import { maxScanAddresses, type ScanComparison, type ScanRun } from "../scan.ts";
 import { translator, type Language, type Translate } from "../i18n.ts";
@@ -172,6 +175,23 @@ const noWarnings: Pick<Report, "findings"> = {
       : finding,
   ),
 };
+
+/** One summary per sentence, from the shared fixtures and the smallest reports that reach the rest. */
+const nosniffWarning: Finding = {
+  id: "nosniff",
+  status: "warning",
+  titleKey: "check.nosniff",
+  detailKey: "detail.nosniffMissing",
+  guidanceKey: "guidance.nosniff",
+};
+const verdicts = [
+  summary(liveReport),
+  summary({ redirectStopped: false, httpStatus: 200, findings: [nosniffWarning] }),
+  summary({ ...liveReport, ...noWarnings }),
+  summary({ redirectStopped: false, httpStatus: 200, findings: [] }),
+  summary(savedReport),
+  summary({ redirectStopped: false, httpStatus: 304, findings: [] }),
+];
 
 /** Fixture pairs. In the app the engine decides which warnings are new. */
 function comparisonOf(older: Report, newer: Report): ReportComparison {
@@ -310,8 +330,6 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     comparison: null,
     comparisonSides: "saved",
     closeComparison: noop,
-    statusFilter: "all",
-    setStatusFilter: noop,
     submit: async (event: FormEvent) => event.preventDefault(),
     projectRequest: () => ({ rows: [], bearer: false, probeHttp3: false }),
     loadProject: noop,
@@ -666,7 +684,6 @@ function InteractiveResult({
   t: Translate;
   language: Language;
 }) {
-  const [filter, setFilter] = useState<StatusFilter>("all");
   const [selected, setSelected] = useState(0);
   const accepted = useAcceptedWarnings(initialAccepted);
   return (
@@ -680,8 +697,6 @@ function InteractiveResult({
         selected,
         select: setSelected,
         imported,
-        statusFilter: filter,
-        setStatusFilter: setFilter,
       })}
       language={language}
       exporting={false}
@@ -694,7 +709,7 @@ function InteractiveResult({
 export default function Catalog() {
   const [language, setLanguage] = useState<Language>("en");
   const t = useMemo(() => translator(language), [language]);
-  const [filter, setFilter] = useState<StatusFilter>("all");
+  const rows = useOpenRows();
   const [checked, setChecked] = useState(true);
   const [access, setAccess] = useState<"none" | "bearer">("bearer");
   const dictionary: Record<string, string> = language === "en" ? en : pl;
@@ -779,7 +794,7 @@ export default function Catalog() {
               {t("inspect.running")}
             </Button>
             <Button variant={variant} pressed>
-              {t("checks.all")}
+              {t("checks.expandAll")}
             </Button>
             <Button variant={variant} icon="compare">
               {t("compare.action")}
@@ -989,12 +1004,29 @@ export default function Catalog() {
         </Row>
       </Section>
 
-      <Section name="Checks: counters as filters, bar, rows closed and open, every evidence table">
+      <Section name="Summary: every sentence, with the problems to start with and without">
+        {verdicts.map((verdict, index) => (
+          <Verdict key={index} verdict={verdict} onOpen={rows.reveal} t={t} />
+        ))}
+      </Section>
+
+      <Section name="Folded parts: a line in a section and a group heading, closed and open, the longest text">
+        <Disclosure summary={t("finding.technical")}>
+          <p>{longDetail}</p>
+        </Disclosure>
+        <Disclosure summary={longDetail} open onToggle={noop}>
+          <p>{longDetail}</p>
+        </Disclosure>
+        <Disclosure look="heading" summary={t("checks.folded")}>
+          <p>{longDetail}</p>
+        </Disclosure>
+      </Section>
+
+      <Section name="Checks: counters, bar, groups, the folded group, rows closed and open, every evidence table">
         <ChecksPanel
           findings={liveReport.findings}
           settings={liveReport.settings ?? null}
-          filter={filter}
-          onFilter={setFilter}
+          rows={rows}
           t={t}
         />
       </Section>

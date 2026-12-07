@@ -59,6 +59,8 @@ pub fn weight(detail_key: &str) -> u16 {
 /// One sentence for the whole result, and the warnings to fix first.
 pub struct Summary<'a> {
     pub sentence_key: &'static str,
+    /// The status whose glyph and colour the sentence wears.
+    pub tone: Status,
     pub start_with: Vec<&'a Finding>,
 }
 
@@ -84,8 +86,15 @@ pub fn summary(report: &Report) -> Summary<'_> {
     } else {
         "summary.good"
     };
+    // A result the audit could not judge is worth a look, never in order.
+    let tone = match sentence_key {
+        "summary.fix" | "summary.minor" => Status::Warning,
+        "summary.good" => Status::Pass,
+        _ => Status::Review,
+    };
     Summary {
         sentence_key,
+        tone,
         start_with: warnings.into_iter().take(weights.start_with).collect(),
     }
 }
@@ -117,6 +126,7 @@ mod tests {
         findings: Vec<(String, Status, String)>,
         order: Vec<String>,
         sentence: String,
+        tone: Status,
         start_with: Vec<String>,
     }
 
@@ -166,6 +176,7 @@ mod tests {
             assert_eq!(order, case.order, "{}", case.name);
             let summary = summary(&report);
             assert_eq!(summary.sentence_key, case.sentence, "{}", case.name);
+            assert_eq!(summary.tone, case.tone, "{}", case.name);
             let start: Vec<_> = summary.start_with.iter().map(|f| f.id).collect();
             assert_eq!(start, case.start_with, "{}", case.name);
         }

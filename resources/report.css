@@ -25,9 +25,12 @@ h1,
 h2,
 h3,
 h4,
+h5,
+h6,
 p,
 dl,
 dd,
+ol,
 ul {
   margin: var(--space-0);
 }
@@ -36,6 +39,8 @@ h1,
 h2,
 h3,
 h4,
+h5,
+h6,
 p,
 dd,
 li,
@@ -99,6 +104,101 @@ a {
 .lead {
   color: var(--color-ink-muted);
   max-width: var(--size-prose);
+}
+
+/* The answer is the first thing a reader sees, so it is larger than the rest and
+   carries the glyph of its status. */
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--size-prose);
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.verdict .glyph {
+  width: var(--size-glyph-large);
+  height: var(--size-glyph-large);
+}
+
+.label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* The problems to fix first, numbered, each a link to its check. */
+.start {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.start__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.start__item:hover {
+  border-color: var(--color-edge-control);
+  background: var(--color-raised);
+}
+
+.start__number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  border-radius: var(--radius-pill);
+  background: var(--status-color);
+  color: var(--color-ink-on-status);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+}
+
+.start__text {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.start__text span {
+  max-width: var(--size-prose);
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}
+
+/* What most readers can skip, closed under one line. It opens without a script. */
+.more > summary {
+  width: fit-content;
+  color: var(--color-accent-ink);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.more__body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.more--group > summary {
+  color: var(--color-ink);
+}
+
+/* The glyphs would set the heading's baseline and lift it above the marker. */
+.more--group > summary > .group {
+  display: inline-flex;
+  vertical-align: middle;
 }
 
 .facts {
@@ -198,6 +298,16 @@ a {
   font-size: var(--text-small);
 }
 
+/* A group with no checks keeps its place, so the counters never move. */
+.counters .counter--none,
+.counters .counter--none span {
+  color: var(--color-ink-disabled);
+}
+
+.counter--none .glyph {
+  --status-color: var(--color-ink-disabled);
+}
+
 .bar {
   display: flex;
   gap: var(--line-focus);
@@ -228,10 +338,9 @@ a {
   font-size: var(--text-caption);
 }
 
-/* The cookies of a response: a table across the card that scrolls on its own
-   when the page is narrower than its columns. */
+/* A wide table, such as the cookies of a response, scrolls on its own when the
+   page is narrower than its columns. */
 .table-scroll {
-  margin-top: var(--space-5);
   overflow-x: auto;
 }
 
@@ -263,29 +372,46 @@ a {
   white-space: nowrap;
 }
 
-.check {
-  border-left: var(--line-status) solid var(--status-color);
+/* A group of checks names its status once, so its checks need not. */
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lead);
 }
 
-.check__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+.group__count {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.check {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-thin) solid var(--color-edge);
+  border-left: var(--line-status) solid var(--status-color);
+  border-radius: var(--radius-medium);
 }
 
 .check__title {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-title);
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-lead);
   line-height: var(--leading-tight);
 }
 
+.check__title .result {
+  margin-inline-start: auto;
+  font-size: var(--text-small);
+}
+
+/* A narrow screen gets one column no wider than the check. */
 .check__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(var(--size-card-min), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--size-card-min), 100%), 1fr));
   gap: var(--space-5);
 }
 
@@ -353,7 +479,7 @@ a {
     padding: var(--space-0);
   }
 
-  .card {
+  .check {
     break-inside: avoid;
   }
 }

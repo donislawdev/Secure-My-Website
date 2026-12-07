@@ -13,11 +13,28 @@
   border-top: var(--line-thin) solid var(--color-edge);
 }
 
-.checks__empty {
-  padding: var(--space-4);
-  border: var(--line-thin) dashed var(--color-edge);
-  border-radius: var(--radius-medium);
+/* A group of checks with one status: its heading names the status once, so the
+   rows below it need not. */
+.check-group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: var(--space-0);
+}
+
+.check-group__heading {
+  font-size: var(--text-lead);
+}
+
+.check-group__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.check-group__count {
   color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The status colour runs down the left edge of the row as a thin bar, beside a

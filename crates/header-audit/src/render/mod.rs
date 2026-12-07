@@ -1,11 +1,13 @@
 //! Renderings of a report for people: an HTML page, Markdown and terminal text.
 //!
-//! The three share what a reader sees first and in which order: the response
-//! facts, the notices that limit what the checks mean, the checks with problems
-//! first, and for each check what was seen, what it means and the next step. The
-//! order, glyphs and shapes of the statuses come from resources/status-marks.json,
-//! which the desktop window reads too, so a status looks and sorts the same on
-//! every surface. Each renderer escapes for its own format.
+//! The three share what a reader sees first and in which order: one sentence that
+//! says whether the site is in order and what to fix first, the notices that limit
+//! what the checks mean, then the checks in groups, problems first. A check says
+//! what it means and, for a problem, what to do. The technical details (the response
+//! facts and what each check saw) come last or folded. The order, glyphs, shapes
+//! and groups of the statuses come from resources/status-marks.json, which the
+//! desktop window reads too, so a status looks and sorts the same on every surface.
+//! Each renderer escapes for its own format.
 
 pub(crate) mod html;
 pub(crate) mod markdown;
@@ -19,12 +21,20 @@ use crate::{
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-/// How a status is drawn: a text glyph, and an SVG shape on a 16-unit grid.
+/// How a status is drawn: a text glyph, and an SVG shape on a 16-unit grid. A
+/// status that asks for action is a problem or a setting worth a look, so its checks
+/// say what to do. A folded status needs nothing from the reader, so its checks wait
+/// in one group at the end, closed where the format can close it.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StatusMark {
     pub status: Status,
+    #[serde(default, rename = "asksForAction")]
+    pub asks_for_action: bool,
     pub text: String,
     pub filled: bool,
+    #[serde(default)]
+    pub folded: bool,
     pub body: String,
     pub mark: String,
 }
@@ -49,6 +59,14 @@ pub fn status_marks() -> &'static [StatusMark] {
                 "bundled status marks must list every status once"
             );
         }
+        assert!(
+            marks.is_sorted_by_key(|mark| mark.folded),
+            "bundled status marks must list the folded statuses last"
+        );
+        assert!(
+            !marks.iter().any(|mark| mark.folded && mark.asks_for_action),
+            "a folded status must not ask for action"
+        );
         marks
     })
 }
@@ -91,6 +109,72 @@ pub fn status_counts(findings: &[Finding]) -> Vec<(Status, usize)> {
         .collect()
 }
 
+/// Whether checks with this status say what to do: only a problem or a setting
+/// worth a look asks the reader for something.
+pub fn asks_for_action(status: Status) -> bool {
+    status_mark(status).asks_for_action
+}
+
+/// A part of the list of checks: one status that asks something of the reader, or
+/// every folded status together.
+pub struct Group<'a> {
+    pub statuses: Vec<Status>,
+    pub folded: bool,
+    /// The checks of the group, the most serious first.
+    pub findings: Vec<&'a Finding>,
+}
+
+impl Group<'_> {
+    /// The words for the group: its status, or what the folded statuses share.
+    pub fn label_key(&self) -> &'static str {
+        if self.folded {
+            "checks.folded"
+        } else {
+            self.statuses[0].key()
+        }
+    }
+
+    /// Whether the group holds several statuses, so each check names its own.
+    pub fn mixed(&self) -> bool {
+        self.statuses.len() > 1
+    }
+}
+
+/// Every group in order, empty ones included, so a list of counters never moves.
+pub fn groups(findings: &[Finding]) -> Vec<Group<'_>> {
+    let marks = status_marks();
+    let mut groups: Vec<Group> = marks
+        .iter()
+        .filter(|mark| !mark.folded)
+        .map(|mark| Group {
+            statuses: vec![mark.status],
+            folded: false,
+            findings: Vec::new(),
+        })
+        .collect();
+    let folded: Vec<_> = marks
+        .iter()
+        .filter(|mark| mark.folded)
+        .map(|mark| mark.status)
+        .collect();
+    if !folded.is_empty() {
+        groups.push(Group {
+            statuses: folded,
+            folded: true,
+            findings: Vec::new(),
+        });
+    }
+    for finding in by_priority(findings) {
+        groups
+            .iter_mut()
+            .find(|group| group.statuses.contains(&finding.status))
+            .expect("every status has a group")
+            .findings
+            .push(finding);
+    }
+    groups
+}
+
 /// The CSS class that gives an element its status colours (resources/status.css).
 pub(crate) fn status_class(status: Status) -> &'static str {
     match status {
@@ -110,63 +194,62 @@ pub struct Fact {
     pub data: bool,
 }
 
-/// The facts shown above the checks, in the window's order. The final origin comes
-/// first when it is not the address's own.
-pub fn response_facts(
-    report: &Report,
-    final_origin: Option<&str>,
-    language: Language,
-) -> Vec<Fact> {
+/// The facts of the response, in the window's order. The window folds them under
+/// "Response details", and the text formats keep them for the technical details.
+pub fn response_facts(report: &Report, language: Language) -> Vec<Fact> {
     let t = |key| language.text(key);
-    let origin = final_origin.map(|origin| Fact {
-        label: t("result.finalOrigin"),
+    [
+        Fact {
+            label: t("app.http"),
+            value: report.http_status.to_string(),
+            data: true,
+        },
+        Fact {
+            label: t("protocol.response"),
+            value: report
+                .http_version
+                .map(|version| version.label())
+                .unwrap_or(t("protocol.unknown"))
+                .to_owned(),
+            data: report.http_version.is_some(),
+        },
+        Fact {
+            label: t("result.http3"),
+            value: t(crate::protocol::probe_key(report.http3_probe)).to_owned(),
+            data: false,
+        },
+        Fact {
+            label: t("app.redirects"),
+            value: report.redirects_followed.to_string(),
+            data: true,
+        },
+        Fact {
+            label: t("app.headers"),
+            value: report.header_count.to_string(),
+            data: true,
+        },
+        Fact {
+            label: t("result.time"),
+            value: t("result.milliseconds").replace("{value}", &report.elapsed_ms.to_string()),
+            data: true,
+        },
+        Fact {
+            label: t("auth.mode"),
+            value: t(report.authentication.key()).to_owned(),
+            data: false,
+        },
+    ]
+    .into()
+}
+
+/// The origin that answered, when it is not the address's own. It changes what
+/// every check describes, so it stays in view next to the answer.
+pub fn final_origin_fact(final_origin: Option<&str>, language: Language) -> Option<Fact> {
+    final_origin.map(|origin| Fact {
+        label: language.text("result.finalOrigin"),
         value: origin.to_owned(),
         data: true,
-    });
-    origin
-        .into_iter()
-        .chain([
-            Fact {
-                label: t("app.http"),
-                value: report.http_status.to_string(),
-                data: true,
-            },
-            Fact {
-                label: t("protocol.response"),
-                value: report
-                    .http_version
-                    .map(|version| version.label())
-                    .unwrap_or(t("protocol.unknown"))
-                    .to_owned(),
-                data: report.http_version.is_some(),
-            },
-            Fact {
-                label: t("result.http3"),
-                value: t(crate::protocol::probe_key(report.http3_probe)).to_owned(),
-                data: false,
-            },
-            Fact {
-                label: t("app.redirects"),
-                value: report.redirects_followed.to_string(),
-                data: true,
-            },
-            Fact {
-                label: t("app.headers"),
-                value: report.header_count.to_string(),
-                data: true,
-            },
-            Fact {
-                label: t("result.time"),
-                value: t("result.milliseconds").replace("{value}", &report.elapsed_ms.to_string()),
-                data: true,
-            },
-            Fact {
-                label: t("auth.mode"),
-                value: t(report.authentication.key()).to_owned(),
-                data: false,
-            },
-        ])
-        .collect()
+    })
 }
 
 /// Statuses that occur in a report, with their counts, in priority order.
@@ -298,8 +381,8 @@ mod tests {
             [
                 Status::Warning,
                 Status::Review,
-                Status::Info,
                 Status::Pass,
+                Status::Info,
                 Status::NotApplicable
             ]
         );
@@ -324,11 +407,38 @@ mod tests {
             [
                 (Status::Warning, 2),
                 (Status::Review, 1),
-                (Status::Info, 0),
                 (Status::Pass, 2),
+                (Status::Info, 0),
                 (Status::NotApplicable, 0)
             ]
         );
+        // Four groups, the folded one last and holding both statuses that need nothing.
+        let grouped: Vec<_> = groups(&findings)
+            .iter()
+            .map(|group| {
+                let ids: Vec<_> = group.findings.iter().map(|f| f.id).collect();
+                (group.label_key(), group.folded, ids)
+            })
+            .collect();
+        assert_eq!(
+            grouped,
+            [
+                ("status.warning", false, vec!["b", "e"]),
+                ("status.review", false, vec!["d"]),
+                ("status.pass", false, vec!["a", "c"]),
+                ("checks.folded", true, vec![]),
+            ]
+        );
+        assert_eq!(
+            groups(&findings)[3].statuses,
+            [Status::Info, Status::NotApplicable]
+        );
+        // Only a problem and a setting worth a look say what to do.
+        let asking: Vec<_> = order
+            .into_iter()
+            .filter(|status| asks_for_action(*status))
+            .collect();
+        assert_eq!(asking, [Status::Warning, Status::Review]);
     }
 
     #[test]

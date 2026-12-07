@@ -48,6 +48,7 @@
 
   /* Dimensions. Layout is computed from these, never from a measured window. */
   --size-glyph: 1rem;
+  --size-glyph-large: 1.5rem;
   --size-icon: 1rem;
   /* The smallest press area, for an icon without a frame (WCAG 2.5.8). */
   --size-target: 1.5rem;
@@ -70,9 +71,6 @@
   --size-check-name: 13rem;
   --size-select: 7rem;
   --size-spinner: 1rem;
-
-  /* A part of a chart that falls outside the current filter. */
-  --opacity-dimmed: 0.25;
 
   /* Time and stacking. */
   --duration-none: 0s;

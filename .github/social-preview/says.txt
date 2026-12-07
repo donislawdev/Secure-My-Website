@@ -17,11 +17,11 @@ Reports
 HTML, Markdown and JSON
 Free, GPL-3.0 · no account, no telemetry · Windows, macOS, Linux
 https://shop.example/
-3 Attention needed
-4 Review
-2 Information
-4 Passed
-bar: warning warning warning review review review review info info pass pass pass pass
+3 To fix
+4 Worth a look
+4 In order
+2 Nothing to do
+bar: warning warning warning review review review review pass pass pass pass info info
 warning: Cookies
 Cookies can travel without encryption
 warning: Content-Security-Policy
@@ -34,10 +34,10 @@ Shared caches may give its cookie to other users
 Example headers, checked by the program's own engine.
 # look
 named values 57d2b6c4618f896a
-apps/desktop/src/social/SocialPreview.tsx 93b16cf6b9792e8e
+apps/desktop/src/social/SocialPreview.tsx 042bf334069441ac
 apps/desktop/src/theme/fonts.css 6a34309d2938423f
 resources/brand-mark.svg c1818de1acc8f579
-resources/status-marks.json 4f12d165a7c4730b
+resources/status-marks.json 2abe1e691d30bfa0
 apps/desktop/src/social/social-preview.css 5dce42662a6dd0f2
 apps/desktop/src/shell/brand.css 7f3d70b4a9cfa6dd
 apps/desktop/src/audit/status.css a3c8291302e80089

@@ -1,0 +1,104 @@
+.verdict {
+  display: grid;
+  gap: var(--space-4);
+  min-width: var(--space-0);
+}
+
+/* The sentence is the first thing a reader sees, so it is larger than the rest
+   and carries the glyph of its status. */
+.verdict__sentence {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--size-prose);
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.verdict__sentence > .status-glyph {
+  width: var(--size-glyph-large);
+  height: var(--size-glyph-large);
+}
+
+.verdict__start {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.verdict__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+
+.verdict__list > li + li {
+  margin-top: var(--space-0);
+}
+
+.verdict__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--line-thin) solid var(--color-edge);
+  border-radius: var(--radius-medium);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast),
+    border-color var(--duration-fast);
+}
+
+.verdict__item:hover {
+  border-color: var(--color-edge-control);
+  background: var(--color-raised);
+}
+
+.verdict__number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-target);
+  height: var(--size-target);
+  border-radius: var(--radius-pill);
+  background: var(--status-color);
+  color: var(--color-ink-on-status);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict__text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: var(--space-0);
+}
+
+.verdict__title {
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.verdict__step {
+  max-width: var(--size-prose);
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}
+
+.verdict__item > .icon {
+  margin-top: var(--space-1);
+  color: var(--color-ink-faint);
+}
+
+@media (forced-colors: active) {
+  .verdict__number {
+    border: var(--line-thin) solid CanvasText;
+  }
+}

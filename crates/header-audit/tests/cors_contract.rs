@@ -316,7 +316,10 @@ fn cors_exports_are_translated_redacted_and_readable_without_reassessment() {
                     // The renderer escapes punctuation in these fixed resource strings.
                     let plain = text.replace('\\', "");
                     assert!(plain.contains(language.text(finding.detail_key)));
-                    assert!(plain.contains(language.text(finding.guidance_key)));
+                    // Only a check that asks for action says what to do.
+                    if header_audit::render::asks_for_action(finding.status) {
+                        assert!(plain.contains(language.text(finding.guidance_key)));
+                    }
                 }
             }
         }

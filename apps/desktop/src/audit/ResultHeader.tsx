@@ -1,15 +1,19 @@
 import type { ReactNode } from "react";
 import { Callout } from "../ui/Callout";
+import { Disclosure } from "../ui/Disclosure";
 import { Facts, type Fact } from "../ui/Facts";
 import { Panel } from "../ui/Panel";
+import { Verdict } from "./Verdict";
+import { summary } from "./summary.ts";
 import { authenticationContextKey, probeResultKey, type Report } from "../model.ts";
 import { fill, type Translate } from "../i18n.ts";
 import "./result.css";
 
 /**
- * Which address and response the checks describe, and anything that limits what
- * they mean. In a scan of several addresses, `heading` says which one this is. In a
- * scan of one address, the header also carries what can be done with the result.
+ * Which address the checks describe, what they add up to, and anything that limits
+ * what they mean. The facts of the response are folded. In a scan of several
+ * addresses, `heading` says which one this is. In a scan of one address, the header
+ * also carries what can be done with the result.
  */
 export function ResultHeader({
   address,
@@ -19,6 +23,7 @@ export function ResultHeader({
   imported,
   actions,
   status,
+  onOpen,
   t,
 }: {
   address: string;
@@ -30,13 +35,14 @@ export function ResultHeader({
   actions?: ReactNode | undefined;
   /** What saving the report said last. */
   status?: ReactNode | undefined;
+  /** Opens a check in the list below. */
+  onOpen: (findingId: string) => void;
   t: Translate;
 }) {
   const origin: Fact[] = finalOrigin
     ? [{ key: "origin", label: t("result.finalOrigin"), value: finalOrigin, data: true }]
     : [];
   const facts: Fact[] = [
-    ...origin,
     { key: "status", label: t("app.http"), value: String(report.httpStatus), data: true },
     {
       key: "protocol",
@@ -69,7 +75,7 @@ export function ResultHeader({
       description={heading}
       actions={actions}
     >
-      <Facts facts={facts} layout="strip" />
+      <Verdict verdict={summary(report)} onOpen={onOpen} t={t} />
       {status}
       {imported && <Callout>{t("import.notice")}</Callout>}
       {report.authentication === "bearer" && (
@@ -85,6 +91,10 @@ export function ResultHeader({
           {t("app.statusNotice")}
         </Callout>
       )}
+      {origin.length > 0 && <Facts facts={origin} />}
+      <Disclosure summary={t("result.responseDetails")}>
+        <Facts facts={facts} layout="strip" />
+      </Disclosure>
     </Panel>
   );
 }

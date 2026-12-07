@@ -870,17 +870,33 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
     for language in [Language::En, Language::Pl] {
         let bytes = render_report(&report, ReportFormat::Markdown, language).unwrap();
         let text = String::from_utf8(bytes).unwrap();
-        // The checks title and one section per check.
-        assert_eq!(
-            text.lines().filter(|l| l.starts_with("## ")).count(),
-            1 + header_audit::CHECK_IDS.len()
-        );
-        // HSTS and the eight policy checks, isolation and outdated headers included.
+        // The checks in groups, then the technical details.
         assert_eq!(
             text.lines()
-                .filter(|l| l.starts_with("## ") && l.ends_with(language.text("status.review")))
-                .count(),
-            9
+                .filter(|l| l.starts_with("## "))
+                .collect::<Vec<_>>(),
+            [
+                format!("## {}", language.text("checks.title")),
+                format!("## {}", language.text("finding.technical")),
+            ]
+        );
+        // HSTS and the eight policy checks, isolation and outdated headers included,
+        // are worth a look.
+        let review = format!(
+            "### {} {} (9)",
+            header_audit::render::status_mark(Status::Review).text,
+            language.text("status.review")
+        );
+        assert!(text.lines().any(|l| l == review), "{review}");
+        // Each check that asks for action has a section of its own, the others a line.
+        let asking: Vec<_> = report
+            .findings
+            .iter()
+            .filter(|f| matches!(f.status, Status::Warning | Status::Review))
+            .collect();
+        assert_eq!(
+            text.lines().filter(|l| l.starts_with("#### ")).count(),
+            asking.len()
         );
         // A stopped redirect explains the response; a failed status without one does.
         let failure =
@@ -907,7 +923,13 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
             "finding.nextStep",
         ]
         .into_iter()
-        .chain(report.findings.iter().map(|f| f.guidance_key))
+        .chain(
+            report
+                .findings
+                .iter()
+                .flat_map(|f| [f.title_key, f.detail_key]),
+        )
+        .chain(asking.iter().map(|f| f.guidance_key))
         {
             // Compare words without punctuation, since Markdown safely escapes punctuation.
             let words = |s: &str| {

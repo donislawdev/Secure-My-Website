@@ -4,6 +4,7 @@ import { ActionBar } from "../ui/ActionBar";
 import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
+import { Disclosure } from "../ui/Disclosure";
 import { FormRow, TextInput } from "../ui/Form";
 import { Hint } from "../ui/Hint";
 import {
@@ -60,14 +61,13 @@ export function PageResult({
             tone={choice.mayMissPages ? "caution" : "neutral"}
             title={choice.mayMissPages ? t("pages.mayMissTitle") : undefined}
           >
-            <details className="page-finder__details">
-              <summary>{fill(t("pages.notesShow"), { count: choice.notes.length })}</summary>
+            <Disclosure summary={fill(t("pages.notesShow"), { count: choice.notes.length })}>
               <ul className="page-finder__notes">
                 {choice.notes.map((note) => (
                   <li key={note.key}>{noteText(note, t)}</li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           </Callout>
         )}
       </FormRow>

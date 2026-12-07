@@ -4,13 +4,15 @@ A free, open-source desktop app and CLI for a focused audit of HTTP response hea
 
 ## What works today
 
-Enter an HTTP or HTTPS address, or a list of up to 20, and inspect thirteen checks for each: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS signals, cross-origin isolation, outdated security headers, cookies, software disclosure and response caching. The desktop app has a dark interface in English and Polish. Results show problems first, with one counter per result that filters the list. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
+Enter an HTTP or HTTPS address, or a list of up to 20, and inspect thirteen checks for each: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS signals, cross-origin isolation, outdated security headers, cookies, software disclosure and response caching. The desktop app has a dark interface in English and Polish. Each result opens with one sentence and the problems to fix first, then lists the checks in groups, problems first. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
 
 This is a **developer preview**. It inspects headers from one response for each address and optionally sends a manually supplied Bearer token. It does not execute JavaScript, perform browser login or crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review. Missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
 ### Turn a finding into a next step
 
-Each check shows a short summary of what was seen under its name. Select the check to open **What was seen**, **What it means** and **Next step**. **Open all** opens every check at once. JSON saves the recognized settings, and the HTML and Markdown reports list them under each check.
+The result of each address opens with one sentence that says whether the site is in order and, when it is not, up to three problems to fix first. Select one to go to its check. The checks follow in groups: **To fix**, **Worth a look** and **In order**. Results that need nothing, information and not applicable, wait folded under **Nothing to do**.
+
+Each check shows a short summary of what was seen under its name. Select the check to open **What it means**, **What to do** for a problem or a setting worth a look, and **Technical details** with what the check saw. **Open all** opens every check at once. JSON saves the recognized settings. HTML reports fold the technical details under each check, and Markdown reports and CLI text list them at the end.
 
 Guidance is available offline in English and Polish from the shared resources. CLI output stays English. The recommendations draw on the [OWASP HTTP Headers guidance](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html), [MDN HSTS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) and [MDN CSP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP). Adapt configuration to your application and verify the actual browser behavior.
 
@@ -49,15 +51,13 @@ cargo run --locked -p secure-my-website-cli -- --version
 
 `--version` prints the version of the program and of the two file formats it writes: the report format of the JSON files and the project file format. Keep it in CI logs, so a result can later be traced to the program and the format that produced it.
 
-Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, `2` means invalid input or a request/file/output failure, and `3` means an incomplete scan, in which at least one of several addresses has no result, as described in [Check several addresses at once](#check-several-addresses-at-once). Review/information findings alone do not change exit code `0`. A warning that a project accepts does not count, as described in [Accept a warning in a project](#accept-a-warning-in-a-project). With `--baseline`, exit code `1` means a new warning instead, as described in [Compare an audit with a baseline](#compare-an-audit-with-a-baseline). A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
+Exit codes: `0` means a report without warning findings, `1` means a report with warning findings, `2` means invalid input or a request/file/output failure, and `3` means an incomplete scan, in which at least one of several addresses has no result, as described in [Check several addresses at once](#check-several-addresses-at-once). Findings that are worth a look (`review`) or information alone do not change exit code `0`. A warning that a project accepts does not count, as described in [Accept a warning in a project](#accept-a-warning-in-a-project). With `--baseline`, exit code `1` means a new warning instead, as described in [Compare an audit with a baseline](#compare-an-audit-with-a-baseline). A zero exit code is **not** a certificate of security. Reports go to stdout unless a file is selected. Errors and file-save confirmations go to stderr. CLI messages and the Markdown and HTML reports it writes use the central English resources regardless of the GUI language.
 
-In a terminal, the text view lists the response facts in a column and the checks with problems first. Each result has a glyph and a word: ▲ Attention needed, ◆ Review, i Information, ✓ Passed and - Not applicable. Colour is added only when the output is a terminal that shows it and `NO_COLOR` is not set. On Windows that means a console where colour codes are already turned on, such as PowerShell 7 or Windows Terminal. The program reads the console mode and never changes it. Piped and redirected output never contains colour codes.
+In a terminal, the text view starts with the same sentence and the problems to fix first, lists the checks in groups and ends with the technical details: the response facts in a column and what each check saw. Each result has a glyph and a word: ▲ To fix, ◆ Worth a look, ✓ In order, i Information and - Not applicable. Information and not applicable results are listed together under Nothing to do. Colour is added only when the output is a terminal that shows it and `NO_COLOR` is not set. On Windows that means a console where colour codes are already turned on, such as PowerShell 7 or Windows Terminal. The program reads the console mode and never changes it. Piped and redirected output never contains colour codes.
 
 ### Filter findings by status
 
-In the desktop results, select a counter such as **Attention needed** to show only those checks. Select it again or select **All checks** to return to the full list. A counter with no checks cannot be selected. A new report starts with all checks visible. The bar under the counters and saved reports always cover all thirteen checks.
-
-For CLI text output, add `--status warning` to a URL or to `--report PATH`. Other choices are `pass`, `review`, `info` and `not-applicable`. The filtered view shows the number of matches and the warning count for the full report. Even with zero matches, exit code 1 means the report contains warnings. JSON, Markdown and dry runs do not accept a status filter.
+The desktop app and the reports always show all thirteen checks, in groups. For CLI text output, add `--status warning` to a URL or to `--report PATH`. Other choices are `pass`, `review`, `info` and `not-applicable`. The filtered view keeps the opening sentence and the counters, shows the checks of that status with their technical details, and gives the number of matches and the warning count for the full report. Even with zero matches, exit code 1 means the report contains warnings. JSON, Markdown and dry runs do not accept a status filter.
 
 ## Check several addresses at once
 
@@ -155,7 +155,7 @@ Saved reports are marked as read only. Their source and authenticity are unverif
 
 ### Compare two saved reports
 
-Open the first file in the desktop app, then select **Compare with another report**. Expand a changed check to see the status, explanation and next step from each file. **Back to first report** returns to your original view. In the CLI, run:
+Open the first file in the desktop app, then select **Compare with another report**. Expand a changed check to see the status and explanation from each file, and what to do for a side with a problem or a setting worth a look. **Back to first report** returns to your original view. In the CLI, run:
 
 ```sh
 secure-my-website --report first.json --compare second.json
@@ -378,11 +378,11 @@ The cross-origin isolation check reads the opener policy (`Cross-Origin-Opener-P
 
 For an HTML page:
 
-- **Review** when browsers ignore a declared header. A value must be one the header accepts, written exactly in lower case and without quotes, and each header must be sent once. Browsers join repeated fields into one value and then ignore it. The opener and embedder policies also need HTTPS or localhost.
-- **Passed** when COOP is `same-origin`, `same-origin-allow-popups` or `noopener-allow-popups`, so pages of other sites that open the page cannot reach its window. With `same-origin` and a COEP of `require-corp` or `credentialless`, the result says the page is isolated from other sites, which also allows features such as `SharedArrayBuffer`.
+- **Worth a look** when browsers ignore a declared header. A value must be one the header accepts, written exactly in lower case and without quotes, and each header must be sent once. Browsers join repeated fields into one value and then ignore it. The opener and embedder policies also need HTTPS or localhost.
+- **In order** when COOP is `same-origin`, `same-origin-allow-popups` or `noopener-allow-popups`, so pages of other sites that open the page cannot reach its window. With `same-origin` and a COEP of `require-corp` or `credentialless`, the result says the page is isolated from other sites, which also allows features such as `SharedArrayBuffer`.
 - **Information** when there is no COOP or it is `unsafe-none`, the default. A page of another site that opens this page, or that this page opens, keeps a reference to its window.
 
-COOP and COEP apply to pages, so other responses, such as JSON, are judged by CORP alone: **Passed** for `same-origin` or `same-site`, **Information** without CORP or with `cross-origin`, and **Review** when browsers ignore it. A response with an undetermined Content-Type calls for review, and HTTP 204 or 205 makes the check not applicable. Report-Only headers apply nothing, so they never change the result unless browsers would ignore them. Reporting endpoints are not recorded. The audit does not test browser behavior.
+COOP and COEP apply to pages, so other responses, such as JSON, are judged by CORP alone: **In order** for `same-origin` or `same-site`, **Information** without CORP or with `cross-origin`, and **Worth a look** when browsers ignore it. A response with an undetermined Content-Type calls for review, and HTTP 204 or 205 makes the check not applicable. Report-Only headers apply nothing, so they never change the result unless browsers would ignore them. Reporting endpoints are not recorded. The audit does not test browser behavior.
 
 Optional JSON `settings.isolation` has `opener`, `openerReportOnly`, `embedder`, `embedderReportOnly` and `resource`. Each is `"missing"`, `"repeated"`, `"unrecognized"` or `{"value": "same-origin"}` with the value the header applies. `secureContext` is `false` when the final response came over HTTP to a host other than localhost, where browsers ignore COOP and COEP.
 
@@ -390,9 +390,9 @@ Optional JSON `settings.isolation` has `opener`, `openerReportOnly`, `embedder`,
 
 The outdated headers check looks in the final response for the security headers that the [OWASP Secure Headers Project](https://owasp.org/www-project-secure-headers/) lists as deprecated. `Pragma`, also on that list, is covered by the response caching check.
 
-- **Review** when `X-XSS-Protection` turns on the old browser filter against cross-site scripting with `1`, `1; mode=block` or a value the check cannot read. Current browsers ignore the header: Chrome dropped it in version 78, Edge in 17 and Safari in 15.4, and Firefox never had it. In the older browsers that had it, the filter itself could open a safe page to attacks, so the [OWASP HTTP Headers Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#x-xss-protection) recommends sending `0` or nothing and using a Content-Security-Policy that does not allow inline scripts instead.
+- **Worth a look** when `X-XSS-Protection` turns on the old browser filter against cross-site scripting with `1`, `1; mode=block` or a value the check cannot read. Current browsers ignore the header: Chrome dropped it in version 78, Edge in 17 and Safari in 15.4, and Firefox never had it. In the older browsers that had it, the filter itself could open a safe page to attacks, so the [OWASP HTTP Headers Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#x-xss-protection) recommends sending `0` or nothing and using a Content-Security-Policy that does not allow inline scripts instead.
 - **Information** when the response sends `Public-Key-Pins`, `Public-Key-Pins-Report-Only`, `Expect-CT` or `Feature-Policy`. No current browser uses the first three. `Feature-Policy` is the old name of `Permissions-Policy`. Chromium browsers still read it and `Permissions-Policy` wins when both are sent. The Permissions-Policy check does not read it.
-- **Passed** when none of these headers is sent, or when `X-XSS-Protection: 0` is the only one.
+- **In order** when none of these headers is sent, or when `X-XSS-Protection: 0` is the only one.
 
 These headers do nothing in current browsers, so the check never warns and never changes the CLI exit code. A header sent more than once is noted, because browsers join the values into one that they may not understand. The check reads `X-XSS-Protection` with the syntax that [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-XSS-Protection) documents, not by running an old browser.
 
@@ -402,9 +402,9 @@ Optional JSON `settings.legacy` is present when the response sends one of these 
 
 The cookies check reads every `Set-Cookie` field of the audit's responses, including redirects, because a browser stores cookies from each of them. It follows the processing rules of [draft-ietf-httpbis-rfc6265bis-22](https://www.ietf.org/archive/id/draft-ietf-httpbis-rfc6265bis-22.html). Expand the row to see one line per cookie and notes on what each setting means.
 
-- **Attention needed** when browsers ignore a cookie, for example `SameSite=None` without `Secure`, a `Domain` that does not match the host, or a `__Host-` name without `Secure`, `Path=/` and no `Domain`. Each ignored cookie names its reason. A cookie set over plain HTTP, or set over HTTPS without `Secure`, also needs attention, because it can travel unencrypted.
-- **Review** when scripts can read a cookie (no `HttpOnly`), when `SameSite` is missing, unrecognized or `None`, or when `Domain` shares the cookie with every subdomain. Whether that matters depends on what the cookie is for, so the audit does not guess from its name.
-- **Information** when the responses only remove cookies, and **Passed** when every kept cookie has `Secure`, `HttpOnly` and `SameSite=Lax` or `Strict` and stays on this host.
+- **To fix** when browsers ignore a cookie, for example `SameSite=None` without `Secure`, a `Domain` that does not match the host, or a `__Host-` name without `Secure`, `Path=/` and no `Domain`. Each ignored cookie names its reason. A cookie set over plain HTTP, or set over HTTPS without `Secure`, also needs attention, because it can travel unencrypted.
+- **Worth a look** when scripts can read a cookie (no `HttpOnly`), when `SameSite` is missing, unrecognized or `None`, or when `Domain` shares the cookie with every subdomain. Whether that matters depends on what the cookie is for, so the audit does not guess from its name.
+- **Information** when the responses only remove cookies, and **In order** when every kept cookie has `Secure`, `HttpOnly` and `SameSite=Lax` or `Strict` and stays on this host.
 - **Not applicable** when no response set a cookie. Cookies that scripts set, or that appear after login or on other pages, are not observed.
 
 A cookie warning makes the CLI exit with code `1`, like any other warning. Lifetimes over 400 days are shown as the 400 days browsers keep. Unreadable `Expires` or `Max-Age` values are noted, because browsers ignore them. The audit does not use the public suffix list, so a `Domain` such as `co.uk` is shown as shared with subdomains. `Partitioned` and `Priority` are not assessed.
@@ -415,9 +415,9 @@ Optional JSON `settings.cookies` has `observed`, the number of fields seen, and 
 
 The software disclosure check looks for the response headers that the [OWASP Secure Headers Project](https://owasp.org/www-project-secure-headers/) recommends removing, such as `Server`, `X-Powered-By` and `X-AspNet-Version`, in every response of the audit, redirects included. [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.4) asks servers not to send needlessly detailed `Server` values.
 
-- **Review** when a header shows a version, such as `nginx/1.24.0` or `PHP/8.3.6`. A version helps others look up known flaws, but it does not prove one, because fixes are often applied without changing the version. Hiding it does not fix anything either, so the check never warns and never changes the CLI exit code.
+- **Worth a look** when a header shows a version, such as `nginx/1.24.0` or `PHP/8.3.6`. A version helps others look up known flaws, but it does not prove one, because fixes are often applied without changing the version. Hiding it does not fix anything either, so the check never warns and never changes the CLI exit code.
 - **Information** when headers only name software, such as `Server: cloudflare`, or show that a component such as a proxy, cache or monitoring agent is in use.
-- **Passed** when none of these headers is sent. Error pages and page content can still name the software, and they are not checked. To see the headers of an error page, inspect an address that returns one.
+- **In order** when none of these headers is sent. Error pages and page content can still name the software, and they are not checked. To see the headers of an error page, inspect an address that returns one.
 
 A header that names software keeps its value when it is printable ASCII of up to 256 bytes. Longer values and other characters are counted but not shown. Other headers, such as tracing, cache and backend headers, keep only their name, because their values can contain internal host names, addresses or paths. The same header with the same value is listed once, and a header sent only by a redirect is marked. `Via` is not checked, because HTTP requires proxies to send it.
 
@@ -429,15 +429,15 @@ The response caching check reads `Cache-Control`, `Expires`, `Date`, `Vary` and 
 
 With a token:
 
-- **Attention needed** when shared caches may keep the response and give it to other users without asking the server. RFC 9111 lets a shared cache reuse a response to a request with a token only when `public`, `s-maxage` or `must-revalidate` allows it.
-- **Review** when a shared cache may keep a copy but uses it only for the same token (`Vary: Authorization`) or after the server confirms it, or when the browser may keep the response because it lacks `no-store`. [ASVS 5.0](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x23-V14-Data-Protection.md) requirement 14.3.2 asks for `no-store` on responses with sensitive data.
-- **Passed** when `no-store` applies, or when no cache may keep the response.
+- **To fix** when shared caches may keep the response and give it to other users without asking the server. RFC 9111 lets a shared cache reuse a response to a request with a token only when `public`, `s-maxage` or `must-revalidate` allows it.
+- **Worth a look** when a shared cache may keep a copy but uses it only for the same token (`Vary: Authorization`) or after the server confirms it, or when the browser may keep the response because it lacks `no-store`. [ASVS 5.0](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x23-V14-Data-Protection.md) requirement 14.3.2 asks for `no-store` on responses with sensitive data.
+- **In order** when `no-store` applies, or when no cache may keep the response.
 - **Not applicable** when the server refused the token with 401 or 403.
 
 Without a token, when the final response sets a cookie:
 
-- **Review** when shared caches may keep the response with its cookie. RFC 9111 section 7.3 notes that `Set-Cookie` does not stop caching, so a cache can send the same cookie to other users. This applies when the cache uses its copy without asking the server, and also when it asks first, because after a `304 Not Modified` answer it sends the stored headers again.
-- **Passed** when shared caches must not keep the cookie, for example with `no-store`, `private`, a status code that is not cached by default, or `private="Set-Cookie"`, which keeps only the cookie out of shared caches.
+- **Worth a look** when shared caches may keep the response with its cookie. RFC 9111 section 7.3 notes that `Set-Cookie` does not stop caching, so a cache can send the same cookie to other users. This applies when the cache uses its copy without asking the server, and also when it asks first, because after a `304 Not Modified` answer it sends the stored headers again.
+- **In order** when shared caches must not keep the cookie, for example with `no-store`, `private`, a status code that is not cached by default, or `private="Set-Cookie"`, which keeps only the cookie out of shared caches.
 
 The cookie result never needs attention, because the audit cannot tell whether the cookie names a session or only a setting such as a theme, or whether a CDN adds its own cookie to every response after its cache. Removed and rejected cookies do not count. `no-cache="Set-Cookie"` lets caches send the cookie only after the server confirms the copy. `Vary: Cookie` does not help, because the next visitor without a cookie matches the stored response. A final `304 Not Modified` response with either sign is reviewed, because it updates a stored response the audit cannot see.
 

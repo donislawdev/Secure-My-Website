@@ -4,7 +4,7 @@ import en from "../../../../resources/en.json" with { type: "json" };
 import pl from "../../../../resources/pl.json" with { type: "json" };
 import cases from "../../../../crates/header-audit/tests/fixtures/summary-cases.json" with { type: "json" };
 import { checkIds, statuses, type Finding, type FindingStatus } from "../model.ts";
-import { byPriority } from "./status.ts";
+import { byPriority, statusGroups } from "./status.ts";
 import { summary } from "./summary.ts";
 
 function isStatus(value: string): value is FindingStatus {
@@ -38,6 +38,7 @@ test("the summary and the order match the shared cases", () => {
     );
     const result = summary(report);
     assert.equal(result.sentenceKey, spec.sentence, spec.name);
+    assert.equal(result.tone, spec.tone, spec.name);
     assert.deepEqual(
       result.startWith.map((f) => f.id),
       spec.startWith,
@@ -54,4 +55,14 @@ test("every summary sentence has text in both languages", () => {
   for (const key of [...sentences, "summary.startWith"]) {
     assert.ok(key in en && key in pl, `missing text ${key}`);
   }
+});
+
+test("the groups of a list hold every status once, the folded one last", () => {
+  const grouped = statusGroups.flatMap((group) => group.statuses);
+  assert.deepEqual([...grouped].sort(), [...statuses].sort());
+  assert.deepEqual(
+    statusGroups.map((group) => group.folded),
+    [false, false, false, true],
+  );
+  assert.deepEqual(statusGroups.at(-1)?.statuses, ["info", "notApplicable"]);
 });

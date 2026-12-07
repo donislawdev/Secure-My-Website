@@ -119,8 +119,8 @@ textarea {
   background: var(--color-selection);
 }
 
-/* A part of the screen that useReveal scrolls to and focuses once it appears. It
-   stops below the app bar, and the focus itself draws no ring. */
+/* A part of the screen that is scrolled into view: a new result, or a row opened
+   from the summary. It stops below the app bar, and focus on it draws no ring. */
 .revealed {
   scroll-margin-top: calc(var(--size-appbar) + var(--space-5));
 }

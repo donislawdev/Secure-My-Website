@@ -8,11 +8,12 @@
 //! report looks like the result it came from.
 
 use super::{
-    Tone, entry_heading, evidence, evidence_note, failure_lines, notices, present_counts,
-    response_facts, scan_summary, status_class, status_counts,
+    Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
+    final_origin_fact, groups, notices, present_counts, response_facts, scan_summary, status_class,
+    summary,
 };
 use crate::{
-    InspectionFailure, Report, Status,
+    Finding, InspectionFailure, Report, Status,
     scan::{ScanEntry, ScanOutcome, ScanRun},
     text::Language,
 };
@@ -68,8 +69,12 @@ fn status_label(out: &mut String, status: Status, language: Language) {
 struct Placement {
     /// The heading of the address.
     address: &'static str,
-    /// The headings of the checks section and of each check.
+    /// The headings of "Start with" and of the checks section.
     section: &'static str,
+    /// The heading of a group of checks.
+    group: &'static str,
+    /// The heading of a check.
+    check: &'static str,
     /// The headings inside a check.
     label: &'static str,
     /// The position of the address in a scan of several, for unique anchors.
@@ -80,7 +85,9 @@ impl Placement {
     const SINGLE: Self = Self {
         address: "h1",
         section: "h2",
-        label: "h3",
+        group: "h3",
+        check: "h4",
+        label: "h5",
         position: None,
     };
 
@@ -88,7 +95,9 @@ impl Placement {
         Self {
             address: "h2",
             section: "h3",
-            label: "h4",
+            group: "h4",
+            check: "h5",
+            label: "h6",
             position: Some(position),
         }
     }
@@ -356,7 +365,7 @@ fn failure_notice(out: &mut String, failure: &InspectionFailure, language: Langu
     out.push_str("</div>\n");
 }
 
-/// The facts and notices that close the header card, the checks card and one card per check.
+/// The rest of the header card, then the checks card.
 fn report_sections(
     out: &mut String,
     report: &Report,
@@ -364,24 +373,7 @@ fn report_sections(
     placement: &Placement,
     language: Language,
 ) {
-    let t = |key| language.text(key);
-    let section = placement.section;
-    let label = placement.label;
-    out.push_str("<p class=\"lead\">");
-    text(out, t("report.lead"));
-    out.push_str("</p>\n<dl class=\"facts\">\n");
-    for fact in response_facts(report, final_origin, language) {
-        out.push_str("<div><dt>");
-        text(out, fact.label);
-        out.push_str(if fact.data {
-            "</dt><dd class=\"data\">"
-        } else {
-            "</dt><dd>"
-        });
-        text(out, &fact.value);
-        out.push_str("</dd></div>\n");
-    }
-    out.push_str("</dl>\n");
+    answer(out, report, placement, language);
     for notice in notices(report, language) {
         out.push_str(match notice.tone {
             Tone::Neutral => "<div class=\"notice\">",
@@ -396,78 +388,210 @@ fn report_sections(
         text(out, notice.text);
         out.push_str("</p></div>\n");
     }
+    if let Some(origin) = final_origin_fact(final_origin, language) {
+        facts(out, &[origin]);
+    }
+    more(out, language.text("result.responseDetails"), |out| {
+        out.push_str("<p class=\"lead\">");
+        text(out, language.text("report.lead"));
+        out.push_str("</p>\n");
+        facts(out, &response_facts(report, language));
+    });
     out.push_str("</header>\n");
+    checks(out, report, placement, language);
+}
 
-    // The answer to "is anything wrong here", then a table of contents.
-    let ordered = super::by_priority(&report.findings);
-    let checks = placement.anchor("summary");
+/// One sentence that says whether the site is in order, then the problems to fix
+/// first, each a link to its check.
+fn answer(out: &mut String, report: &Report, placement: &Placement, language: Language) {
+    let t = |key| language.text(key);
+    let summary = summary::summary(report);
+    let _ = write!(out, "<p class=\"verdict {}\">", status_class(summary.tone));
+    glyph(out, summary.tone);
+    text(out, t(summary.sentence_key));
+    out.push_str("</p>\n");
+    if summary.start_with.is_empty() {
+        return;
+    }
+    let section = placement.section;
+    let _ = write!(out, "<{section} class=\"label\">");
+    text(out, t("summary.startWith"));
+    let _ = write!(out, "</{section}>\n<ol class=\"start\">\n");
+    for (index, finding) in summary.start_with.iter().enumerate() {
+        let _ = write!(
+            out,
+            "<li><a class=\"start__item {}\" href=\"#{}\"><span class=\"start__number\">{}</span><span class=\"start__text\"><strong>",
+            status_class(finding.status),
+            placement.anchor(finding.id),
+            index + 1
+        );
+        text(out, t(finding.title_key));
+        out.push_str("</strong><span>");
+        text(out, t(finding.guidance_key));
+        out.push_str("</span></span></a></li>\n");
+    }
+    out.push_str("</ol>\n");
+}
+
+fn facts(out: &mut String, facts: &[Fact]) {
+    out.push_str("<dl class=\"facts\">\n");
+    for fact in facts {
+        out.push_str("<div><dt>");
+        text(out, fact.label);
+        out.push_str(if fact.data {
+            "</dt><dd class=\"data\">"
+        } else {
+            "</dt><dd>"
+        });
+        text(out, &fact.value);
+        out.push_str("</dd></div>\n");
+    }
+    out.push_str("</dl>\n");
+}
+
+/// A part most readers can skip, closed under one line that names it. A details
+/// element opens without any script.
+fn more(out: &mut String, label: &str, body: impl FnOnce(&mut String)) {
+    out.push_str("<details class=\"more\"><summary>");
+    text(out, label);
+    out.push_str("</summary>\n<div class=\"more__body\">\n");
+    body(out);
+    out.push_str("</div></details>\n");
+}
+
+/// The glyph of every status of a group.
+fn group_glyphs(out: &mut String, group: &Group) {
+    for status in &group.statuses {
+        glyph(out, *status);
+    }
+}
+
+/// The checks card: a counter per group and a bar, then the groups, problems first.
+/// The group of checks that need nothing starts closed.
+fn checks(out: &mut String, report: &Report, placement: &Placement, language: Language) {
+    let t = |key| language.text(key);
+    let groups = groups(&report.findings);
+    let section = placement.section;
+    let heading = placement.anchor("summary");
     let _ = write!(
         out,
-        "<section class=\"card\" aria-labelledby=\"{checks}\">\n<{section} id=\"{checks}\">"
+        "<section class=\"card\" aria-labelledby=\"{heading}\">\n<{section} id=\"{heading}\">"
     );
     text(out, t("checks.title"));
     let _ = write!(out, "</{section}>\n<ul class=\"counters\">\n");
-    for (status, count) in status_counts(&report.findings) {
-        let _ = write!(out, "<li class=\"{}\"><strong>", status_class(status));
-        glyph(out, status);
-        let _ = write!(out, "{count}</strong><span>");
-        text(out, t(status.key()));
+    for group in &groups {
+        let none = if group.findings.is_empty() {
+            " counter--none"
+        } else {
+            ""
+        };
+        let _ = write!(
+            out,
+            "<li class=\"{}{none}\"><strong>",
+            status_class(group.statuses[0])
+        );
+        group_glyphs(out, group);
+        let _ = write!(out, "{}</strong><span>", group.findings.len());
+        text(out, t(group.label_key()));
         out.push_str("</span></li>\n");
     }
     out.push_str("</ul>\n<div class=\"bar\" aria-hidden=\"true\">");
-    for finding in &ordered {
-        let _ = write!(
-            out,
-            "<span class=\"{}\"></span>",
-            status_class(finding.status)
-        );
+    for group in &groups {
+        for finding in &group.findings {
+            let _ = write!(
+                out,
+                "<span class=\"{}\"></span>",
+                status_class(finding.status)
+            );
+        }
     }
-    out.push_str("</div>\n<table class=\"overview\">\n<thead><tr><th scope=\"col\">");
-    text(out, t("report.check"));
-    out.push_str("</th><th scope=\"col\">");
-    text(out, t("report.result"));
-    out.push_str("</th></tr></thead>\n<tbody>\n");
-    for finding in &ordered {
-        let _ = write!(
-            out,
-            "<tr><td><a href=\"#{}\">",
-            placement.anchor(finding.id)
-        );
-        text(out, t(finding.title_key));
-        out.push_str("</a></td><td>");
-        status_label(out, finding.status, language);
-        out.push_str("</td></tr>\n");
-    }
-    out.push_str("</tbody>\n</table>\n</section>\n");
-
-    // Each check: what was seen, what it means and the next step.
-    for finding in &ordered {
-        let _ = write!(
-            out,
-            "<section class=\"card check {}\" id=\"{}\">\n<div class=\"check__head\"><{section} class=\"check__title\">",
-            status_class(finding.status),
-            placement.anchor(finding.id)
-        );
-        glyph(out, finding.status);
-        text(out, t(finding.title_key));
-        let _ = write!(out, "</{section}>");
-        status_label(out, finding.status, language);
-        out.push_str("</div>\n<div class=\"check__grid\">\n");
-        // Cookies get a table across the card. Their grid holds only the totals.
-        let cookies = report
-            .settings
-            .cookies
-            .as_ref()
-            .filter(|_| finding.id == "cookies");
-        let rows = match cookies {
-            Some(cookies) => cookies.summary_rows(language),
-            None => evidence(report, finding, language),
+    out.push_str("</div>\n");
+    let level = placement.group;
+    for group in groups.iter().filter(|group| !group.findings.is_empty()) {
+        let title = |out: &mut String| {
+            let _ = write!(
+                out,
+                "<{level} class=\"group {}\">",
+                status_class(group.statuses[0])
+            );
+            group_glyphs(out, group);
+            text(out, t(group.label_key()));
+            let _ = write!(
+                out,
+                "<span class=\"group__count\">{}</span></{level}>",
+                group.findings.len()
+            );
         };
-        let note = evidence_note(finding, &rows);
-        if !rows.is_empty() || note.is_some() {
-            let _ = write!(out, "<div><{label} class=\"check__label\">");
-            text(out, t("finding.seen"));
-            let _ = write!(out, "</{label}>");
+        if group.folded {
+            out.push_str("<details class=\"more more--group\"><summary>");
+            title(out);
+            out.push_str("</summary>\n<div class=\"more__body\">\n");
+        } else {
+            title(out);
+            out.push('\n');
+        }
+        for finding in &group.findings {
+            check(out, report, finding, group.mixed(), placement, language);
+        }
+        if group.folded {
+            out.push_str("</div></details>\n");
+        }
+    }
+    out.push_str("</section>\n");
+}
+
+/// One check: what it means, what to do about a problem, and what it saw, closed.
+fn check(
+    out: &mut String,
+    report: &Report,
+    finding: &Finding,
+    mixed: bool,
+    placement: &Placement,
+    language: Language,
+) {
+    let t = |key| language.text(key);
+    let level = placement.check;
+    let label = placement.label;
+    let _ = write!(
+        out,
+        "<section class=\"check {}\" id=\"{}\">\n<{level} class=\"check__title\">",
+        status_class(finding.status),
+        placement.anchor(finding.id)
+    );
+    glyph(out, finding.status);
+    text(out, t(finding.title_key));
+    if mixed {
+        status_label(out, finding.status, language);
+    }
+    let _ = write!(
+        out,
+        "</{level}>\n<div class=\"check__grid\">\n<div><{label} class=\"check__label\">"
+    );
+    text(out, t("finding.meaning"));
+    let _ = write!(out, "</{label}><p>");
+    text(out, t(finding.detail_key));
+    out.push_str("</p></div>\n");
+    if asks_for_action(finding.status) {
+        let _ = write!(out, "<div class=\"next\"><{label} class=\"check__label\">");
+        text(out, t("finding.nextStep"));
+        let _ = write!(out, "</{label}><p>");
+        text(out, t(finding.guidance_key));
+        out.push_str("</p></div>\n");
+    }
+    out.push_str("</div>\n");
+    // Cookies get a table across the check. Their list holds only the totals.
+    let cookies = report
+        .settings
+        .cookies
+        .as_ref()
+        .filter(|_| finding.id == "cookies");
+    let rows = match cookies {
+        Some(cookies) => cookies.summary_rows(language),
+        None => evidence(report, finding, language),
+    };
+    let note = evidence_note(finding, &rows);
+    if !rows.is_empty() || note.is_some() || cookies.is_some() {
+        more(out, t("finding.technical"), |out| {
             if !rows.is_empty() {
                 out.push_str("<dl class=\"evidence\">\n");
                 for (label, value) in &rows {
@@ -477,32 +601,19 @@ fn report_sections(
                     text(out, value);
                     out.push_str("</dd></div>\n");
                 }
-                out.push_str("</dl>");
+                out.push_str("</dl>\n");
             }
             if let Some(note) = note {
                 out.push_str("<p class=\"note\">");
                 text(out, t(note));
-                out.push_str("</p>");
+                out.push_str("</p>\n");
             }
-            out.push_str("</div>\n");
-        }
-        let _ = write!(out, "<div><{label} class=\"check__label\">");
-        text(out, t("finding.meaning"));
-        let _ = write!(out, "</{label}><p>");
-        text(out, t(finding.detail_key));
-        let _ = write!(
-            out,
-            "</p></div>\n<div class=\"next\"><{label} class=\"check__label\">"
-        );
-        text(out, t("finding.nextStep"));
-        let _ = write!(out, "</{label}><p>");
-        text(out, t(finding.guidance_key));
-        out.push_str("</p></div>\n</div>\n");
-        if let Some(cookies) = cookies {
-            cookie_table(out, cookies, language);
-        }
-        out.push_str("</section>\n");
+            if let Some(cookies) = cookies {
+                cookie_table(out, cookies, language);
+            }
+        });
     }
+    out.push_str("</section>\n");
 }
 
 #[cfg(test)]

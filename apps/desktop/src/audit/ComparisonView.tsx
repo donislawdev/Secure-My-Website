@@ -17,6 +17,7 @@ import {
 } from "../scan.ts";
 import { comparisonText, type ComparisonSides } from "../comparisonSides.ts";
 import { fill, type Translate } from "../i18n.ts";
+import { asksForAction } from "./status.ts";
 import "./comparison.css";
 
 const sides = ["first", "second"] as const;
@@ -111,8 +112,12 @@ function ChangeList({
                 <h4 className="check__heading">{t(text[side])}</h4>
                 <StatusLabel status={change[side].status} t={t} />
                 <p>{t(change[side].detailKey)}</p>
-                <h4 className="check__heading">{t("finding.nextStep")}</h4>
-                <p>{t(change[side].guidanceKey)}</p>
+                {asksForAction(change[side].status) && (
+                  <>
+                    <h4 className="check__heading">{t("finding.nextStep")}</h4>
+                    <p>{t(change[side].guidanceKey)}</p>
+                  </>
+                )}
               </section>
             ))}
           </div>

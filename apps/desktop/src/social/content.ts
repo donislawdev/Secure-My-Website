@@ -6,7 +6,7 @@ import {
   type FindingStatus,
   type Report,
 } from "../model.ts";
-import { byPriority, statusPriority } from "../audit/status.ts";
+import { byPriority, groupLabelKey, statusGroups } from "../audit/status.ts";
 import { observedSetting } from "../observedSettings.ts";
 import { maxScanAddresses } from "../scan.ts";
 import { reportFormats } from "../exportFormats.ts";
@@ -28,7 +28,13 @@ export interface SocialPreview {
   footer: readonly string[];
   result: {
     address: string;
-    counters: readonly { status: FindingStatus; count: number; label: string }[];
+    /** A counter for each group of the window that has checks. */
+    counters: readonly {
+      key: string;
+      statuses: readonly FindingStatus[];
+      count: number;
+      label: string;
+    }[];
     /** One segment for each check, problems first, as under the counters of the window. */
     bar: readonly FindingStatus[];
     rows: readonly { id: string; status: FindingStatus; title: string; observed: string }[];
@@ -81,9 +87,14 @@ export function socialPreview(report: Report, t: Translate): SocialPreview {
     footer: [t("social.license"), t("social.privacy"), t("social.platforms")],
     result: {
       address: `${report.origin}/`,
-      counters: statusPriority
-        .filter((status) => counts[status] > 0)
-        .map((status) => ({ status, count: counts[status], label: t(`status.${status}`) })),
+      counters: statusGroups
+        .map((group) => ({
+          key: group.key,
+          statuses: group.statuses,
+          count: group.statuses.reduce((sum, status) => sum + counts[status], 0),
+          label: t(groupLabelKey(group)),
+        }))
+        .filter((counter) => counter.count > 0),
       bar: sorted.map((finding) => finding.status),
       rows: sorted.slice(0, shownRows).map((finding) => ({
         id: finding.id,

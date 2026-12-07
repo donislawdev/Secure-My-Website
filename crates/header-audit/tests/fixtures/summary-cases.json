@@ -25,12 +25,13 @@
       "cache",
       "legacy",
       "disclosure",
-      "permissions",
       "https",
       "referrer",
+      "permissions",
       "cors"
     ],
     "sentence": "summary.fix",
+    "tone": "warning",
     "startWith": ["cookies", "csp", "hsts"]
   },
   {
@@ -45,6 +46,7 @@
     ],
     "order": ["nosniff", "referrer", "https", "hsts", "csp"],
     "sentence": "summary.minor",
+    "tone": "warning",
     "startWith": ["nosniff", "referrer"]
   },
   {
@@ -56,6 +58,7 @@
     ],
     "order": ["framing", "https"],
     "sentence": "summary.fix",
+    "tone": "warning",
     "startWith": ["framing"]
   },
   {
@@ -69,6 +72,7 @@
     ],
     "order": ["cache", "hsts", "disclosure", "https"],
     "sentence": "summary.review",
+    "tone": "review",
     "startWith": []
   },
   {
@@ -80,8 +84,9 @@
       ["permissions", "info", "detail.permissionsMissing"],
       ["cors", "notApplicable", "detail.corsMissing"]
     ],
-    "order": ["permissions", "https", "hsts", "cors"],
+    "order": ["https", "hsts", "permissions", "cors"],
     "sentence": "summary.good",
+    "tone": "pass",
     "startWith": []
   },
   {
@@ -95,6 +100,7 @@
     ],
     "order": ["https", "hsts", "csp"],
     "sentence": "summary.redirectStopped",
+    "tone": "review",
     "startWith": ["https"]
   },
   {
@@ -106,6 +112,7 @@
     ],
     "order": ["https", "csp"],
     "sentence": "summary.notModified",
+    "tone": "review",
     "startWith": []
   }
 ]

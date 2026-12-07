@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Disclosure } from "../ui/Disclosure";
 import { Facts } from "../ui/Facts";
 import { CheckRow } from "./CheckRow";
 import { CookieEvidence } from "./CookieEvidence";
@@ -6,8 +7,7 @@ import { DisclosureEvidence } from "./DisclosureEvidence";
 import { CspEvidence } from "./CspEvidence";
 import { PermissionEvidence } from "./PermissionEvidence";
 import { AcceptedSection, judgementOf, type Acceptance } from "./AcceptedSection";
-import { byPriority } from "./status.ts";
-import type { Finding, StatusFilter } from "../model.ts";
+import type { Finding } from "../model.ts";
 import { fill, type Translate } from "../i18n.ts";
 import {
   evidenceNote,
@@ -17,16 +17,27 @@ import {
   settingState,
   type ObservedSettings,
 } from "../observedSettings.ts";
+import { asksForAction } from "./status.ts";
 import "./checks.css";
 
-/** Findings shown under a filter, problems first. */
-export function visibleFindings(findings: readonly Finding[], filter: StatusFilter): Finding[] {
-  return byPriority(findings).filter((f) => filter === "all" || f.status === filter);
-}
+/** The id of a row's head, which `reveal` scrolls to and focuses. */
+export const rowHeadId = (findingId: string) => `check-${findingId}-head`;
 
-/** Which rows are open. Open rows stay open while the filter changes. */
+/**
+ * Which rows are open. `reveal` opens a row from elsewhere on the screen, brings it
+ * into view and moves focus to it, instantly when the system asks for reduced motion.
+ */
 export function useOpenRows() {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [revealed, setRevealed] = useState<{ id: string } | null>(null);
+  useEffect(() => {
+    if (!revealed) return;
+    const head = document.getElementById(rowHeadId(revealed.id));
+    if (!head) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    head.closest("li")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    head.focus({ preventScroll: true });
+  }, [revealed]);
   return {
     open,
     toggle: (id: string) =>
@@ -36,51 +47,73 @@ export function useOpenRows() {
         return next;
       }),
     setAll: (ids: readonly string[]) => setOpen(new Set(ids)),
+    reveal: (id: string) => {
+      setOpen((current) => new Set(current).add(id));
+      // A new object each time, so the same row can be revealed twice in a row.
+      setRevealed({ id });
+    },
   };
 }
 
-/** The status word of a row, and whether the project accepts the warning. */
-function statusText(finding: Finding, acceptance: Acceptance | undefined, t: Translate): string {
-  const status = t(`status.${finding.status}`);
+export type OpenRows = ReturnType<typeof useOpenRows>;
+
+/**
+ * The word at the end of a row. A group of one status names the status in its
+ * heading, so its rows only say whether the project accepts the warning. A group
+ * of several statuses names each row's own.
+ */
+function trailingText(
+  finding: Finding,
+  showStatus: boolean,
+  acceptance: Acceptance | undefined,
+  t: Translate,
+): string | undefined {
+  const status = showStatus ? t(`status.${finding.status}`) : undefined;
   const judgement = acceptance && judgementOf(finding, acceptance);
   if (!judgement) return status;
-  const key = judgement.verdict === "accepted" ? "accepted.short" : "accepted.endedShort";
-  return fill(t("accepted.status"), { status, accepted: t(key) });
+  const accepted = t(judgement.verdict === "accepted" ? "accepted.short" : "accepted.endedShort");
+  return status ? fill(t("accepted.status"), { status, accepted }) : accepted;
 }
 
 /**
- * The checks of one response. Each row opens in place to show what was seen,
- * what it means and the next step. With `acceptance`, a warning also says whether
- * the project accepts it, and can be accepted.
+ * The checks of one group of a response. Each row opens in place to show what the
+ * result means, what to do about a problem, and the technical details folded. With
+ * `acceptance`, a warning also says whether the project accepts it, and can be
+ * accepted.
  */
 export function CheckList({
   findings,
   settings,
   open,
   onToggle,
+  showStatus,
   acceptance,
+  label,
   t,
 }: {
   findings: readonly Finding[];
   settings: ObservedSettings;
   open: ReadonlySet<string>;
   onToggle: (id: string) => void;
+  /** Whether each row names its status, for a group of several statuses. */
+  showStatus: boolean;
   acceptance?: Acceptance | undefined;
+  label: string;
   t: Translate;
 }) {
-  if (findings.length === 0) return <p className="checks__empty">{t("finding.emptyFilter")}</p>;
   return (
-    <ul className="checks" aria-label={t("app.findings")}>
+    <ul className="checks" aria-label={label}>
       {findings.map((finding) => (
         <CheckRow
           key={finding.id}
           id={`check-${finding.id}`}
+          headId={rowHeadId(finding.id)}
           status={finding.status}
           title={t(finding.titleKey)}
           subtitle={
             <span className="check__observed">{observedSetting(finding, settings, t)}</span>
           }
-          trailing={statusText(finding, acceptance, t)}
+          trailing={trailingText(finding, showStatus, acceptance, t)}
           open={open.has(finding.id)}
           onToggle={() => onToggle(finding.id)}
         >
@@ -116,8 +149,19 @@ function CheckDetails({
   const note = evidenceNote(finding.id, rows.length);
   return (
     <>
-      <section className="check__section">
-        <h4 className="check__heading">{t("finding.seen")}</h4>
+      <div className="check__explain">
+        <section className="check__section">
+          <h4 className="check__heading">{t("finding.meaning")}</h4>
+          <p>{t(finding.detailKey)}</p>
+        </section>
+        {asksForAction(finding.status) && (
+          <section className="check__section check__section--next">
+            <h4 className="check__heading">{t("finding.nextStep")}</h4>
+            <p>{t(finding.guidanceKey)}</p>
+          </section>
+        )}
+      </div>
+      <Disclosure summary={t("finding.technical")}>
         <Facts facts={facts} />
         {permissionPolicies && <PermissionEvidence settings={permissionPolicies} t={t} />}
         {permissionPolicies && <p className="check__note">{t("permissions.scope")}</p>}
@@ -125,17 +169,7 @@ function CheckDetails({
         {cookies && <CookieEvidence inventory={cookies} t={t} />}
         {disclosure && <DisclosureEvidence inventory={disclosure} t={t} />}
         {note && <p className="check__note">{t(note)}</p>}
-      </section>
-      <div className="check__explain">
-        <section className="check__section">
-          <h4 className="check__heading">{t("finding.meaning")}</h4>
-          <p>{t(finding.detailKey)}</p>
-        </section>
-        <section className="check__section check__section--next">
-          <h4 className="check__heading">{t("finding.nextStep")}</h4>
-          <p>{t(finding.guidanceKey)}</p>
-        </section>
-      </div>
+      </Disclosure>
       {acceptance && finding.status === "warning" && (
         <AcceptedSection finding={finding} acceptance={acceptance} t={t} />
       )}

@@ -3,7 +3,6 @@ import type { FormEvent } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
 import { probeResultKey } from "./model";
-import type { StatusFilter } from "./model";
 import {
   isScanComparison,
   isScanRun,
@@ -45,7 +44,6 @@ export function useAudit(exporting: boolean) {
   const [scan, setScan] = useState<ScanRun | null>(null);
   const [selected, setSelected] = useState(0);
   const [comparison, setComparison] = useState<ScanComparison | null>(null);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   // Changes with every new result, so views keyed by it start fresh (closed rows).
   const [resultId, setResultId] = useState(0);
 
@@ -59,7 +57,6 @@ export function useAudit(exporting: boolean) {
     setSelected(0);
     setResultId((id) => id + 1);
     setComparison(null);
-    setStatusFilter("all");
     setImported(fromFile);
   }
 
@@ -223,8 +220,6 @@ export function useAudit(exporting: boolean) {
     comparison,
     comparisonSides: comparisonSides(imported),
     closeComparison: () => setComparison(null),
-    statusFilter,
-    setStatusFilter,
     submit,
   };
 }

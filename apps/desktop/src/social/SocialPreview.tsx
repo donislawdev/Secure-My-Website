@@ -48,9 +48,11 @@ export default function SocialPreview() {
           <p className="social__address">{result.address}</p>
           <div className="social__counters">
             {result.counters.map((counter) => (
-              <span key={counter.status} className={`social__counter status--${counter.status}`}>
+              <span key={counter.key} className={`social__counter status--${counter.statuses[0]}`}>
                 <span className="social__count">
-                  <StatusGlyph status={counter.status} />
+                  {counter.statuses.map((status) => (
+                    <StatusGlyph key={status} status={status} />
+                  ))}
                   {counter.count}
                 </span>
                 <span className="social__label">{counter.label}</span>

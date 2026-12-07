@@ -11,6 +11,7 @@ import "./checks.css";
  */
 export function CheckRow({
   id,
+  headId,
   status,
   title,
   subtitle,
@@ -20,6 +21,8 @@ export function CheckRow({
   children,
 }: {
   id: string;
+  /** The head's own id, for a row that can be opened from elsewhere. */
+  headId?: string | undefined;
   status: FindingStatus;
   title: string;
   subtitle: ReactNode;
@@ -29,9 +32,10 @@ export function CheckRow({
   children: ReactNode;
 }) {
   return (
-    <li className={`check status--${status}`}>
+    <li className={`check revealed status--${status}`}>
       <button
         type="button"
+        id={headId}
         className="check__head"
         aria-expanded={open}
         aria-controls={id}

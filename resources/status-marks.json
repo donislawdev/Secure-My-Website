@@ -1,6 +1,7 @@
 [
   {
     "status": "warning",
+    "asksForAction": true,
     "text": "▲",
     "filled": true,
     "body": "M8 1.2 15.2 14.3H.8Z",
@@ -8,17 +9,11 @@
   },
   {
     "status": "review",
+    "asksForAction": true,
     "text": "◆",
     "filled": true,
     "body": "M8 .8 15.2 8 8 15.2.8 8Z",
     "mark": "M8 5.6 10.4 8 8 10.4 5.6 8Z"
-  },
-  {
-    "status": "info",
-    "text": "i",
-    "filled": false,
-    "body": "M8 1.75a6.25 6.25 0 1 1 0 12.5 6.25 6.25 0 0 1 0-12.5Z",
-    "mark": "M8 7.2V11M8 5v.2"
   },
   {
     "status": "pass",
@@ -28,9 +23,18 @@
     "mark": "M4.9 8.2 7 10.3l4.1-4.6"
   },
   {
+    "status": "info",
+    "text": "i",
+    "filled": false,
+    "folded": true,
+    "body": "M8 1.75a6.25 6.25 0 1 1 0 12.5 6.25 6.25 0 0 1 0-12.5Z",
+    "mark": "M8 7.2V11M8 5v.2"
+  },
+  {
     "status": "notApplicable",
     "text": "-",
     "filled": false,
+    "folded": true,
     "body": "M8 1.75a6.25 6.25 0 1 1 0 12.5 6.25 6.25 0 0 1 0-12.5Z",
     "mark": "M5.2 8h5.6"
   }

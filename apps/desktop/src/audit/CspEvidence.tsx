@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Callout } from "../ui/Callout";
+import { Disclosure } from "../ui/Disclosure";
 import { Facts } from "../ui/Facts";
 import { cspDetails, type CspInventory } from "../cspSettings.ts";
 import { fill, type Translate } from "../i18n.ts";
@@ -67,16 +68,17 @@ export function CspEvidence({ inventory, t }: { inventory: CspInventory; t: Tran
                           {directive.explanations.length > 0 && (
                             <tr>
                               <td colSpan={3}>
-                                <details className="evidence__notes">
-                                  <summary>
-                                    {fill(t("csp.explainDirective"), { name: directive.name })}
-                                  </summary>
-                                  <ul>
+                                <Disclosure
+                                  summary={fill(t("csp.explainDirective"), {
+                                    name: directive.name,
+                                  })}
+                                >
+                                  <ul className="evidence__notes">
                                     {directive.explanations.map((note, index) => (
                                       <li key={index}>{note}</li>
                                     ))}
                                   </ul>
-                                </details>
+                                </Disclosure>
                               </td>
                             </tr>
                           )}
@@ -94,10 +96,9 @@ export function CspEvidence({ inventory, t }: { inventory: CspInventory; t: Tran
         </div>
       ))}
       {details.scope.length > 0 && (
-        <details className="evidence__notes">
-          <summary>{t("csp.tableScope")}</summary>
+        <Disclosure summary={t("csp.tableScope")}>
           <Facts facts={details.scope} />
-        </details>
+        </Disclosure>
       )}
     </div>
   );

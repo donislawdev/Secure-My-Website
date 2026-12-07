@@ -599,7 +599,19 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
     let changed = check(&second);
     assert!(changed.contains("Checks with differences: 3 of 13"));
     assert!(!changed.contains("New warnings:"));
-    assert_eq!(changed.matches("Next step:").count(), 6);
+    // Only a side that asks for action says what to do.
+    let asking = |report: &serde_json::Value| {
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| ["https", "hsts", "csp"].contains(&f["id"].as_str().unwrap()))
+            .filter(|f| asks_for_action(&f["status"]))
+            .count()
+    };
+    let expected = asking(&first) + asking(&second);
+    assert!(expected > 0);
+    assert_eq!(changed.matches("What to do:").count(), expected);
     let titles: Vec<_> = ["check.https", "check.hsts", "check.csp"]
         .map(|key| {
             changed
@@ -881,7 +893,7 @@ fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
         assert!(text.starts_with("Saved report - read only."));
         assert!(text.contains("No website request was made"));
         assert_eq!(
-            text.matches("Next step").count(),
+            text.matches("What to do:").count(),
             header_audit::CHECK_IDS.len()
         );
         assert!(!text.contains("private-token-canary"));
@@ -1112,10 +1124,10 @@ fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("Passed - showing 0 of 13 checks."));
+    assert!(text.contains("In order - showing 0 of 13 checks."));
     assert!(!text.contains("Warnings in the full report: 0."));
     assert!(text.contains("Warnings in the full report:"));
-    assert!(!text.contains("Next step"));
+    assert!(!text.contains("What to do:"));
     assert!(!text.contains("private-canary"));
 }
 
@@ -1148,9 +1160,9 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
     let bytes = scan_bytes(&report);
     std::fs::write(&path, &bytes).unwrap();
     for (argument, recorded, label) in [
-        ("pass", "pass", "Passed"),
-        ("warning", "warning", "Attention needed"),
-        ("review", "review", "Review"),
+        ("pass", "pass", "In order"),
+        ("warning", "warning", "To fix"),
+        ("review", "review", "Worth a look"),
         ("info", "info", "Information"),
         ("not-applicable", "notApplicable", "Not applicable"),
     ] {
@@ -1177,16 +1189,34 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
             .iter()
             .map(|f| header_audit::text::english(f["titleKey"].as_str().unwrap()))
             .collect();
-        // A check row is the status glyph and word, then the check title.
+        // The checks come under the heading of their group, each title indented by
+        // two spaces. A folded group holds several statuses, so each title names its own.
         let mark = header_audit::render::status_marks()
             .iter()
             .find(|mark| serde_json::to_value(mark.status).unwrap() == recorded)
             .unwrap();
-        let prefix = format!("{} {label} ", mark.text);
-        let rows: Vec<_> = text
-            .lines()
-            .filter_map(|line| line.strip_prefix(&prefix))
-            .map(str::trim_start)
+        let (heading, suffix) = if mark.folded {
+            (
+                format!("Nothing to do ({})", expected.len()),
+                format!("  ({} {label})", mark.text),
+            )
+        } else {
+            (
+                format!("{} {label} ({})", mark.text, expected.len()),
+                String::new(),
+            )
+        };
+        let lines: Vec<_> = text.lines().collect();
+        let start = lines.iter().position(|line| *line == heading).unwrap() + 1;
+        let end = lines
+            .iter()
+            .position(|line| *line == "Technical details")
+            .unwrap();
+        let rows: Vec<_> = lines[start..end]
+            .iter()
+            .filter_map(|line| line.strip_prefix("  "))
+            .filter(|line| !line.starts_with(' '))
+            .map(|line| line.strip_suffix(suffix.as_str()).unwrap())
             .collect();
         assert_eq!(rows, expected);
         assert!(text.starts_with("Saved report - read only."));
@@ -1194,7 +1224,12 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
             "showing {} of 13 checks. Warnings in the full report: 2.",
             rows.len()
         )));
-        assert_eq!(text.matches("Next step").count(), rows.len());
+        let asking = if asks_for_action(&recorded.into()) {
+            rows.len()
+        } else {
+            0
+        };
+        assert_eq!(text.matches("What to do:").count(), asking);
     }
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
     for finding in report["findings"].as_array_mut().unwrap() {
@@ -1485,7 +1520,9 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
             "Browsers apply all of them together",
         ),
     ] {
-        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+        // The JSON report comes first, so the other formats can be held to it.
+        let mut asking = 0;
+        for args in [vec!["--json"], vec![], vec!["--markdown"]] {
             let output = audited_response(&args, None, response);
             assert_eq!(output.status.code(), Some(1));
             assert!(output.stderr.is_empty());
@@ -1499,12 +1536,10 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
                 assert_eq!(csp["status"], "review");
                 assert_eq!(csp["detailKey"], detail);
                 assert_eq!(csp["guidanceKey"], guidance);
+                asking = asking_count(&json);
             } else {
                 assert!(text.contains(expected_text));
-                assert_eq!(
-                    text.matches("Next step").count(),
-                    header_audit::CHECK_IDS.len()
-                );
+                assert_eq!(text.matches("What to do").count(), asking);
             }
         }
     }
@@ -1535,7 +1570,9 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
             "A CORS header is repeated or unreadable",
         ),
     ] {
-        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+        // The JSON report comes first, so the other formats can be held to it.
+        let mut asking = 0;
+        for args in [vec!["--json"], vec![], vec!["--markdown"]] {
             let output = audited_response(&args, None, response);
             assert_eq!(output.status.code(), Some(1));
             assert!(output.stderr.is_empty());
@@ -1553,12 +1590,10 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
                 assert_eq!(finding["status"], status);
                 assert_eq!(finding["detailKey"], detail);
                 assert_eq!(finding["guidanceKey"], guidance);
+                asking = asking_count(&json);
             } else {
                 assert!(text.contains(expected_text));
-                assert_eq!(
-                    text.matches("Next step").count(),
-                    header_audit::CHECK_IDS.len()
-                );
+                assert_eq!(text.matches("What to do").count(), asking);
             }
         }
     }
@@ -1648,7 +1683,9 @@ fn guidance_is_available_in_every_cli_format_without_exposing_response_values() 
             "Check where the site redirects",
         ),
     ] {
-        for args in [vec![], vec!["--json"], vec!["--markdown"]] {
+        // The JSON report comes first, so the other formats can be held to it.
+        let mut asking = 0;
+        for args in [vec!["--json"], vec![], vec!["--markdown"]] {
             let output = audited_response(&args, None, response);
             // All fixtures use HTTP, whose warning still determines exit code 1.
             assert_eq!(output.status.code(), Some(1));
@@ -1663,11 +1700,10 @@ fn guidance_is_available_in_every_cli_format_without_exposing_response_values() 
                 assert!(findings.iter().all(|f| f["guidanceKey"].is_string()));
                 let csp = findings.iter().find(|f| f["id"] == "csp").unwrap();
                 assert_eq!(csp["guidanceKey"], expected_key);
+                assert!(asks_for_action(&csp["status"]));
+                asking = asking_count(&json);
             } else {
-                assert_eq!(
-                    text.matches("Next step").count(),
-                    header_audit::CHECK_IDS.len()
-                );
+                assert_eq!(text.matches("What to do").count(), asking);
                 assert!(text.contains(expected_text));
                 assert!(!text.contains("guidance."));
             }
@@ -1811,10 +1847,12 @@ fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() 
     assert!(stdout.stderr.is_empty());
     let text = String::from_utf8(stdout.stdout).unwrap();
     assert!(text.starts_with("# Security header report\n"));
-    // The checks title and one section per check.
+    // The checks in groups, then the technical details.
     assert_eq!(
-        text.lines().filter(|l| l.starts_with("## ")).count(),
-        1 + header_audit::CHECK_IDS.len()
+        text.lines()
+            .filter(|l| l.starts_with("## "))
+            .collect::<Vec<_>>(),
+        ["## Checks", "## Technical details"]
     );
     assert!(!text.contains("private-canary"));
     let directory = tempfile::tempdir().unwrap();
@@ -1948,6 +1986,22 @@ fn json_audit_uses_stdout_and_reports_warnings_with_exit_one() {
 }
 
 /// The report of a saved scan of one address.
+/// Whether a status from a JSON report asks for action, so its check says what to do.
+fn asks_for_action(status: &serde_json::Value) -> bool {
+    status == "warning" || status == "review"
+}
+
+/// How many checks of a JSON report say what to do in text and Markdown.
+fn asking_count(report: &serde_json::Value) -> usize {
+    let findings = report["findings"].as_array().unwrap();
+    let count = findings
+        .iter()
+        .filter(|f| asks_for_action(&f["status"]))
+        .count();
+    assert!(count > 0, "a fixture without problems proves nothing here");
+    count
+}
+
 fn report_of(bytes: &[u8]) -> serde_json::Value {
     let mut scan: serde_json::Value = serde_json::from_slice(bytes).unwrap();
     assert_eq!(scan["schemaVersion"], 3);

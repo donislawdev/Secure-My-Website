@@ -1,4 +1,4 @@
-import type { Finding, Report } from "../model.ts";
+import type { Finding, FindingStatus, Report } from "../model.ts";
 import { byPriority, seriousWeight, startWithCount, weightOf } from "./status.ts";
 
 /**
@@ -8,8 +8,23 @@ import { byPriority, seriousWeight, startWithCount, weightOf } from "./status.ts
  */
 export interface Summary {
   sentenceKey: string;
+  /** The status whose glyph and colour the sentence wears. */
+  tone: FindingStatus;
   startWith: Finding[];
 }
+
+/*
+ * A result the audit could not judge is worth a look, never in order, so the
+ * sentence about it wears the review glyph.
+ */
+const tones: Record<string, FindingStatus> = {
+  "summary.redirectStopped": "review",
+  "summary.notModified": "review",
+  "summary.fix": "warning",
+  "summary.minor": "warning",
+  "summary.review": "review",
+  "summary.good": "pass",
+};
 
 type SummaryInput = Pick<Report, "redirectStopped" | "httpStatus" | "findings">;
 
@@ -28,5 +43,5 @@ export function summary(report: SummaryInput): Summary {
         : report.findings.some((f) => f.status === "review")
           ? "summary.review"
           : "summary.good";
-  return { sentenceKey, startWith: warnings.slice(0, startWithCount) };
+  return { sentenceKey, tone: tones[sentenceKey]!, startWith: warnings.slice(0, startWithCount) };
 }

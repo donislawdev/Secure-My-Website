@@ -2,7 +2,6 @@ import en from "../../../resources/en.json" with { type: "json" };
 import { isObservedSettings, type ObservedSettings } from "./observedSettings.ts";
 export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
 export type FindingStatus = (typeof statuses)[number];
-export type StatusFilter = "all" | FindingStatus;
 /** Every check of an audit, in the order the audit reports them. Mirrors CHECK_IDS in Rust. */
 export const checkIds = [
   "https",

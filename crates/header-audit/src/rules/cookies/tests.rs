@@ -541,7 +541,7 @@ fn people_read_each_cookie_with_its_attributes_and_notes_in_both_languages() {
     assert_eq!(
         lines,
         [
-            "▲ Attention needed",
+            "▲ To fix",
             "Secure: No, HttpOnly: No, SameSite: Not set",
             "Sent to: example.test and its subdomains, one path only",
             "Lifetime: 2592000\u{a0}s (30\u{a0}d)",

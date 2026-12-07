@@ -1,9 +1,8 @@
-import { ChecksPanel } from "./ChecksPanel";
 import { ComparisonView } from "./ComparisonView";
+import { EntryResult } from "./EntryResult";
 import { InspectPanel } from "./InspectPanel";
 import { PageFinder } from "./PageFinder";
 import { ResultActions } from "./ResultActions";
-import { ResultHeader } from "./ResultHeader";
 import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./ResultStates";
 import { ScanOverview } from "./ScanOverview";
 import { useReveal } from "./useReveal";
@@ -146,27 +145,20 @@ export function AuditScreen({
             />
           )}
           {entry.report ? (
-            <>
-              <ResultHeader
-                address={entry.address}
-                heading={heading}
-                finalOrigin={finalOrigin(entry)}
-                report={entry.report}
-                imported={imported}
-                actions={several ? undefined : resultActions}
-                status={several ? undefined : exportStatus}
-                t={t}
-              />
-              <ChecksPanel
-                key={audit.selected}
-                findings={entry.report.findings}
-                settings={entry.report.settings}
-                filter={audit.statusFilter}
-                onFilter={audit.setStatusFilter}
-                acceptance={acceptance}
-                t={t}
-              />
-            </>
+            <EntryResult
+              key={audit.selected}
+              header={{
+                address: entry.address,
+                heading,
+                finalOrigin: finalOrigin(entry),
+                imported,
+                actions: several ? undefined : resultActions,
+                status: several ? undefined : exportStatus,
+              }}
+              report={entry.report}
+              acceptance={acceptance}
+              t={t}
+            />
           ) : (
             <EntryFailurePanel
               address={entry.address}

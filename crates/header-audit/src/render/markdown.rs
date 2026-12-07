@@ -1,17 +1,19 @@
 //! The report as Markdown for a ticket, a pull request or a wiki page.
 //!
-//! It is written to read well as plain text too: facts as a list, the checks as
-//! a table, then one section per check. Values from the response go into code
-//! spans, where Markdown interprets nothing and no host becomes a link. The
-//! program's own sentences escape only the characters that would change their
+//! It is written to read well as plain text too: the answer and what to fix first,
+//! then the checks in groups, where a problem gets a section and a check that needs
+//! nothing one line, then the technical details at the end. Values from the response
+//! go into code spans, where Markdown interprets nothing and no host becomes a link.
+//! The program's own sentences escape only the characters that would change their
 //! meaning, instead of every punctuation mark.
 
 use super::{
-    Tone, entry_heading, evidence, evidence_note, failure_lines, notices, present_counts,
-    response_facts, scan_summary, status_counts, status_mark,
+    Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
+    final_origin_fact, groups, notices, present_counts, response_facts, scan_summary, status_mark,
+    summary,
 };
 use crate::{
-    Report, Status,
+    Finding, Report, Status,
     scan::{ScanOutcome, ScanRun},
     text::Language,
 };
@@ -137,7 +139,11 @@ pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -
             writeln!(out, " |")?;
         }
     }
-    let heading = if total > 1 { "###" } else { "##" };
+    let levels = if total > 1 {
+        Levels::ENTRY
+    } else {
+        Levels::SINGLE
+    };
     for (index, entry) in scan.entries.iter().enumerate() {
         if total > 1 {
             write!(out, "\n## ")?;
@@ -148,7 +154,7 @@ pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -
         write!(out, "\n\n")?;
         match &entry.outcome {
             ScanOutcome::Report(report) => {
-                render_report(report, entry.final_origin(), heading, language, out)?;
+                render_report(report, entry.final_origin(), levels, language, out)?;
             }
             ScanOutcome::Failure(failure) => {
                 write!(out, "> **")?;
@@ -172,27 +178,85 @@ pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -
     writeln!(out, ": {}", scan.schema_version)
 }
 
-/// One report under its address. `heading` opens the sections of its checks.
+/// The heading levels of one report. A scan of several addresses puts each report
+/// one level lower, under its address.
+#[derive(Clone, Copy)]
+struct Levels {
+    /// "Checks" and "Technical details".
+    section: &'static str,
+    /// A group of checks, and the response facts.
+    group: &'static str,
+    /// A check that asks for something, and the evidence of a check.
+    check: &'static str,
+}
+
+impl Levels {
+    const SINGLE: Self = Self {
+        section: "##",
+        group: "###",
+        check: "####",
+    };
+    const ENTRY: Self = Self {
+        section: "###",
+        group: "####",
+        check: "#####",
+    };
+}
+
+/// A group's heading: the glyph of its status and its words, with the number of
+/// checks. The folded group has no single glyph, so it has none.
+fn group_title(group: &Group, language: Language) -> String {
+    let label = language.text(group.label_key());
+    let count = group.findings.len();
+    if group.folded {
+        format!("{label} ({count})")
+    } else {
+        format!("{} {label} ({count})", status_mark(group.statuses[0]).text)
+    }
+}
+
+/// "▲ 2 To fix · ◆ 1 Worth a look · ✓ 6 In order · 4 Nothing to do".
+fn group_counts_text(groups: &[Group], language: Language) -> String {
+    groups
+        .iter()
+        .map(|group| {
+            let label = language.text(group.label_key());
+            let count = group.findings.len();
+            if group.folded {
+                format!("{count} {label}")
+            } else {
+                format!("{} {count} {label}", status_mark(group.statuses[0]).text)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// One report under its address: the answer, the checks in groups, then the
+/// technical details.
 fn render_report(
     report: &Report,
     final_origin: Option<&str>,
-    heading: &str,
+    levels: Levels,
     language: Language,
     out: &mut impl Write,
 ) -> io::Result<()> {
     let t = |key| language.text(key);
-    text(out, t("report.lead"))?;
-    write!(out, "\n\n")?;
-    for fact in response_facts(report, final_origin, language) {
-        write!(out, "- **")?;
-        text(out, fact.label)?;
-        write!(out, ":** ")?;
-        if fact.data {
-            code(out, &fact.value)?;
-        } else {
-            text(out, &fact.value)?;
+    let summary = summary::summary(report);
+    write!(out, "{} **", status_mark(summary.tone).text)?;
+    text(out, t(summary.sentence_key))?;
+    writeln!(out, "**")?;
+    if !summary.start_with.is_empty() {
+        write!(out, "\n**")?;
+        text(out, t("summary.startWith"))?;
+        write!(out, "**\n\n")?;
+        for (index, finding) in summary.start_with.iter().enumerate() {
+            write!(out, "{}. **", index + 1)?;
+            text(out, t(finding.title_key))?;
+            write!(out, ":** ")?;
+            text(out, t(finding.guidance_key))?;
+            writeln!(out)?;
         }
-        writeln!(out)?;
     }
     for notice in notices(report, language) {
         write!(out, "\n> ")?;
@@ -207,74 +271,129 @@ fn render_report(
         text(out, notice.text)?;
         writeln!(out)?;
     }
-
-    let ordered = super::by_priority(&report.findings);
-    write!(out, "\n{heading} ")?;
-    text(out, t("checks.title"))?;
-    write!(out, "\n\n")?;
-    text(
-        out,
-        &counts_text(language, &status_counts(&report.findings)),
-    )?;
-    write!(out, "\n\n| ")?;
-    text(out, t("report.check"))?;
-    write!(out, " | ")?;
-    text(out, t("report.result"))?;
-    writeln!(out, " |\n| --- | --- |")?;
-    for finding in &ordered {
-        write!(out, "| ")?;
-        text(out, t(finding.title_key))?;
-        write!(out, " | ")?;
-        text(out, &status_text(language, finding.status))?;
-        writeln!(out, " |")?;
+    if let Some(origin) = final_origin_fact(final_origin, language) {
+        writeln!(out)?;
+        fact(out, &origin)?;
     }
 
-    for finding in &ordered {
-        write!(out, "\n{heading} {} ", status_mark(finding.status).text)?;
-        text(out, t(finding.title_key))?;
-        write!(out, ": ")?;
-        text(out, t(finding.status.key()))?;
+    let groups = groups(&report.findings);
+    write!(out, "\n{} ", levels.section)?;
+    text(out, t("checks.title"))?;
+    write!(out, "\n\n")?;
+    text(out, &group_counts_text(&groups, language))?;
+    writeln!(out)?;
+    for group in groups.iter().filter(|group| !group.findings.is_empty()) {
+        write!(out, "\n{} ", levels.group)?;
+        text(out, &group_title(group, language))?;
         writeln!(out)?;
-        let rows = evidence(report, finding, language);
-        let note = evidence_note(finding, &rows);
-        if !rows.is_empty() || note.is_some() {
-            write!(out, "\n**")?;
-            text(out, t("finding.seen"))?;
-            write!(out, "**\n\n")?;
-            for (label, value) in &rows {
-                write!(out, "- ")?;
-                text(out, label)?;
-                write!(out, ":")?;
-                let lines: Vec<_> = value.lines().filter(|line| !line.is_empty()).collect();
-                if let [line] = lines.as_slice() {
-                    write!(out, " ")?;
-                    code(out, line)?;
+        // One-line checks form one tight list, so a blank line opens it only once.
+        let mut list = false;
+        for finding in &group.findings {
+            if asks_for_action(finding.status) {
+                list = false;
+                // A problem gets a section of its own: what it means and what to do.
+                write!(out, "\n{} ", levels.check)?;
+                text(out, t(finding.title_key))?;
+                write!(out, "\n\n**")?;
+                text(out, t("finding.meaning"))?;
+                write!(out, ":** ")?;
+                text(out, t(finding.detail_key))?;
+                write!(out, "\n\n**")?;
+                text(out, t("finding.nextStep"))?;
+                write!(out, ":** ")?;
+                text(out, t(finding.guidance_key))?;
+                writeln!(out)?;
+            } else {
+                // A check that needs nothing is one line: its title and what it means.
+                if !list {
                     writeln!(out)?;
-                } else {
-                    writeln!(out)?;
-                    for line in lines {
-                        write!(out, "  - ")?;
-                        code(out, line)?;
-                        writeln!(out)?;
-                    }
+                    list = true;
                 }
-            }
-            if let Some(note) = note {
-                if !rows.is_empty() {
-                    writeln!(out)?;
+                write!(out, "- **")?;
+                text(out, t(finding.title_key))?;
+                write!(out, "**")?;
+                if group.mixed() {
+                    write!(out, " (")?;
+                    text(out, &status_text(language, finding.status))?;
+                    write!(out, ")")?;
                 }
-                text(out, t(note))?;
+                write!(out, ": ")?;
+                text(out, t(finding.detail_key))?;
                 writeln!(out)?;
             }
         }
-        write!(out, "\n**")?;
-        text(out, t("finding.meaning"))?;
-        write!(out, "**\n\n")?;
-        text(out, t(finding.detail_key))?;
-        write!(out, "\n\n**")?;
-        text(out, t("finding.nextStep"))?;
-        write!(out, "**\n\n")?;
-        text(out, t(finding.guidance_key))?;
+    }
+
+    write!(out, "\n{} ", levels.section)?;
+    text(out, t("finding.technical"))?;
+    write!(out, "\n\n{} ", levels.group)?;
+    text(out, t("result.responseDetails"))?;
+    write!(out, "\n\n")?;
+    text(out, t("report.lead"))?;
+    write!(out, "\n\n")?;
+    for item in response_facts(report, language) {
+        fact(out, &item)?;
+    }
+    for group in &groups {
+        for finding in &group.findings {
+            evidence_section(report, finding, levels, language, out)?;
+        }
+    }
+    Ok(())
+}
+
+fn fact(out: &mut impl Write, fact: &Fact) -> io::Result<()> {
+    write!(out, "- **")?;
+    text(out, fact.label)?;
+    write!(out, ":** ")?;
+    if fact.data {
+        code(out, &fact.value)?;
+    } else {
+        text(out, &fact.value)?;
+    }
+    writeln!(out)
+}
+
+/// What one check saw, when it saw anything to list or has a note about it.
+fn evidence_section(
+    report: &Report,
+    finding: &Finding,
+    levels: Levels,
+    language: Language,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let t = |key| language.text(key);
+    let rows = evidence(report, finding, language);
+    let note = evidence_note(finding, &rows);
+    if rows.is_empty() && note.is_none() {
+        return Ok(());
+    }
+    write!(out, "\n{} ", levels.group)?;
+    text(out, t(finding.title_key))?;
+    write!(out, "\n\n")?;
+    for (label, value) in &rows {
+        write!(out, "- ")?;
+        text(out, label)?;
+        write!(out, ":")?;
+        let lines: Vec<_> = value.lines().filter(|line| !line.is_empty()).collect();
+        if let [line] = lines.as_slice() {
+            write!(out, " ")?;
+            code(out, line)?;
+            writeln!(out)?;
+        } else {
+            writeln!(out)?;
+            for line in lines {
+                write!(out, "  - ")?;
+                code(out, line)?;
+                writeln!(out)?;
+            }
+        }
+    }
+    if let Some(note) = note {
+        if !rows.is_empty() {
+            writeln!(out)?;
+        }
+        text(out, t(note))?;
         writeln!(out)?;
     }
     Ok(())
