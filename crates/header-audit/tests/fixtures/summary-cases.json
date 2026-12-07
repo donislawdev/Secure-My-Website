@@ -1,0 +1,111 @@
+[
+  {
+    "name": "serious warnings come first by weight, ties keep the audit order",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["hsts", "warning", "detail.hstsMissing"],
+      ["csp", "warning", "detail.cspMissing"],
+      ["nosniff", "warning", "detail.nosniffMissing"],
+      ["referrer", "pass", "detail.referrerStrictOriginCrossOrigin"],
+      ["framing", "warning", "detail.framingMissing"],
+      ["permissions", "info", "detail.permissionsMissing"],
+      ["cors", "notApplicable", "detail.corsMissing"],
+      ["legacy", "review", "detail.legacyXss"],
+      ["cookies", "warning", "detail.cookiesUnencrypted"],
+      ["disclosure", "review", "detail.disclosureVersion"],
+      ["cache", "review", "detail.cacheBrowser"]
+    ],
+    "order": [
+      "cookies",
+      "csp",
+      "hsts",
+      "framing",
+      "nosniff",
+      "cache",
+      "legacy",
+      "disclosure",
+      "permissions",
+      "https",
+      "referrer",
+      "cors"
+    ],
+    "sentence": "summary.fix",
+    "startWith": ["cookies", "csp", "hsts"]
+  },
+  {
+    "name": "only small warnings",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["hsts", "pass", "detail.hsts"],
+      ["csp", "pass", "detail.cspScriptSources"],
+      ["nosniff", "warning", "detail.nosniffMissing"],
+      ["referrer", "warning", "detail.referrerUnsafeUrl"]
+    ],
+    "order": ["nosniff", "referrer", "https", "hsts", "csp"],
+    "sentence": "summary.minor",
+    "startWith": ["nosniff", "referrer"]
+  },
+  {
+    "name": "one warning exactly as heavy as a serious one",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["framing", "warning", "detail.framingMissing"]
+    ],
+    "order": ["framing", "https"],
+    "sentence": "summary.fix",
+    "startWith": ["framing"]
+  },
+  {
+    "name": "settings worth a look and nothing to fix",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["hsts", "review", "detail.hstsShort"],
+      ["disclosure", "review", "detail.disclosureVersion"],
+      ["cache", "review", "detail.cacheCookieCopy"]
+    ],
+    "order": ["cache", "hsts", "disclosure", "https"],
+    "sentence": "summary.review",
+    "startWith": []
+  },
+  {
+    "name": "everything in order",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["hsts", "pass", "detail.hsts"],
+      ["permissions", "info", "detail.permissionsMissing"],
+      ["cors", "notApplicable", "detail.corsMissing"]
+    ],
+    "order": ["permissions", "https", "hsts", "cors"],
+    "sentence": "summary.good",
+    "startWith": []
+  },
+  {
+    "name": "an audit stopped at a redirect never says the page is in order",
+    "redirectStopped": true,
+    "httpStatus": 301,
+    "findings": [
+      ["https", "warning", "detail.cleartext"],
+      ["hsts", "notApplicable", "detail.redirectStopped"],
+      ["csp", "notApplicable", "detail.redirectStopped"]
+    ],
+    "order": ["https", "hsts", "csp"],
+    "sentence": "summary.redirectStopped",
+    "startWith": ["https"]
+  },
+  {
+    "name": "a 304 answer without the page never says the page is in order",
+    "httpStatus": 304,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["csp", "notApplicable", "detail.notModified"]
+    ],
+    "order": ["https", "csp"],
+    "sentence": "summary.notModified",
+    "startWith": []
+  }
+]

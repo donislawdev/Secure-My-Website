@@ -46,6 +46,7 @@ import "./legacy.test.ts";
 import "./isolation.test.ts";
 import "./scan.test.ts";
 import "./pages.test.ts";
+import "./audit/summary.test.ts";
 
 const noSettings = { hsts: null, nosniff: null, framing: null, facts: [] };
 /** A parsed permission policy lists every catalog feature. */

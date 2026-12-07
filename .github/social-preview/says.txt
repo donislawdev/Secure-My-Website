@@ -22,14 +22,14 @@ https://shop.example/
 2 Information
 4 Passed
 bar: warning warning warning review review review review info info pass pass pass pass
+warning: Cookies
+Cookies can travel without encryption
 warning: Content-Security-Policy
 Enforcing: 1 · Report-Only: 0 · 'unsafe-inline'
 warning: Frame protection
 No recognized embedding restriction
-warning: Cookies
-Cookies can travel without encryption
-review: Cross-origin access (CORS)
-Origin: *
+review: Response caching
+Shared caches may give its cookie to other users
 + 9 more checks
 Example headers, checked by the program's own engine.
 # look

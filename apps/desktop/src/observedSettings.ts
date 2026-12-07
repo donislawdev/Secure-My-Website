@@ -125,8 +125,6 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.cspReportOnly":
     case "detail.nosniff":
     case "detail.nosniffTypeUncertain":
-    case "detail.referrer":
-    case "detail.referrerReview":
     case "detail.referrerNoReferrer":
     case "detail.referrerSameOrigin":
     case "detail.referrerStrictOrigin":
@@ -140,8 +138,6 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.referrerUnsupported":
     case "detail.referrerLimited":
     case "detail.framing":
-    case "detail.framingCsp":
-    case "detail.permissionsPresent":
     case "detail.permissionsFeatures":
     case "detail.permissionsAnyOrigin":
     case "detail.permissionsPartial":

@@ -1,4 +1,5 @@
 import marks from "../../../../resources/status-marks.json" with { type: "json" };
+import weightFile from "../../../../resources/finding-weights.json" with { type: "json" };
 import { statuses, type Finding, type FindingStatus } from "../model.ts";
 
 /**
@@ -32,13 +33,41 @@ export const statusMarks: ReadonlyMap<FindingStatus, StatusMark> = new Map(
 /** Statuses in the order a reader acts on them: problems first, no result last. */
 export const statusPriority: readonly FindingStatus[] = loaded.map((m) => m.status);
 
-/** Findings sorted by status priority. The audit's own order breaks ties, so it stays stable. */
+/*
+ * How serious each result is, read from the same resource as the Rust reports
+ * (render/summary.rs), so every surface orders problems the same way.
+ */
+const weightByDetail = new Map<string, number>();
+for (const [weight, keys] of Object.entries(weightFile.weights)) {
+  if (!/^\d+$/.test(weight)) throw new Error("finding-weights.json weights must be whole numbers");
+  for (const key of keys) {
+    if (weightByDetail.has(key)) throw new Error("finding-weights.json must list each result once");
+    weightByDetail.set(key, Number(weight));
+  }
+}
+
+/** How serious a result is. Within a status, heavier results come first. */
+export function weightOf(detailKey: string): number {
+  return weightByDetail.get(detailKey) ?? 0;
+}
+
+/** A warning at least this heavy makes the summary say protections are missing. */
+export const seriousWeight: number = weightFile.serious;
+
+/** At most this many warnings are suggested to start with. */
+export const startWithCount: number = weightFile.startWith;
+
+/**
+ * Findings sorted by status priority, the most serious first within a status. The
+ * audit's own order breaks ties, so it stays stable.
+ */
 export function byPriority(findings: readonly Finding[]): Finding[] {
   return findings
     .map((finding, index) => ({ finding, index }))
     .sort(
       (a, b) =>
         statusPriority.indexOf(a.finding.status) - statusPriority.indexOf(b.finding.status) ||
+        weightOf(b.finding.detailKey) - weightOf(a.finding.detailKey) ||
         a.index - b.index,
     )
     .map(({ finding }) => finding);

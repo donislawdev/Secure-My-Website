@@ -9,6 +9,7 @@
 
 pub(crate) mod html;
 pub(crate) mod markdown;
+pub mod summary;
 pub mod terminal;
 
 use crate::{
@@ -66,10 +67,16 @@ fn priority(status: Status) -> usize {
         .expect("every status has a mark")
 }
 
-/// Findings with problems first. The audit's own order breaks ties.
+/// Findings with problems first, the most serious first within a status. The
+/// audit's own order breaks ties.
 pub fn by_priority(findings: &[Finding]) -> Vec<&Finding> {
     let mut sorted: Vec<_> = findings.iter().collect();
-    sorted.sort_by_key(|finding| priority(finding.status));
+    sorted.sort_by_key(|finding| {
+        (
+            priority(finding.status),
+            std::cmp::Reverse(summary::weight(finding.detail_key)),
+        )
+    });
     sorted
 }
 
