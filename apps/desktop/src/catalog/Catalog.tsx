@@ -40,12 +40,7 @@ import { Panel } from "../ui/Panel";
 import { Popover } from "../ui/Popover";
 import { StatusLine } from "../ui/StatusLine";
 import { Tag } from "../ui/Tag";
-import {
-  isReport,
-  type Finding,
-  type Report,
-  type ReportComparison,
-} from "../model.ts";
+import { isReport, type Finding, type Report, type ReportComparison } from "../model.ts";
 import { maxScanAddresses, type ScanComparison, type ScanRun } from "../scan.ts";
 import { translator, type Language, type Translate } from "../i18n.ts";
 import type { useAudit } from "../useAudit";
