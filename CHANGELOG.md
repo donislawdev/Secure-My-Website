@@ -14,6 +14,8 @@
 
   Because some results changed, a CLI run or a `--baseline` comparison can end with a different exit code than before.
 
+- Results are explained in plain words, for people who see the program for the first time. Each result says what it means for visitors and, for a problem, what could go wrong. The next step names the header and the value to send, such as `Strict-Transport-Security` with `max-age=31536000`. A result that could not be judged still says so.
+
 - Within each status, the most serious problems now come first, in the desktop app, in HTML and Markdown reports and in the CLI. A missing HTTPS connection comes before cookies without encryption, which come before a missing Content Security Policy, and so on, in line with how much the Mozilla HTTP Observatory deducts for each problem. Checks of the same weight keep their usual order.
 
 - GitHub and Donate in the top bar of the desktop app open the project's repository and its support page in the browser. When no browser starts, the window shows the address to open by hand. The About screen now describes the program as it is: up to 20 addresses in one scan, finding pages in sitemaps or a file, and every check by name, with what each one looks at behind its information icon.

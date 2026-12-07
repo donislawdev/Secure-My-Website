@@ -1467,13 +1467,13 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-inline' 'unsafe-eval' 'nonce-private-canary'\r\nContent-Length: 0\r\n\r\n",
             "detail.cspEval",
             "guidance.cspScriptKeywords",
-            "No string evaluation or script injection was tested",
+            "so scripts can turn text into code",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-eval'\r\nContent-Security-Policy: script-src 'none'\r\nContent-Length: 0\r\n\r\n",
             "detail.cspMultiple",
             "guidance.cspMultiple",
-            "Multiple nonempty enforcing policies",
+            "Browsers apply all of them together",
         ),
     ] {
         for args in [vec![], vec!["--json"], vec!["--markdown"]] {
@@ -1509,21 +1509,21 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
             "warning",
             "detail.corsNullCredentials",
             "guidance.corsNull",
-            "a sandboxed frame whose origin is null",
+            "open a sandboxed frame with the null origin",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: https://allowed.example\r\nX-Internal: private-canary\r\nAccess-Control-Allow-Credentials: True\r\nContent-Length: 0\r\n\r\n",
             "review",
             "detail.corsCredentialsInvalid",
             "guidance.corsCredentials",
-            "not the exact lowercase token true",
+            "is not exactly true, so browsers treat it as absent",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 0\r\n\r\n",
             "review",
             "detail.corsUncertain",
             "guidance.corsInspect",
-            "repeated or contains unsupported bytes",
+            "A CORS header is repeated or unreadable",
         ),
     ] {
         for args in [vec![], vec!["--json"], vec!["--markdown"]] {
@@ -1626,17 +1626,17 @@ fn guidance_is_available_in_every_cli_format_without_exposing_response_values() 
         (
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nSet-Cookie: private-canary\r\n\r\n",
             "guidance.csp",
-            "List the scripts and resources this page needs",
+            "Use a Content-Security-Policy that limits scripts",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Private: private-canary\r\n\r\n",
             "guidance.contentType",
-            "Confirm the actual response format",
+            "that matches the content, such as text/html for a page",
         ),
         (
             "HTTP/1.1 302 Found\r\nLocation: https://example.test/private-canary\r\nContent-Length: 0\r\n\r\n",
             "guidance.redirect",
-            "Review the redirect destination",
+            "Check where the site redirects",
         ),
     ] {
         for args in [vec![], vec!["--json"], vec!["--markdown"]] {
@@ -1685,7 +1685,7 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
             assert_eq!(finding["status"], "warning");
             assert_eq!(finding["detailKey"], "detail.framingCspAny");
         } else {
-            assert!(text.contains("takes precedence"));
+            assert!(text.contains("and browsers then ignore X-Frame-Options"));
         }
     }
 }
@@ -1697,13 +1697,13 @@ fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nReferrer-Policy: no-referrer, unsafe-url, private-canary\r\n\r\n",
             "warning",
             "detail.referrerUnsafeUrl",
-            "not an observed leak",
+            "goes to every other site, even over plain HTTP",
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nReferrer-Policy: no-referrer\r\nReferrer-Policy: unsafe-url\r\n\r\n",
             "review",
             "detail.referrerRepeated",
-            "wire order is not confirmed",
+            "the audit cannot tell which value browsers use",
         ),
     ] {
         for args in [vec![], vec!["--json"], vec!["--markdown"]] {
@@ -1738,28 +1738,28 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Private-Value: private-canary\r\n\r\n",
             "review",
             "detail.contentTypeUncertain",
-            "Check the response type manually",
+            "is missing, repeated or unreadable, so this check",
             serde_json::json!("missing"),
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json\r\nContent-Type: text/html\r\n\r\n",
             "review",
             "detail.contentTypeUncertain",
-            "Check the response type manually",
+            "is missing, repeated or unreadable, so this check",
             serde_json::json!("repeated"),
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: application/json; x=private-canary, text/html\r\n\r\n",
             "review",
             "detail.contentTypeUncertain",
-            "Check the response type manually",
+            "is missing, repeated or unreadable, so this check",
             serde_json::json!("unsupported"),
         ),
         (
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Type: Application/JSON; x=\"private-canary, text/html\"\r\n\r\n",
             "notApplicable",
             "detail.documentOnly",
-            "The response declares a different media type",
+            "and the response is another kind of file",
             serde_json::json!({"mediaType": "application/json"}),
         ),
     ] {
