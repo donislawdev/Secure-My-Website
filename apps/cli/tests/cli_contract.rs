@@ -1120,7 +1120,7 @@ fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
 }
 
 #[test]
-fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file() {
+fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_file() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("audit.json");
     let original = audited_output(&["--json"], None);
@@ -1161,11 +1161,20 @@ fn every_status_filters_saved_findings_in_file_order_without_rewriting_the_file(
         assert_eq!(result.status.code(), Some(1));
         assert!(result.stderr.is_empty());
         let text = String::from_utf8(result.stdout).unwrap();
-        let expected: Vec<_> = report["findings"]
+        // Within a status the most serious result comes first, then the file order.
+        let mut matching: Vec<_> = report["findings"]
             .as_array()
             .unwrap()
             .iter()
             .filter(|f| f["status"] == recorded)
+            .collect();
+        matching.sort_by_key(|f| {
+            std::cmp::Reverse(header_audit::render::summary::weight(
+                f["detailKey"].as_str().unwrap(),
+            ))
+        });
+        let expected: Vec<_> = matching
+            .iter()
             .map(|f| header_audit::text::english(f["titleKey"].as_str().unwrap()))
             .collect();
         // A check row is the status glyph and word, then the check title.
