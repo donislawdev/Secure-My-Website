@@ -647,4 +647,4 @@ Secure My Website is built with an AI-assisted workflow.
 <sub>Keywords: security headers checker · HTTP security headers scanner · CSP checker ·
 Content-Security-Policy test · HSTS check · CORS checker · cookie security check · Referrer-Policy ·
 X-Frame-Options · clickjacking protection · website security audit · security headers in CI ·
-OWASP secure headers · offline security headers tool</sub>
+OWASP secure headers · desktop security headers checker</sub>
