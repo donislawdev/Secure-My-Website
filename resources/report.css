@@ -338,6 +338,18 @@ a {
   font-size: var(--text-caption);
 }
 
+/* The groups of an address stand apart and wrap between each other, and on a
+   narrow screen inside a group too. */
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.counts .result {
+  white-space: normal;
+}
+
 /* A wide table, such as the cookies of a response, scrolls on its own when the
    page is narrower than its columns. */
 .table-scroll {

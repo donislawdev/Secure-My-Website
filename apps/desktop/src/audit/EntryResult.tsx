@@ -17,7 +17,7 @@ export function EntryResult({
   acceptance,
   t,
 }: {
-  header: Omit<ComponentProps<typeof ResultHeader>, "report" | "onOpen" | "t">;
+  header: Omit<ComponentProps<typeof ResultHeader>, "report" | "acceptance" | "onOpen" | "t">;
   report: Report;
   acceptance?: Acceptance | undefined;
   t: Translate;
@@ -25,7 +25,13 @@ export function EntryResult({
   const rows = useOpenRows();
   return (
     <>
-      <ResultHeader {...header} report={report} onOpen={rows.reveal} t={t} />
+      <ResultHeader
+        {...header}
+        report={report}
+        acceptance={acceptance}
+        onOpen={rows.reveal}
+        t={t}
+      />
       <ChecksPanel
         findings={report.findings}
         settings={report.settings}

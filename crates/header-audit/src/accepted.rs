@@ -321,7 +321,8 @@ impl<'a> Judge<'a> {
             .count()
     }
 
-    fn applies(&self, page: &str, finding: &Finding) -> bool {
+    /// Whether an accepted warning covers a finding on a page and still applies.
+    pub fn applies(&self, page: &str, finding: &Finding) -> bool {
         self.judge(page, finding)
             .is_some_and(|judgement| judgement.verdict == Verdict::Accepted)
     }

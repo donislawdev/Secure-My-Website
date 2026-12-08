@@ -3,14 +3,15 @@ import { Callout } from "../ui/Callout";
 import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
-import { presentCounts, scanFailures, type ScanRun } from "../scan.ts";
+import { groupLabelKey, presentGroups } from "./status.ts";
+import { scanFailures, type ScanRun } from "../scan.ts";
 import { fill, type Translate } from "../i18n.ts";
 import "./scan.css";
 
 /**
- * Every address of a scan with the statuses of its checks, or that it has no
- * report. Choosing an address shows its result below. As the first section of the
- * result, it carries what can be done with the whole scan.
+ * Every address of a scan with its checks counted in the same groups as its result,
+ * or that it has no report. Choosing an address shows its result below. As the
+ * first section of the result, it carries what can be done with the whole scan.
  */
 export function ScanOverview({
   scan,
@@ -58,11 +59,13 @@ export function ScanOverview({
               <span className="scan__address">{entry.address}</span>
               <span className="scan__result">
                 {entry.report ? (
-                  presentCounts(entry.report).map(({ status, count }) => (
-                    <span className={`scan__count status--${status}`} key={status}>
-                      <StatusGlyph status={status} />
+                  presentGroups(entry.report.findings).map(({ group, count }) => (
+                    <span className={`scan__count status--${group.statuses[0]}`} key={group.key}>
+                      {group.statuses.map((status) => (
+                        <StatusGlyph key={status} status={status} />
+                      ))}
                       {count}
-                      <span className="visually-hidden">{t(`status.${status}`)}</span>
+                      <span className="visually-hidden">{t(groupLabelKey(group))}</span>
                     </span>
                   ))
                 ) : (

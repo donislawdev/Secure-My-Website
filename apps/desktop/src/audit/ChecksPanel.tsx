@@ -5,11 +5,11 @@ import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
 import { CheckList, type OpenRows } from "./CheckList";
-import { judgementOf, type Acceptance } from "./AcceptedSection";
+import type { Acceptance } from "./AcceptedSection";
 import { byPriority, groupLabelKey, statusGroups, type StatusGroup } from "./status.ts";
 import type { Finding } from "../model.ts";
 import type { ObservedSettings } from "../observedSettings.ts";
-import { fill, type Translate } from "../i18n.ts";
+import type { Translate } from "../i18n.ts";
 import "./summary.css";
 
 /**
@@ -41,10 +41,6 @@ export function ChecksPanel({
   const hasFolded = groups.some((g) => g.group.folded && g.findings.length > 0);
   const allOpen =
     ordered.length > 0 && ordered.every((f) => rows.open.has(f.id)) && (!hasFolded || foldedOpen);
-  const warnings = ordered.filter((f) => f.status === "warning").length;
-  const accepted = acceptance
-    ? findings.filter((f) => judgementOf(f, acceptance)?.verdict === "accepted").length
-    : 0;
   return (
     <Panel
       title={t("checks.title")}
@@ -86,9 +82,6 @@ export function ChecksPanel({
             <span key={finding.id} className={`summary__segment status--${finding.status}`} />
           ))}
         </div>
-        {accepted > 0 && (
-          <p className="summary__note">{fill(t("accepted.pageSummary"), { accepted, warnings })}</p>
-        )}
       </div>
       {groups.map(({ group, findings: inGroup }) => {
         if (inGroup.length === 0) return null;

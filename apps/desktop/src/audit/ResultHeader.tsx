@@ -4,6 +4,7 @@ import { Disclosure } from "../ui/Disclosure";
 import { Facts, type Fact } from "../ui/Facts";
 import { Panel } from "../ui/Panel";
 import { Verdict } from "./Verdict";
+import { isAccepted, type Acceptance } from "./AcceptedSection";
 import { summary } from "./summary.ts";
 import { authenticationContextKey, probeResultKey, type Report } from "../model.ts";
 import { fill, type Translate } from "../i18n.ts";
@@ -20,6 +21,7 @@ export function ResultHeader({
   heading,
   finalOrigin,
   report,
+  acceptance,
   imported,
   actions,
   status,
@@ -31,6 +33,8 @@ export function ResultHeader({
   /** The origin that answered, when it is not the address's own. */
   finalOrigin?: string | undefined;
   report: Report;
+  /** The project's accepted warnings, which the answer does not suggest fixing. */
+  acceptance?: Acceptance | undefined;
   imported: boolean;
   actions?: ReactNode | undefined;
   /** What saving the report said last. */
@@ -75,7 +79,11 @@ export function ResultHeader({
       description={heading}
       actions={actions}
     >
-      <Verdict verdict={summary(report)} onOpen={onOpen} t={t} />
+      <Verdict
+        verdict={summary(report, acceptance && ((finding) => isAccepted(finding, acceptance)))}
+        onOpen={onOpen}
+        t={t}
+      />
       {status}
       {imported && <Callout>{t("import.notice")}</Callout>}
       {report.authentication === "bearer" && (

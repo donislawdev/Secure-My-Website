@@ -10,7 +10,15 @@ export interface Summary {
   sentenceKey: string;
   /** The status whose glyph and colour the sentence wears. */
   tone: FindingStatus;
+  /** The most serious warnings the project does not accept, at most a few. */
   startWith: Finding[];
+  /** Every warning of the report. */
+  warnings: number;
+  /**
+   * Warnings the project accepts. The sentence still counts them, because the page
+   * still has them, but none is suggested to start with.
+   */
+  accepted: number;
 }
 
 /*
@@ -28,8 +36,13 @@ const tones: Record<string, FindingStatus> = {
 
 type SummaryInput = Pick<Report, "redirectStopped" | "httpStatus" | "findings">;
 
-export function summary(report: SummaryInput): Summary {
+/** `isAccepted` tells which warnings a project accepts. Without it, none is. */
+export function summary(
+  report: SummaryInput,
+  isAccepted: (finding: Finding) => boolean = () => false,
+): Summary {
   const warnings = byPriority(report.findings).filter((f) => f.status === "warning");
+  const open = warnings.filter((f) => !isAccepted(f));
   const first = warnings[0];
   // An audit that did not reach the page cannot say the page is in order.
   const sentenceKey = report.redirectStopped
@@ -43,5 +56,11 @@ export function summary(report: SummaryInput): Summary {
         : report.findings.some((f) => f.status === "review")
           ? "summary.review"
           : "summary.good";
-  return { sentenceKey, tone: tones[sentenceKey]!, startWith: warnings.slice(0, startWithCount) };
+  return {
+    sentenceKey,
+    tone: tones[sentenceKey]!,
+    startWith: open.slice(0, startWithCount),
+    warnings: warnings.length,
+    accepted: warnings.length - open.length,
+  };
 }

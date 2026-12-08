@@ -1,12 +1,9 @@
 import en from "../../../resources/en.json" with { type: "json" };
 import {
-  countFindingsByStatus,
   isFinding,
   isReport,
   isReportComparison,
-  statuses,
   type Finding,
-  type FindingStatus,
   type Report,
   type ReportComparison,
 } from "./model.ts";
@@ -135,14 +132,6 @@ export function scanFailures(scan: ScanRun): number {
 export function finalOrigin(entry: ScanEntry): string | undefined {
   if (!entry.report) return undefined;
   return new URL(entry.address).origin === entry.report.origin ? undefined : entry.report.origin;
-}
-
-/** Statuses that occur in a report, with their counts, in display order. */
-export function presentCounts(report: Report): { status: FindingStatus; count: number }[] {
-  const counts = countFindingsByStatus(report.findings);
-  return statuses
-    .map((status) => ({ status, count: counts[status] }))
-    .filter((item) => item.count > 0);
 }
 
 /** One side of a compared address. */

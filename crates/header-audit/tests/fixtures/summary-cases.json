@@ -35,6 +35,39 @@
     "startWith": ["cookies", "csp", "hsts"]
   },
   {
+    "name": "warnings the project accepts keep the sentence but leave the ones to start with",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["hsts", "warning", "detail.hstsMissing"],
+      ["csp", "warning", "detail.cspMissing"],
+      ["nosniff", "warning", "detail.nosniffMissing"],
+      ["framing", "warning", "detail.framingMissing"],
+      ["legacy", "review", "detail.legacyXss"],
+      ["cookies", "warning", "detail.cookiesUnencrypted"]
+    ],
+    "order": ["cookies", "csp", "hsts", "framing", "nosniff", "legacy", "https"],
+    "acceptedChecks": ["cookies", "csp", "legacy"],
+    "sentence": "summary.fix",
+    "tone": "warning",
+    "startWith": ["hsts", "framing", "nosniff"],
+    "accepted": 2
+  },
+  {
+    "name": "every warning accepted leaves nothing to start with",
+    "httpStatus": 200,
+    "findings": [
+      ["https", "pass", "detail.https"],
+      ["framing", "warning", "detail.framingMissing"]
+    ],
+    "order": ["framing", "https"],
+    "acceptedChecks": ["framing"],
+    "sentence": "summary.fix",
+    "tone": "warning",
+    "startWith": [],
+    "accepted": 1
+  },
+  {
     "name": "only small warnings",
     "httpStatus": 200,
     "findings": [

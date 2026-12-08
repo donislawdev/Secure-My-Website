@@ -36,7 +36,8 @@ test("the summary and the order match the shared cases", () => {
       spec.order,
       spec.name,
     );
-    const result = summary(report);
+    const accepted: readonly string[] = "acceptedChecks" in spec ? spec.acceptedChecks : [];
+    const result = summary(report, (f) => accepted.includes(f.id));
     assert.equal(result.sentenceKey, spec.sentence, spec.name);
     assert.equal(result.tone, spec.tone, spec.name);
     assert.deepEqual(
@@ -44,7 +45,17 @@ test("the summary and the order match the shared cases", () => {
       spec.startWith,
       spec.name,
     );
+    assert.equal(result.accepted, "accepted" in spec ? spec.accepted : 0, spec.name);
+    assert.equal(
+      result.warnings,
+      report.findings.filter((f) => f.status === "warning").length,
+      spec.name,
+    );
   }
+  assert.ok(
+    cases.some((spec) => "accepted" in spec && spec.startWith.length === 0),
+    "a shared case accepts every warning",
+  );
 });
 
 test("every summary sentence has text in both languages", () => {

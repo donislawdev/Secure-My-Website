@@ -61,7 +61,7 @@ The desktop app and the reports always show all thirteen checks, in groups. For 
 
 ## Check several addresses at once
 
-One scan checks up to 20 addresses, one after another in the order you give them, with the same settings, and writes one report. In the desktop app, select **Add address** under the address field, or paste a list with one address per line into a field. Each address then has its own field with a remove button. While a scan runs, the window shows which address it is checking, and **Stop after this address** records the remaining addresses as not checked. The result lists every address with the statuses of its checks. Select an address to see its checks below the list.
+One scan checks up to 20 addresses, one after another in the order you give them, with the same settings, and writes one report. In the desktop app, select **Add address** under the address field, or paste a list with one address per line into a field. Each address then has its own field with a remove button. While a scan runs, the window shows which address it is checking, and **Stop after this address** records the remaining addresses as not checked. The result lists every address with its checks counted in the same groups as its own result: To fix, Worth a look, In order and Nothing to do. Select an address to see its checks below the list.
 
 In the CLI, give several addresses, or put them in a UTF-8 text file with one address per line and pass it with `--url-list`. The file can be up to 8 MiB. Blank lines and lines that start with `#` are skipped. The CLI prints one progress line for each address to stderr.
 
@@ -125,7 +125,7 @@ Each address is saved as it will be requested, with `https://` added when the sc
 
 ### Accept a warning in a project
 
-Some warnings are deliberate, for example a staging site without HSTS. A project can accept such a warning with a reason and, optionally, a last day. An accepted warning stays a warning in every report and every saved file. Only the exit code changes: a CLI run of the project does not return `1` because of it. After its last day, counted in UTC, the warning counts again.
+Some warnings are deliberate, for example a staging site without HSTS. A project can accept such a warning with a reason and, optionally, a last day. An accepted warning stays a warning in every report and every saved file. A CLI run of the project does not return `1` because of it, and the answer at the top of a result in the desktop app and in CLI text leaves it out of the problems to fix first and says how many warnings of the page are accepted. After its last day, counted in UTC, the warning counts again.
 
 In the desktop app, open a warning in the results of a scan and choose **Accept warning**. Enter the reason, choose whether it applies to this address or to every address of the project, and optionally pick the last day. The form lists the accepted warnings, where you can remove them, and **Save project** writes them to the file. A report opened from a file is not judged by the accepted warnings in the form.
 

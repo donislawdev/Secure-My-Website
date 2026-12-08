@@ -171,7 +171,10 @@ const noWarnings: Pick<Report, "findings"> = {
   ),
 };
 
-/** One summary per sentence, from the shared fixtures and the smallest reports that reach the rest. */
+/**
+ * One summary per sentence, from the shared fixtures and the smallest reports that
+ * reach the rest, then the first with one warning and with every warning accepted.
+ */
 const nosniffWarning: Finding = {
   id: "nosniff",
   status: "warning",
@@ -186,6 +189,8 @@ const verdicts = [
   summary({ redirectStopped: false, httpStatus: 200, findings: [] }),
   summary(savedReport),
   summary({ redirectStopped: false, httpStatus: 304, findings: [] }),
+  summary(liveReport, (f) => f.id === "cookies"),
+  summary(liveReport, (f) => f.status === "warning"),
 ];
 
 /** Fixture pairs. In the app the engine decides which warnings are new. */
@@ -999,7 +1004,7 @@ export default function Catalog() {
         </Row>
       </Section>
 
-      <Section name="Summary: every sentence, with the problems to start with and without">
+      <Section name="Summary: every sentence, with the problems to start with and without, and with accepted warnings">
         {verdicts.map((verdict, index) => (
           <Verdict key={index} verdict={verdict} onOpen={rows.reveal} t={t} />
         ))}

@@ -22,6 +22,8 @@
 
   Three status names change: Attention needed is now To fix, Review is now Worth a look and Passed is now In order. JSON reports keep the same status values. The desktop app no longer filters results by status, because the groups take its place. `--status` in the CLI still shows the checks of one status.
 
+  The overview of a scan of several addresses counts each address in the same groups. A warning that the project accepts is no longer among the problems to fix first in the desktop app and in CLI text. The opening sentence still takes it into account, because the page still has the problem, and a line under it says how many warnings of the page are accepted.
+
 - GitHub and Donate in the top bar of the desktop app open the project's repository and its support page in the browser. When no browser starts, the window shows the address to open by hand. The About screen now describes the program as it is: up to 20 addresses in one scan, finding pages in sitemaps or a file, and every check by name, with what each one looks at behind its information icon.
 
 - A new icon: a peanut in its shell, on both programs, in the top bar of the desktop app and at the top of HTML reports. Windows shows a simpler drawing at small sizes, so the icon stays clear in the taskbar.

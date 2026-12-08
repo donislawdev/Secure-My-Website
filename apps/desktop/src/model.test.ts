@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  checkIds,
-  countFindingsByStatus,
-  type Finding,
-  isReport,
-  isReportComparison,
-} from "./model.ts";
+import { checkIds, type Finding, isReport, isReportComparison } from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
 import {
   hiddenPermissionFeatures,
@@ -719,21 +713,6 @@ test("the desktop accepts version 3 guidance and ignores additional fields", () 
   assert.equal(isReport({ ...value, futureMetadata: true }), true);
   value.findings.forEach((f) => Object.assign(f, { futureField: true }));
   assert.equal(isReport(value), true);
-});
-
-test("the status counts include every finding and keep empty categories visible", () => {
-  const input = report();
-  for (const [index, status] of ["pass", "warning", "warning", "notApplicable", "pass"].entries()) {
-    input.findings[index]!.status = status;
-  }
-  assert.ok(isReport(input));
-  assert.deepEqual(countFindingsByStatus(input.findings), {
-    pass: 2,
-    warning: 2,
-    review: 8,
-    info: 0,
-    notApplicable: 1,
-  });
 });
 
 test("missing or unsupported guidance cannot silently become a desktop result", () => {

@@ -2,14 +2,15 @@ import { useId } from "react";
 import { Icon } from "../ui/Icon";
 import { StatusGlyph } from "./StatusGlyph";
 import type { Summary } from "./summary.ts";
-import type { Translate } from "../i18n.ts";
+import { fill, type Translate } from "../i18n.ts";
 import "./checks.css";
 import "./verdict.css";
 
 /**
  * The answer at the top of a result: one sentence in the colour of its status,
  * then the problems to fix first, numbered. Each of them opens its check in the
- * list below.
+ * list below. A warning the project accepts is not among them, and a line says
+ * how many are accepted.
  */
 export function Verdict({
   verdict,
@@ -53,6 +54,14 @@ export function Verdict({
             ))}
           </ol>
         </section>
+      )}
+      {verdict.accepted > 0 && (
+        <p className="verdict__note">
+          {fill(t("accepted.pageSummary"), {
+            accepted: verdict.accepted,
+            warnings: verdict.warnings,
+          })}
+        </p>
       )}
     </div>
   );

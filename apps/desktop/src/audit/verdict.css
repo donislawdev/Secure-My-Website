@@ -97,6 +97,11 @@
   color: var(--color-ink-faint);
 }
 
+.verdict__note {
+  color: var(--color-ink-muted);
+  font-size: var(--text-small);
+}
+
 @media (forced-colors: active) {
   .verdict__number {
     border: var(--line-thin) solid CanvasText;

@@ -1985,7 +1985,6 @@ fn json_audit_uses_stdout_and_reports_warnings_with_exit_one() {
     );
 }
 
-/// The report of a saved scan of one address.
 /// Whether a status from a JSON report asks for action, so its check says what to do.
 fn asks_for_action(status: &serde_json::Value) -> bool {
     status == "warning" || status == "review"
@@ -2000,6 +1999,30 @@ fn asking_count(report: &serde_json::Value) -> usize {
         .count();
     assert!(count > 0, "a fixture without problems proves nothing here");
     count
+}
+
+/// A JSON report summed up as the overview of a scan counts it: the groups of its
+/// result, problems first, with the statuses that need nothing counted together.
+fn overview_counts(report: &serde_json::Value) -> String {
+    let t = header_audit::text::english;
+    let findings = report["findings"].as_array().unwrap();
+    let groups: [(&str, &[&str], &str); 4] = [
+        ("▲ ", &["warning"], "status.warning"),
+        ("◆ ", &["review"], "status.review"),
+        ("✓ ", &["pass"], "status.pass"),
+        ("", &["info", "notApplicable"], "checks.folded"),
+    ];
+    groups
+        .iter()
+        .filter_map(|(glyph, statuses, label)| {
+            let count = findings
+                .iter()
+                .filter(|f| statuses.iter().any(|status| f["status"] == *status))
+                .count();
+            (count > 0).then(|| format!("{glyph}{count} {}", t(label)))
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 fn report_of(bytes: &[u8]) -> serde_json::Value {
@@ -2142,6 +2165,13 @@ fn several_addresses_share_one_report_and_a_failed_one_makes_it_incomplete() {
     assert!(markdown.contains("## Address 2 of 3"));
     assert!(markdown.contains("### Checks"));
     assert!(markdown.contains(&format!("| 2 | `{down}` | ▲ Not checked |")));
+    // The overview counts the same groups as the result of each address.
+    let counts = overview_counts(&entries[0]["report"]);
+    assert!(counts.contains(" · "), "{counts}");
+    assert!(
+        markdown.contains(&format!("| 1 | `{first}` | {counts} |")),
+        "{counts}\n{markdown}"
+    );
 
     // The two reachable addresses were requested four times, in list order.
     let requested = worker.join().unwrap();
@@ -2405,6 +2435,16 @@ fn accepted_warnings_of_a_project_keep_the_gate_open_until_their_last_day() {
                 .replace("{accepted}", &count)
                 .replace("{warnings}", &count)
         )
+    );
+    // With every warning accepted, the answer suggests none to start with and says why.
+    assert!(!stdout.contains(t("summary.startWith")), "{stdout}");
+    assert!(
+        stdout.contains(
+            &t("accepted.pageSummary")
+                .replace("{accepted}", &count)
+                .replace("{warnings}", &count)
+        ),
+        "{stdout}"
     );
     let position = (known.len() + 1).to_string();
     assert!(

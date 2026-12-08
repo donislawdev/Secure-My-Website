@@ -74,6 +74,21 @@ export function groupLabelKey(group: StatusGroup): string {
   return group.folded ? "checks.folded" : `status.${group.key}`;
 }
 
+/**
+ * The groups that hold a result, with how many each holds, in list order. A line
+ * that sums up a report counts these, like the counters above its checks.
+ */
+export function presentGroups(
+  findings: readonly Pick<Finding, "status">[],
+): { group: StatusGroup; count: number }[] {
+  return statusGroups
+    .map((group) => ({
+      group,
+      count: findings.filter((f) => group.statuses.includes(f.status)).length,
+    }))
+    .filter(({ count }) => count > 0);
+}
+
 /*
  * How serious each result is, read from the same resource as the Rust reports
  * (render/summary.rs), so every surface orders problems the same way.

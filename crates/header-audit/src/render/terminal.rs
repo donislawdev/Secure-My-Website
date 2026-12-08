@@ -8,7 +8,7 @@
 
 use super::{
     Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
-    final_origin_fact, groups, notices, present_counts, response_facts, scan_summary, status_mark,
+    final_origin_fact, groups, notices, present_groups, response_facts, scan_summary, status_mark,
     summary,
 };
 use crate::{
@@ -99,32 +99,6 @@ fn status_label(status: Status) -> String {
         status_mark(status).text,
         LANGUAGE.text(status.key())
     )
-}
-
-fn counts_text(counts: &[(Status, usize)]) -> Vec<(Status, String)> {
-    counts
-        .iter()
-        .map(|(status, count)| {
-            (
-                *status,
-                format!(
-                    "{} {count} {}",
-                    status_mark(*status).text,
-                    LANGUAGE.text(status.key())
-                ),
-            )
-        })
-        .collect()
-}
-
-fn write_counts(out: &mut impl Write, counts: &[(Status, usize)], style: Style) -> io::Result<()> {
-    for (index, (status, text)) in counts_text(counts).into_iter().enumerate() {
-        if index > 0 {
-            style.muted(out, " · ")?;
-        }
-        style.status(out, status, &text)?;
-    }
-    Ok(())
 }
 
 /// The whole scan, or only the checks with one status when `filter` is set. Several
@@ -297,7 +271,7 @@ fn write_failure(
     Ok(())
 }
 
-/// Every address once more, with its counts or that it has no report.
+/// Every address once more, with its checks counted in groups or that it has no report.
 fn write_scan_summary(out: &mut impl Write, scan: &ScanRun, style: Style) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
     writeln!(out)?;
@@ -311,7 +285,7 @@ fn write_scan_summary(out: &mut impl Write, scan: &ScanRun, style: Style) -> io:
         plain(out, &entry.address)?;
         write!(out, "\n  {}  ", " ".repeat(number))?;
         match entry.report() {
-            Some(report) => write_counts(out, &present_counts(report), style)?,
+            Some(report) => write_group_counts(out, &present_groups(report), style)?,
             None => style.status(
                 out,
                 Status::Warning,
@@ -379,7 +353,9 @@ fn write_report(
     style: Style,
 ) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
-    let summary = summary::summary(report);
+    let summary = summary::summary_with(report, |finding| {
+        accepted.is_some_and(|judge| judge.applies(page.address, finding))
+    });
     style.status(out, summary.tone, &status_mark(summary.tone).text)?;
     write!(out, " ")?;
     style.strong(out, t(summary.sentence_key))?;
@@ -395,6 +371,17 @@ fn write_report(
             write!(out, "\n{}", " ".repeat(width(&number)))?;
             lines(out, t(finding.guidance_key), width(&number))?;
         }
+    }
+    // Says why an accepted warning is not among the ones to start with.
+    if summary.accepted > 0 {
+        writeln!(out)?;
+        style.muted(
+            out,
+            &t("accepted.pageSummary")
+                .replace("{accepted}", &summary.accepted.to_string())
+                .replace("{warnings}", &summary.warnings.to_string()),
+        )?;
+        writeln!(out)?;
     }
     for notice in notices(report, LANGUAGE) {
         writeln!(out)?;

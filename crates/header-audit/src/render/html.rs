@@ -9,7 +9,7 @@
 
 use super::{
     Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
-    final_origin_fact, groups, notices, present_counts, response_facts, scan_summary, status_class,
+    final_origin_fact, groups, notices, present_groups, response_facts, scan_summary, status_class,
     summary,
 };
 use crate::{
@@ -115,18 +115,24 @@ fn address_anchor(position: usize) -> String {
     format!("address-{position}")
 }
 
-/// The statuses of one report as glyph, count and word.
+/// The groups of one report that hold a check, as glyphs, count and words.
 fn counts(out: &mut String, report: &Report, language: Language) {
-    for (index, (status, count)) in present_counts(report).into_iter().enumerate() {
+    out.push_str("<span class=\"counts\">");
+    for (index, group) in present_groups(report).iter().enumerate() {
         if index > 0 {
             out.push(' ');
         }
-        let _ = write!(out, "<span class=\"result {}\">", status_class(status));
-        glyph(out, status);
-        let _ = write!(out, "{count} ");
-        text(out, language.text(status.key()));
+        let _ = write!(
+            out,
+            "<span class=\"result {}\">",
+            status_class(group.statuses[0])
+        );
+        group_glyphs(out, group);
+        let _ = write!(out, "{} ", group.findings.len());
+        text(out, language.text(group.label_key()));
         out.push_str("</span>");
     }
+    out.push_str("</span>");
 }
 
 fn not_checked(out: &mut String, language: Language) {
@@ -294,8 +300,8 @@ fn product(out: &mut String, language: Language) {
     out.push_str("</p>\n");
 }
 
-/// The first card of a scan of several addresses: every address with its counts, or
-/// that it has no report, each linked to its section.
+/// The first card of a scan of several addresses: every address with its checks
+/// counted in groups, or that it has no report, each linked to its section.
 fn overview(out: &mut String, scan: &ScanRun, language: Language) {
     let t = |key| language.text(key);
     out.push_str("<header class=\"card\">\n");

@@ -57,12 +57,6 @@ export function probeResultKey(value: Report["http3Probe"]): string {
   return value === "timedOut" ? "protocol.timeout" : `protocol.${value}`;
 }
 
-export function countFindingsByStatus(findings: readonly Finding[]): Record<FindingStatus, number> {
-  const counts = { pass: 0, warning: 0, review: 0, info: 0, notApplicable: 0 };
-  for (const finding of findings) counts[finding.status]++;
-  return counts;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

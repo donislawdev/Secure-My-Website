@@ -33,6 +33,11 @@ export function judgementOf(finding: Finding, acceptance: Acceptance): Judgement
   return judge(acceptance.list, acceptance.page, finding, acceptance.today);
 }
 
+/** Whether the project accepts a warning today. An ended acceptance does not count. */
+export function isAccepted(finding: Finding, acceptance: Acceptance): boolean {
+  return judgementOf(finding, acceptance)?.verdict === "accepted";
+}
+
 const emptyDraft: AcceptDraft = { reason: "", scope: "page", lastDay: "", lastDayComplete: true };
 
 /**

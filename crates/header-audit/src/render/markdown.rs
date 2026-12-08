@@ -9,7 +9,7 @@
 
 use super::{
     Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
-    final_origin_fact, groups, notices, present_counts, response_facts, scan_summary, status_mark,
+    final_origin_fact, groups, notices, present_groups, response_facts, scan_summary, status_mark,
     summary,
 };
 use crate::{
@@ -84,20 +84,6 @@ fn status_text(language: Language, status: Status) -> String {
     )
 }
 
-fn counts_text(language: Language, counts: &[(Status, usize)]) -> String {
-    counts
-        .iter()
-        .map(|(status, count)| {
-            format!(
-                "{} {count} {}",
-                status_mark(*status).text,
-                language.text(status.key())
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(" · ")
-}
-
 /// A scan of one address reads like a single report. Several addresses get a summary
 /// table first and a section each, one heading level lower.
 pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -> io::Result<()> {
@@ -133,7 +119,7 @@ pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -
             cell_code(out, &entry.address)?;
             write!(out, " | ")?;
             match entry.report() {
-                Some(report) => text(out, &counts_text(language, &present_counts(report)))?,
+                Some(report) => text(out, &group_counts_text(&present_groups(report), language))?,
                 None => text(out, &not_checked)?,
             }
             writeln!(out, " |")?;

@@ -98,17 +98,6 @@ pub fn by_priority(findings: &[Finding]) -> Vec<&Finding> {
     sorted
 }
 
-/// How many findings have each status, in priority order, zeros included.
-pub fn status_counts(findings: &[Finding]) -> Vec<(Status, usize)> {
-    status_marks()
-        .iter()
-        .map(|mark| {
-            let count = findings.iter().filter(|f| f.status == mark.status).count();
-            (mark.status, count)
-        })
-        .collect()
-}
-
 /// Whether checks with this status say what to do: only a problem or a setting
 /// worth a look asks the reader for something.
 pub fn asks_for_action(status: Status) -> bool {
@@ -252,11 +241,12 @@ pub fn final_origin_fact(final_origin: Option<&str>, language: Language) -> Opti
     })
 }
 
-/// Statuses that occur in a report, with their counts, in priority order.
-pub fn present_counts(report: &Report) -> Vec<(Status, usize)> {
-    status_counts(&report.findings)
+/// The groups that hold a check of a report, in list order. A line that sums up a
+/// report counts these, like the counters above its checks.
+pub fn present_groups(report: &Report) -> Vec<Group<'_>> {
+    groups(&report.findings)
         .into_iter()
-        .filter(|(_, count)| *count > 0)
+        .filter(|group| !group.findings.is_empty())
         .collect()
 }
 
@@ -402,16 +392,6 @@ mod tests {
         ];
         let ids: Vec<_> = by_priority(&findings).iter().map(|f| f.id).collect();
         assert_eq!(ids, ["b", "e", "d", "a", "c"]);
-        assert_eq!(
-            status_counts(&findings),
-            [
-                (Status::Warning, 2),
-                (Status::Review, 1),
-                (Status::Pass, 2),
-                (Status::Info, 0),
-                (Status::NotApplicable, 0)
-            ]
-        );
         // Four groups, the folded one last and holding both statuses that need nothing.
         let grouped: Vec<_> = groups(&findings)
             .iter()

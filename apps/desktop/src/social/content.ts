@@ -1,12 +1,6 @@
 import example from "../../../../.github/social-preview/example-report.json" with { type: "json" };
-import {
-  checkIds,
-  countFindingsByStatus,
-  isReport,
-  type FindingStatus,
-  type Report,
-} from "../model.ts";
-import { byPriority, groupLabelKey, statusGroups } from "../audit/status.ts";
+import { checkIds, isReport, type FindingStatus, type Report } from "../model.ts";
+import { byPriority, groupLabelKey, presentGroups } from "../audit/status.ts";
 import { observedSetting } from "../observedSettings.ts";
 import { maxScanAddresses } from "../scan.ts";
 import { reportFormats } from "../exportFormats.ts";
@@ -59,7 +53,6 @@ function list(items: readonly string[], t: Translate): string {
 }
 
 export function socialPreview(report: Report, t: Translate): SocialPreview {
-  const counts = countFindingsByStatus(report.findings);
   const sorted = byPriority(report.findings);
   return {
     name: t("app.name"),
@@ -87,14 +80,12 @@ export function socialPreview(report: Report, t: Translate): SocialPreview {
     footer: [t("social.license"), t("social.privacy"), t("social.platforms")],
     result: {
       address: `${report.origin}/`,
-      counters: statusGroups
-        .map((group) => ({
-          key: group.key,
-          statuses: group.statuses,
-          count: group.statuses.reduce((sum, status) => sum + counts[status], 0),
-          label: t(groupLabelKey(group)),
-        }))
-        .filter((counter) => counter.count > 0),
+      counters: presentGroups(report.findings).map(({ group, count }) => ({
+        key: group.key,
+        statuses: group.statuses,
+        count,
+        label: t(groupLabelKey(group)),
+      })),
       bar: sorted.map((finding) => finding.status),
       rows: sorted.slice(0, shownRows).map((finding) => ({
         id: finding.id,

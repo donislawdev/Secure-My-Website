@@ -3,13 +3,13 @@ import { test } from "node:test";
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 import cases from "../../../crates/header-audit/tests/fixtures/scan-shapes.json" with { type: "json" };
-import { checkIds, type Finding, type ReportComparison } from "./model.ts";
+import { checkIds, type Finding, type FindingStatus, type ReportComparison } from "./model.ts";
+import { presentGroups } from "./audit/status.ts";
 import {
   finalOrigin,
   isScanComparison,
   isScanRun,
   maxScanAddresses,
-  presentCounts,
   scanFailures,
   type ScanComparison,
   type ScanRun,
@@ -89,7 +89,7 @@ test("saved scans open in the same shapes the Rust reader accepts", () => {
   assert.equal(isScanRun(many(maxScanAddresses + 1)), false);
 });
 
-test("a scan names its failures, final origins and the statuses present", () => {
+test("a scan names its failures, final origins and the groups present", () => {
   const scan = build("none", [
     { address: "http://example.test/", origin: "https://example.test" },
     { address: "https://example.test/a", failure: { key: "error.timeout" } },
@@ -98,10 +98,22 @@ test("a scan names its failures, final origins and the statuses present", () => 
   assert.equal(scanFailures(scan), 1);
   assert.equal(finalOrigin(scan.entries[0]!), "https://example.test");
   assert.equal(finalOrigin(scan.entries[1]!), undefined);
-  assert.deepEqual(presentCounts(scan.entries[0]!.report!), [
-    { status: "pass", count: checkIds.length - 1 },
-    { status: "warning", count: 1 },
+  const counts = (statuses: readonly FindingStatus[]) =>
+    presentGroups(statuses.map((status) => ({ status }))).map(({ group, count }) => [
+      group.key,
+      count,
+    ]);
+  // Problems first, like the result, and the statuses that need nothing count together.
+  assert.deepEqual(counts(scan.entries[0]!.report!.findings.map((f) => f.status)), [
+    ["warning", 1],
+    ["pass", checkIds.length - 1],
   ]);
+  assert.deepEqual(counts(["pass", "info", "notApplicable", "review", "info"]), [
+    ["review", 1],
+    ["pass", 1],
+    ["folded", 3],
+  ]);
+  assert.deepEqual(counts([]), []);
 });
 
 test("address rows keep their identity, the limit and at least one field", () => {
