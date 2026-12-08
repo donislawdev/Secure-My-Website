@@ -72,7 +72,9 @@ wonders whether their site sends HSTS finds out it exists.
   <img src=".github/media/secure-my-website.webp" width="860" alt="The Secure My Website window on Windows: example.com typed and inspected, the answer with the three problems to fix first, the HSTS check opened to show what it means and what to do, the menu that saves the report as HTML, Markdown or JSON, and the same result in Polish.">
 </p>
 
-<!-- The star GIF goes here, recorded on this repository once it is public. -->
+<p align="center">
+  <img src=".github/media/secure-my-website-star.gif" width="860" alt="Clicking the Star button at the top of the Secure My Website repository page: the counter goes from Star 0 to Starred 1.">
+</p>
 
 ---
 
