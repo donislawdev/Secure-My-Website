@@ -5,7 +5,8 @@ use header_audit::{
     files::{self, Existing},
     text::Language,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use serde_json::{Map, Value};
 use std::{io::Write, path::Path};
 
 /// The file inside the app's settings folder.
@@ -18,32 +19,32 @@ const MAX_SETTINGS_BYTES: usize = 4 * 1024;
 /// What the window shows when a choice could not be saved for the next start.
 pub const NOT_SAVED: &str = "language.notSaved";
 
-/// Unknown fields are ignored when reading, so a file from a newer version still
-/// gives its language. Saving writes only the fields this version knows.
-#[derive(Deserialize, Serialize)]
+/// What saving writes: only the fields this version knows.
+#[derive(Serialize)]
 struct Settings {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    language: Option<Language>,
+    language: Language,
 }
 
 /// The language chosen in an earlier session. A missing, unreadable, too large or
-/// damaged file, or a language this version does not know, counts as no choice:
-/// the window then starts in the system language, and the next choice replaces the
-/// file.
+/// damaged file, a file that is not a JSON object, or a language this version does
+/// not know counts as no choice: the window then starts in the system language, and
+/// the next choice replaces the file. Unknown fields are ignored, so a file from a
+/// newer version still gives its language.
 pub fn saved_language(folder: &Path) -> Option<Language> {
     let mut bytes = Vec::new();
     files::read_limited(&folder.join(FILE_NAME), MAX_SETTINGS_BYTES, &mut bytes).ok()?;
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
-    serde_json::from_slice::<Settings>(bytes).ok()?.language
+    // Read as an object, not through a derived struct: serde would also take the
+    // array ["pl"] as the struct's fields in order.
+    let mut settings: Map<String, Value> = serde_json::from_slice(bytes).ok()?;
+    serde_json::from_value(settings.remove("language")?).ok()
 }
 
 /// Remembers the language for the next start. The file is replaced in one step, so
 /// a write that fails leaves the earlier choice in place.
 pub fn save_language(folder: &Path, language: Language) -> Result<(), &'static str> {
     std::fs::create_dir_all(folder).map_err(|_| NOT_SAVED)?;
-    let settings = Settings {
-        language: Some(language),
-    };
+    let settings = Settings { language };
     files::publish(&folder.join(FILE_NAME), Existing::Replace, |file| {
         serde_json::to_writer_pretty(&mut *file, &settings)?;
         file.write_all(b"\n")
@@ -89,10 +90,11 @@ mod tests {
         write_settings(temp.path(), br#"{"language": "pl"}"#);
         assert_eq!(saved_language(temp.path()), Some(Language::Pl));
 
-        let unusable: [(&str, &[u8]); 8] = [
+        let unusable: [(&str, &[u8]); 9] = [
             ("empty", b""),
             ("damaged", br#"{"language": "#),
-            ("not an object", br#"["pl"]"#),
+            ("an array", br#"["pl"]"#),
+            ("a bare string", br#""pl""#),
             ("unknown language", br#"{"language": "de"}"#),
             ("upper case", br#"{"language": "PL"}"#),
             ("not a string", br#"{"language": 1}"#),
