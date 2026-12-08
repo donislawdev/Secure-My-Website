@@ -744,6 +744,16 @@ class VersionCopies(Tree):
                 self.assertEqual(len(problems), 1, problems)
                 self.assertIn(says, problems[0])
 
+    def test_the_window_is_called_by_its_product_name_and_never_by_an_empty_one(self):
+        self.build()
+        self.assertEqual(contents.window_product_name(self.root), "X")
+        for config in ({}, {"productName": " "}, {"productName": 7}):
+            with self.subTest(config=config):
+                self.put("apps/desktop/src-tauri/tauri.conf.json", json.dumps(config))
+                with self.assertRaises(contents.Refused) as refused:
+                    contents.window_product_name(self.root)
+                self.assertIn("productName", str(refused.exception.problems))
+
 
 class Archives(Tree):
     ARCHIVES = textwrap.dedent('''\

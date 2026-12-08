@@ -35,6 +35,8 @@ schema = 1
 # program rather than compiled into it, and the bill of materials lists it for
 # the macOS archives because it is named here. The window's identifier is the
 # one in tauri.conf.json, which also names the folder it keeps its settings in.
+# The menu bar shows the window as the productName of tauri.conf.json, the name
+# its own menus use, and the command line as the name a person types.
 [programs.secure-my-website]
 package = "secure-my-website-cli"
 summary = "the command line"

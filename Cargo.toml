@@ -8,7 +8,7 @@ resolver = "3"
 # refuses a tag that names another one. tauri.conf.json says no version, so Tauri
 # takes this one.
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 repository = "https://github.com/donislawdev/Secure-My-Website"
 license = "GPL-3.0-only"
 

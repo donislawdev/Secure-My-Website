@@ -395,7 +395,8 @@ pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::Cl
         .pool_max_idle_per_host(0)
         .connect_timeout(Duration::from_secs(5))
         .timeout(DEADLINE)
-        .user_agent("SecureMyWebsite/0.1.0-preview")
+        // The release that sent the request, so a server log can tell which one it was.
+        .user_agent(concat!("SecureMyWebsite/", env!("CARGO_PKG_VERSION")))
 }
 
 fn collect(

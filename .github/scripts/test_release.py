@@ -373,6 +373,15 @@ class Packing(Folder):
         self.assertEqual(plist["CFBundleShortVersionString"], VERSION)
         self.assertEqual(plist["CFBundleIdentifier"], "dev.donislaw.securemywebsite")
 
+    def test_the_window_bundle_is_called_by_its_product_name_and_the_command_line_by_its_program(self):
+        for program, called in (("secure-my-website-desktop", "Secure My Website"),
+                                ("secure-my-website", "secure-my-website")):
+            with self.subTest(program=program):
+                archive = archive_for("macos", program)
+                plist = plistlib.loads(release.info_plist(archive, VERSION, archive.packaged[0]))
+                self.assertEqual((plist["CFBundleName"], plist["CFBundleDisplayName"]), (called, called))
+                self.assertEqual(plist["CFBundleExecutable"], program)
+
     def test_a_linux_archive_holds_the_program_executable_and_no_bundle(self):
         archive = archive_for("linux")
         with tarfile.open(self.pack(archive)) as packed:

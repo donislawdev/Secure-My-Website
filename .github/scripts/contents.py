@@ -231,6 +231,18 @@ def version_copies(workspace, root=ROOT):
     return problems
 
 
+def window_product_name(root=ROOT):
+    """The name of the window as its tauri.conf.json gives it. Tauri names the
+    window's own menus with it, so its macOS bundle carries the same name and
+    the menu bar agrees with the menus under it."""
+    path = os.path.join(root, WINDOW_CONFIG)
+    name = read_json(path).get("productName")
+    if not isinstance(name, str) or not name.strip():
+        raise Refused(["%s names no productName, and the macOS bundle of the window is called by it"
+                       % relative(path)])
+    return name
+
+
 TAG = re.compile(r"^v(\d+\.\d+\.\d+)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$")
 
 

@@ -475,17 +475,28 @@ def program_file(archive):
     return archive.program + (".exe" if archive.os == "windows" else "")
 
 
-def info_plist(archive, base, icon):
+def bundle_name(archive, root=ROOT):
+    """What macOS calls a bundle in the menu bar and in About. The window,
+    the one program that carries the window's pages, is called by its product
+    name, which its own menus already use. The command line keeps the name a
+    person types."""
+    return contents.window_product_name(root) if archive.frontend else archive.program
+
+
+def info_plist(archive, base, icon, root=ROOT):
     """The bundle's description. Version strings are the version of the
     workspace: macOS reads them as up to three numbers, and a suffix such as
-    -rc.1 is not one."""
+    -rc.1 is not one. The display name says the same as the bundle name, for
+    the places of macOS that read that one instead."""
+    name = bundle_name(archive, root)
     return plistlib.dumps({
         "CFBundleDevelopmentRegion": "en",
+        "CFBundleDisplayName": name,
         "CFBundleExecutable": archive.program,
         "CFBundleIconFile": os.path.splitext(os.path.basename(icon))[0],
         "CFBundleIdentifier": archive.bundle_id,
         "CFBundleInfoDictionaryVersion": "6.0",
-        "CFBundleName": archive.program,
+        "CFBundleName": name,
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": base,
         "CFBundleVersion": base,
@@ -509,7 +520,7 @@ def entries_of(archive, base, program, notices, root=ROOT):
         entries += [
             Entry(app, "directory", 0o755),
             Entry(app + "/Contents", "directory", 0o755),
-            Entry(app + "/Contents/Info.plist", "file", 0o644, info_plist(archive, base, icon)),
+            Entry(app + "/Contents/Info.plist", "file", 0o644, info_plist(archive, base, icon, root)),
             Entry(app + "/Contents/MacOS", "directory", 0o755),
             Entry(app + "/Contents/MacOS/" + name, "file", 0o755, program),
             Entry(app + "/Contents/Resources", "directory", 0o755),

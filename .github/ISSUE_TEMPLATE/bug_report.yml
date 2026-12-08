@@ -18,7 +18,7 @@ body:
         What `secure-my-website --version` prints, all three lines. If you built from source, add
         the commit too: `git rev-parse --short HEAD`.
       placeholder: |
-        secure-my-website 0.1.0
+        secure-my-website 0.2.0
         Report format: 3
         Project file format: 1
       render: text

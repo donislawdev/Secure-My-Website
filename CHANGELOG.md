@@ -6,8 +6,14 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 The first release, so there is no earlier version to compare it with. What the program does, how to
-run it and what it does not do yet are in the [README](README.md) and on
+run it and what it does not do yet are in the
+[README](https://github.com/donislawdev/Secure-My-Website#readme) and on
 [securemywebsite.donislawdev.com](https://securemywebsite.donislawdev.com/).
 
-From the next release onwards this file records what changed.
+Later releases list here what changed since the one before.
+
+[Unreleased]: https://github.com/donislawdev/Secure-My-Website/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/donislawdev/Secure-My-Website/releases/tag/v0.2.0
