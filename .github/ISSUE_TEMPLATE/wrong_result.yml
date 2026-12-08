@@ -1,0 +1,97 @@
+name: Wrong result
+description: A check says one thing about a header, and the site, a browser or the specification says another
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the most useful issue you can open. Every result promises to say what a header
+        means for visitors, so a check that calls a broken header In order, or a good one To fix,
+        is a bug here until shown otherwise.
+
+        The program reads one response per address, headers only, without JavaScript and without
+        an `Origin` header. A result that differs from what a browser does after a script runs, or
+        after you sign in, may be one of the honest limits in the README. Report it anyway if you
+        are not sure.
+  - type: dropdown
+    id: check
+    attributes:
+      label: Which check is wrong?
+      options:
+        - HTTPS transport
+        - Strict-Transport-Security
+        - Content-Security-Policy
+        - X-Content-Type-Options
+        - Referrer-Policy
+        - Frame protection
+        - Permissions-Policy
+        - Cross-origin access (CORS)
+        - Cross-origin isolation (COOP, COEP, CORP)
+        - Outdated headers
+        - Cookies
+        - Software disclosure
+        - Response caching
+        - The answer at the top of the result, or Start with
+    validations:
+      required: true
+  - type: input
+    id: address
+    attributes:
+      label: The address you checked
+      description: >-
+        A public address lets anybody check the same response. If the site is private, leave this
+        out and paste the response headers below instead.
+      placeholder: https://example.com/
+  - type: textarea
+    id: said
+    attributes:
+      label: What Secure My Website said
+      description: The status of the check and its sentence, as the window or the command line showed them.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+      description: >-
+        What a browser did instead, such as a message in its console, or the part of a
+        specification, MDN or the OWASP cheat sheet that says otherwise. A link is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: headers
+    attributes:
+      label: The response headers
+      description: >-
+        `curl -sS -D - -o /dev/null https://example.com/` prints them, and the Network tab of the
+        browser's developer tools shows them too. This issue is public. Remove cookie values,
+        tokens and anything else you would rather not publish, and say what you removed.
+      render: text
+  - type: textarea
+    id: report
+    attributes:
+      label: The JSON report, if you saved one
+      description: >-
+        `secure-my-website https://example.com/ --json --output report.json`, then paste the file,
+        or attach it under "Anything else?" if GitHub says the text is too long. A report names
+        addresses with their paths, certificate names and the hosts a policy allows. Read it before
+        you post it.
+      render: json
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: What `secure-my-website --version` prints, all three lines.
+      placeholder: |
+        secure-my-website 0.1.0
+        Report format: 3
+        Project file format: 1
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Whether the advice under What to do fixed it, or what you have already tried.

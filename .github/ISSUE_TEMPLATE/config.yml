@@ -1,0 +1,16 @@
+# Problems belong on the issue tracker, where the next person who hits the same
+# thing can find the answer. The links below are for what does not: a
+# vulnerability, which must stay private until there is a fix, and what the
+# README already answers.
+#
+# Blank issues are off because every form here asks for what makes a report
+# answerable - the version, the check and what the program said. A question that
+# fits none of them still has a home: "Question or problem".
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/donislawdev/Secure-My-Website/security/advisories/new
+    about: Please report security issues privately, never as a public issue. SECURITY.md says what is in scope.
+  - name: Read the honest limits first
+    url: https://github.com/donislawdev/Secure-My-Website#honest-limits
+    about: One response per address, headers only, no JavaScript and no proxy. What the program does not do is written down in the README.

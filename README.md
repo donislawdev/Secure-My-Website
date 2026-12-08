@@ -628,7 +628,8 @@ issue too: every text is written for somebody who sees it for the first time.
 
 Security problems in the program itself go through GitHub's private vulnerability reporting, on the
 [Security tab](https://github.com/donislawdev/Secure-My-Website/security/advisories/new), not a
-public issue.
+public issue. [SECURITY.md](SECURITY.md) says what is in scope. Behaviour in this repository is
+covered by the [code of conduct](CODE_OF_CONDUCT.md).
 
 ---
 

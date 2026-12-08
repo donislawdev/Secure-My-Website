@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an improvement, a new check or a new capability
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: The situation that is awkward today, such as a header the program does not check yet, or a step in CI it cannot do.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution
+      description: What you would like the program to do. For a new check, a link to the specification or to MDN helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      description: >-
+        Two things this project has decided. Saying so here saves you writing a proposal that was
+        never going to be accepted.
+      options:
+        - label: This is not about attacking a site. The program reads the headers a site sends to an ordinary request, and it does not try passwords, send attack payloads or look for hidden pages.
+          required: true
+        - label: This does not need a grade or a score. Each result says what it means instead, and the most serious problems come first.
+          required: true
+  - type: checkboxes
+    id: surfaces
+    attributes:
+      label: Both programs
+      options:
+        - label: I understand that a capability lives in the engine and appears in both the window and the command line, rather than in one of them.

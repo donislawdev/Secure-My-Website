@@ -1,0 +1,57 @@
+name: Question or problem
+description: Ask about using the program, or report something that does not fit the other forms
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions belong here rather than in private mail, because the next person with the same
+        question can find the answer.
+
+        If it turns out to be a defect, it gets relabelled. You do not have to decide that first.
+        "Why does my site get To fix when it works fine?" is a fair question, and the honest limits
+        and the questions in the README are the place to look first.
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: What you want to check, and what you have tried so far.
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: If the program is already installed, what `secure-my-website --version` prints.
+      placeholder: |
+        secure-my-website 0.1.0
+        Report format: 3
+        Project file format: 1
+      render: text
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Which program, if it is about using one
+      options:
+        - Window (secure-my-website-desktop)
+        - Command line (secure-my-website)
+        - Both
+        - Not relevant
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+        - Something else
+  - type: textarea
+    id: extra
+    attributes:
+      label: The command or the output, if there is one
+      description: >-
+        Paste it rather than describing it. Anything you paste is public, so leave out tokens and
+        hosts you would rather not publish.
+      render: shell

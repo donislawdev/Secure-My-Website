@@ -1,0 +1,52 @@
+name: Unclear explanation
+description: A sentence in the window, a report or the command line confused you, or reads wrong in your language
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every text is written for somebody who sees it for the first time and does not know the
+        header behind it. If a sentence made you stop and wonder, that is worth an issue, even when
+        you worked it out in the end.
+  - type: textarea
+    id: text
+    attributes:
+      label: The text
+      description: Copy it exactly, or attach a screenshot below.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      options:
+        - In the window
+        - In an HTML, Markdown or JSON report
+        - In the command line
+        - In the README or on the website
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - English
+        - Polish
+    validations:
+      required: true
+  - type: textarea
+    id: confusion
+    attributes:
+      label: What did you understand, and what was it really?
+      description: >-
+        What you thought it meant, what you did because of it, and what turned out to be true. A
+        better sentence is welcome, but not needed.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: A screenshot, or the check and the address it was about.

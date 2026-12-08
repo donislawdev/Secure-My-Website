@@ -1,0 +1,18 @@
+# Who owns this repository, and who GitHub asks to review a change to it.
+#
+# One owner, one line. Finer rules would be fiction here: every path has the
+# same owner, and a list that pretends otherwise ages into a claim nobody checks.
+#
+# What it does: a pull request opened by anyone else asks the owner for a review,
+# so an outside contribution does not sit unnoticed.
+#
+# What it does not do: GitHub never asks the author of a pull request to review
+# it, and nobody can approve their own. A branch rule that requires a review from
+# code owners would therefore block every change the owner writes. If a branch
+# rule is ever added here, leave that setting off.
+#
+# The guard on the code is CI (.github/workflows/ci.yml), which builds and tests
+# the workspace on Windows, Linux and macOS for every pull request and every push
+# to main.
+
+*       @donislawdev
