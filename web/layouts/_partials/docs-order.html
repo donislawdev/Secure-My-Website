@@ -1,0 +1,10 @@
+{{- /*
+  Every page of the documentation's menu in reading order, as one list. The
+  menu at the side and the pager at the foot both read it, so they cannot
+  disagree about what comes next.
+*/ -}}
+{{- $pages := slice }}
+{{- range hugo.Data.menus.sidebar }}
+  {{- $pages = $pages | append (partial "sidebar-pages.html" .) }}
+{{- end }}
+{{- return $pages }}

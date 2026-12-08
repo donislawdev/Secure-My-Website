@@ -1,0 +1,14 @@
+{{- /*
+  A terminal with the commands typed into it. Takes caption and commands, a list
+  of lines: a line that starts with "#" is a comment, any other is a command and
+  gets a prompt.
+*/ -}}
+<div class="panel">
+  <div class="panel-head"><span class="file">{{ .caption }}</span></div>
+  <pre><code>
+    {{- range $i, $line := .commands }}
+    {{- if $i }}{{ "\n" }}{{ end }}
+    {{- if hasPrefix $line "#" }}<span class="comment">{{ $line }}</span>{{ else }}<span class="prompt">$ </span>{{ $line }}{{ end }}
+    {{- end -}}
+  </code></pre>
+</div>

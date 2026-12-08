@@ -1,0 +1,17 @@
+{{- /*
+  Every explanation (detail.*) and every piece of advice (guidance.*) the
+  program can give for one check, as keys in the order of their names. Takes the
+  check's id, or "" for the texts several checks give. Returns a map with
+  details and advice.
+*/ -}}
+{{- $check := . }}
+{{- $details := slice }}
+{{- $advice := slice }}
+{{- range $key, $_ := index hugo.Data.program site.Language.Lang }}
+  {{- if hasPrefix $key "detail." }}
+    {{- if eq (partial "text-owner.html" $key) $check }}{{ $details = $details | append $key }}{{ end }}
+  {{- else if hasPrefix $key "guidance." }}
+    {{- if eq (partial "text-owner.html" $key) $check }}{{ $advice = $advice | append $key }}{{ end }}
+  {{- end }}
+{{- end }}
+{{- return dict "details" $details "advice" $advice }}

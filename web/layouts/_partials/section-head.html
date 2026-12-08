@@ -1,0 +1,8 @@
+{{- /* The heading of a section of the home page. Takes the section's map: eyebrow, title, text. */ -}}
+<div class="section-head">
+  <span class="eyebrow">{{ .eyebrow }}</span>
+  <h2>{{ .title }}</h2>
+  {{- range (cond (reflect.IsSlice .text) .text (slice .text)) }}
+  <p>{{ . | markdownify }}</p>
+  {{- end }}
+</div>

@@ -1,0 +1,13 @@
+{{- $here := . }}
+<div class="sidebar-groups">
+  {{- range hugo.Data.menus.sidebar }}
+  <div>
+    <h2>{{ T .key }}</h2>
+    <ul>
+      {{- range partial "sidebar-pages.html" . }}
+      <li><a href="{{ .RelPermalink }}"{{ if eq . $here }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a></li>
+      {{- end }}
+    </ul>
+  </div>
+  {{- end }}
+</div>

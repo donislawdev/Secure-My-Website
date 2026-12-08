@@ -1,0 +1,8 @@
+{{- /*
+  A number the program holds, from data/facts/program.json, such as
+  {{< fact "maxScanAddresses" >}} for how many addresses one scan checks. A name
+  the file does not have stops the build.
+*/ -}}
+{{- $value := index hugo.Data.facts.program (.Get 0) }}
+{{- if eq $value nil }}{{ errorf "%s asks for the fact %q, which data/facts/program.json does not have" .Page.File.Path (.Get 0) }}{{ end }}
+{{- if reflect.IsSlice $value }}{{ len $value }}{{ else }}{{ $value }}{{ end -}}

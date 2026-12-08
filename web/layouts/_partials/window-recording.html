@@ -1,0 +1,15 @@
+{{- /*
+  The recording of the window at work, the one the README shows
+  (.github/media/secure-my-website.webp, recorded on Windows, in English then in
+  Polish). It is an animated picture, published as it is: resizing it would keep
+  only its first frame. Takes alt and an optional caption. A missing alt stops
+  the build.
+*/ -}}
+{{- with .alt }}{{ else }}{{ errorf "the recording of the window has no alt text" }}{{ end }}
+{{- $picture := resources.Get "window.webp" -}}
+<figure class="window-figure">
+  <img class="shot" src="{{ $picture.RelPermalink }}" width="{{ $picture.Width }}" height="{{ $picture.Height }}" alt="{{ .alt }}" loading="lazy" decoding="async">
+  {{- with .caption }}
+  <figcaption>{{ . | markdownify }}</figcaption>
+  {{- end }}
+</figure>

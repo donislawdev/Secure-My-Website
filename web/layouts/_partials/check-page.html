@@ -1,0 +1,10 @@
+{{- /*
+  The page of one check, by the check's id in the program, in the language being
+  built. Each check has exactly one page: none, or two, stops the build.
+*/ -}}
+{{- $id := . }}
+{{- $found := where (where site.RegularPages "Section" "checks") "Params.check" $id }}
+{{- if ne (len $found) 1 }}
+  {{- errorf "the check %q has %d pages in %s, and it needs exactly one under content/%s/checks/" $id (len $found) site.Language.Lang site.Language.Lang }}
+{{- end }}
+{{- return index $found 0 }}

@@ -1,0 +1,26 @@
+{{- /*
+  The example result of the home page, laid out like the top of a result in the
+  window: the address, a counter for each group, a bar with one segment for each
+  check, problems first, and the first checks with what was seen. Takes the
+  example of one language from data/facts/program.json.
+*/ -}}
+{{- $result := .result -}}
+<div class="panel" role="group" aria-label="{{ T "example_label" }}">
+  <div class="panel-head"><span class="file">{{ $result.address }}</span></div>
+  <div class="counters">
+    {{- range $result.counters }}
+    <span class="counter">{{ partial "status-glyph.html" (index .statuses 0) }}<strong>{{ .count }}</strong> {{ .label }}</span>
+    {{- end }}
+  </div>
+  <div class="bar" aria-hidden="true">
+    {{- range $result.bar }}<span class="status--{{ . }}"></span>{{ end -}}
+  </div>
+  {{- range $result.rows }}
+  <div class="result-row">
+    {{ partial "status-glyph.html" .status }}
+    <span class="check">{{ .title }}</span>
+    <span class="seen">{{ .observed }}</span>
+  </div>
+  {{- end }}
+  <div class="result-more">{{ $result.more }}</div>
+</div>

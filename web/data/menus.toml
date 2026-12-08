@@ -1,0 +1,78 @@
+# The website's menus, by the path of the page each entry opens.
+#
+# A path is the same in every language: it is the path of the content file, not
+# the address, which a translated slug may change. The page found under it is
+# the one in the language being built, and the words are that language's file
+# in i18n/. A path with no page in a language stops the build, so a menu cannot
+# lead to a page that is not there.
+
+[[main]]
+key = "nav_docs"
+page = "/docs"
+
+[[main]]
+key = "nav_checks"
+page = "/checks"
+
+[[main]]
+key = "nav_guides"
+page = "/guides"
+
+[[main]]
+key = "nav_download"
+page = "/download"
+
+# The documentation's own menu, in reading order. The pager at the foot of a
+# page follows it too. A group with checks = true lists the page of every check
+# after its own pages, in the order the program runs them.
+[[sidebar]]
+key = "side_start"
+pages = ["/docs", "/docs/getting-started", "/download", "/docs/read-the-result"]
+
+[[sidebar]]
+key = "side_use"
+pages = ["/docs/window", "/docs/command-line", "/docs/several-pages", "/docs/reports"]
+
+[[sidebar]]
+key = "side_automate"
+pages = ["/docs/ci", "/docs/projects", "/docs/bearer-token"]
+
+[[sidebar]]
+key = "side_checks"
+pages = ["/checks"]
+checks = true
+
+[[sidebar]]
+key = "side_learn"
+pages = ["/guides", "/guides/how-to-check-security-headers", "/guides/security-headers-cheat-sheet"]
+
+[[sidebar]]
+key = "side_trust"
+pages = ["/docs/limits", "/security", "/faq"]
+
+[[footer]]
+key = "footer_product"
+pages = ["/download", "/docs/getting-started", "/docs/limits", "/security", "/faq"]
+
+[[footer]]
+key = "footer_docs"
+pages = ["/docs/read-the-result", "/docs/command-line", "/docs/ci", "/docs/reports", "/checks"]
+
+[[footer]]
+key = "footer_learn"
+pages = ["/guides/how-to-check-security-headers", "/guides/security-headers-cheat-sheet", "/checks/content-security-policy", "/checks/strict-transport-security", "/checks/cors"]
+
+# Addresses outside the site. The repository is the only place they point,
+# except the page that says how to support the project, which is the one the
+# window's Donate button opens.
+[[project]]
+key = "link_github"
+url = "https://github.com/donislawdev/Secure-My-Website"
+
+[[project]]
+key = "link_issues"
+url = "https://github.com/donislawdev/Secure-My-Website/issues"
+
+[[project]]
+key = "link_support"
+url = "https://donislawdev.com/support/"

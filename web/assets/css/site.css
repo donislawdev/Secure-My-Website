@@ -1,0 +1,1306 @@
+/*
+  Secure My Website website - one stylesheet, built on the program's own.
+
+  The colours are the window's: resources/palette.css is read first and every
+  colour below names one of its values, and resources/status.css gives each
+  status its colour the way it does in the window and the reports. Everything
+  else is a token on :root, and the rules under it name tokens only. Nothing is
+  loaded from another host, so the typefaces are the system's.
+
+  The layout is the family of the author's other project sites.
+*/
+
+:root {
+  /* colour - the program's palette, under the names this sheet uses */
+  --page: var(--color-page);
+  --surface: var(--color-surface);
+  --surface-high: var(--color-raised);
+  --sunken: var(--color-sunken);
+  --line: var(--color-edge);
+  --line-strong: var(--color-edge-control);
+  --text: var(--color-ink);
+  --text-2: var(--color-ink-muted);
+  --muted: var(--color-ink-faint);
+  --tint: var(--color-accent-tint);
+  --tint-line: var(--color-accent-edge);
+  --accent: var(--color-accent-ink);
+  --button: var(--color-accent);
+  --button-hover: var(--color-accent-hovered);
+  --on-button: var(--color-on-accent);
+  --selection: var(--color-selection);
+  --good: var(--color-pass);
+  /* The accent, --color-accent, faded for the glow behind the first screen. */
+  --glow: rgb(11 114 192 / 0.16);
+  /* The page colour, --color-page, under the header as it scrolls. */
+  --header-ground: rgb(22 24 28 / 0.86);
+  --row-alternate: rgb(255 255 255 / 0.015);
+
+  /* type */
+  --font-sans: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo,
+    "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --size-meta: 0.8125rem;
+  --size-small: 0.9375rem;
+  --size-body: 1.0625rem;
+  --size-lead: 1.1875rem;
+  --size-code: 0.875rem;
+  --size-h3: 1.125rem;
+  --size-prose-h2: 1.5rem;
+  --size-h2: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+  --size-h1: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  --size-display: clamp(2.3rem, 1.4rem + 3.4vw, 3.5rem);
+  --leading-tight: 1.06;
+  --leading-heading: 1.2;
+  --leading-body: 1.65;
+  --leading-code: 1.6;
+  --leading-row: 1.4;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-display: 800;
+  --tracking-heading: -0.01em;
+  --tracking-display: -0.025em;
+  --tracking-eyebrow: 0.08em;
+
+  /* space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --pad-button: 0.7rem 1.3rem;
+  --pad-pill: 0.2rem 0.75rem;
+  --pad-code: 0.1em 0.35em;
+
+  /* shape */
+  --radius-code: 4px;
+  --radius-small: 6px;
+  --radius-card: 10px;
+  --radius-panel: 14px;
+  --radius-pill: 999px;
+  --border: 1px;
+  --rule: 3px;
+  --stroke-body: 1.5px;
+  --stroke-mark: 2px;
+  --dot: 0.5em;
+  --caret: 0.3em;
+  --blur-header: 10px;
+
+  /* dimensions */
+  --width-page: 74rem;
+  --width-prose: 46rem;
+  --width-lead: 38rem;
+  --width-sidebar: 15rem;
+  --width-toc: 13rem;
+  --width-menu: 12rem;
+  --height-header: 3.75rem;
+  --height-bar: 0.5rem;
+  --gutter: 1rem;
+  --icon-logo: 28px;
+  --size-glyph: 1rem;
+  --size-glyph-large: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+
+/* base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  scroll-padding-top: calc(var(--height-header) + var(--space-4));
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: var(--size-body) / var(--leading-body) var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--text);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible,
+summary:focus-visible {
+  outline: var(--rule) solid var(--accent);
+  outline-offset: var(--rule);
+  border-radius: var(--radius-code);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+}
+
+code {
+  font-size: 0.92em;
+  background: var(--surface-high);
+  padding: var(--pad-code);
+  border-radius: var(--radius-code);
+  overflow-wrap: anywhere;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+h1 {
+  font-size: var(--size-h1);
+  line-height: var(--leading-heading);
+  margin: 0 0 var(--space-4);
+  letter-spacing: var(--tracking-heading);
+}
+
+h2 {
+  font-size: var(--size-h2);
+  line-height: var(--leading-heading);
+  margin: 0 0 var(--space-3);
+  letter-spacing: var(--tracking-heading);
+}
+
+h3 {
+  font-size: var(--size-h3);
+  line-height: var(--leading-heading);
+  margin: 0 0 var(--space-2);
+}
+
+.container {
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -10rem;
+  z-index: 10;
+  background: var(--button);
+  color: var(--on-button);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-small);
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
+
+/* header */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--header-ground);
+  backdrop-filter: blur(var(--blur-header));
+  border-bottom: var(--border) solid var(--line);
+}
+
+.site-header .container {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  height: var(--height-header);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand img {
+  width: var(--icon-logo);
+  height: var(--icon-logo);
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-5);
+  margin-left: auto;
+  font-size: var(--size-small);
+}
+
+.nav a {
+  color: var(--text-2);
+}
+
+.nav a:hover,
+.nav a[aria-current="page"] {
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* The two lists that open from the header, the menu on a narrow screen and
+   the languages, are one control: a summary with a panel under it. */
+
+.menu,
+.languages {
+  position: relative;
+}
+
+.menu {
+  display: none;
+  margin-left: auto;
+}
+
+.menu summary,
+.languages summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--size-small);
+  white-space: nowrap;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-small);
+  padding: var(--space-1) var(--space-3);
+}
+
+.menu summary::-webkit-details-marker,
+.languages summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu summary::after,
+.languages summary::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: var(--space-2);
+  border: var(--caret) solid transparent;
+  border-top-color: currentColor;
+  border-bottom-width: 0;
+}
+
+.menu summary:hover,
+.languages summary:hover,
+.menu[open] > summary,
+.languages details[open] > summary {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.menu-panel,
+.languages-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  max-height: calc(100vh - var(--height-header) - var(--space-4));
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.menu-panel {
+  display: grid;
+  gap: var(--space-3);
+  min-width: var(--width-menu);
+}
+
+.menu-panel a {
+  color: var(--text);
+}
+
+/* Two columns of names, so a site in twenty languages is still a short list. */
+.languages-panel {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: var(--space-2) var(--space-5);
+  list-style: none;
+  font-size: var(--size-small);
+}
+
+.languages-panel a {
+  color: var(--text-2);
+}
+
+.languages-panel a:hover {
+  color: var(--text);
+}
+
+.languages-panel [aria-current] {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Inside the menu the languages open in place, under their own name. */
+.menu-panel .languages summary {
+  display: inline-block;
+}
+
+.menu-panel .languages-panel {
+  position: static;
+  max-height: none;
+  margin-top: var(--space-3);
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* Below the width at which the documentation gets its wide layout the header
+   keeps only the brand and the menu, so longer words in other languages never
+   squeeze it. */
+@media not all and (min-width: 64rem) {
+  .site-header .nav,
+  .site-header > .container > .languages {
+    display: none;
+  }
+
+  .menu {
+    display: block;
+  }
+}
+
+/* buttons and small marks */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.button {
+  display: inline-block;
+  padding: var(--pad-button);
+  border-radius: var(--radius-small);
+  border: var(--border) solid var(--line-strong);
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+  font-size: var(--size-small);
+}
+
+.button:hover {
+  text-decoration: none;
+  border-color: var(--text-2);
+}
+
+.button.primary {
+  background: var(--button);
+  border-color: var(--button);
+  color: var(--on-button);
+}
+
+.button.primary:hover {
+  background: var(--button-hover);
+  border-color: var(--button-hover);
+}
+
+.pill {
+  display: inline-block;
+  font-size: var(--size-meta);
+  font-weight: var(--weight-semibold);
+  color: var(--accent);
+  border: var(--border) solid var(--tint-line);
+  background: var(--tint);
+  border-radius: var(--radius-pill);
+  padding: var(--pad-pill);
+}
+
+.facts,
+.ticks {
+  list-style: none;
+  padding: 0;
+}
+
+.facts {
+  margin: var(--space-5) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  font-size: var(--size-small);
+  color: var(--text-2);
+}
+
+.facts li::before,
+.ticks li::before {
+  content: "";
+  display: inline-block;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.facts li::before {
+  margin-right: 0.55em;
+  vertical-align: 0.1em;
+}
+
+.ticks {
+  margin: var(--space-5) 0 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ticks li {
+  padding-left: 1.4rem;
+  position: relative;
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+.ticks li::before {
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+}
+
+/* The sign of a status, drawn from resources/status-marks.json as the window
+   draws it. resources/status.css gives the element its --status-color. */
+
+.status-glyph {
+  flex: none;
+  width: var(--size-glyph);
+  height: var(--size-glyph);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.status-glyph .body {
+  fill: none;
+  stroke: var(--status-color);
+  stroke-width: var(--stroke-body);
+}
+
+.status-glyph .mark {
+  fill: none;
+  stroke: var(--status-color);
+  stroke-width: var(--stroke-mark);
+}
+
+.status-glyph.filled .body {
+  fill: var(--status-color);
+  stroke: none;
+}
+
+.status-glyph.filled .mark {
+  stroke: var(--color-ink-on-status);
+}
+
+.status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--status-color);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* the first screen */
+
+.hero {
+  display: grid;
+  gap: var(--space-7);
+  padding: var(--space-8) 0 var(--space-7);
+  background: radial-gradient(60rem 30rem at 85% 0%, var(--glow), transparent 70%);
+}
+
+@media (min-width: 64rem) {
+  .hero {
+    grid-template-columns: 1.05fr 1fr;
+    align-items: center;
+  }
+}
+
+.hero h1 {
+  font-size: var(--size-display);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  font-weight: var(--weight-display);
+  margin: var(--space-4) 0;
+}
+
+.hero h1 .turn {
+  display: block;
+  color: var(--accent);
+}
+
+.lead {
+  font-size: var(--size-lead);
+  color: var(--text-2);
+  margin: 0 0 var(--space-5);
+  max-width: var(--width-lead);
+}
+
+.lead strong {
+  color: var(--text);
+}
+
+/* panels: a frame with a heading band */
+
+.panel {
+  background: var(--surface);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.panel + .panel {
+  margin-top: var(--space-4);
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--tint);
+  border-bottom: var(--border) solid var(--line);
+  font-size: var(--size-small);
+  font-weight: var(--weight-semibold);
+}
+
+.panel-head .file {
+  font-family: var(--font-mono);
+  font-weight: normal;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.panel pre {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--size-code);
+  line-height: var(--leading-code);
+  overflow-x: auto;
+  color: var(--text);
+}
+
+.panel pre .prompt {
+  color: var(--accent);
+  user-select: none;
+}
+
+.panel pre .comment {
+  color: var(--muted);
+}
+
+/* Text written for a terminal to wrap, such as the help of the command line,
+   wraps at the edge of the panel instead of scrolling sideways. */
+.panel pre.wrap {
+  white-space: pre-wrap;
+}
+
+.panel-note {
+  font-size: var(--size-meta);
+  color: var(--muted);
+  margin: var(--space-3) 0 0;
+}
+
+/* The example result: the counters of the window, its bar of one segment per
+   check, and the first checks, problems first. */
+
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  font-size: var(--size-small);
+}
+
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-2);
+}
+
+.counter strong {
+  color: var(--text);
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  margin: 0 var(--space-4) var(--space-4);
+  height: var(--height-bar);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.bar span {
+  flex: 1;
+  background: var(--status-color);
+}
+
+.result-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border) solid var(--line);
+  line-height: var(--leading-row);
+}
+
+.result-row .status-glyph {
+  margin-top: 0.15em;
+  width: var(--size-glyph-large);
+  height: var(--size-glyph-large);
+}
+
+.result-row .check {
+  font-weight: var(--weight-semibold);
+}
+
+.result-row .seen {
+  grid-column: 2;
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+.result-more {
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border) solid var(--line);
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+/* sections of the home page */
+
+.section {
+  padding: var(--space-8) 0 0;
+}
+
+.section-head {
+  max-width: var(--width-prose);
+  margin-bottom: var(--space-6);
+}
+
+.section-head p {
+  color: var(--text-2);
+  margin: 0 0 var(--space-3);
+}
+
+.eyebrow {
+  display: block;
+  font-size: var(--size-meta);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: var(--space-2);
+}
+
+.section-more {
+  margin: var(--space-5) 0 0;
+  font-weight: var(--weight-semibold);
+}
+
+.section-more a::after {
+  content: " \2192";
+}
+
+.split {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 64rem) {
+  .split {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .split.centred {
+    align-items: center;
+  }
+
+  /* A side that holds commands gets the wider column, so a whole command
+     fits on one line. */
+  .split.code {
+    grid-template-columns: 2fr 3fr;
+  }
+}
+
+/* A grid gives its columns the width of their widest line unless told
+   otherwise, so one long line of code would make the page scroll sideways.
+   The column narrows instead, and the block of code scrolls on its own. */
+.hero > *,
+.split > *,
+.grid > *,
+.docs > * {
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 40rem) {
+  .grid.two,
+  .grid.three,
+  .grid.four {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 64rem) {
+  .grid.three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .grid.four {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+}
+
+.card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+a.card {
+  display: block;
+  color: inherit;
+}
+
+a.card:hover {
+  text-decoration: none;
+  border-color: var(--tint-line);
+  background: var(--surface-high);
+}
+
+.card .header-name {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--size-meta);
+  color: var(--muted);
+  margin-top: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.point {
+  border-left: var(--rule) solid var(--accent);
+  padding-left: var(--space-4);
+}
+
+.point strong {
+  display: block;
+  font-size: var(--size-h3);
+}
+
+.point span {
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+/* The recording of the window. It keeps the corners and the edge of a card. */
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.window-figure {
+  margin: 0;
+}
+
+.window-figure figcaption {
+  margin-top: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--size-small);
+}
+
+.prose .window-figure {
+  margin: 0 0 var(--space-5);
+}
+
+.promise h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.promise h3::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--good);
+  flex: none;
+}
+
+.promise p {
+  color: var(--text-2);
+  margin: 0;
+  font-size: var(--size-small);
+}
+
+.cta {
+  margin-top: var(--space-8);
+  padding: var(--space-7) var(--space-5);
+  text-align: center;
+  border: var(--border) solid var(--tint-line);
+  border-radius: var(--radius-panel);
+  background: linear-gradient(180deg, var(--tint), var(--surface));
+}
+
+.cta p {
+  color: var(--text-2);
+  max-width: var(--width-lead);
+  margin: 0 auto var(--space-5);
+}
+
+.cta .actions {
+  justify-content: center;
+}
+
+/* tables */
+
+.table-wrap {
+  overflow-x: auto;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-panel);
+  margin: var(--space-5) 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-small);
+}
+
+th {
+  text-align: left;
+  background: var(--tint);
+  color: var(--text-2);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border) solid var(--line);
+  white-space: nowrap;
+}
+
+td {
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border) solid var(--line);
+  vertical-align: top;
+}
+
+tbody tr:first-child td {
+  border-top: 0;
+}
+
+tbody tr:nth-child(even) td {
+  background: var(--row-alternate);
+}
+
+td code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* On a phone a long header name such as Content-Security-Policy-Report-Only
+   would make every row wider than the screen, so it may break there. */
+@media not all and (min-width: 40rem) {
+  td code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* documentation pages */
+
+.docs {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-6);
+}
+
+@media (min-width: 64rem) {
+  .docs {
+    grid-template-columns: var(--width-sidebar) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 80rem) {
+  .docs {
+    grid-template-columns: var(--width-sidebar) minmax(0, 1fr) var(--width-toc);
+  }
+}
+
+.sidebar h2 {
+  font-size: var(--size-meta);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-eyebrow);
+  color: var(--muted);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.sidebar ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--size-small);
+}
+
+.sidebar a {
+  display: block;
+  color: var(--text-2);
+  padding: var(--space-1) var(--space-3);
+  border-left: var(--rule) solid transparent;
+}
+
+.sidebar a:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sidebar a[aria-current="page"] {
+  color: var(--text);
+  border-left-color: var(--accent);
+  background: var(--tint);
+}
+
+.sidebar-narrow summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-weight: var(--weight-semibold);
+}
+
+.sidebar-wide {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .sidebar-narrow {
+    display: none;
+  }
+
+  .sidebar-wide {
+    display: block;
+    position: sticky;
+    top: calc(var(--height-header) + var(--space-4));
+    align-self: start;
+    max-height: calc(100vh - var(--height-header) - var(--space-6));
+    overflow-y: auto;
+  }
+}
+
+.prose {
+  max-width: var(--width-prose);
+  min-width: 0;
+}
+
+.prose h2 {
+  font-size: var(--size-prose-h2);
+  margin: var(--space-7) 0 var(--space-3);
+}
+
+.prose h3 {
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.prose p,
+.prose ul,
+.prose ol {
+  margin: 0 0 var(--space-4);
+}
+
+.prose li + li {
+  margin-top: var(--space-1);
+}
+
+.prose .lead {
+  margin-bottom: var(--space-6);
+}
+
+.prose pre {
+  background: var(--sunken);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  font-size: var(--size-code);
+  line-height: var(--leading-code);
+  overflow-x: auto;
+  margin: 0 0 var(--space-4);
+}
+
+.prose .panel {
+  margin: 0 0 var(--space-4);
+}
+
+.prose .panel pre {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+
+/* A part of a page that opens on request, such as every explanation a check
+   can give. */
+.prose details {
+  background: var(--surface);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-card);
+  margin: 0 0 var(--space-4);
+}
+
+.prose details > summary {
+  cursor: pointer;
+  padding: var(--space-3) var(--space-4);
+  font-weight: var(--weight-semibold);
+}
+
+.prose details > :not(summary) {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.explanations {
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.explanations li {
+  color: var(--text-2);
+  font-size: var(--size-small);
+  border-left: var(--rule) solid var(--line);
+  padding-left: var(--space-3);
+}
+
+.prose .explanations li + li {
+  margin-top: 0;
+}
+
+.program-words {
+  border-left: var(--rule) solid var(--accent);
+  background: var(--tint);
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.program-words p {
+  margin: 0;
+}
+
+.program-words .from {
+  display: block;
+  font-size: var(--size-meta);
+  color: var(--muted);
+  margin-top: var(--space-2);
+}
+
+.breadcrumbs {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--size-meta);
+  color: var(--muted);
+}
+
+.breadcrumbs li + li::before {
+  content: "/";
+  margin-right: var(--space-2);
+}
+
+.breadcrumbs a {
+  color: var(--text-2);
+}
+
+.toc {
+  display: none;
+}
+
+@media (min-width: 80rem) {
+  .toc {
+    display: block;
+    position: sticky;
+    top: calc(var(--height-header) + var(--space-4));
+    align-self: start;
+    font-size: var(--size-meta);
+  }
+}
+
+.toc h2 {
+  font-size: var(--size-meta);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-eyebrow);
+  color: var(--muted);
+  margin: 0 0 var(--space-2);
+}
+
+.toc ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.toc a {
+  color: var(--text-2);
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: var(--border) solid var(--line);
+}
+
+.pager a {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.pager a span {
+  font-size: var(--size-meta);
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.pager .next {
+  text-align: right;
+  margin-left: auto;
+}
+
+/* footer */
+
+.site-footer {
+  margin-top: var(--space-8);
+  padding: var(--space-7) 0;
+  border-top: var(--border) solid var(--line);
+  background: var(--sunken);
+  font-size: var(--size-small);
+}
+
+.site-footer .container {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* The name of the site, then the three lists of data/menus.toml and the list
+   of the project's links. */
+@media (min-width: 40rem) {
+  .site-footer .container {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 64rem) {
+  .site-footer .container {
+    grid-template-columns: 2fr repeat(4, 1fr);
+  }
+}
+
+.footer-note {
+  color: var(--text-2);
+  max-width: var(--width-lead);
+  margin: var(--space-3) 0 0;
+}
+
+.site-footer h2 {
+  font-size: var(--size-meta);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-eyebrow);
+  color: var(--muted);
+  margin: 0 0 var(--space-3);
+}
+
+.site-footer ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.site-footer a {
+  color: var(--text-2);
+}
+
+.site-footer a:hover {
+  color: var(--text);
+}
+
+/* syntax colours of code blocks, from Hugo's highlighter, in the palette */
+
+.chroma .c,
+.chroma .c1,
+.chroma .cm {
+  color: var(--muted);
+}
+
+.chroma .s,
+.chroma .s1,
+.chroma .s2 {
+  color: var(--color-pass);
+}
+
+.chroma .k,
+.chroma .kd,
+.chroma .nt {
+  color: var(--accent);
+}
+
+.chroma .m,
+.chroma .mi,
+.chroma .na {
+  color: var(--color-warning);
+}

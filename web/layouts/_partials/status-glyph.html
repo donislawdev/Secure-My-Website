@@ -1,0 +1,10 @@
+{{- /*
+  The sign of a status, from resources/status-marks.json, drawn as the window
+  draws it: a filled triangle, a filled diamond, a filled circle with a tick, an
+  outlined circle with "i" and an outlined circle with a dash. Takes the status.
+*/ -}}
+{{- $status := . }}
+{{- $shape := index (where (index hugo.Data.program "status-marks") "status" $status) 0 }}
+{{- if not $shape }}{{ errorf "resources/status-marks.json has no mark for the status %q" $status }}{{ end -}}
+<svg class="status-glyph status--{{ $status }}{{ if $shape.filled }} filled{{ end }}" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="body" d="{{ $shape.body }}"/><path class="mark" d="{{ $shape.mark }}"/></svg>
+{{- /* Nothing after the picture, so no space creeps in before the word that follows it. */ -}}

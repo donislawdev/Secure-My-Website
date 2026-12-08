@@ -1,0 +1,15 @@
+{{- /*
+  A text of the program, by its key in resources/<language>.json, in the language
+  being built. The site never copies what the program says, so a page shows the
+  same words as the window. A key the program does not have, or a language the
+  program does not speak, stops the build.
+*/ -}}
+{{- $texts := index hugo.Data.program site.Language.Lang }}
+{{- if not $texts }}
+  {{- errorf "the program has no texts in %s (resources/%s.json), and the site cannot be built in a language the program does not speak" site.Language.Lang site.Language.Lang }}
+{{- end }}
+{{- $text := index $texts . }}
+{{- if not $text }}
+  {{- errorf "the site asks for the program's text %q, which resources/%s.json does not have" . site.Language.Lang }}
+{{- end }}
+{{- return $text }}

@@ -1,0 +1,16 @@
+{{- /*
+  The pages of one group of the documentation's menu, in order. A group marked
+  checks = true lists the page of every check after its own pages, in the order
+  the program runs the checks (data/facts/program.json), so a check the program
+  gains is in the menu without anybody adding it.
+*/ -}}
+{{- $pages := slice }}
+{{- range .pages }}
+  {{- $pages = $pages | append (partial "find-page.html" .) }}
+{{- end }}
+{{- if .checks }}
+  {{- range hugo.Data.facts.program.checks }}
+    {{- $pages = $pages | append (partial "check-page.html" .) }}
+  {{- end }}
+{{- end }}
+{{- return $pages }}

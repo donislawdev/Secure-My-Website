@@ -1,0 +1,39 @@
+---
+translatedFrom: bc5a42d40fc100896e50e9fb65733198e7337980
+title: Co wysyła i co zachowuje
+seoTitle: "Czy Secure My Website jest bezpieczny? Co wysyła i zachowuje"
+description: "Co dokładnie Secure My Website wysyła do sprawdzanych witryn, co zapisuje na twoim komputerze, co ujawnia raport i jak zgłosić problem bezpieczeństwa."
+lead: "Secure My Website działa na twoim komputerze i łączy się tylko z witrynami, które sprawdzasz. Ta strona wymienia wszystko, co wysyła, i wszystko, co zachowuje."
+---
+
+## Co wysyła
+
+- Żądania `GET` do wpisanych adresów. Treść odpowiedzi nie jest czytana. Bez tokenu idzie za maksymalnie pięcioma przekierowaniami w obrębie tej samej witryny albo z `http://` na `https://` na tym samym hoście. Przekierowania na inny host albo z HTTPS z powrotem na HTTP są zgłaszane, a nie wykonywane.
+- Żadnych ciasteczek, JavaScriptu, ponowień ani proxy. Certyfikaty są zawsze sprawdzane i nie ma przełącznika, który to wyłącza.
+- Jedno żądanie `HEAD` do `/` przez HTTP/3, bez tokenu, tylko gdy włączysz kontrolę HTTP/3.
+- `robots.txt` i mapy witryny tej samej witryny, bez tokenu, tylko gdy poprosisz o znalezienie stron.
+- [Token Bearer](/docs/bearer-token) tylko do wpisanych adresów HTTPS, nigdy po przekierowaniu.
+
+Nie próbuje haseł, nie wysyła ładunków ataku i nie szuka ukrytych stron. Mimo to sprawdzaj własne witryny albo witryny, na których sprawdzenie masz zgodę, a token wysyłaj tylko do API, do którego należy.
+
+## Co zachowuje
+
+- Brak telemetrii, sprawdzania aktualizacji, konta i historii badań.
+- Pliki tylko wtedy, gdy zapiszesz raport, projekt albo listę adresów. Istniejący plik nigdy nie jest zastępowany, a plik jest zapisywany w całości, zanim dostanie swoją nazwę.
+- Mały plik `settings.json` z językiem wybranym w oknie. Leży w folderze ustawień aplikacji: `%APPDATA%\dev.donislaw.securemywebsite` na Windows, `~/Library/Application Support/dev.donislaw.securemywebsite` na macOS i `~/.config/dev.donislaw.securemywebsite` na Linuksie.
+
+GitHub i Wesprzyj w górnym pasku okna otwierają stronę w przeglądarce tylko wtedy, gdy je wybierzesz.
+
+## Co może ujawnić raport
+
+Raport zachowuje każdy adres ze ścieżką, adres, z którego przyszła odpowiedź, nazwy z certyfikatu, hosty dozwolone przez Content-Security-Policy albo CORS, nazwy i domeny ciasteczek oraz nazwy oprogramowania z nagłówków. Razem mogą wskazać wewnętrzne hosty. Pomija część adresu po `?` albo `#`, wartości ciasteczek, wartości innych nagłówków i token, chyba że poprosisz o dołączenie tokenu. Przejrzyj raport, zanim się nim podzielisz.
+
+Raport HTML nie uruchamia skryptów i nic nie wczytuje po otwarciu. Jego własny Content-Security-Policy blokuje każde żądanie.
+
+## Zgłoś problem bezpieczeństwa
+
+Problem bezpieczeństwa w samym programie zgłaszaj przez prywatne zgłaszanie podatności na GitHubie, na [karcie Security repozytorium](https://github.com/donislawdev/Secure-My-Website/security/advisories/new), a nie w publicznym zgłoszeniu. [Polityka bezpieczeństwa](https://github.com/donislawdev/Secure-My-Website/blob/main/SECURITY.md) mówi, czego dotyczy.
+
+## Przeczytaj kod
+
+Secure My Website to otwarte oprogramowanie na licencji GPL-3.0. Każde żądanie, które wysyła, jest w [repozytorium](https://github.com/donislawdev/Secure-My-Website), a program możesz zbudować sam z tego samego kodu.

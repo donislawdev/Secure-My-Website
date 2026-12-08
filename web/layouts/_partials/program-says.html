@@ -1,0 +1,26 @@
+{{- /*
+  The words of the program for a check, folded: every explanation it can give,
+  then every piece of advice, in the language being built. Takes the map
+  check-texts.html returns. The heading and the sentence above it belong to the
+  page that calls it.
+*/ -}}
+{{- with .details }}
+<details>
+  <summary>{{ T "program_explanations" (len .) }}</summary>
+  <ul class="explanations">
+    {{- range . }}
+    <li>{{ partial "program-text.html" . }}</li>
+    {{- end }}
+  </ul>
+</details>
+{{- end }}
+{{- with .advice }}
+<details>
+  <summary>{{ T "program_advice" (len .) }}</summary>
+  <ul class="explanations">
+    {{- range . }}
+    <li>{{ partial "program-text.html" . }}</li>
+    {{- end }}
+  </ul>
+</details>
+{{- end }}

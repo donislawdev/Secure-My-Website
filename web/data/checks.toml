@@ -1,0 +1,33 @@
+# Which texts of the program belong to the page of each check.
+#
+# An explanation (detail.*) or a piece of advice (guidance.*) belongs to the
+# check one of whose prefixes starts its name, so detail.hstsMissing belongs to
+# hsts. The page of a check lists all of its texts, folded, in the words of the
+# window, so a text the program gains is on the page without anybody adding it.
+#
+# A text that several checks give is listed under shared, and the page of the
+# checks shows it. A text that no check claims and that is not shared, or that
+# two checks claim, stops the build, and so does a check of the program with no
+# prefixes here.
+
+[prefixes]
+https = ["https", "cleartext"]
+hsts = ["hsts"]
+csp = ["csp"]
+nosniff = ["nosniff"]
+referrer = ["referrer"]
+framing = ["framing"]
+permissions = ["permissions"]
+cors = ["cors"]
+isolation = ["isolation"]
+legacy = ["legacy"]
+cookies = ["cookies"]
+disclosure = ["disclosure"]
+cache = ["cache"]
+
+# Texts for a response a check cannot judge: a redirect the audit stopped at,
+# a response that is not a page or has no content, a 304 answer, and a
+# Content-Type nobody can read.
+[shared]
+detail = ["redirectStopped", "documentOnly", "noDocument", "notModified", "contentTypeUncertain"]
+guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "review"]

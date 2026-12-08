@@ -1,0 +1,51 @@
+{{- /*
+  The list of the checks: a card for each, in the order the program runs them,
+  with its name and purpose as the window gives them, then the texts that
+  several checks give.
+
+  It also holds data/checks.toml to the program, once for each language: every
+  check has prefixes and every prefix belongs to a check, every text listed as
+  shared exists, and text-owner.html stops the build on a text of the program
+  that belongs to no check or to two.
+*/ -}}
+{{ define "main" }}
+{{- $checks := hugo.Data.facts.program.checks }}
+{{- $texts := index hugo.Data.program site.Language.Lang }}
+{{- range $check, $_ := hugo.Data.checks.prefixes }}
+  {{- if not (in $checks $check) }}{{ errorf "data/checks.toml has prefixes for %q, which is not a check of the program" $check }}{{ end }}
+{{- end }}
+{{- range $checks }}
+  {{- if not (index hugo.Data.checks.prefixes .) }}{{ errorf "data/checks.toml has no prefixes for the check %q" . }}{{ end }}
+{{- end }}
+{{- range $kind, $names := hugo.Data.checks.shared }}
+  {{- range $names }}
+    {{- if not (index $texts (printf "%s.%s" $kind .)) }}{{ errorf "data/checks.toml lists %s.%s as shared, and the program has no such text" $kind . }}{{ end }}
+  {{- end }}
+{{- end }}
+{{- $shared := partial "check-texts.html" "" }}
+<div class="container docs">
+  {{ partial "sidebar.html" . }}
+  <article class="prose">
+    {{ partial "breadcrumbs.html" . }}
+    <h1>{{ .Title }}</h1>
+    {{- with .Params.lead }}
+    <p class="lead">{{ . | markdownify }}</p>
+    {{- end }}
+    {{ .Content }}
+    <div class="grid two">
+      {{- range $checks }}
+      {{- $page := partial "check-page.html" . }}
+      <a class="card" href="{{ $page.RelPermalink }}">
+        <h3>{{ partial "program-text.html" (printf "check.%s" .) }}</h3>
+        <p>{{ partial "program-text.html" (printf "purpose.%s" .) }}</p>
+      </a>
+      {{- end }}
+    </div>
+    <h2 id="shared">{{ T "checks_shared" }}</h2>
+    <p>{{ T "checks_shared_text" }}</p>
+    {{ partial "program-says.html" $shared }}
+    {{ partial "pager.html" . }}
+  </article>
+  {{ partial "toc.html" (dict "page" . "extra" (slice (dict "id" "shared" "title" (T "checks_shared")))) }}
+</div>
+{{ end }}

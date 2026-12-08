@@ -1,0 +1,8 @@
+{{- /*
+  A status the way the window shows it: its sign and its name, in its colour,
+  such as {{< status "warning" >}} for To fix. The name comes from the program's
+  texts in the language of the page.
+*/ -}}
+{{- $status := .Get 0 -}}
+<span class="status-label status--{{ $status }}">{{ partial "status-glyph.html" $status }}{{ partial "program-text.html" (printf "status.%s" $status) }}</span>
+{{- /* Nothing after the label, so no space creeps in before the punctuation that follows it. */ -}}

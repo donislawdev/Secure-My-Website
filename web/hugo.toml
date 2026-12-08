@@ -1,0 +1,148 @@
+# The project website, built with Hugo. web/README.md says how it is built and
+# what it may say.
+#
+# English is served at the root and every other language under its own prefix.
+# A language is listed here only once every one of its pages is translated,
+# because an English page served under another language's address is a
+# duplicate to a search engine and a dead end to a reader.
+
+baseURL = "https://securemywebsite.donislawdev.com/"
+defaultContentLanguage = "en"
+defaultContentLanguageInSubdir = false
+# English lives at the root, so the alias page Hugo would write at /en/ is an
+# address nobody needs.
+disableDefaultSiteRedirect = true
+disableKinds = ["taxonomy", "term", "rss"]
+enableRobotsTXT = true
+# Hugo publishes into public/ next to this file, and nothing there is kept.
+publishDir = "public"
+
+[params]
+  # The colour a phone gives its bar beside the page: --color-page of the
+  # program's palette, which the stylesheet reads too.
+  themeColor = "#16181c"
+  # How many characters of a title a search result shows, about. The check of
+  # the built site holds every title to it.
+  titleLimit = 60
+  # The repository, the one address outside the site that pages link to for the
+  # code, the releases and the issues.
+  repository = "https://github.com/donislawdev/Secure-My-Website"
+
+[languages.en]
+  label = "English"
+  locale = "en"
+  title = "Secure My Website"
+  weight = 1
+  contentDir = "content/en"
+  [languages.en.params]
+    # The locale a link preview asks for, which is a language and a country.
+    ogLocale = "en_US"
+
+# Its pages have the same files as the English ones, so Hugo pairs them, and
+# each page has the same address under /pl/. Every page says which English it
+# was translated from (translatedFrom), and .github/scripts/translations.py
+# names the pages whose English has changed since.
+[languages.pl]
+  label = "Polski"
+  locale = "pl"
+  title = "Secure My Website"
+  weight = 2
+  contentDir = "content/pl"
+  # GitHub Pages serves the 404 page at the root and no other, so a language
+  # other than English has none. A language's own list replaces the site's, so
+  # it names the site's three kinds again.
+  disableKinds = ["404", "taxonomy", "term", "rss"]
+  [languages.pl.params]
+    ogLocale = "pl_PL"
+
+[markup.goldmark.renderer]
+  # Content is Markdown written for this site, and raw HTML in it would be a
+  # second way of writing a page that no template controls.
+  unsafe = false
+
+[markup.tableOfContents]
+  startLevel = 2
+  endLevel = 2
+  ordered = false
+
+[markup.highlight]
+  # Colours come from the stylesheet, so a code block follows the same tokens as
+  # everything else.
+  noClasses = false
+
+[sitemap]
+  changeFreq = ""
+  priority = -1
+
+[privacy]
+  [privacy.disqus]
+    disable = true
+  [privacy.googleAnalytics]
+    disable = true
+  [privacy.instagram]
+    disable = true
+  [privacy.vimeo]
+    disable = true
+  [privacy.x]
+    disable = true
+  [privacy.youTube]
+    disable = true
+
+# What the site shows about the program is read from where the program keeps
+# it, so the site never carries a copy that could drift from the original. A
+# mount replaces the default one for its component only, so static/, data/ and
+# assets/ are named again.
+[[module.mounts]]
+  source = "static"
+  target = "static"
+
+[[module.mounts]]
+  source = "data"
+  target = "data"
+
+# Every text of the program in every language it speaks: the names of the
+# checks, what each one looks at, every explanation and every piece of advice,
+# and the help of the command line.
+[[module.mounts]]
+  source = "../resources/en.json"
+  target = "data/program/en.json"
+
+[[module.mounts]]
+  source = "../resources/pl.json"
+  target = "data/program/pl.json"
+
+# The sign of each status, drawn the way the window draws it.
+[[module.mounts]]
+  source = "../resources/status-marks.json"
+  target = "data/program/status-marks.json"
+
+[[module.mounts]]
+  source = "assets"
+  target = "assets"
+
+# The colours of the window and its reports. The site's stylesheet is built on
+# them, so the site reads as the same program.
+[[module.mounts]]
+  source = "../resources/palette.css"
+  target = "assets/css/palette.css"
+
+# The colour of each status, as the window and the reports give it.
+[[module.mounts]]
+  source = "../resources/status.css"
+  target = "assets/css/status.css"
+
+# The peanut, the program's icon.
+[[module.mounts]]
+  source = "../resources/brand-mark.svg"
+  target = "assets/icon.svg"
+
+# The social preview is an asset rather than a static file, so its width and
+# height are read from the picture itself.
+[[module.mounts]]
+  source = "../.github/social-preview/social-preview.png"
+  target = "assets/social-preview.png"
+
+# The window at work, recorded for the README.
+[[module.mounts]]
+  source = "../.github/media/secure-my-website.webp"
+  target = "assets/window.webp"

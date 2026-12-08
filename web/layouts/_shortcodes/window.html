@@ -1,0 +1,5 @@
+{{- /*
+  The recording of the window at work, in the text of a page:
+  {{< window alt="What the recording shows" caption="Optional words under it" >}}
+*/ -}}
+{{- partial "window-recording.html" (dict "alt" (.Get "alt") "caption" (.Get "caption")) -}}

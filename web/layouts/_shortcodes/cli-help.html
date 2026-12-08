@@ -1,0 +1,11 @@
+{{- /*
+  What secure-my-website --help prints, word for word, from the program's
+  English texts. The command line speaks only English, so a page in any
+  language shows it in English.
+*/ -}}
+{{- $help := index (index hugo.Data.program "en") "cli.help" }}
+{{- if not $help }}{{ errorf "resources/en.json has no cli.help" }}{{ end -}}
+<div class="panel">
+  <div class="panel-head"><span class="file">secure-my-website --help</span></div>
+  <pre class="wrap"><code>{{ $help }}</code></pre>
+</div>

@@ -1,0 +1,251 @@
+{
+  "checks": [
+    "https",
+    "hsts",
+    "csp",
+    "nosniff",
+    "referrer",
+    "framing",
+    "permissions",
+    "cors",
+    "isolation",
+    "legacy",
+    "cookies",
+    "disclosure",
+    "cache"
+  ],
+  "maxScanAddresses": 20,
+  "reportFormats": [
+    "html",
+    "markdown",
+    "json"
+  ],
+  "example": {
+    "en": {
+      "name": "Secure My Website",
+      "surfaces": "GUI + CLI",
+      "headline": [
+        "HTTPS is on.",
+        "What about the rest?"
+      ],
+      "lead": "A free check of your website's security headers, with what each finding means and what to do next.",
+      "points": [
+        {
+          "title": "13 checks",
+          "detail": "HSTS, CSP, cookies, CORS and 9 more"
+        },
+        {
+          "title": "Up to 20 pages",
+          "detail": "typed, pasted or found in a sitemap"
+        },
+        {
+          "title": "Ready for CI",
+          "detail": "exit codes and a baseline"
+        },
+        {
+          "title": "Reports",
+          "detail": "HTML, Markdown and JSON"
+        }
+      ],
+      "footer": [
+        "Free, GPL-3.0",
+        "no account, no telemetry",
+        "Windows, macOS, Linux"
+      ],
+      "result": {
+        "address": "https://shop.example/",
+        "counters": [
+          {
+            "key": "warning",
+            "statuses": [
+              "warning"
+            ],
+            "count": 3,
+            "label": "To fix"
+          },
+          {
+            "key": "review",
+            "statuses": [
+              "review"
+            ],
+            "count": 4,
+            "label": "Worth a look"
+          },
+          {
+            "key": "pass",
+            "statuses": [
+              "pass"
+            ],
+            "count": 4,
+            "label": "In order"
+          },
+          {
+            "key": "folded",
+            "statuses": [
+              "info",
+              "notApplicable"
+            ],
+            "count": 2,
+            "label": "Nothing to do"
+          }
+        ],
+        "bar": [
+          "warning",
+          "warning",
+          "warning",
+          "review",
+          "review",
+          "review",
+          "review",
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "info",
+          "info"
+        ],
+        "rows": [
+          {
+            "id": "cookies",
+            "status": "warning",
+            "title": "Cookies",
+            "observed": "Cookies can travel without encryption"
+          },
+          {
+            "id": "csp",
+            "status": "warning",
+            "title": "Content-Security-Policy",
+            "observed": "Enforcing: 1 · Report-Only: 0 · 'unsafe-inline'"
+          },
+          {
+            "id": "framing",
+            "status": "warning",
+            "title": "Frame protection",
+            "observed": "No recognized embedding restriction"
+          },
+          {
+            "id": "cache",
+            "status": "review",
+            "title": "Response caching",
+            "observed": "Shared caches may give its cookie to other users"
+          }
+        ],
+        "more": "+ 9 more checks"
+      },
+      "caption": "Example headers, checked by the program's own engine."
+    },
+    "pl": {
+      "name": "Secure My Website",
+      "surfaces": "GUI + CLI",
+      "headline": [
+        "HTTPS działa.",
+        "A cała reszta?"
+      ],
+      "lead": "Darmowe sprawdzenie nagłówków bezpieczeństwa Twojej strony, z wyjaśnieniem każdego wyniku i tym, co zrobić dalej.",
+      "points": [
+        {
+          "title": "13 kontroli",
+          "detail": "HSTS, CSP, ciasteczka, CORS i 9 innych"
+        },
+        {
+          "title": "Do 20 stron",
+          "detail": "wpisanych, wklejonych albo z mapy witryny"
+        },
+        {
+          "title": "Gotowe do CI",
+          "detail": "kody wyjścia i raport odniesienia"
+        },
+        {
+          "title": "Raporty",
+          "detail": "HTML, Markdown i JSON"
+        }
+      ],
+      "footer": [
+        "Za darmo, GPL-3.0",
+        "bez konta, bez telemetrii",
+        "Windows, macOS, Linux"
+      ],
+      "result": {
+        "address": "https://shop.example/",
+        "counters": [
+          {
+            "key": "warning",
+            "statuses": [
+              "warning"
+            ],
+            "count": 3,
+            "label": "Do poprawy"
+          },
+          {
+            "key": "review",
+            "statuses": [
+              "review"
+            ],
+            "count": 4,
+            "label": "Warto sprawdzić"
+          },
+          {
+            "key": "pass",
+            "statuses": [
+              "pass"
+            ],
+            "count": 4,
+            "label": "W porządku"
+          },
+          {
+            "key": "folded",
+            "statuses": [
+              "info",
+              "notApplicable"
+            ],
+            "count": 2,
+            "label": "Nic do zrobienia"
+          }
+        ],
+        "bar": [
+          "warning",
+          "warning",
+          "warning",
+          "review",
+          "review",
+          "review",
+          "review",
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "info",
+          "info"
+        ],
+        "rows": [
+          {
+            "id": "cookies",
+            "status": "warning",
+            "title": "Ciasteczka",
+            "observed": "Ciasteczka mogą przejść bez szyfrowania"
+          },
+          {
+            "id": "csp",
+            "status": "warning",
+            "title": "Content-Security-Policy",
+            "observed": "Wymuszane: 1 · Report-Only: 0 · 'unsafe-inline'"
+          },
+          {
+            "id": "framing",
+            "status": "warning",
+            "title": "Ochrona przed osadzaniem w ramkach",
+            "observed": "Brak rozpoznanego ograniczenia osadzania"
+          },
+          {
+            "id": "cache",
+            "status": "review",
+            "title": "Pamięć podręczna odpowiedzi",
+            "observed": "Pamięć współdzielona może oddać jej ciasteczko innym"
+          }
+        ],
+        "more": "+ 9 kontroli więcej"
+      },
+      "caption": "Przykładowe nagłówki, ocenione przez silnik programu."
+    }
+  }
+}

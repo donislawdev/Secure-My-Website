@@ -1,0 +1,66 @@
+# The words of the site's own interface in English. The words of a page are in
+# its content file, and what the program says is read from the program's own
+# texts (resources/en.json) and from data/facts.
+
+skip_to_content = "Skip to content"
+nav_label = "Main"
+nav_docs = "Docs"
+nav_checks = "Checks"
+nav_guides = "Guides"
+nav_download = "Get it"
+menu = "Menu"
+language = "Language"
+home = "Home"
+link_github = "GitHub"
+link_issues = "Report a problem"
+link_support = "Support the project"
+get_it = "Get it"
+read_the_docs = "Read the docs"
+view_on_github = "View on GitHub"
+picture_alt = "Secure My Website: HTTPS is on, what about the rest? An example result for a shop, with three checks to fix, four worth a look and four in order."
+
+terminal = "terminal"
+example_label = "An example result"
+
+on_this_page = "On this page"
+pager_label = "Previous and next page"
+previous = "Previous"
+next = "Next"
+
+side_start = "Start"
+side_use = "Use it"
+side_automate = "Automate"
+side_checks = "The checks"
+side_learn = "Learn"
+side_trust = "Trust"
+
+footer_note = "Checks the security headers of your website and tells you what to fix first. Free and open source, GPL-3.0."
+footer_product = "Product"
+footer_docs = "Docs"
+footer_learn = "Learn"
+footer_project = "Project"
+
+not_found_title = "There is no page here"
+not_found_text = "The address may have changed. Start again from the home page."
+
+# The last part of a page that names what it rests on.
+page_sources = "Sources"
+
+# The page of a check: the name and the purpose of the check as the window
+# gives them, then every text the program can show for it.
+program_words_from = "The name and the purpose of this check, as the window and the reports give them."
+program_says = "What the program can tell you"
+program_says_text = "These are the explanations the program can give for this check, and its advice, in the words the window and the reports use. A result shows the one that fits the response."
+
+# The page of the checks: the texts several checks give.
+checks_shared = "When a check cannot judge the page"
+checks_shared_text = "Some answers do not judge the headers at all: the audit stopped at a redirect, the response is not a page, or it has no content. Any check that reads a page can give them. The program says so instead of guessing."
+
+# Words that change with a number. Count picks the form.
+[program_explanations]
+one = "1 explanation"
+other = "{{ .Count }} explanations"
+
+[program_advice]
+one = "1 piece of advice"
+other = "{{ .Count }} pieces of advice"

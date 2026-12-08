@@ -1,0 +1,132 @@
+{{- /*
+  The home page. Its words are the front matter of content/<language>/_index.md.
+  What it shows of the program comes from the program: the headline, the four
+  points and the example result from data/facts/program.json, which a test holds
+  to the program (apps/desktop/src/site/facts.test.ts), and the name and the
+  purpose of every check from the program's texts, in the program's order.
+*/ -}}
+{{ define "main" }}
+{{- $p := .Params }}
+{{- $facts := hugo.Data.facts.program }}
+{{- $card := index $facts.example site.Language.Lang }}
+{{- if not $card }}{{ errorf "data/facts/program.json has no example in %s" site.Language.Lang }}{{ end }}
+<div class="container">
+  <section class="hero">
+    <div>
+      <span class="pill">{{ $p.hero.eyebrow }}</span>
+      <h1>{{ index $card.headline 0 }} <span class="turn">{{ index $card.headline 1 }}</span></h1>
+      <p class="lead">{{ $p.hero.lead | markdownify }}</p>
+      <div class="actions">
+        <a class="button primary" href="{{ (partial "find-page.html" "/download").RelPermalink }}">{{ T "get_it" }}</a>
+        <a class="button" href="{{ (partial "find-page.html" "/docs/getting-started").RelPermalink }}">{{ T "read_the_docs" }}</a>
+      </div>
+      <ul class="facts">
+        {{- range $card.footer }}
+        <li>{{ . }}</li>
+        {{- end }}
+      </ul>
+    </div>
+    <div>
+      {{ partial "example-result.html" $card }}
+      <p class="panel-note">{{ $card.caption }}</p>
+    </div>
+  </section>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="grid four">
+      {{- range $card.points }}
+      <div class="point"><strong>{{ .title }}</strong><span>{{ .detail }}</span></div>
+      {{- end }}
+    </div>
+  </div>
+</section>
+
+{{- with $p.checks }}
+<section class="section">
+  <div class="container">
+    {{ partial "section-head.html" . }}
+    <div class="grid three">
+      {{- range $facts.checks }}
+      {{- $page := partial "check-page.html" . }}
+      <a class="card" href="{{ $page.RelPermalink }}">
+        <h3>{{ partial "program-text.html" (printf "check.%s" .) }}</h3>
+        <p>{{ partial "program-text.html" (printf "purpose.%s" .) }}</p>
+        {{- with $page.Params.headers }}
+        <span class="header-name">{{ delimit . " · " }}</span>
+        {{- end }}
+      </a>
+      {{- end }}
+    </div>
+    {{ partial "section-more.html" .link }}
+  </div>
+</section>
+{{- end }}
+
+{{- with $p.window }}
+<section class="section">
+  <div class="container split centred">
+    <div>
+      {{ partial "section-head.html" . }}
+      <ol class="ticks">
+        {{- range .steps }}
+        <li>{{ . | markdownify }}</li>
+        {{- end }}
+      </ol>
+      {{ partial "section-more.html" .link }}
+    </div>
+    {{ partial "window-recording.html" (dict "alt" .alt) }}
+  </div>
+</section>
+{{- end }}
+
+{{- with $p.cli }}
+<section class="section">
+  <div class="container split centred code">
+    <div>
+      {{ partial "section-head.html" . }}
+      {{ partial "section-more.html" .link }}
+    </div>
+    {{ partial "terminal.html" (dict "caption" (T "terminal") "commands" .commands) }}
+  </div>
+</section>
+{{- end }}
+
+{{- with $p.why }}
+<section class="section">
+  <div class="container">
+    {{ partial "section-head.html" . }}
+    <div class="grid two">
+      {{- range .items }}
+      <div class="card"><h3>{{ .title }}</h3><p>{{ .text | markdownify }}</p></div>
+      {{- end }}
+    </div>
+  </div>
+</section>
+{{- end }}
+
+{{- with $p.promises }}
+<section class="section">
+  <div class="container">
+    {{ partial "section-head.html" . }}
+    <div class="grid three">
+      {{- range .items }}
+      <div class="promise"><h3>{{ .title }}</h3><p>{{ .text | markdownify }}</p></div>
+      {{- end }}
+    </div>
+    {{ partial "section-more.html" .link }}
+    {{- with $p.cta }}
+    <div class="cta">
+      <h2>{{ .title }}</h2>
+      <p>{{ .text }}</p>
+      <div class="actions">
+        <a class="button primary" href="{{ (partial "find-page.html" "/download").RelPermalink }}">{{ T "get_it" }}</a>
+        <a class="button" href="{{ site.Params.repository }}">{{ T "view_on_github" }}</a>
+      </div>
+    </div>
+    {{- end }}
+  </div>
+</section>
+{{- end }}
+{{ end }}

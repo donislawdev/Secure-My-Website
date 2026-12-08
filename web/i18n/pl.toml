@@ -1,0 +1,66 @@
+# translatedFrom: 174f755749ca2df66e1d692e253fb0aeaec2191d
+# The words of the site's own interface in Polish. The words of a page are in
+# its content file, and what the program says is read from the program's own
+# texts (resources/pl.json) and from data/facts.
+
+skip_to_content = "Przejdź do treści"
+nav_label = "Główne"
+nav_docs = "Dokumentacja"
+nav_checks = "Kontrole"
+nav_guides = "Poradniki"
+nav_download = "Pobierz"
+menu = "Menu"
+language = "Język"
+home = "Strona główna"
+link_github = "GitHub"
+link_issues = "Zgłoś problem"
+link_support = "Wesprzyj projekt"
+get_it = "Pobierz"
+read_the_docs = "Przeczytaj dokumentację"
+view_on_github = "Zobacz na GitHubie"
+picture_alt = "Secure My Website: HTTPS działa, a cała reszta? Przykładowy wynik dla sklepu: trzy kontrole do poprawy, cztery warte sprawdzenia i cztery w porządku."
+
+terminal = "terminal"
+example_label = "Przykładowy wynik"
+
+on_this_page = "Na tej stronie"
+pager_label = "Poprzednia i następna strona"
+previous = "Poprzednia"
+next = "Następna"
+
+side_start = "Start"
+side_use = "Praca z programem"
+side_automate = "Automatyzacja"
+side_checks = "Kontrole"
+side_learn = "Wiedza"
+side_trust = "Zaufanie"
+
+footer_note = "Sprawdza nagłówki bezpieczeństwa Twojej strony i mówi, co poprawić najpierw. Darmowy i otwarty, GPL-3.0."
+footer_product = "Program"
+footer_docs = "Dokumentacja"
+footer_learn = "Wiedza"
+footer_project = "Projekt"
+
+not_found_title = "Nie ma tu strony"
+not_found_text = "Adres mógł się zmienić. Zacznij od strony głównej."
+
+page_sources = "Źródła"
+
+program_words_from = "Nazwa i cel tej kontroli, tak jak podaje je okno programu i raporty."
+program_says = "Co może powiedzieć program"
+program_says_text = "To wyjaśnienia, które program może dać przy tej kontroli, i jego rady, tymi samymi słowami co okno i raporty. Wynik pokazuje to, które pasuje do odpowiedzi."
+
+checks_shared = "Gdy kontrola nie może ocenić strony"
+checks_shared_text = "Niektóre odpowiedzi w ogóle nie oceniają nagłówków: badanie zatrzymało się na przekierowaniu, odpowiedź nie jest stroną albo nie ma treści. Może je dać każda kontrola, która czyta stronę. Program mówi to wprost, zamiast zgadywać."
+
+[program_explanations]
+one = "1 wyjaśnienie"
+few = "{{ .Count }} wyjaśnienia"
+many = "{{ .Count }} wyjaśnień"
+other = "{{ .Count }} wyjaśnienia"
+
+[program_advice]
+one = "1 rada"
+few = "{{ .Count }} rady"
+many = "{{ .Count }} rad"
+other = "{{ .Count }} rady"

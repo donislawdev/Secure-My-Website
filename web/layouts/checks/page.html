@@ -1,0 +1,37 @@
+{{- /*
+  The page of one check. Its own words explain the header for somebody who meets
+  it for the first time. Above them stand the name and the purpose of the check
+  as the window gives them, and below them every explanation and every piece of
+  advice the program can give for it, so the page and the program cannot
+  describe the check differently. The front matter names the check by its id in
+  the program, as check: hsts.
+*/ -}}
+{{ define "main" }}
+{{- $check := .Params.check }}
+{{- if not (in hugo.Data.facts.program.checks $check) }}
+  {{- errorf "%s names the check %q, which the program does not have" .File.Path $check }}
+{{- end }}
+{{- $texts := partial "check-texts.html" $check }}
+{{- $extra := slice (dict "id" "program-says" "title" (T "program_says")) | append (partial "page-sources-toc.html" .) }}
+<div class="container docs">
+  {{ partial "sidebar.html" . }}
+  <article class="prose">
+    {{ partial "breadcrumbs.html" . }}
+    <h1>{{ .Title }}</h1>
+    {{- with .Params.lead }}
+    <p class="lead">{{ . | markdownify }}</p>
+    {{- end }}
+    <div class="program-words">
+      <p><strong>{{ partial "program-text.html" (printf "check.%s" $check) }}</strong>: {{ partial "program-text.html" (printf "purpose.%s" $check) }}</p>
+      <span class="from">{{ T "program_words_from" }}</span>
+    </div>
+    {{ .Content }}
+    <h2 id="program-says">{{ T "program_says" }}</h2>
+    <p>{{ T "program_says_text" }}</p>
+    {{ partial "program-says.html" $texts }}
+    {{ partial "page-sources.html" . }}
+    {{ partial "pager.html" . }}
+  </article>
+  {{ partial "toc.html" (dict "page" . "extra" $extra) }}
+</div>
+{{ end }}
