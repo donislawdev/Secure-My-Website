@@ -1,0 +1,147 @@
+# Everything a release ships that Cargo and npm do not know about.
+#
+# The bill of materials and the licence notices have three sources, and this file
+# is the smallest one. The crates come from Cargo itself:
+# .github/scripts/contents.py asks `cargo tree` which crates are compiled into
+# each program for each target, which is the build's own input list rather than
+# a scan of what came out, and reads each crate's licence from its manifest. The
+# npm packages the window's pages are built from come from package-lock.json,
+# every package that is not only a development tool. What neither can see is
+# listed here by hand: files compiled into a program through `include_bytes!`,
+# `include_str!`, the Tauri context or a resource script, and files the window's
+# pages import, such as a font or a style sheet.
+#
+# This list is POLICED rather than trusted. contents.py goes through the source
+# of the programs, the Rust code and the window's pages, and refuses a release
+# when a file is compiled in that no entry here names, when an entry names a file
+# that is gone or that nothing uses, and when a pinned file no longer has the
+# digest written beside it. Test code is not read, because it is not shipped: a
+# file named tests.rs or ending in _tests.rs, a module behind #[cfg(test)], and
+# a page file ending in .test.ts.
+#
+# A directory entry covers the text files under it, such as our own style sheets
+# and texts. A font or a picture has to be named file by file, even under a
+# directory of our own, because who made it cannot be read from it. So a font
+# dropped beside our style sheets is refused until somebody says whose it is.
+#
+# Fields
+#   name, version     what the component is called by its authors
+#   licence           an SPDX expression. A LicenseRef- needs `licence-text`.
+#   licence-text      the file whose text the notices quote, and the SPDX
+#                     document carries for a LicenseRef-
+#   source            where it comes from
+#   programs          the programs it is compiled into
+#   systems           the systems on which it is, when not all of them: a file
+#                     a resource script compiles in is there on Windows alone
+#   files             files compiled in, or packed into an archive beside the
+#                     program by archives.toml, with the sha256 of each one that
+#                     is somebody else's bytes, kept as its authors wrote them.
+#                     A path ending in a slash covers the text files under it.
+#   derived           files generated from the component and compiled in
+#   own               true for work of this project. The bill of materials lists
+#                     it like everything else, and the notices name it only when
+#                     its licence is not the licence of the program.
+#
+# Code the build writes into the pages
+# ------------------------------------
+# package-lock.json marks Vite and Rolldown as development tools, and they are,
+# but each writes a little code of its own into the pages it builds. The
+# [[written-by-build]] entries name them, so the bill of materials and the
+# notices describe them as npm packages, with the version and the digest the
+# lock file gives. Nothing can police this list from the source, because the
+# code is not imported. After an update of Vite or Rolldown, build the pages
+# (`npm run build:ui`) and read the start of dist/assets/index-*.js: what is not
+# React, the Tauri API or the pages themselves comes from one of them.
+#
+#   package           the npm package
+#   writes            what of it the pages carry, as the notices say it
+#   licence-text      the file of the package to quote, when it is not found by
+#                     its name or holds more than the tool's own licence
+#   ends-before       the line of that file where the part about the tool ends.
+#                     A release is refused when the line is gone.
+#   also              further files of the package the notices quote whole
+
+schema = 1
+
+[[written-by-build]]
+package = "vite"
+writes = "the module preload polyfill and the loader of the pages that open later"
+# LICENSE.md opens with Vite's own licence and then gives the licences of the
+# packages bundled into Vite's command line, which the pages do not carry.
+licence-text = "LICENSE.md"
+ends-before = "# Licenses of bundled dependencies"
+
+[[written-by-build]]
+package = "rolldown"
+writes = "the helpers that load React's CommonJS modules, which Rolldown took from esbuild"
+# THIRD-PARTY-LICENSE holds the licence of esbuild, with its copyright line.
+also = ["THIRD-PARTY-LICENSE"]
+
+[[components]]
+name = "Inter"
+version = "4.1"
+licence = "OFL-1.1"
+licence-text = "apps/desktop/src/theme/fonts/OFL-Inter.txt"
+source = "https://github.com/rsms/inter"
+programs = ["secure-my-website-desktop"]
+# Regular and Bold, unchanged from the release of 2024-11-16. The window's pages
+# import them in apps/desktop/src/theme/fonts.css. Reports and the command line
+# do not carry the font.
+files = [
+    { path = "apps/desktop/src/theme/fonts/Inter-Regular.ttf", sha256 = "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82" },
+    { path = "apps/desktop/src/theme/fonts/Inter-Bold.ttf", sha256 = "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f" },
+]
+
+[[components]]
+name = "Secure My Website texts, catalogues and report styles"
+licence = "GPL-3.0-only"
+source = "https://github.com/donislawdev/Secure-My-Website/tree/main/resources"
+programs = ["secure-my-website", "secure-my-website-desktop"]
+# The texts in English and Polish, the catalogues of headers and features the
+# checks read, and the style sheets of the HTML report. Both programs compile
+# them in through the engine, and the window's pages import some of them too.
+files = [{ path = "resources/" }]
+own = true
+
+[[components]]
+name = "Secure My Website window pages"
+licence = "GPL-3.0-only"
+source = "https://github.com/donislawdev/Secure-My-Website/tree/main/apps/desktop/src"
+programs = ["secure-my-website-desktop"]
+# The style sheets and data the pages import, and the example report the
+# social preview of the repository is drawn from, which the window can show
+# at #social-preview.
+files = [
+    { path = "apps/desktop/src/" },
+    { path = ".github/social-preview/example-report.json" },
+]
+own = true
+
+[[components]]
+name = "Secure My Website icon"
+licence = "GPL-3.0-only"
+source = "https://github.com/donislawdev/Secure-My-Website/tree/main/apps/desktop/src-tauri/icons"
+programs = ["secure-my-website-desktop"]
+# The peanut, drawn as icon.svg. The window compiles in the .ico and the .png
+# that tauri.conf.json names. The .icns is the same drawing at the sizes macOS
+# asks for, made with `npx tauri icon apps/desktop/src-tauri/icons/icon.svg`.
+# It is not compiled in: archives.toml packs it into the .app bundle of both
+# programs on macOS, so it is listed for those two archives and for no other.
+files = [
+    { path = "apps/desktop/src-tauri/icons/icon.ico" },
+    { path = "apps/desktop/src-tauri/icons/icon.png" },
+    { path = "apps/desktop/src-tauri/icons/icon.icns" },
+]
+own = true
+
+[[components]]
+name = "Secure My Website icon, in the command line"
+licence = "GPL-3.0-only"
+source = "https://github.com/donislawdev/Secure-My-Website/tree/main/apps/desktop/src-tauri/icons"
+programs = ["secure-my-website"]
+# The same .ico, compiled into secure-my-website.exe by apps/cli/build.rs, so on
+# Windows alone. On macOS the command line's bundle carries the .icns of the
+# entry above, and on Linux it has no icon.
+systems = ["windows"]
+files = [{ path = "apps/desktop/src-tauri/icons/icon.ico" }]
+own = true

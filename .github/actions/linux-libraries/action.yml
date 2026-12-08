@@ -1,0 +1,20 @@
+name: Install the Linux libraries of the window
+description: Installs the system libraries Tauri builds and links the window against on Linux, and does nothing on other systems.
+
+# One place for the list, so CI and the release build the window against the
+# same libraries. The list follows the Tauri prerequisites for Debian and
+# Ubuntu: https://v2.tauri.app/start/prerequisites/
+#
+# A local action is referenced by its path, so the repository setting that
+# requires every action to be pinned to a commit does not apply to this one. It
+# uses no other action.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the libraries
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes libwebkit2gtk-4.1-dev build-essential libssl-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev patchelf

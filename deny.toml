@@ -1,0 +1,71 @@
+# Rules for `cargo deny`.
+#
+# The release workflow asks the advisories question of the dependency tree on
+# every tag, because the database of advisories changes with no change in this
+# repository. .github/scripts/contents.py reads the licence list below to choose
+# the licence each crate is shipped under, in the order it is written, and
+# refuses a release that would ship a crate under none of them. That check runs
+# in CI on every push.
+#
+# The licence question is the untouchable rule 5 of this project written as a
+# check instead of a promise: a dependency is admitted only if its licence can
+# be combined with GPL-3.0-only.
+
+[graph]
+# The three systems a release is built for, at once. A problem in a crate that
+# only builds on one of them is still a problem in the project. The lock file
+# also holds crates for systems no release is built for (WebAssembly, Android,
+# iOS), and those never reach a user, so they are left out: adding a system to
+# the release adds it here too.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+]
+all-features = true
+
+[advisories]
+version = 2
+# A yanked release is one its own author withdrew, usually because it was broken.
+yanked = "deny"
+# Every entry names the advisory and says why it does not stop this project.
+# cargo-deny reports an entry that no longer matches anything, so the list
+# cleans itself: delete the entry the run points at.
+ignore = []
+
+[licenses]
+version = 2
+# Each of these can be combined with GPL-3.0-only. When a crate offers a choice
+# (`MIT OR Apache-2.0`), one allowed term is enough, so the list holds the terms
+# this project actually relies on rather than every term it happens to see.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+    # `option-ext`, which the window reaches through Tauri's `dirs`, offers no
+    # alternative. MPL-2.0 lets its files be combined with GPL-3.0-only (its
+    # section 3.3), and the crate carries no notice that withdraws that.
+    "MPL-2.0",
+    # The licence of the workspace itself.
+    "GPL-3.0-only",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Tauri pulls in several copies of some crates (windows-sys and more), and which
+# copies is Tauri's decision, not ours.
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -1,9 +1,9 @@
 [package]
 name = "secure-my-website-desktop"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 publish = false
-license = "GPL-3.0-only"
+license.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "=2.8.0", features = [] }

@@ -120,19 +120,78 @@ fix, so a CI job would stop here. The window shows the same answer, and both sav
 
 ## Download and run
 
-**Download a release.** Take the files for your system from the
-[releases page](https://github.com/donislawdev/Secure-My-Website/releases/latest). There are two
-programs: `secure-my-website-desktop` is the window and `secure-my-website` is the command line.
+Every release, with its files, is on the
+[releases page](https://github.com/donislawdev/Secure-My-Website/releases). It has six archives, one
+for each program and system. `secure-my-website` is the command line and `secure-my-website-desktop`
+the window, and `VERSION` below stands for the version, such as `0.2.0`.
 
-<!-- The list of release files, how they are signed and how to check a download come with the first release. -->
+| System | Command line | Window |
+|---|---|---|
+| Windows 10 or 11, x64 | `secure-my-website_VERSION_windows_amd64.zip` | `secure-my-website-desktop_VERSION_windows_amd64.zip` |
+| macOS 11 or newer, Apple silicon | `secure-my-website_VERSION_macos_arm64.tar.gz` | `secure-my-website-desktop_VERSION_macos_arm64.tar.gz` |
+| Linux x64 with glibc 2.35 or newer, such as Ubuntu 22.04 | `secure-my-website_VERSION_linux_amd64.tar.gz` | `secure-my-website-desktop_VERSION_linux_amd64.tar.gz` |
 
-- **Windows 10 or 11.** The window uses the Microsoft Edge WebView2 Runtime. Windows 11 includes it,
-  and Microsoft has installed it on nearly every Windows 10 device. If the window does not open,
-  install the runtime from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
-- **macOS.** The window uses the web view that comes with the system.
-- **Linux.** The window uses WebKitGTK 4.1 and GTK 3, which current desktop distributions provide.
+An archive holds the program, `LICENSE`, this `README.md` and `THIRD-PARTY-NOTICES.txt`, which carries
+the licence of everything built into the program. There is no folder around them, so unpack an archive
+into a folder of its own. Nothing is installed, and the command line needs nothing else on any system.
 
-The command line needs nothing else on any system.
+- **Windows.** The programs are signed, with a timestamp, so Windows names the publisher. Run
+  `secure-my-website.exe` from a terminal, or start `secure-my-website-desktop.exe`. The window uses the
+  Microsoft Edge WebView2 Runtime. Windows 11 includes it, and Microsoft has installed it on nearly
+  every Windows 10 device. If the window does not open, install the runtime from
+  [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **macOS.** Each program is a bundle, `secure-my-website.app` or `secure-my-website-desktop.app`,
+  signed and notarised by Apple with the ticket stapled inside, and next to it is a link, so
+  `./secure-my-website` still works. Keep the bundle and the link together. A copy of the program taken
+  out of its bundle is refused, because the signature covers the bundle. Open
+  `secure-my-website-desktop.app` to start the window, which uses the web view that comes with the
+  system.
+- **Linux.** The programs are not signed, and the commands below say where they came from. The window
+  needs a desktop session and WebKitGTK 4.1 with GTK 3, which current desktop distributions provide. On
+  Ubuntu and Debian the package is `libwebkit2gtk-4.1-0`.
+
+**On Windows there is also an installer**, `secure-my-website-setup_VERSION_windows_amd64.msi`, with
+both programs in it. It asks for administrator rights, because it installs for every account on the
+machine: both programs into `C:\Program Files\Secure My Website`, the window into the Start menu as
+Secure My Website, and that folder onto the system `PATH`, so `secure-my-website` works in every new
+terminal and for a build agent that runs as a service. It is signed like the programs. A newer version
+installs over an older one, and nothing that is running is closed: the old copy is removed at the next
+restart. Uninstalling it from Settings, Apps, removes all of that and leaves the folders the window
+keeps for each account: your settings in `%APPDATA%\dev.donislaw.securemywebsite` and the data of its
+web view in `%LOCALAPPDATA%\dev.donislaw.securemywebsite`. A release candidate has no installer,
+because Windows Installer would take its version for the release itself.
+
+### Checking a download
+
+The four files whose names start with `verify-` are for checking a download, and they sit together at
+the end of the list. `verify-SHA256SUMS.txt` holds the SHA-256 of every archive and of the installer.
+The two `.sigstore.json` files are statements signed when the release was made, and the
+[GitHub CLI](https://cli.github.com/) checks them. Put the version in place of `VERSION` and the name
+of your archive in place of the example one:
+
+<!-- verify-commands -->
+```
+gh release verify-asset vVERSION secure-my-website-desktop_VERSION_windows_amd64.zip -R donislawdev/Secure-My-Website
+gh attestation verify secure-my-website-desktop_VERSION_windows_amd64.zip -R donislawdev/Secure-My-Website --predicate-type https://spdx.dev/Document/v2.3
+gh attestation verify secure-my-website-desktop_VERSION_windows_amd64.zip -R donislawdev/Secure-My-Website --predicate-type https://spdx.dev/Document/v2.3 --bundle verify-secure-my-website_VERSION.sbom.sigstore.json
+gh attestation verify secure-my-website_VERSION_linux_amd64.tar.gz -R donislawdev/Secure-My-Website
+gh attestation verify secure-my-website_VERSION_linux_amd64.tar.gz -R donislawdev/Secure-My-Website --bundle verify-secure-my-website_VERSION.provenance.sigstore.json
+```
+<!-- /verify-commands -->
+
+- **The first** asks GitHub whether the file is one this release published. It works for every file
+  of a release, because a published release here cannot change.
+- **The next two** check the statement of what an archive holds, which is the bill of materials
+  `verify-secure-my-website_VERSION.spdx.json`. They work for all six archives, the first through
+  GitHub and the second offline, with nothing but the file next to it. Both need `--predicate-type`:
+  without it `gh` asks for a statement of how the file was built, a signed archive has none, and the
+  answer "no attestation found" looks like a broken release.
+- **The last two** check how an archive was built: by which workflow, from which commit, on which
+  runner. They work for the two Linux archives and the bill of materials, the files nothing signed. A
+  Windows or macOS archive was signed after the build, on the machine that holds the key, so its bytes
+  are not the bytes the build made, and its signature answers for it instead:
+  `Get-AuthenticodeSignature` on Windows, and `spctl -a -vv` and `xcrun stapler validate` on the
+  bundle on macOS.
 
 ### Build it from source
 

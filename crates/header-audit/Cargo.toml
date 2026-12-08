@@ -1,9 +1,9 @@
 [package]
 name = "header-audit"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 publish = false
-license = "GPL-3.0-only"
+license.workspace = true
 description = "Shared HTTP response header auditing for the desktop app and CLI"
 
 [dependencies]
