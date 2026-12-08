@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod settings;
 mod state;
 
 use header_audit::{
@@ -12,7 +13,7 @@ use header_audit::{
 };
 use state::ApplicationState;
 use std::path::Path;
-use tauri::{State, ipc::Channel};
+use tauri::{Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
 /// Checks the addresses in order. The whole list is checked before any request, so
@@ -306,6 +307,30 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The language chosen in an earlier session, or nothing when there is no usable
+/// choice. The window asks before it shows anything, so it opens in that language.
+#[tauri::command]
+async fn saved_language(app: tauri::AppHandle) -> Option<Language> {
+    let folder = app.path().app_config_dir().ok()?;
+    tauri::async_runtime::spawn_blocking(move || settings::saved_language(&folder))
+        .await
+        .ok()
+        .flatten()
+}
+
+/// Remembers the language chosen in the top bar for the next start, in the app's
+/// settings folder.
+#[tauri::command]
+async fn save_language(app: tauri::AppHandle, language: Language) -> Result<(), &'static str> {
+    let folder = app
+        .path()
+        .app_config_dir()
+        .map_err(|_| settings::NOT_SAVED)?;
+    tauri::async_runtime::spawn_blocking(move || settings::save_language(&folder, language))
+        .await
+        .map_err(|_| "error.worker")?
+}
+
 /// Which view the window opens with. The component catalogue is a development
 /// view for checking every control in every state, reached only by a launch flag.
 #[tauri::command]
@@ -336,6 +361,8 @@ fn main() {
             save_project,
             open_source_page,
             open_support_page,
+            saved_language,
+            save_language,
             launch_view
         ])
         .run(tauri::generate_context!());

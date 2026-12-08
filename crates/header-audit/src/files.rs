@@ -1,5 +1,5 @@
 //! Bounded reading and atomic publishing of the files the application reads and
-//! writes: address lists, saved scans and scan projects.
+//! writes: address lists, saved scans, scan projects and the desktop app's settings.
 
 use std::{
     fs::File,
@@ -8,7 +8,7 @@ use std::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReadError {
+pub enum ReadError {
     /// Missing, not a regular file, or not readable.
     Read,
     TooLarge,
@@ -16,11 +16,7 @@ pub(crate) enum ReadError {
 
 /// Reads a regular file of at most `limit` bytes into `bytes`. At most one byte over
 /// the limit is read, even if the file grows after its size was checked.
-pub(crate) fn read_limited(
-    path: &Path,
-    limit: usize,
-    bytes: &mut Vec<u8>,
-) -> Result<(), ReadError> {
+pub fn read_limited(path: &Path, limit: usize, bytes: &mut Vec<u8>) -> Result<(), ReadError> {
     let check = |metadata: std::fs::Metadata| {
         if !metadata.is_file() {
             Err(ReadError::Read)
@@ -44,15 +40,16 @@ pub(crate) fn read_limited(
 
 /// What publishing does when the path already names a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Existing {
+pub enum Existing {
     /// Fail and leave the existing file as it was.
     Keep,
-    /// Replace it in one step. Only for a destination the user confirmed.
+    /// Replace it in one step. Only for a destination the user confirmed, or for a
+    /// file the application owns, such as the desktop app's settings.
     Replace,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PublishError {
+pub enum PublishError {
     InvalidPath,
     Exists,
     Write,
@@ -62,7 +59,7 @@ pub(crate) enum PublishError {
 /// so an interrupted write never leaves a partial or empty file at `path`. A crash may
 /// leave a temporary file in the destination directory. Filesystem-level durability
 /// and protection against a hostile writer of that directory are not promised.
-pub(crate) fn publish(
+pub fn publish(
     path: &Path,
     existing: Existing,
     write: impl FnOnce(&mut File) -> io::Result<()>,

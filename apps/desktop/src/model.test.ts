@@ -38,6 +38,7 @@ import "./disclosure.test.ts";
 import "./cache.test.ts";
 import "./legacy.test.ts";
 import "./isolation.test.ts";
+import "./language.test.ts";
 import "./scan.test.ts";
 import "./pages.test.ts";
 import "./audit/summary.test.ts";

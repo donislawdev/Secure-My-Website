@@ -4,6 +4,8 @@
 
 ### Changes
 
+- The desktop app remembers the language you choose in the top bar and opens in it next time. Until you choose one, it opens in the language of your system when that is English or Polish, otherwise in English. The choice is kept in a small settings file in your user settings folder, and the app says so when it cannot save it.
+
 - On Windows, the desktop app window opens centred on the screen and fits above the taskbar. On a smaller screen it opens smaller, down to its minimum size, instead of reaching under the taskbar. The save dialog suggests `secure-my-website-report` as the name of a saved report instead of `header-audit`.
 
 - Results now match how serious each finding is, in line with the scoring of the Mozilla HTTP Observatory:

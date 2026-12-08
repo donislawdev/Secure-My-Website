@@ -747,6 +747,7 @@
   "guidance.review": "Review the finding and its limitations against the intended application behavior. Verify any change in a controlled environment before repeating the audit.",
   "language.en": "English",
   "language.pl": "Polski",
+  "language.notSaved": "Could not save the language for the next start. The window may open in another language next time.",
   "fixture.ready": "Loopback development fixture:",
   "error.desktopStartup": "The desktop runtime could not start. Check the Tauri system prerequisites.",
   "export.title": "Save report",

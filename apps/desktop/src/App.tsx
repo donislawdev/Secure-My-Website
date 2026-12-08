@@ -9,10 +9,12 @@ import { useAudit } from "./useAudit";
 import { useProjectFile } from "./useProjectFile";
 import { useAcceptedWarnings } from "./useAcceptedWarnings";
 import { usePageSearch } from "./usePageSearch";
+import { useLanguage } from "./useLanguage";
+import { StatusLine } from "./ui/StatusLine";
 import { translator, type Language } from "./i18n.ts";
 
-export function App() {
-  const [language, setLanguage] = useState<Language>("en");
+export function App({ initialLanguage }: { initialLanguage: Language }) {
+  const { language, choose: chooseLanguage, notSaved } = useLanguage(initialLanguage);
   const [screen, setScreen] = useState<"audit" | "about">("audit");
   const [exporting, setExporting] = useState(false);
   const audit = useAudit(exporting);
@@ -75,13 +77,14 @@ export function App() {
     <>
       <AppBar
         language={language}
-        onLanguage={setLanguage}
+        onLanguage={chooseLanguage}
         locked={locked}
         actions={actions}
         t={t}
       />
       <Page label={t(screen === "about" ? "about.title" : "inspect.title")}>
         {links.failure && <LinkFailureLine failure={links.failure} t={t} />}
+        {notSaved && <StatusLine error>{t("language.notSaved")}</StatusLine>}
         {screen === "about" ? (
           <AboutScreen version={__APP_VERSION__} author={__APP_AUTHOR__} t={t} />
         ) : (

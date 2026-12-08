@@ -2,6 +2,8 @@ import { StrictMode, lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { App } from "./App";
+import type { Language } from "./i18n.ts";
+import { startLanguage } from "./language.ts";
 import "../../../resources/palette.css";
 import "../../../resources/tokens.css";
 import "./theme/fonts.css";
@@ -15,6 +17,7 @@ const Catalog = lazy(() => import("./catalog/Catalog"));
 const SocialPreview = lazy(() => import("./social/SocialPreview"));
 
 type View = "app" | "catalog" | "social";
+type Start = { view: View; language: Language };
 
 /** The view a browser preview asks for in its address. */
 function previewView(): View {
@@ -23,17 +26,30 @@ function previewView(): View {
 }
 
 function Root() {
-  const [view, setView] = useState<View | null>(isTauri() ? null : previewView());
+  // A browser preview always starts in English, so captured screens do not depend
+  // on the language of the machine.
+  const [start, setStart] = useState<Start | null>(
+    isTauri() ? null : { view: previewView(), language: "en" },
+  );
   useEffect(() => {
-    if (view !== null) return;
-    invoke<unknown>("launch_view")
-      .then((value) => setView(value === "catalog" ? "catalog" : "app"))
-      .catch(() => setView("app"));
-  }, [view]);
-  if (view === null) return null;
-  if (view === "app") return <App />;
+    if (start !== null) return;
+    // Nothing is shown until both answers are in, so the window opens in its language.
+    void Promise.all([
+      invoke<unknown>("launch_view").catch(() => "app"),
+      invoke<unknown>("saved_language").catch(() => null),
+    ]).then(([view, saved]) =>
+      setStart({
+        view: view === "catalog" ? "catalog" : "app",
+        language: startLanguage(saved, navigator.languages),
+      }),
+    );
+  }, [start]);
+  if (start === null) return null;
+  if (start.view === "app") return <App initialLanguage={start.language} />;
   return (
-    <Suspense fallback={null}>{view === "catalog" ? <Catalog /> : <SocialPreview />}</Suspense>
+    <Suspense fallback={null}>
+      {start.view === "catalog" ? <Catalog /> : <SocialPreview />}
+    </Suspense>
   );
 }
 

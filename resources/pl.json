@@ -747,6 +747,7 @@
   "guidance.review": "Porównaj wynik i jego ograniczenia z zamierzonym zachowaniem aplikacji. Sprawdź każdą zmianę w kontrolowanym środowisku przed powtórzeniem audytu.",
   "language.en": "English",
   "language.pl": "Polski",
+  "language.notSaved": "Nie udało się zapisać języka na następne uruchomienie. Następnym razem okno może otworzyć się w innym języku.",
   "fixture.ready": "Lokalny serwer testowy:",
   "error.desktopStartup": "Nie udało się uruchomić aplikacji. Sprawdź wymagane składniki systemowe Tauri.",
   "export.title": "Zapisz raport",

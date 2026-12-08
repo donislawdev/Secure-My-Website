@@ -20,6 +20,13 @@ tauri-plugin-dialog = "=2.9.0"
 # GPL-3.0, a library and not a dataset. On Windows and Linux it needs only `log` and
 # `url`, which the program already links.
 webbrowser = "=1.2.8"
+# Read and write the window's settings file. Both are already in the program
+# through header-audit, with the same version requirement.
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

@@ -7,7 +7,7 @@ pub mod certificate;
 pub mod comparison;
 pub mod evidence;
 pub mod export;
-mod files;
+pub mod files;
 pub mod import;
 pub mod pages;
 pub mod project;

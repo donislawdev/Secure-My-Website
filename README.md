@@ -4,7 +4,7 @@ A free, open-source desktop app and CLI for a focused audit of HTTP response hea
 
 ## What works today
 
-Enter an HTTP or HTTPS address, or a list of up to 20, and inspect thirteen checks for each: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS signals, cross-origin isolation, outdated security headers, cookies, software disclosure and response caching. The desktop app has a dark interface in English and Polish. Each result opens with one sentence and the problems to fix first, then lists the checks in groups, problems first. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
+Enter an HTTP or HTTPS address, or a list of up to 20, and inspect thirteen checks for each: HTTPS transport, HSTS, CSP, X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS signals, cross-origin isolation, outdated security headers, cookies, software disclosure and response caching. The desktop app has a dark interface in English and Polish. It opens in the language you chose last time, or in the language of your system. Each result opens with one sentence and the problems to fix first, then lists the checks in groups, problems first. Desktop and CLI share the Rust engine and save reports as HTML, Markdown or JSON.
 
 This is a **developer preview**. It inspects headers from one response for each address and optionally sends a manually supplied Bearer token. It does not execute JavaScript, perform browser login or crawl pages. It is not a complete vulnerability scanner. A present policy requires contextual review. Missing document headers are not automatically vulnerabilities on an API. There is no overall security score.
 
