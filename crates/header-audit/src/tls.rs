@@ -10,6 +10,21 @@ use rustls::{
 use rustls_platform_verifier::Verifier;
 use std::{error, io, sync::Arc, time::Duration};
 
+/// The cryptography of every TLS connection the program makes: rustls with *ring*.
+///
+/// rustls deprecates its *ring* provider because *ring* has no post-quantum key
+/// exchange. The other provider rustls ships is a native dependency of its own,
+/// with its own build and licence to review, so the program keeps *ring* and asks
+/// for it here and nowhere else. The connections still offer every classical key
+/// exchange rustls has.
+#[expect(
+    deprecated,
+    reason = "rustls deprecates the ring provider, which the program keeps on purpose"
+)]
+pub(crate) fn crypto_provider() -> CryptoProvider {
+    ring::default_provider()
+}
+
 pub(super) fn config() -> Result<ClientConfig, AuditError> {
     config_with_verifier(Verifier::new)
 }
@@ -17,7 +32,7 @@ pub(super) fn config() -> Result<ClientConfig, AuditError> {
 pub(super) fn config_with_verifier(
     verifier: impl FnOnce(Arc<CryptoProvider>) -> Result<Verifier, Error>,
 ) -> Result<ClientConfig, AuditError> {
-    let provider = Arc::new(ring::default_provider());
+    let provider = Arc::new(crypto_provider());
     let verifier = verifier(provider.clone()).map_err(|_| AuditError::TlsSetup)?;
     let mut config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

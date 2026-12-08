@@ -124,16 +124,15 @@ fn tls_fixture_with(
         .push(ExtendedKeyUsagePurpose::ServerAuth);
     configure(&mut params);
     let leaf = params.signed_by(&key, &issuer).unwrap();
-    let config =
-        ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_protocol_versions(&[version])
-            .unwrap()
-            .with_no_client_auth()
-            .with_single_cert(
-                vec![leaf.der().clone(), ca.der().clone()],
-                PrivatePkcs8KeyDer::from(key.serialize_der()).into(),
-            )
-            .unwrap();
+    let config = ServerConfig::builder_with_provider(Arc::new(tls::crypto_provider()))
+        .with_protocol_versions(&[version])
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![leaf.der().clone(), ca.der().clone()],
+            PrivatePkcs8KeyDer::from(key.serialize_der()).into(),
+        )
+        .unwrap();
     (config, ca.der().clone())
 }
 

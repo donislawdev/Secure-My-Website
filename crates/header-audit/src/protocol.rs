@@ -88,14 +88,12 @@ pub(crate) fn probe_origin(origin: &str) -> Http3Probe {
 
 fn platform_tls() -> Option<rustls::ClientConfig> {
     Some(
-        rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .ok()?
-        .with_platform_verifier()
-        .ok()?
-        .with_no_client_auth(),
+        rustls::ClientConfig::builder_with_provider(Arc::new(crate::tls::crypto_provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .ok()?
+            .with_platform_verifier()
+            .ok()?
+            .with_no_client_auth(),
     )
 }
 
@@ -200,7 +198,7 @@ mod tests {
     #[tokio::test]
     async fn http3_requires_a_verified_response_and_only_sends_anonymous_head_to_root() {
         let identity = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(crate::tls::crypto_provider());
         let mut tls = rustls::ServerConfig::builder_with_provider(provider.clone())
             .with_protocol_versions(&[&rustls::version::TLS13])
             .unwrap()
