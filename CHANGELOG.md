@@ -4,6 +4,8 @@
 
 ### Changes
 
+- On Windows, the desktop app window opens centred on the screen and fits above the taskbar. On a smaller screen it opens smaller, down to its minimum size, instead of reaching under the taskbar. The save dialog suggests `secure-my-website-report` as the name of a saved report instead of `header-audit`.
+
 - Results now match how serious each finding is, in line with the scoring of the Mozilla HTTP Observatory:
   - A Content Security Policy that limits scripts passes. A policy that lets injected scripts run needs attention: `unsafe-inline` without a nonce, a hash or `strict-dynamic`, a script source of `*`, `http:`, `https:` or `data:`, no script directive at all, or an empty policy. `unsafe-inline` next to a nonce, a hash or `strict-dynamic` no longer counts, because browsers ignore it there.
   - HSTS with a `max-age` under six months calls for review.

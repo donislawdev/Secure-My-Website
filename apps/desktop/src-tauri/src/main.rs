@@ -192,7 +192,7 @@ async fn export_report(
             .set_parent(&window)
             .set_title(language.text("export.dialogTitle"))
             .add_filter(language.text(format.label_key()), &[format.extension()])
-            .set_file_name(format!("header-audit.{}", format.extension()))
+            .set_file_name(format!("secure-my-website-report.{}", format.extension()))
             .blocking_save_file();
         let Some(path) = path else { return Ok(false) };
         let path = path.into_path().map_err(|_| "error.exportPath")?;
