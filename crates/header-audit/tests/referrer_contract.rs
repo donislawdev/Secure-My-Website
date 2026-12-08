@@ -4,11 +4,16 @@ use reqwest::{
     header::{HeaderMap, HeaderValue},
 };
 
+/// Builds the fields from bytes, as a server sends them. String conversion rejects
+/// non-ASCII text, which a server may still send and some cases need.
 fn headers(values: &[&str]) -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.insert("content-type", HeaderValue::from_static("text/html"));
     for value in values {
-        headers.append("referrer-policy", HeaderValue::from_str(value).unwrap());
+        headers.append(
+            "referrer-policy",
+            HeaderValue::from_bytes(value.as_bytes()).unwrap(),
+        );
     }
     headers
 }
