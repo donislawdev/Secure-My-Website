@@ -4,25 +4,20 @@ use rustls::{
     CertificateError, ClientConfig, DigitallySignedStruct, DistinguishedName, Error,
     SignatureScheme,
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
-    crypto::{CryptoProvider, ring},
+    crypto::{CryptoProvider, aws_lc_rs},
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
 use rustls_platform_verifier::Verifier;
 use std::{error, io, sync::Arc, time::Duration};
 
-/// The cryptography of every TLS connection the program makes: rustls with *ring*.
+/// The cryptography of every TLS connection the program makes: rustls with AWS-LC.
 ///
-/// rustls deprecates its *ring* provider because *ring* has no post-quantum key
-/// exchange. The other provider rustls ships is a native dependency of its own,
-/// with its own build and licence to review, so the program keeps *ring* and asks
-/// for it here and nowhere else. The connections still offer every classical key
-/// exchange rustls has.
-#[expect(
-    deprecated,
-    reason = "rustls deprecates the ring provider, which the program keeps on purpose"
-)]
+/// The HTTPS client, the HTTP/3 check and the test servers all ask for it here, so
+/// they cannot drift apart. AWS-LC offers the post-quantum hybrid key exchange
+/// X25519MLKEM768 first, as current browsers do, and still sends a classical X25519
+/// share, so a server without ML-KEM needs no extra round trip.
 pub(crate) fn crypto_provider() -> CryptoProvider {
-    ring::default_provider()
+    aws_lc_rs::default_provider()
 }
 
 pub(super) fn config() -> Result<ClientConfig, AuditError> {

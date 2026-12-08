@@ -513,7 +513,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## HTTP protocol checks
 
-The HTTPS client uses Rustls, ring, the platform certificate verifier and h2 for HTTP/2. The optional HTTP/3 check uses h3, h3-quinn and Quinn with the same certificate verification library. The selected notices below cover part of this graph. Exact dependency versions are in Cargo.lock.
+The HTTPS client uses Rustls with the AWS-LC cryptography library through aws-lc-rs, the platform certificate verifier and h2 for HTTP/2. The optional HTTP/3 check uses h3, h3-quinn and Quinn with the same cryptography and certificate verification library. The selected notices below cover part of this graph. Exact dependency versions are in Cargo.lock.
 
 `h2-0.4.21/LICENSE`
 
