@@ -193,6 +193,8 @@ gh attestation verify secure-my-website_VERSION_linux_amd64.tar.gz -R donislawde
   `Get-AuthenticodeSignature` on Windows, and `spctl -a -vv` and `xcrun stapler validate` on the
   bundle on macOS.
 
+[SECURITY.md](SECURITY.md#verifying-a-download) says what is signed, with which certificate, and why.
+
 ### Build it from source
 
 You need [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) 26 and the

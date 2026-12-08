@@ -119,12 +119,60 @@ not raise its own privileges.
 - **A problem in the web view or in a dependency that the tool does not reach.** Please report
   problems in WebView2, WebKit or WebKitGTK to their makers.
 
+## Verifying a download
+
+A release is made in four steps, and nothing is published until a person reads the draft and
+publishes it. A workflow builds the programs from the tag on runners GitHub hosts, runs them, and
+signs a statement of how they were built. The programs are then signed on the machines that hold the
+keys: the Windows ones with a cryptographic card that cannot give its key away, and the macOS ones on
+a Mac, where Apple notarises them. A second workflow fetches the signed archives back from the draft
+and signs a statement of what they hold. When the release is published, a third downloads it the way
+a person would and checks every one of the things below.
+
+**What is signed.**
+
+- **Windows.** `secure-my-website.exe` and `secure-my-website-desktop.exe` carry an Authenticode
+  signature with an RFC 3161 timestamp, so the signature stays valid after the certificate expires.
+  The certificate is issued by Certum. The installer, `secure-my-website-setup_VERSION_windows_amd64.msi`,
+  is built from the signed programs on the same machine and signed with the same certificate, in the
+  name of Secure My Website, which Windows shows when it asks whether to let the installer make
+  changes.
+- **macOS.** `secure-my-website.app` and `secure-my-website-desktop.app` are signed with an Apple
+  Developer ID Application certificate, with the hardened runtime and a timestamp, and notarised by
+  Apple. The ticket is stapled into the bundle, so macOS checks it without asking the network.
+- **Linux.** The programs are not signed. The statement of how they were built answers for them.
+
+The SHA-256 fingerprints of both certificates are pinned in `.github/release/codesign.toml`. The
+signing script refuses a file signed by any other certificate, and so does the check of the published
+release. To compare a file with the pin yourself, in PowerShell 7
+`(Get-AuthenticodeSignature .\secure-my-website.exe).SignerCertificate.GetCertHashString('SHA256')`,
+and on macOS `codesign -d --extract-certificates secure-my-website.app` followed by
+`shasum -a 256 codesign0`.
+
+**What every release carries for checking.** The four files whose names start with `verify-`:
+`verify-SHA256SUMS.txt` with the SHA-256 of every archive and of the installer, the bill of materials
+in SPDX (`.spdx.json`), the statement of how the unsigned build was made
+(`.provenance.sigstore.json`), and the statement of what the signed archives hold
+(`.sbom.sigstore.json`). The two statements are Sigstore bundles, so they can be checked offline.
+
+**How to check.** The commands are under [Checking a download](README.md#checking-a-download) in the
+README, each release page repeats them for its version, and the check of the published release runs
+them word for word. The statement of how a build was made describes only the files nothing signed,
+the Linux archives and the bill of materials, because signing changes the bytes of the others. That is
+why the commands for a signed archive ask for the bill of materials with `--predicate-type`.
+
+**A release is never replaced.** Releases in this repository are immutable, so a published file cannot
+change and a release cannot be given a new file. A broken release is marked as a pre-release, which
+takes it off the latest-release link, with a sentence at the top of its notes, and the fix comes in a
+new release. The program is GPL-3.0-only, so the code that produced a release is the code at its tag.
+
 ## Dependencies and automation
 
 `Cargo.lock` and `package-lock.json` are tracked, so the same commit builds from the same
 dependencies, and `rust-toolchain.toml` pins the Rust version. The CI workflow in
 `.github/workflows` starts from a read-only token and uses no secret, so a pull request from a fork
-gets the same checks as one from the owner.
+gets the same checks as one from the owner. `deny.toml` lists the licences the programs may carry,
+and CI checks every crate against it.
 
 ## Code of conduct
 

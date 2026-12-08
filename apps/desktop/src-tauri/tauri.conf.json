@@ -32,6 +32,7 @@
   "bundle": {
     "active": false,
     "publisher": "DonislawDev",
+    "homepage": "https://securemywebsite.donislawdev.com/",
     "copyright": "Copyright © 2026 DonislawDev. GPL-3.0-only",
     "icon": ["icons/icon.ico", "icons/icon.png"]
   }
