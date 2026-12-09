@@ -8,7 +8,7 @@ repository, step by step, so that each step is code a test can run.
     python3 .github/scripts/release.py changelog --version 0.1.0 --notes notes.md
     python3 .github/scripts/release.py contents --tag v0.1.0 --out contents
     python3 .github/scripts/release.py build --os windows
-    python3 .github/scripts/release.py pack --tag v0.1.0 --os windows --notices contents/notices --out dist
+    python3 .github/scripts/release.py pack --tag v0.1.0 --os windows --notices contents/notices --out packed
     python3 .github/scripts/release.py try --tag v0.1.0 --os windows --unpacked unpacked
     python3 .github/scripts/release.py handover --tag v0.1.0 --dir incoming
     python3 .github/scripts/release.py draft --tag v0.1.0 --notes notes.md
