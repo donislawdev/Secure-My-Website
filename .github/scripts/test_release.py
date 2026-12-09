@@ -533,21 +533,22 @@ class Imports(Folder):
         for magic in (0x20B, 0x10B):
             with self.subTest(magic=hex(magic)):
                 path = self.put(portable_executable(["KERNEL32.dll", "VCRUNTIME140.dll"],
-                                                    ["api-ms-win-crt-heap-l1-1-0.dll"], magic))
+                                                    ["api-ms-win-crt-heap-l1-1-0.dll", "MSVCP140.dll"], magic))
                 names = release.dlls_imported_by(path)
-                self.assertEqual(names, ["KERNEL32.dll", "VCRUNTIME140.dll", "api-ms-win-crt-heap-l1-1-0.dll"])
-                self.assertEqual(release.c_runtime_in(names), ["VCRUNTIME140.dll", "api-ms-win-crt-heap-l1-1-0.dll"])
+                self.assertEqual(names, ["KERNEL32.dll", "VCRUNTIME140.dll", "api-ms-win-crt-heap-l1-1-0.dll",
+                                         "MSVCP140.dll"])
+                self.assertEqual(release.c_runtime_in(names), ["MSVCP140.dll", "VCRUNTIME140.dll"])
 
     def test_a_program_without_the_runtime_has_none(self):
         path = self.put(portable_executable(["kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll"], []))
         self.assertEqual(release.c_runtime_in(release.dlls_imported_by(path)), [])
 
-    def test_every_library_of_the_runtime_is_named(self):
+    def test_the_visual_cpp_runtime_is_named_and_the_universal_one_windows_ships_is_not(self):
         for dll in ("vcruntime140.dll", "VCRUNTIME140_1.dll", "msvcp140.dll", "msvcp140_2.dll",
-                    "msvcp140_atomic_wait.dll", "ucrtbase.dll", "ucrtbased.dll", "vcruntime140d.dll",
-                    "concrt140.dll", "api-ms-win-crt-runtime-l1-1-0.dll"):
+                    "msvcp140_atomic_wait.dll", "ucrtbased.dll", "vcruntime140d.dll", "concrt140.dll"):
             self.assertEqual(release.c_runtime_in([dll]), [dll], dll)
-        for dll in ("kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll", "bcryptprimitives.dll", "ntdll.dll"):
+        for dll in ("kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll", "bcryptprimitives.dll", "ntdll.dll",
+                    "ucrtbase.dll", "api-ms-win-crt-runtime-l1-1-0.dll", "API-MS-WIN-CRT-HEAP-L1-1-0.dll"):
             self.assertEqual(release.c_runtime_in([dll]), [], dll)
 
     def test_what_is_not_a_windows_program_is_refused(self):

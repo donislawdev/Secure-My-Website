@@ -94,13 +94,19 @@ COMMANDS_ALLOWED = (("gh", "attestation", "verify"), ("gh", "release", "verify-a
 # pastes them into a shell, and there <version> would be a redirection.
 VERSION_SLOT = "VERSION"
 
-# The C runtime of Microsoft's compiler. .cargo/config.toml links it into the
-# programs, because Windows does not ship it and a program that imports it does
-# not start on a machine without the Visual C++ Redistributable. Asked of the
-# released file, because a RUSTFLAGS variable would replace that setting without
-# a word.
-C_RUNTIME = re.compile(r"^((vcruntime|msvcp|concrt|vccorlib|vcomp)\d+d?(_[a-z0-9_]+)?|ucrtbased?|"
-                       r"api-ms-win-crt-[a-z0-9-]+)\.dll$", re.IGNORECASE)
+# The Visual C++ runtime of Microsoft's compiler. Windows does not ship it, and a
+# program that imports it does not start on a machine without the Visual C++
+# Redistributable, so .cargo/config.toml and tauri-build link it into the
+# programs. Asked of the released file, because a RUSTFLAGS variable would
+# replace that setting without a word.
+#
+# The Universal C runtime, ucrtbase.dll and the api-ms-win-crt-* sets that lead
+# to it, is not on this list. It is part of Windows since Windows 10 and Windows
+# Server 2016, and Windows 10 is the oldest the programs promise. tauri-build leaves it
+# to Windows in the window, as Microsoft recommends. Its debug build,
+# ucrtbased.dll, comes with no Windows and stays on the list.
+C_RUNTIME = re.compile(r"^((vcruntime|msvcp|concrt|vccorlib|vcomp)\d+d?(_[a-z0-9_]+)?|ucrtbased)\.dll$",
+                       re.IGNORECASE)
 # Every variable Cargo reads compiler flags from. Any of them, even set to an
 # empty string, replaces the flags in .cargo/config.toml.
 FLAG_VARIABLES = re.compile(r"^(RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_BUILD_RUSTFLAGS|"

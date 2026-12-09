@@ -4,13 +4,15 @@
 # them. A Rust program built with the MSVC toolchain otherwise imports
 # vcruntime140.dll, which Windows does not ship: it comes with the Visual C++
 # Redistributable, and on a machine without it the program does not start at
-# all. tauri-build links the Visual C++ part into the window by itself, and this
-# setting does it for the command line too, and links the Universal C runtime
-# into both, so neither program asks the loader for a runtime library.
+# all. This setting links the whole C runtime into the command line, so it asks
+# the loader for no runtime library. In the window tauri-build links the Visual
+# C++ part and leaves the Universal C runtime to Windows, which has carried it
+# since Windows 10, as Microsoft recommends.
 #
 # Set here and not only where a release is built, so that every build, the tests
 # included, makes what a release ships. The release workflow reads the import
-# table of both shipped programs and refuses one that imports a runtime library.
+# table of both shipped programs and refuses one that imports the Visual C++
+# runtime.
 # A RUSTFLAGS variable in the environment replaces this setting without a word,
 # so nothing in CI or in the release sets one, and the release refuses to build
 # with one set.
