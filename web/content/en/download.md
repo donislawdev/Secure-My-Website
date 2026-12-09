@@ -8,13 +8,15 @@ lead: "Two programs come together: `secure-my-website-desktop` is the window and
 
 ## Download a release
 
-Releases are published on the [releases page on GitHub](https://github.com/donislawdev/Secure-My-Website/releases/latest), with the files for each system. The first release is being prepared. Until it is out, build the programs from source as shown below.
+Every release is on the [releases page on GitHub](https://github.com/donislawdev/Secure-My-Website/releases/latest). It has an archive for each program and system, and for Windows also an installer, the `.msi`, that puts the window in the Start menu and `secure-my-website` on the `PATH` for every account on the computer. The Windows programs and the installer are signed, and the macOS programs are signed and notarised by Apple. Which file to take, and how to check what you downloaded, is under [Download and run](https://github.com/donislawdev/Secure-My-Website#download-and-run) in the README.
+
+You can also build the programs from source, as shown below.
 
 ## What each system needs
 
-- **Windows 10 or 11.** The window uses the Microsoft Edge WebView2 Runtime. Windows 11 includes it, and Microsoft has installed it on nearly every Windows 10 device. If the window does not open, install the runtime from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
-- **macOS.** The window uses the web view that comes with the system.
-- **Linux.** The window uses WebKitGTK 4.1 and GTK 3, which current desktop distributions provide.
+- **Windows 10 or 11, x64.** The window uses the Microsoft Edge WebView2 Runtime. Windows 11 includes it, and Microsoft has installed it on nearly every Windows 10 device. If the window does not open, install the runtime from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **macOS 11 or newer, Apple silicon.** The window uses the web view that comes with the system.
+- **Linux x64 with glibc 2.35 or newer, such as Ubuntu 22.04.** The window uses WebKitGTK 4.1 and GTK 3, which current desktop distributions provide.
 
 The command line needs nothing else on any system.
 

@@ -1,5 +1,5 @@
 ---
-translatedFrom: cb90f56ec5378fd7a971acaf9400d3463d18e9d0
+translatedFrom: 01039a52af9bec38f493c9731bb0073410712ae6
 title: Pobierz Secure My Website
 linkTitle: Pobierz
 seoTitle: "Pobierz Secure My Website na Windows, macOS i Linuksa"
@@ -9,13 +9,15 @@ lead: "W komplecie są dwa programy: `secure-my-website-desktop` to okno, a `sec
 
 ## Pobierz wydanie
 
-Wydania są publikowane na [stronie wydań na GitHubie](https://github.com/donislawdev/Secure-My-Website/releases/latest), z plikami dla każdego systemu. Pierwsze wydanie jest w przygotowaniu. Do tego czasu zbuduj programy ze źródeł, jak niżej.
+Każde wydanie jest na [stronie wydań na GitHubie](https://github.com/donislawdev/Secure-My-Website/releases/latest). Ma archiwum dla każdego programu i systemu, a dla Windows także instalator `.msi`, który dodaje okno do menu Start i `secure-my-website` do `PATH` dla każdego konta na komputerze. Programy na Windows i instalator są podpisane, a programy na macOS podpisane i notaryzowane przez Apple. Który plik wybrać i jak sprawdzić pobrany plik, opisuje sekcja [Download and run](https://github.com/donislawdev/Secure-My-Website#download-and-run) w README (po angielsku).
+
+Możesz też zbudować programy ze źródeł, jak niżej.
 
 ## Czego potrzebuje każdy system
 
-- **Windows 10 albo 11.** Okno korzysta z Microsoft Edge WebView2 Runtime. Windows 11 ma go wbudowanego, a Microsoft zainstalował go na prawie każdym komputerze z Windows 10. Jeśli okno się nie otwiera, zainstaluj runtime ze [strony Microsoftu](https://developer.microsoft.com/microsoft-edge/webview2/).
-- **macOS.** Okno korzysta z widoku stron wbudowanego w system.
-- **Linux.** Okno korzysta z WebKitGTK 4.1 i GTK 3, które mają aktualne dystrybucje z pulpitem.
+- **Windows 10 albo 11, x64.** Okno korzysta z Microsoft Edge WebView2 Runtime. Windows 11 ma go wbudowanego, a Microsoft zainstalował go na prawie każdym komputerze z Windows 10. Jeśli okno się nie otwiera, zainstaluj runtime ze [strony Microsoftu](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **macOS 11 albo nowszy, Apple silicon.** Okno korzysta z widoku stron wbudowanego w system.
+- **Linux x64 z glibc 2.35 albo nowszym, na przykład Ubuntu 22.04.** Okno korzysta z WebKitGTK 4.1 i GTK 3, które mają aktualne dystrybucje z pulpitem.
 
 Wiersz poleceń nie potrzebuje niczego więcej na żadnym systemie.
 
