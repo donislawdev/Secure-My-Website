@@ -56,10 +56,17 @@
   overflow-wrap: anywhere;
 }
 
-.scan__result {
+/* The counts of an address, and the groups of a check that differs between
+   addresses. Wrapped lines stay closer than the rows around them, so they read as
+   one row. */
+.scan__result,
+.scan__groups {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+}
+
+.scan__result {
   margin-inline-start: auto;
 }
 
@@ -70,4 +77,9 @@
   color: var(--status-color);
   font-weight: var(--weight-bold);
   white-space: nowrap;
+}
+
+/* A group can list every address of the scan, longer than the row, so it wraps. */
+.scan__count--positions {
+  white-space: normal;
 }

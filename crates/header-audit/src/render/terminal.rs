@@ -7,9 +7,10 @@
 //! file carries escape codes.
 
 use super::{
-    Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
-    final_origin_fact, groups, notices, present_groups, response_facts, scan_summary, status_mark,
-    summary,
+    Fact, Group, Tone, asks_for_action,
+    differences::{differences, none_text, placed_text},
+    entry_heading, evidence, evidence_note, failure_lines, final_origin_fact, groups, notices,
+    present_groups, response_facts, scan_summary, status_mark, summary,
 };
 use crate::{
     Finding, InspectionFailure, Report, Status,
@@ -305,6 +306,44 @@ fn write_scan_summary(out: &mut impl Write, scan: &ScanRun, style: Style) -> io:
         style.strong(out, &format!("{}.", t("scan.incompleteTitle")))?;
         write!(out, " ")?;
         lines(out, t("scan.incomplete"), 2)?;
+    }
+    write_differences(out, scan, style)
+}
+
+/// The checks whose result is not the same on every checked address, each with its
+/// groups on the next line, or that there are none. Nothing when fewer than two
+/// addresses have a report.
+fn write_differences(out: &mut impl Write, scan: &ScanRun, style: Style) -> io::Result<()> {
+    let Some(found) = differences(scan) else {
+        return Ok(());
+    };
+    let t = |key| LANGUAGE.text(key);
+    writeln!(out)?;
+    style.strong(out, t("scan.differencesTitle"))?;
+    write!(out, "\n  ")?;
+    if found.is_empty() {
+        style.muted(out, &none_text(scan, LANGUAGE))?;
+        return writeln!(out);
+    }
+    style.muted(out, t("scan.differencesLead"))?;
+    writeln!(out)?;
+    for difference in &found {
+        write!(out, "  ")?;
+        plain(out, t(difference.title_key))?;
+        write!(out, "\n    ")?;
+        for (index, placed) in difference.groups.iter().enumerate() {
+            if index > 0 {
+                style.muted(out, " · ")?;
+            }
+            let text = placed_text(placed, LANGUAGE);
+            if placed.group.folded {
+                style.muted(out, &text)?;
+            } else {
+                let status = placed.group.statuses[0];
+                style.status(out, status, &format!("{} {text}", status_mark(status).text))?;
+            }
+        }
+        writeln!(out)?;
     }
     Ok(())
 }

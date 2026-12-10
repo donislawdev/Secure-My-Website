@@ -1,0 +1,113 @@
+[
+  {
+    "name": "every compared check has the same group on both pages",
+    "entries": [
+      { "https": "pass", "hsts": "warning", "csp": "review" },
+      { "https": "pass", "hsts": "warning", "csp": "review" }
+    ],
+    "differences": []
+  },
+  {
+    "name": "one page without HSTS, with an address without a report between them",
+    "entries": [
+      { "https": "pass", "hsts": "pass" },
+      null,
+      { "https": "pass", "hsts": "warning" },
+      { "https": "pass", "hsts": "pass" }
+    ],
+    "differences": [
+      {
+        "id": "hsts",
+        "groups": [
+          ["warning", [3]],
+          ["pass", [1, 4]]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "information and not applicable share the folded group",
+    "entries": [
+      { "referrer": "info", "isolation": "notApplicable" },
+      { "referrer": "notApplicable", "isolation": "info" }
+    ],
+    "differences": []
+  },
+  {
+    "name": "cookies, response caching and CORS are not compared",
+    "entries": [
+      { "cors": "review", "cookies": "warning", "cache": "warning" },
+      { "cors": "info", "cookies": "notApplicable", "cache": "pass" }
+    ],
+    "differences": []
+  },
+  {
+    "name": "the worst group comes first, then the order of the audit",
+    "entries": [
+      { "https": "pass", "referrer": "pass", "framing": "pass" },
+      { "https": "review", "referrer": "info", "framing": "warning" }
+    ],
+    "differences": [
+      {
+        "id": "framing",
+        "groups": [
+          ["warning", [2]],
+          ["pass", [1]]
+        ]
+      },
+      {
+        "id": "https",
+        "groups": [
+          ["review", [2]],
+          ["pass", [1]]
+        ]
+      },
+      {
+        "id": "referrer",
+        "groups": [
+          ["pass", [1]],
+          ["folded", [2]]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "four groups at once, listed in the order of the statuses",
+    "entries": [
+      { "csp": "pass" },
+      { "csp": "info" },
+      { "csp": "review" },
+      { "csp": "warning" },
+      { "csp": "review" }
+    ],
+    "differences": [
+      {
+        "id": "csp",
+        "groups": [
+          ["warning", [4]],
+          ["review", [3, 5]],
+          ["pass", [1]],
+          ["folded", [2]]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a check missing from a report is not compared on that address",
+    "entries": [{ "hsts": "pass", "csp": "pass" }, { "hsts": "pass" }, { "csp": "warning" }],
+    "differences": [
+      {
+        "id": "csp",
+        "groups": [
+          ["warning", [3]],
+          ["pass", [1]]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "fewer than two reports compare nothing",
+    "entries": [{ "hsts": "pass" }, null, null],
+    "differences": null
+  }
+]

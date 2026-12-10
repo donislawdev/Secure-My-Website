@@ -8,9 +8,10 @@
 //! meaning, instead of every punctuation mark.
 
 use super::{
-    Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
-    final_origin_fact, groups, notices, present_groups, response_facts, scan_summary, status_mark,
-    summary,
+    Fact, Group, Tone, asks_for_action,
+    differences::{Difference, differences, none_text, placed_text},
+    entry_heading, evidence, evidence_note, failure_lines, final_origin_fact, groups, notices,
+    present_groups, response_facts, scan_summary, status_mark, summary,
 };
 use crate::{
     Finding, Report, Status,
@@ -124,6 +125,7 @@ pub(crate) fn render(scan: &ScanRun, language: Language, out: &mut impl Write) -
             }
             writeln!(out, " |")?;
         }
+        differences_table(scan, language, out)?;
     }
     let levels = if total > 1 {
         Levels::ENTRY
@@ -199,6 +201,54 @@ fn group_title(group: &Group, language: Language) -> String {
     } else {
         format!("{} {label} ({count})", status_mark(group.statuses[0]).text)
     }
+}
+
+/// The checks whose result is not the same on every checked address, as a table
+/// after the table of addresses, or one sentence when there are none. Nothing when
+/// fewer than two addresses have a report.
+fn differences_table(scan: &ScanRun, language: Language, out: &mut impl Write) -> io::Result<()> {
+    let Some(found) = differences(scan) else {
+        return Ok(());
+    };
+    let t = |key| language.text(key);
+    write!(out, "\n**")?;
+    text(out, t("scan.differencesTitle"))?;
+    write!(out, ".** ")?;
+    if found.is_empty() {
+        text(out, &none_text(scan, language))?;
+        return writeln!(out);
+    }
+    text(out, t("scan.differencesLead"))?;
+    write!(out, "\n\n| ")?;
+    text(out, t("scan.check"))?;
+    write!(out, " | ")?;
+    text(out, t("report.result"))?;
+    writeln!(out, " |\n| --- | --- |")?;
+    for difference in &found {
+        write!(out, "| ")?;
+        text(out, t(difference.title_key))?;
+        write!(out, " | ")?;
+        text(out, &difference_text(difference, language))?;
+        writeln!(out, " |")?;
+    }
+    Ok(())
+}
+
+/// "▲ To fix: 2 · ✓ In order: 1, 4", the groups of a differing check.
+fn difference_text(difference: &Difference, language: Language) -> String {
+    difference
+        .groups
+        .iter()
+        .map(|placed| {
+            let words = placed_text(placed, language);
+            if placed.group.folded {
+                words
+            } else {
+                format!("{} {words}", status_mark(placed.group.statuses[0]).text)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// "▲ 2 To fix · ◆ 1 Worth a look · ✓ 6 In order · 4 Nothing to do".

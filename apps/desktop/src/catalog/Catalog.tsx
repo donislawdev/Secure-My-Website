@@ -23,6 +23,7 @@ import { Verdict } from "../audit/Verdict";
 import { summary } from "../audit/summary.ts";
 import { ComparisonView } from "../audit/ComparisonView";
 import { ResultActions, type ReportExport } from "../audit/ResultActions";
+import { ScanDifferences } from "../audit/ScanDifferences";
 import { StatusLabel } from "../audit/StatusGlyph";
 import { statusPriority } from "../audit/status.ts";
 import { AboutScreen } from "../shell/AboutScreen";
@@ -40,7 +41,7 @@ import { Panel } from "../ui/Panel";
 import { Popover } from "../ui/Popover";
 import { StatusLine } from "../ui/StatusLine";
 import { Tag } from "../ui/Tag";
-import { isReport, type Finding, type Report, type ReportComparison } from "../model.ts";
+import { isReport, statuses, type Finding, type Report, type ReportComparison } from "../model.ts";
 import { maxScanAddresses, type ScanComparison, type ScanRun } from "../scan.ts";
 import { translator, type Language, type Translate } from "../i18n.ts";
 import type { useAudit } from "../useAudit";
@@ -261,6 +262,33 @@ const severalScan: ScanRun = {
     { address: address(liveReport, longPath), report: liveReport },
   ],
 };
+
+/** Two pages with the same results, so no check differs. */
+const sameScan: ScanRun = {
+  ...severalScan,
+  entries: [
+    { address: address(liveReport), report: liveReport },
+    { address: address(liveReport, "/about"), report: liveReport },
+  ],
+};
+
+/** As many pages as a scan holds, every check in every group: the longest lists. */
+const spreadScan: ScanRun = {
+  ...severalScan,
+  entries: Array.from({ length: 20 }, (_, index) => ({
+    address: address(liveReport, `/page-${index + 1}`),
+    report: {
+      ...liveReport,
+      findings: liveReport.findings.map((finding, check) => ({
+        ...finding,
+        status: statuses[(index + check) % statuses.length]!,
+      })),
+    },
+  })),
+};
+
+/** One page checked and one not, so there is nothing to compare. */
+const oneCheckedScan: ScanRun = { ...severalScan, entries: severalScan.entries.slice(1, 3) };
 
 /** The same pages compared with a baseline that listed other pages. */
 const scanComparison: ScanComparison = (() => {
@@ -1146,6 +1174,13 @@ export default function Catalog() {
             )}
           </Popover>
         </Row>
+      </Section>
+
+      <Section name="Differences between addresses: some, none, every address in every group; nothing with one checked address">
+        <ScanDifferences scan={severalScan} t={t} />
+        <ScanDifferences scan={sameScan} t={t} />
+        <ScanDifferences scan={spreadScan} t={t} />
+        <ScanDifferences scan={oneCheckedScan} t={t} />
       </Section>
 
       <Section name="Find pages: every state of the section">

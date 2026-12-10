@@ -474,6 +474,12 @@ not keep that part. An address without `http://` or `https://` gets `https://`.
 Each address has its own 15 seconds. When one fails, the scan goes on, the report says why that
 address has no result, and the command line ends with `3`.
 
+When at least two addresses have a result, the list of addresses is followed by **Differences
+between addresses**: the checks whose result is not the same on every page, such as a header that
+one page sends and another does not, with the numbers of the addresses in each group. Cookies,
+response caching and CORS are not compared, because they often differ from page to page on
+purpose. If nothing differs, one sentence says so.
+
 ## Find the pages to check
 
 A site often has more pages than one scan checks. **Find pages** in the window, or `--sitemap` in the

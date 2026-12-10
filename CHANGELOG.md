@@ -13,6 +13,11 @@ Notable changes to Secure My Website, newest first. The format follows
   only days or hours are left. The limits depend on how long the certificate was issued for, so
   short-lived certificates do not trigger false alarms. The technical details also show the date
   the certificate is valid from.
+- A scan of several addresses now shows Differences between addresses: the checks whose result is
+  not the same on every checked page, for example a header that one page sends and another does
+  not. It appears in the window, in the command line and in HTML and Markdown reports. Cookies,
+  response caching and CORS are not compared, because they often differ from page to page on
+  purpose.
 
 ## [0.2.0] - 2026-12-09
 

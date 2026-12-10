@@ -4,6 +4,7 @@ import { InspectPanel } from "./InspectPanel";
 import { PageFinder } from "./PageFinder";
 import { ResultActions } from "./ResultActions";
 import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./ResultStates";
+import { ScanDifferences } from "./ScanDifferences";
 import { ScanOverview } from "./ScanOverview";
 import { useReveal } from "./useReveal";
 import { StatusLine } from "../ui/StatusLine";
@@ -144,6 +145,7 @@ export function AuditScreen({
               t={t}
             />
           )}
+          {several && <ScanDifferences scan={scan} t={t} />}
           {entry.report ? (
             <EntryResult
               key={audit.selected}

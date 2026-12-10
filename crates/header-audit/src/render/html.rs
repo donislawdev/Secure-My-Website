@@ -8,9 +8,10 @@
 //! report looks like the result it came from.
 
 use super::{
-    Fact, Group, Tone, asks_for_action, entry_heading, evidence, evidence_note, failure_lines,
-    final_origin_fact, groups, notices, present_groups, response_facts, scan_summary, status_class,
-    summary,
+    Fact, Group, Tone, asks_for_action,
+    differences::{differences, none_text, placed_text},
+    entry_heading, evidence, evidence_note, failure_lines, final_origin_fact, groups, notices,
+    present_groups, response_facts, scan_summary, status_class, summary,
 };
 use crate::{
     Finding, InspectionFailure, Report, Status,
@@ -340,7 +341,53 @@ fn overview(out: &mut String, scan: &ScanRun, language: Language) {
         }
         out.push_str("</td></tr>\n");
     }
-    out.push_str("</tbody>\n</table></div>\n</header>\n");
+    out.push_str("</tbody>\n</table></div>\n");
+    differences_section(out, scan, language);
+    out.push_str("</header>\n");
+}
+
+/// The checks whose result is not the same on every checked address, after the
+/// table of addresses, or one sentence when there are none. Nothing when fewer
+/// than two addresses have a report.
+fn differences_section(out: &mut String, scan: &ScanRun, language: Language) {
+    let Some(found) = differences(scan) else {
+        return;
+    };
+    let t = |key| language.text(key);
+    out.push_str("<h2>");
+    text(out, t("scan.differencesTitle"));
+    out.push_str("</h2>\n<p>");
+    if found.is_empty() {
+        text(out, &none_text(scan, language));
+        out.push_str("</p>\n");
+        return;
+    }
+    text(out, t("scan.differencesLead"));
+    out.push_str("</p>\n<div class=\"table-scroll\"><table class=\"overview\">\n<thead><tr><th scope=\"col\">");
+    text(out, t("scan.check"));
+    out.push_str("</th><th scope=\"col\">");
+    text(out, t("report.result"));
+    out.push_str("</th></tr></thead>\n<tbody>\n");
+    for difference in &found {
+        out.push_str("<tr><td>");
+        text(out, t(difference.title_key));
+        out.push_str("</td><td><span class=\"counts\">");
+        for (index, placed) in difference.groups.iter().enumerate() {
+            if index > 0 {
+                out.push(' ');
+            }
+            let _ = write!(
+                out,
+                "<span class=\"result {}\">",
+                status_class(placed.group.statuses[0])
+            );
+            group_glyphs(out, &placed.group);
+            text(out, &placed_text(placed, language));
+            out.push_str("</span>");
+        }
+        out.push_str("</span></td></tr>\n");
+    }
+    out.push_str("</tbody>\n</table></div>\n");
 }
 
 /// One address: the rest of its header card, then its checks or why it has none.
