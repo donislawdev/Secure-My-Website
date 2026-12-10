@@ -12,7 +12,8 @@
     "legacy",
     "cookies",
     "disclosure",
-    "cache"
+    "cache",
+    "redirect"
   ],
   "maxScanAddresses": 20,
   "reportFormats": [
@@ -31,8 +32,8 @@
       "lead": "A free check of your website's security headers, with what each finding means and what to do next.",
       "points": [
         {
-          "title": "13 checks",
-          "detail": "HSTS, CSP, cookies, CORS and 9 more"
+          "title": "14 checks",
+          "detail": "HSTS, CSP, cookies, CORS and 10 more"
         },
         {
           "title": "Up to 20 pages",
@@ -76,7 +77,7 @@
             "statuses": [
               "pass"
             ],
-            "count": 4,
+            "count": 5,
             "label": "In order"
           },
           {
@@ -97,6 +98,7 @@
           "review",
           "review",
           "review",
+          "pass",
           "pass",
           "pass",
           "pass",
@@ -130,7 +132,7 @@
             "observed": "Shared caches may give its cookie to other users"
           }
         ],
-        "more": "+ 9 more checks"
+        "more": "+ 10 more checks"
       },
       "caption": "Example headers, checked by the program's own engine."
     },
@@ -144,8 +146,8 @@
       "lead": "Darmowe sprawdzenie nagłówków bezpieczeństwa Twojej strony, z wyjaśnieniem każdego wyniku i tym, co zrobić dalej.",
       "points": [
         {
-          "title": "13 kontroli",
-          "detail": "HSTS, CSP, ciasteczka, CORS i 9 innych"
+          "title": "14 kontroli",
+          "detail": "HSTS, CSP, ciasteczka, CORS i 10 innych"
         },
         {
           "title": "Do 20 stron",
@@ -189,7 +191,7 @@
             "statuses": [
               "pass"
             ],
-            "count": 4,
+            "count": 5,
             "label": "W porządku"
           },
           {
@@ -210,6 +212,7 @@
           "review",
           "review",
           "review",
+          "pass",
           "pass",
           "pass",
           "pass",
@@ -243,7 +246,7 @@
             "observed": "Pamięć współdzielona może oddać jej ciasteczko innym"
           }
         ],
-        "more": "+ 9 kontroli więcej"
+        "more": "+ 10 kontroli więcej"
       },
       "caption": "Przykładowe nagłówki, ocenione przez silnik programu."
     }

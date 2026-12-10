@@ -8,6 +8,7 @@ pub mod comparison;
 pub mod evidence;
 pub mod export;
 pub mod files;
+pub mod http_entry;
 pub mod import;
 pub mod pages;
 pub mod project;
@@ -53,7 +54,7 @@ pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 13] = [
+pub const CHECK_IDS: [&str; 14] = [
     "https",
     "hsts",
     "csp",
@@ -67,6 +68,7 @@ pub const CHECK_IDS: [&str; 13] = [
     "cookies",
     "disclosure",
     "cache",
+    "redirect",
 ];
 
 pub const MAX_FIELDS: usize = 128;
@@ -75,6 +77,8 @@ pub const MAX_VALUE_BYTES: usize = 16_384;
 pub(crate) const MAX_REDIRECTS: usize = 5;
 pub(crate) const MAX_TARGET_BYTES: usize = 4096;
 const DEADLINE: Duration = Duration::from_secs(15);
+/// What a browser asks for when it opens a page.
+const ACCEPT: &str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,6 +136,9 @@ pub struct ObservedSettings {
     pub cors_max_age: Option<CorsMaxAge>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
+    /// What http://<host>/ answered, for an https address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_entry: Option<http_entry::HttpEntry>,
     pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
@@ -333,15 +340,18 @@ pub fn inspect(
         input,
         token,
         probe_http3.then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
+        Some(&mut http_entry::probe),
     )
 }
 
-/// One audit. `probe`, when given, runs the HTTP/3 check of an origin, so a scan can
-/// reuse one result for every address of that origin.
+/// One audit. `probe`, when given, runs the HTTP/3 check of an origin, and
+/// `entry_check` the check of http://<host>/, so a scan can reuse one result for
+/// every address of that origin or host.
 pub(crate) fn inspect_with(
     input: &str,
     token: Option<&BearerToken>,
     mut probe: Option<&mut dyn FnMut(&str) -> protocol::Http3Probe>,
+    entry_check: Option<&mut dyn FnMut(&Url) -> http_entry::HttpEntry>,
 ) -> Result<Report, InspectionFailure> {
     let mut audit = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
@@ -362,6 +372,16 @@ pub(crate) fn inspect_with(
     })?;
     if let Some(probe) = probe {
         audit.http3_probe = probe(&audit.origin);
+    }
+    if let Some(check) = entry_check
+        && let Ok(origin) = Url::parse(&audit.origin)
+        && origin.scheme() == "https"
+    {
+        let entry = check(&origin);
+        if let Some(slot) = audit.findings.iter_mut().find(|f| f.id == "redirect") {
+            *slot = rules::redirect::evaluate(&entry);
+        }
+        audit.settings.http_entry = Some(entry);
     }
     Ok(audit)
 }
@@ -424,7 +444,7 @@ fn collect(
         let mut request = client
             .get(target.clone())
             .timeout(remaining)
-            .header("accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5");
+            .header("accept", ACCEPT);
         if let Some(token) = &token {
             request = request.header(reqwest::header::AUTHORIZATION, token.header());
         }

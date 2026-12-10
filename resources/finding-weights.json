@@ -3,7 +3,12 @@
   "startWith": 3,
   "weights": {
     "100": ["detail.cleartext"],
-    "50": ["detail.certificateEndsSoon", "detail.cacheShared", "detail.corsNullCredentials"],
+    "50": [
+      "detail.certificateEndsSoon",
+      "detail.redirectMissing",
+      "detail.cacheShared",
+      "detail.corsNullCredentials"
+    ],
     "40": ["detail.cookiesUnencrypted"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
     "20": [
@@ -21,6 +26,9 @@
     "15": ["detail.cookiesReview", "detail.cacheCookieCopy"],
     "10": [
       "detail.certificateRenewalDue",
+      "detail.redirectLate",
+      "detail.redirectOtherHost",
+      "detail.redirectBroken",
       "detail.cookiesRejected",
       "detail.cspEval",
       "detail.cspMultiple",
@@ -71,6 +79,11 @@
     "0": [
       "detail.https",
       "detail.httpsAfterHttp",
+      "detail.redirect",
+      "detail.redirectNoHttp",
+      "detail.redirectNoAnswer",
+      "detail.redirectNotChecked",
+      "detail.redirectEnteredHttp",
       "detail.hsts",
       "detail.hstsHttp",
       "detail.hstsIp",

@@ -444,7 +444,13 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                 report
                     .findings
                     .iter()
-                    .filter(|f| !matches!(f.id, "https" | "cookies" | "disclosure" | "cache"))
+                    // The redirect check reads a request of its own, not this response.
+                    .filter(|f| {
+                        !matches!(
+                            f.id,
+                            "https" | "cookies" | "disclosure" | "cache" | "redirect"
+                        )
+                    })
                     .all(|f| f.detail_key == "detail.redirectStopped")
             );
         } else {

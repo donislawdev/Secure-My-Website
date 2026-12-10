@@ -308,6 +308,7 @@ fn oversized_values_fail_closed_and_resources_cover_all_rule_messages() {
         include_str!("../src/rules/framing.rs"),
         include_str!("../src/rules/referrer.rs"),
         include_str!("../src/rules/renewal.rs"),
+        include_str!("../src/rules/redirect.rs"),
     ]
     .into_iter()
     .flat_map(|source| source.split('"'))
@@ -317,5 +318,32 @@ fn oversized_values_fail_closed_and_resources_cover_all_rule_messages() {
             en.get(part).and_then(|v| v.as_str()).is_some(),
             "missing resource: {part}"
         );
+    }
+}
+
+/// Keys that are written twice in a text file, in order of appearance. A JSON
+/// reader keeps the last value of a repeated key, so a new text with an existing
+/// name would replace the old one without any other test noticing.
+fn repeated_keys(text: &str) -> Vec<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    text.lines()
+        .filter_map(|line| line.strip_prefix("  \"")?.split_once("\":"))
+        .map(|(key, _)| key)
+        .filter(|key| !seen.insert(*key))
+        .collect()
+}
+
+#[test]
+fn every_text_key_is_written_once() {
+    // Canary: a planted repeat must be found.
+    assert_eq!(
+        repeated_keys("{\n  \"a\": \"1\",\n  \"b\": \"2\",\n  \"a\": \"3\"\n}"),
+        ["a"]
+    );
+    for (name, text) in [
+        ("en.json", include_str!("../../../resources/en.json")),
+        ("pl.json", include_str!("../../../resources/pl.json")),
+    ] {
+        assert_eq!(repeated_keys(text), Vec::<&str>::new(), "{name}");
     }
 }

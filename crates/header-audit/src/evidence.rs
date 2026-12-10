@@ -100,6 +100,11 @@ impl ObservedSettings {
                     rows.extend(exposure.exposure_rows(language));
                 }
             }
+            "redirect" => {
+                if let Some(entry) = &self.http_entry {
+                    rows.extend(entry.display_rows(language));
+                }
+            }
             "https" => {
                 if let Some(cert) = &self.certificate {
                     rows.push(("cert.issued", cert.issued_utc.clone()));

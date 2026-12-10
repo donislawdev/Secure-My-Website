@@ -335,6 +335,17 @@ pub(crate) fn run_with(
         probes.push((origin.to_owned(), result));
         result
     };
+    // One check of http://<host>/ per host. A later address of the same host reuses it.
+    let mut entries_checked: Vec<(String, crate::http_entry::HttpEntry)> = Vec::new();
+    let mut entry_check = |origin: &reqwest::Url| {
+        let host = origin.host_str().unwrap_or_default().to_owned();
+        if let Some((_, result)) = entries_checked.iter().find(|(seen, _)| *seen == host) {
+            return result.clone();
+        }
+        let result = crate::http_entry::probe(origin);
+        entries_checked.push((host, result.clone()));
+        result
+    };
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
     let mut entries = Vec::with_capacity(plan.requests.len());
@@ -347,7 +358,7 @@ pub(crate) fn run_with(
             progress(index);
             let probe: Option<&mut dyn FnMut(&str) -> Http3Probe> =
                 if probe_http3 { Some(&mut probe) } else { None };
-            match crate::inspect_with(request, token, probe) {
+            match crate::inspect_with(request, token, probe, Some(&mut entry_check)) {
                 Ok(report) => ScanOutcome::Report(Box::new(report)),
                 Err(failure) => ScanOutcome::Failure(failure),
             }

@@ -42,10 +42,10 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Thirteen checks from one request** - HTTPS and the certificate, HSTS, Content-Security-Policy,
-  X-Content-Type-Options, Referrer-Policy, frame protection, Permissions-Policy, CORS, cross-origin
-  isolation, outdated headers, cookies, headers that name your server software, and response
-  caching. [What each one looks at](#what-it-checks).
+- **Fourteen checks** - HTTPS and the certificate, the redirect from http://, HSTS,
+  Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame protection,
+  Permissions-Policy, CORS, cross-origin isolation, outdated headers, cookies, headers that name your
+  server software, and response caching. [What each one looks at](#what-it-checks).
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
 - **Find the pages worth checking** - it reads the sitemaps of a site, or a sitemap, CSV or text
@@ -319,12 +319,14 @@ something actually gets worse.
 
 ## What it checks
 
-Every check reads the response of the page you entered, and the redirects on the way to it. Each
+Every check reads the response of the page you entered, and the redirects on the way to it. The
+HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host. Each
 result says what it means, what could go wrong and, for a problem, what to send instead.
 
 | Check | What it looks at | To fix when |
 |---|---|---|
 | HTTPS transport | the connection, the TLS version, and the certificate with the dates it is valid from and until | the page loads over plain HTTP, or the certificate is about to expire |
+| HTTP to HTTPS redirect | for an https:// address, what `http://` of the same host answers, once per host | `http://` answers without moving visitors to HTTPS |
 | Strict-Transport-Security (HSTS) | whether browsers keep using HTTPS for the site, and for how long | it is missing, has a mistake browsers ignore it for, or turns HSTS off with `max-age=0` |
 | Content-Security-Policy (CSP) | whether the policy stops a script injected into the page | it is missing or empty, does not limit scripts, allows `'unsafe-inline'` without a nonce or a hash, or loads scripts from anywhere |
 | X-Content-Type-Options | `nosniff`, and the type the response declares | there is no valid `nosniff` |
@@ -641,6 +643,11 @@ token, and the token is never decoded, checked or refreshed.
 - `GET` requests to the addresses you enter. Response bodies are not read. Without a token it
   follows up to five redirects within the same site, or from `http://` to `https://` on the same
   host. Redirects to another host, or from HTTPS back to HTTP, are reported, not followed.
+- For an `https://` address, one `GET` of `http://` of the same host (port 80, path `/`), once per
+  host in a scan and never with a token. It follows redirects on that host only, to `https://` on
+  port 443 or to the address you entered. This request is not encrypted, so others on the network
+  can see the host name and the answer. Query strings and user names in the addresses on the way
+  are not saved.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.

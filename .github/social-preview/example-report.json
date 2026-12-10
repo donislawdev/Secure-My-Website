@@ -92,6 +92,13 @@
       "id": "cache",
       "status": "review",
       "titleKey": "check.cache"
+    },
+    {
+      "detailKey": "detail.redirect",
+      "guidanceKey": "guidance.httpRedirect",
+      "id": "redirect",
+      "status": "pass",
+      "titleKey": "check.redirect"
     }
   ],
   "headerCount": 11,
@@ -227,6 +234,21 @@
     "hsts": {
       "includeSubdomains": true,
       "maxAgeSeconds": "31536000"
+    },
+    "httpEntry": {
+      "end": {
+        "kind": "page"
+      },
+      "steps": [
+        {
+          "address": "http://shop.example/",
+          "status": 301
+        },
+        {
+          "address": "https://shop.example/",
+          "status": 200
+        }
+      ]
     },
     "isolation": {
       "embedder": "missing",

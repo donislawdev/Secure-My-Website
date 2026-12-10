@@ -339,6 +339,7 @@ pub fn evidence(report: &Report, finding: &Finding, language: Language) -> Vec<(
 pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'static str> {
     match finding.id {
         "cors" if !rows.is_empty() => Some("finding.corsDeclarations"),
+        "redirect" if !rows.is_empty() => Some("redirect.scope"),
         "cookies" => Some("cookie.scope"),
         "disclosure" => Some("disclosure.scope"),
         "cache" => Some("cache.scope"),

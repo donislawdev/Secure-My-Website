@@ -13,6 +13,11 @@ Notable changes to Secure My Website, newest first. The format follows
   only days or hours are left. The limits depend on how long the certificate was issued for, so
   short-lived certificates do not trigger false alarms. The technical details also show the date
   the certificate is valid from.
+- A fourteenth check, HTTP to HTTPS redirect: for an https:// address, the program also opens
+  http:// of the same host, once per host in a scan, and tells you whether visitors who type the
+  address without https:// are moved straight to HTTPS on the same host. It follows redirects on
+  that host only and shows where any other redirect would lead without requesting it. Nothing
+  answering on port 80 is fine.
 - A scan of several addresses now shows Differences between addresses: the checks whose result is
   not the same on every checked page, for example a header that one page sends and another does
   not. It appears in the window, in the command line and in HTML and Markdown reports. Cookies,

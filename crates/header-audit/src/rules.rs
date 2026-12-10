@@ -17,6 +17,7 @@ mod guidance;
 pub(crate) mod isolation;
 pub(crate) mod legacy;
 mod permissions;
+pub(crate) mod redirect;
 mod referrer;
 mod renewal;
 
@@ -37,6 +38,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "cache" => "check.cache",
         "isolation" => "check.isolation",
         "legacy" => "check.legacy",
+        "redirect" => "check.redirect",
         _ => "check.cors",
     };
     Finding {
@@ -150,6 +152,9 @@ pub(super) fn evaluate_response(
         sets_cookie,
         settings,
     ));
+    // Last, because it reads a request of its own, not this response. The scan
+    // replaces it once it has checked http://<host>/.
+    results.push(redirect::pending(entry));
     Ok(results)
 }
 

@@ -23,6 +23,13 @@ interface HstsSettings {
   includeSubdomains: boolean;
 }
 
+/** What http://<host>/ answered: each response, then how the check ended. */
+export interface HttpEntry {
+  steps: { address: string; status: number }[];
+  end:
+    { kind: "page" } | { kind: "otherAddress"; location: string } | { kind: "failed"; key: string };
+}
+
 export interface ObservedSettings {
   permissionPolicies?: PermissionPolicies;
   csp?: CspInventory;
@@ -33,6 +40,8 @@ export interface ObservedSettings {
     issuerCommonName: string | null;
     sanCounts: { dns: number; ip: number } | null;
   } | null;
+  /** Recorded for an https address in a scan. */
+  httpEntry?: HttpEntry | null;
   corsOrigin?: string | null;
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
@@ -59,7 +68,17 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.httpsAfterHttp":
     case "detail.certificateRenewalDue":
     case "detail.certificateEndsSoon":
+    case "detail.redirect":
+    case "detail.redirectNoHttp":
+    case "detail.redirectNoAnswer":
+    case "detail.redirectMissing":
+    case "detail.redirectLate":
+    case "detail.redirectOtherHost":
+    case "detail.redirectBroken":
       return "state.observed";
+    case "detail.redirectNotChecked":
+    case "detail.redirectEnteredHttp":
+      return "state.skipped";
     case "detail.cspMissing":
     case "detail.referrerMissing":
     case "detail.permissionsMissing":
@@ -202,6 +221,41 @@ function isHsts(value: unknown): value is HstsSettings {
   return typeof h.includeSubdomains === "boolean" && (age === null || isDecimalSeconds(age));
 }
 
+/** A saved address as the program writes it: http or https, no query, fragment or user. */
+function isEntryAddress(value: unknown): boolean {
+  return typeof value === "string" && value.length <= 2048 && /^https?:\/\/[^\s?#@]+$/.test(value);
+}
+
+function isHttpEntry(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const entry = value as Record<string, unknown>;
+  const steps = entry.steps;
+  const end = entry.end as Record<string, unknown> | null;
+  if (!Array.isArray(steps) || steps.length > 6 || typeof end !== "object" || end === null)
+    return false;
+  const validSteps = steps.every(
+    (step: unknown) =>
+      typeof step === "object" &&
+      step !== null &&
+      isEntryAddress((step as Record<string, unknown>).address) &&
+      Number.isInteger((step as Record<string, unknown>).status) &&
+      ((step as Record<string, number>).status ?? 0) >= 100 &&
+      ((step as Record<string, number>).status ?? 0) <= 999,
+  );
+  switch (end.kind) {
+    case "page":
+      return validSteps && steps.length > 0;
+    case "otherAddress":
+      return validSteps && steps.length > 0 && isEntryAddress(end.location);
+    case "failed":
+      return (
+        validSteps && typeof end.key === "string" && /^error\.[A-Za-z0-9.]{1,64}$/.test(end.key)
+      );
+    default:
+      return false;
+  }
+}
+
 function isCertificate(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const cert = value as Record<string, unknown>;
@@ -268,6 +322,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
         s.corsOrigin.length <= 4096 &&
         isWebOrigin(s.corsOrigin))) &&
     (s.certificate == null || isCertificate(s.certificate)) &&
+    (s.httpEntry == null || isHttpEntry(s.httpEntry)) &&
     Array.isArray(s.facts) &&
     s.facts.length <= 200 &&
     s.facts.every(
@@ -310,6 +365,16 @@ export function settingFactRows(
     rows.set(labelKey, values);
   }
   if (id === "cors" && settings.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
+  if (id === "redirect" && settings.httpEntry) {
+    const entry = settings.httpEntry;
+    if (entry.steps.length > 0) {
+      rows.set("redirect.steps", [
+        entry.steps.map((step) => `${step.address} (${step.status})`).join(" → "),
+      ]);
+    }
+    if (entry.end.kind === "otherAddress") rows.set("redirect.notFollowed", [entry.end.location]);
+    if (entry.end.kind === "failed") rows.set("redirect.stopped", [t(entry.end.key)]);
+  }
   if (id === "https" && settings.certificate) {
     const c = settings.certificate;
     rows.set("cert.issued", [c.issuedUtc]);

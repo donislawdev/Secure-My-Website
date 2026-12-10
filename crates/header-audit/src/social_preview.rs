@@ -9,6 +9,7 @@ use crate::{
     ObservedSettings, Report,
     auth::RequestAuthentication,
     export::ReportFormat,
+    http_entry::{HttpEntry, HttpEntryEnd, HttpStep},
     protocol::{Http3Probe, HttpVersion},
     rules,
     test_support::{render_report, report_json},
@@ -44,7 +45,7 @@ fn example_report(text: &str) -> Report {
     let url = Url::parse(ADDRESS).unwrap();
     let headers = headers(text);
     let mut settings = ObservedSettings::default();
-    let findings = rules::evaluate_response(
+    let mut findings = rules::evaluate_response(
         &url,
         &url,
         200,
@@ -54,6 +55,24 @@ fn example_report(text: &str) -> Report {
         rules::Chain::new(RequestAuthentication::None),
     )
     .expect("the example headers are valid");
+    // The example shop sends http:// visitors straight to its https:// address.
+    let entry = HttpEntry {
+        steps: vec![
+            HttpStep {
+                address: "http://shop.example/".into(),
+                status: 301,
+            },
+            HttpStep {
+                address: ADDRESS.into(),
+                status: 200,
+            },
+        ],
+        end: HttpEntryEnd::Page,
+    };
+    if let Some(slot) = findings.iter_mut().find(|f| f.id == "redirect") {
+        *slot = rules::redirect::evaluate(&entry);
+    }
+    settings.http_entry = Some(entry);
     Report {
         settings,
         http_version: Some(HttpVersion::Http2),

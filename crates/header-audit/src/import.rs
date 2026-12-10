@@ -99,6 +99,7 @@ struct InputSettings {
     permission_policies: Option<crate::evidence::PermissionPolicies>,
     csp: Option<crate::CspInventory>,
     certificate: Option<CertificateSummary>,
+    http_entry: Option<crate::http_entry::HttpEntry>,
     cors_origin: Option<String>,
     cors_exposure: Option<crate::CorsExposure>,
     cors_requests: Option<crate::CorsRequestLists>,
@@ -177,6 +178,7 @@ impl InputSettings {
                 .certificate
                 .as_ref()
                 .is_some_and(|c| !c.valid_for_display())
+            || self.http_entry.as_ref().is_some_and(|e| !e.valid())
         {
             return Err(ImportError::Invalid);
         }
@@ -209,6 +211,7 @@ impl InputSettings {
             csp: self.csp,
             facts,
             certificate: self.certificate,
+            http_entry: self.http_entry,
             cors_origin: self.cors_origin,
             cors_exposure: self.cors_exposure,
             cors_requests: self.cors_requests,
