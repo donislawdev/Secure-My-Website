@@ -31,11 +31,35 @@ export interface HttpEntry {
     { kind: "page" } | { kind: "otherAddress"; location: string } | { kind: "failed"; key: string };
 }
 
-/** How much of the HTML of the page was checked, and its CSP meta elements. */
+const resourceKinds = ["script", "style", "frame", "object", "image", "media", "form"] as const;
+
+/** A resource of the page, its address without query string. */
+export interface PageResource {
+  kind: (typeof resourceKinds)[number];
+  address: string;
+}
+
+/** How much of the HTML of the page was checked, and what it loads. */
 export interface PageContent {
   bytes: number;
   end: "complete" | "limit" | "interrupted" | "unreadable";
   metaPolicies: number;
+  /** http:// addresses, for an https page. */
+  insecure?: {
+    forms: number;
+    formsOtherHost: number;
+    active: number;
+    passive: number;
+    examples: PageResource[];
+  };
+  /** Scripts and stylesheets from other origins. */
+  external?: {
+    total: number;
+    unchecked: number;
+    blocked: number;
+    uncheckedExamples: PageResource[];
+    blockedExamples: PageResource[];
+  };
 }
 
 export interface ObservedSettings {
@@ -85,7 +109,20 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.redirectLate":
     case "detail.redirectOtherHost":
     case "detail.redirectBroken":
+    case "detail.mixedForm":
+    case "detail.mixedActive":
+    case "detail.mixedPassive":
+    case "detail.mixedUpgraded":
+    case "detail.mixedNone":
+    case "detail.pagePartial":
+    case "detail.integrityBlocked":
+    case "detail.integrityMissing":
+    case "detail.integrity":
+    case "detail.integrityNone":
       return "state.observed";
+    case "detail.mixedHttpPage":
+    case "detail.pageNotRead":
+      return "state.skipped";
     case "detail.redirectNotChecked":
     case "detail.redirectEnteredHttp":
       return "state.skipped";
@@ -273,10 +310,68 @@ function isHttpEntry(value: unknown): boolean {
 /** Mirrors MAX_PAGE_BYTES in page.rs. */
 const maxPageBytes = 2 * 1024 * 1024;
 
+/** Mirrors MAX_EXAMPLES in page/resources.rs. */
+const maxExamples = 5;
+
+const isCount = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 0xffff_ffff;
+
+/** Addresses as the engine saves them: http or https, no query, fragment or user. */
+function isResourceList(value: unknown, count: number, scheme: RegExp, kinds: readonly string[]) {
+  return (
+    Array.isArray(value) &&
+    value.length <= maxExamples &&
+    value.length <= count &&
+    value.every((item: unknown) => {
+      if (typeof item !== "object" || item === null) return false;
+      const { kind, address } = item as Record<string, unknown>;
+      return (
+        typeof kind === "string" &&
+        kinds.includes(kind) &&
+        typeof address === "string" &&
+        address.length <= 2048 &&
+        scheme.test(address)
+      );
+    })
+  );
+}
+
+function isInsecure(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { forms, formsOtherHost, active, passive, examples } = value as Record<string, unknown>;
+  return (
+    isCount(forms) &&
+    isCount(formsOtherHost) &&
+    formsOtherHost <= forms &&
+    isCount(active) &&
+    isCount(passive) &&
+    isResourceList(examples, forms + active + passive, /^http:\/\/[^\s?#@]+$/, resourceKinds)
+  );
+}
+
+function isExternal(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { total, unchecked, blocked, uncheckedExamples, blockedExamples } = value as Record<
+    string,
+    unknown
+  >;
+  const code = ["script", "style"];
+  const address = /^https?:\/\/[^\s?#@]+$/;
+  return (
+    isCount(total) &&
+    isCount(unchecked) &&
+    isCount(blocked) &&
+    unchecked + blocked <= total &&
+    isResourceList(uncheckedExamples, unchecked, address, code) &&
+    isResourceList(blockedExamples, blocked, address, code)
+  );
+}
+
 function isPageContent(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const page = value as Record<string, unknown>;
-  const { bytes, end, metaPolicies } = page;
+  const { bytes, end, metaPolicies, insecure, external } = page;
+  const read = end === "complete" || end === "limit" || end === "interrupted";
   return (
     Number.isInteger(bytes) &&
     (bytes as number) >= 0 &&
@@ -284,10 +379,13 @@ function isPageContent(value: unknown): boolean {
     Number.isInteger(metaPolicies) &&
     (metaPolicies as number) >= 0 &&
     (metaPolicies as number) <= 255 &&
-    (end === "complete" ||
-      end === "limit" ||
-      end === "interrupted" ||
-      (end === "unreadable" && bytes === 0 && metaPolicies === 0))
+    (read
+      ? (insecure === undefined || isInsecure(insecure)) && isExternal(external)
+      : end === "unreadable" &&
+        bytes === 0 &&
+        metaPolicies === 0 &&
+        insecure === undefined &&
+        external === undefined)
   );
 }
 
@@ -401,13 +499,44 @@ export function settingFactRows(
     rows.set(labelKey, values);
   }
   if (id === "cors" && settings.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
-  if (id === "csp" && settings.page) {
-    const page = settings.page;
+  const page = settings.page;
+  if (page && (id === "csp" || id === "mixed" || id === "integrity")) {
     rows.set("page.read", [
       page.end === "unreadable"
         ? t("page.unreadable")
         : fill(t(`page.${page.end}`), { bytes: page.bytes }),
     ]);
+  }
+  const listed = (list: PageResource[]) =>
+    list.map((item) => `${item.address} (${t(`resource.${item.kind}`)})`).join(", ");
+  if (id === "mixed" && page?.insecure) {
+    const found = page.insecure;
+    rows.set("mixed.found", [
+      fill(t("mixed.counts"), {
+        forms: found.forms,
+        active: found.active,
+        passive: found.passive,
+      }),
+    ]);
+    if (found.examples.length > 0) rows.set("mixed.examples", [listed(found.examples)]);
+  }
+  if (id === "integrity" && page?.external) {
+    const found = page.external;
+    rows.set("integrity.found", [
+      fill(t("integrity.counts"), {
+        total: found.total,
+        unchecked: found.unchecked,
+        blocked: found.blocked,
+      }),
+    ]);
+    if (found.uncheckedExamples.length > 0) {
+      rows.set("integrity.unchecked", [listed(found.uncheckedExamples)]);
+    }
+    if (found.blockedExamples.length > 0) {
+      rows.set("integrity.blocked", [listed(found.blockedExamples)]);
+    }
+  }
+  if (id === "csp" && page) {
     if (page.end !== "unreadable") {
       rows.set("page.metaCsp", [
         page.metaPolicies === 0

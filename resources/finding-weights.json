@@ -9,9 +9,11 @@
       "detail.cacheShared",
       "detail.corsNullCredentials"
     ],
-    "40": ["detail.cookiesUnencrypted"],
+    "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
     "20": [
+      "detail.mixedActive",
+      "detail.integrityBlocked",
       "detail.cspNoScriptPolicy",
       "detail.cspInline",
       "detail.cspInlineEval",
@@ -48,6 +50,8 @@
       "detail.hstsPreloadRequirements",
       "detail.hstsPreloadRedirect",
       "detail.hstsPreloadFirstResponse",
+      "detail.mixedPassive",
+      "detail.integrityMissing",
       "detail.corsWildcard",
       "detail.corsWildcardCredentials",
       "detail.corsCredentialsInvalid",
@@ -57,6 +61,7 @@
       "detail.isolationIgnored"
     ],
     "2": [
+      "detail.mixedUpgraded",
       "detail.contentTypeUncertain",
       "detail.nosniffTypeUncertain",
       "detail.isolationTypeUncertain",
@@ -79,6 +84,12 @@
     ],
     "1": ["detail.redirectStopped", "detail.notModified"],
     "0": [
+      "detail.mixedNone",
+      "detail.mixedHttpPage",
+      "detail.pageNotRead",
+      "detail.pagePartial",
+      "detail.integrity",
+      "detail.integrityNone",
       "detail.https",
       "detail.httpsAfterHttp",
       "detail.redirect",

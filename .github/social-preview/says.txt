@@ -7,8 +7,8 @@ GUI + CLI
 HTTPS is on.
 What about the rest?
 A free check of your website's security headers, with what each finding means and what to do next.
-14 checks
-HSTS, CSP, cookies, CORS and 10 more
+16 checks
+HSTS, CSP, cookies, CORS and 12 more
 Up to 20 pages
 typed, pasted or found in a sitemap
 Ready for CI
@@ -20,8 +20,8 @@ https://shop.example/
 3 To fix
 4 Worth a look
 5 In order
-2 Nothing to do
-bar: warning warning warning review review review review pass pass pass pass pass info info
+4 Nothing to do
+bar: warning warning warning review review review review pass pass pass pass pass info info notApplicable notApplicable
 warning: Cookies
 Cookies can travel without encryption
 warning: Content-Security-Policy
@@ -30,7 +30,7 @@ warning: Frame protection
 No recognized embedding restriction
 review: Response caching
 Shared caches may give its cookie to other users
-+ 10 more checks
++ 12 more checks
 Example headers, checked by the program's own engine.
 # look
 named values 57d2b6c4618f896a

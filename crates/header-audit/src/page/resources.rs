@@ -1,0 +1,359 @@
+//! What the page loads, from the addresses in its HTML attributes.
+//!
+//! Only elements that make a browser load or send something count, never links
+//! to other pages. Counts saturate, and at most `MAX_EXAMPLES` addresses are kept
+//! per list, without query, fragment or user name, so a page with a million
+//! images costs a few counters. Nothing is requested.
+
+use crate::http_entry::{MAX_ADDRESS_BYTES, saved_address, shown};
+use html5ever::tokenizer::Tag;
+use reqwest::Url;
+use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
+
+/// Addresses kept per list.
+pub const MAX_EXAMPLES: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ResourceKind {
+    Script,
+    Style,
+    Frame,
+    Object,
+    Image,
+    Media,
+    Form,
+}
+
+impl ResourceKind {
+    /// Browsers block these over http:// on an https page.
+    fn blockable(self) -> bool {
+        matches!(
+            self,
+            Self::Script | Self::Style | Self::Frame | Self::Object
+        )
+    }
+
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Script => "resource.script",
+            Self::Style => "resource.style",
+            Self::Frame => "resource.frame",
+            Self::Object => "resource.object",
+            Self::Image => "resource.image",
+            Self::Media => "resource.media",
+            Self::Form => "resource.form",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PageResource {
+    pub kind: ResourceKind,
+    pub address: String,
+}
+
+/// http:// addresses on an https page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InsecureContent {
+    /// Forms that send to http://.
+    pub forms: u32,
+    /// Of those, the ones that send to another host.
+    pub forms_other_host: u32,
+    /// Scripts, stylesheets, frames and objects, which browsers block.
+    pub active: u32,
+    /// Images, audio and video, which browsers load over https:// or block.
+    pub passive: u32,
+    pub examples: Vec<PageResource>,
+}
+
+/// Scripts and stylesheets from another origin than the page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExternalCode {
+    pub total: u32,
+    /// Without an integrity value browsers check.
+    pub unchecked: u32,
+    /// With one, but loaded without CORS, so browsers refuse them.
+    pub blocked: u32,
+    pub unchecked_examples: Vec<PageResource>,
+    pub blocked_examples: Vec<PageResource>,
+}
+
+impl InsecureContent {
+    pub(crate) fn total(&self) -> u64 {
+        u64::from(self.forms) + u64::from(self.active) + u64::from(self.passive)
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        self.forms_other_host <= self.forms
+            && self.examples.len() <= MAX_EXAMPLES
+            && self.examples.len() as u64 <= self.total()
+            && self.examples.iter().all(|example| {
+                let count = match example.kind {
+                    ResourceKind::Form => self.forms,
+                    kind if kind.blockable() => self.active,
+                    _ => self.passive,
+                };
+                count > 0
+                    && saved_address(&example.address)
+                    && Url::parse(&example.address)
+                        .is_ok_and(|url| url.scheme() == "http" && !trustworthy(&url))
+            })
+    }
+}
+
+impl ExternalCode {
+    pub(crate) fn valid(&self) -> bool {
+        let examples = |list: &[PageResource], count: u32| {
+            list.len() <= MAX_EXAMPLES
+                && list.len() as u64 <= u64::from(count)
+                && list.iter().all(|example| {
+                    matches!(example.kind, ResourceKind::Script | ResourceKind::Style)
+                        && saved_address(&example.address)
+                })
+        };
+        u64::from(self.unchecked) + u64::from(self.blocked) <= u64::from(self.total)
+            && examples(&self.unchecked_examples, self.unchecked)
+            && examples(&self.blocked_examples, self.blocked)
+    }
+}
+
+/// Collects resources from the start tags of the page, outside template contents.
+pub(crate) struct Collector {
+    page: Url,
+    base: Option<Url>,
+    base_seen: bool,
+    /// Only for an https page.
+    insecure: Option<InsecureContent>,
+    external: ExternalCode,
+}
+
+impl Collector {
+    pub(crate) fn new(page: &Url) -> Self {
+        Self {
+            page: page.clone(),
+            base: None,
+            base_seen: false,
+            insecure: (page.scheme() == "https").then(InsecureContent::default),
+            external: ExternalCode::default(),
+        }
+    }
+
+    pub(crate) fn finish(self) -> (Option<InsecureContent>, ExternalCode) {
+        (self.insecure, self.external)
+    }
+
+    pub(crate) fn start(&mut self, tag: &Tag) {
+        let attribute = |name: &str| attribute(tag, name);
+        match &*tag.name {
+            "base" => {
+                // Only the first base element with an address counts.
+                if !self.base_seen
+                    && let Some(href) = attribute("href")
+                {
+                    self.base_seen = true;
+                    self.base = self.page.join(href.trim_ascii()).ok();
+                }
+            }
+            "script" => {
+                let Some(kind) = script_kind(attribute("type")) else {
+                    return;
+                };
+                if let Some(src) = attribute("src") {
+                    let cors = kind == ScriptKind::Module || attribute("crossorigin").is_some();
+                    self.code(ResourceKind::Script, src, attribute("integrity"), cors);
+                }
+            }
+            "link" => {
+                let stylesheet = attribute("rel").is_some_and(|rel| {
+                    rel.split_ascii_whitespace()
+                        .any(|token| token.eq_ignore_ascii_case("stylesheet"))
+                });
+                if stylesheet && let Some(href) = attribute("href") {
+                    let cors = attribute("crossorigin").is_some();
+                    self.code(ResourceKind::Style, href, attribute("integrity"), cors);
+                }
+            }
+            "iframe" | "frame" => self.load(ResourceKind::Frame, attribute("src")),
+            "object" => self.load(ResourceKind::Object, attribute("data")),
+            "embed" => self.load(ResourceKind::Object, attribute("src")),
+            "img" => {
+                self.load(ResourceKind::Image, attribute("src"));
+                self.candidates(attribute("srcset"));
+            }
+            "source" => {
+                self.load(ResourceKind::Media, attribute("src"));
+                self.candidates(attribute("srcset"));
+            }
+            "audio" | "track" => self.load(ResourceKind::Media, attribute("src")),
+            "video" => {
+                self.load(ResourceKind::Media, attribute("src"));
+                self.load(ResourceKind::Image, attribute("poster"));
+            }
+            "form" => self.load(ResourceKind::Form, attribute("action")),
+            "button" | "input" => self.load(ResourceKind::Form, attribute("formaction")),
+            _ => {}
+        }
+    }
+
+    /// The address as the browser resolves it, when it is http or https. An empty
+    /// address loads nothing, or sends a form to the page itself.
+    fn resolve(&self, value: &str) -> Option<Url> {
+        let value = value.trim_ascii();
+        if value.is_empty() {
+            return None;
+        }
+        let url = self.base.as_ref().unwrap_or(&self.page).join(value).ok()?;
+        matches!(url.scheme(), "http" | "https").then_some(url)
+    }
+
+    fn load(&mut self, kind: ResourceKind, value: Option<&str>) {
+        if let Some(url) = value.and_then(|value| self.resolve(value)) {
+            self.insecure_use(kind, &url);
+        }
+    }
+
+    /// Image candidates of a srcset: each address runs to white space, and its
+    /// descriptors to the next comma (HTML, "parse a srcset attribute").
+    fn candidates(&mut self, value: Option<&str>) {
+        let Some(mut rest) = value else { return };
+        loop {
+            rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace() || c == ',');
+            if rest.is_empty() {
+                return;
+            }
+            let end = rest
+                .find(|c: char| c.is_ascii_whitespace())
+                .unwrap_or(rest.len());
+            let (address, after) = rest.split_at(end);
+            let trimmed = address.trim_end_matches(',');
+            if let Some(url) = self.resolve(trimmed) {
+                self.insecure_use(ResourceKind::Image, &url);
+            }
+            rest = if trimmed.len() < address.len() {
+                after
+            } else {
+                after.find(',').map_or("", |comma| &after[comma + 1..])
+            };
+        }
+    }
+
+    fn insecure_use(&mut self, kind: ResourceKind, url: &Url) {
+        let other_host = url.host_str() != self.page.host_str();
+        let Some(insecure) = self.insecure.as_mut() else {
+            return;
+        };
+        if url.scheme() != "http" || trustworthy(url) {
+            return;
+        }
+        let count = match kind {
+            ResourceKind::Form => {
+                if other_host {
+                    insecure.forms_other_host = insecure.forms_other_host.saturating_add(1);
+                }
+                &mut insecure.forms
+            }
+            kind if kind.blockable() => &mut insecure.active,
+            _ => &mut insecure.passive,
+        };
+        *count = count.saturating_add(1);
+        keep(&mut insecure.examples, kind, url);
+    }
+
+    /// A script or stylesheet: mixed content, and integrity when it comes from
+    /// another origin.
+    fn code(&mut self, kind: ResourceKind, value: &str, integrity: Option<&str>, cors: bool) {
+        let Some(url) = self.resolve(value) else {
+            return;
+        };
+        self.insecure_use(kind, &url);
+        if url.origin() == self.page.origin() {
+            return;
+        }
+        let external = &mut self.external;
+        external.total = external.total.saturating_add(1);
+        if !integrity.is_some_and(checked_integrity) {
+            external.unchecked = external.unchecked.saturating_add(1);
+            keep(&mut external.unchecked_examples, kind, &url);
+        } else if !cors {
+            external.blocked = external.blocked.saturating_add(1);
+            keep(&mut external.blocked_examples, kind, &url);
+        }
+    }
+}
+
+fn keep(list: &mut Vec<PageResource>, kind: ResourceKind, url: &Url) {
+    let address = shown(url);
+    if list.len() < MAX_EXAMPLES && address.len() <= MAX_ADDRESS_BYTES {
+        list.push(PageResource { kind, address });
+    }
+}
+
+/// The first attribute of that name. The tokenizer already drops repeats.
+fn attribute<'a>(tag: &'a Tag, name: &str) -> Option<&'a str> {
+    tag.attrs
+        .iter()
+        .find(|attribute| &*attribute.name.local == name)
+        .map(|attribute| &*attribute.value)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ScriptKind {
+    Classic,
+    Module,
+}
+
+/// Script types a browser fetches and runs. Other types are data blocks, and their
+/// src is never loaded.
+fn script_kind(value: Option<&str>) -> Option<ScriptKind> {
+    let value = value.unwrap_or_default().trim_ascii().to_ascii_lowercase();
+    if value == "module" {
+        return Some(ScriptKind::Module);
+    }
+    (value.is_empty()
+        || value.contains("javascript")
+        || value.contains("ecmascript")
+        || value == "text/jscript"
+        || value == "text/livescript")
+        .then_some(ScriptKind::Classic)
+}
+
+/// Whether at least one token names a hash browsers check (SRI, "parse metadata").
+/// When in doubt the value is not counted as checked.
+fn checked_integrity(value: &str) -> bool {
+    value.split_ascii_whitespace().any(|token| {
+        let digest = ["sha256-", "sha384-", "sha512-"]
+            .iter()
+            .find_map(|prefix| token.strip_prefix(prefix));
+        digest.is_some_and(|digest| {
+            let digest = digest.split('?').next().unwrap_or_default();
+            !digest.is_empty()
+                && digest.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_')
+                })
+        })
+    })
+}
+
+/// Loopback addresses, which browsers treat as secure even over http.
+fn trustworthy(url: &Url) -> bool {
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if let Ok(ip) = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .parse::<IpAddr>()
+    {
+        return ip.is_loopback();
+    }
+    let name = host.trim_end_matches('.');
+    name.eq_ignore_ascii_case("localhost")
+        || name
+            .get(name.len().saturating_sub(10)..)
+            .is_some_and(|end| end.eq_ignore_ascii_case(".localhost"))
+}

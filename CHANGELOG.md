@@ -18,6 +18,12 @@ Notable changes to Secure My Website, newest first. The format follows
   address without https:// are moved straight to HTTPS on the same host. It follows redirects on
   that host only and shows where any other redirect would lead without requesting it. Nothing
   answering on port 80 is fine.
+- Two new checks read the HTML of the page. Mixed content finds forms that send over http:// and
+  scripts, styles, frames, images or media loaded over it on an HTTPS page, and takes a CSP
+  upgrade-insecure-requests into account. Integrity of external code (SRI) finds scripts and
+  stylesheets from other hosts without an integrity value, and ones that browsers refuse because
+  they have integrity but no crossorigin. The technical details name the first addresses found,
+  without query strings.
 - A Content-Security-Policy set in a `<meta>` tag of the page now counts. Before, such a page was
   told it had no CSP. The program reads the HTML of the final page, at most 2 MB, without running
   anything, and the technical details say how much of the page was checked.

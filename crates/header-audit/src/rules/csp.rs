@@ -140,6 +140,22 @@ pub(super) fn with_meta(headers: &HeaderMap, meta: &[String]) -> Result<Option<H
     Ok(Some(combined))
 }
 
+/// Whether an enforced policy declares upgrade-insecure-requests. Browsers apply
+/// it whatever follows its name, and Report-Only policies upgrade nothing.
+pub(super) fn upgrades_requests(headers: &HeaderMap) -> bool {
+    headers
+        .get_all("content-security-policy")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split([',', ';']))
+        .any(|directive| {
+            directive
+                .split_ascii_whitespace()
+                .next()
+                .is_some_and(|name| name.eq_ignore_ascii_case("upgrade-insecure-requests"))
+        })
+}
+
 /// `meta` is true when the page has CSP meta elements, which `headers` then
 /// already holds, unless they could not be assessed.
 pub(super) fn evaluate(

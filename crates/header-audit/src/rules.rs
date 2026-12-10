@@ -20,6 +20,7 @@ mod permissions;
 pub(crate) mod redirect;
 mod referrer;
 mod renewal;
+mod subresources;
 
 /// An HSTS lifetime below six months (15,768,000 seconds) is judged short.
 const HSTS_MIN_SECONDS: u64 = 15_768_000;
@@ -41,6 +42,8 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "isolation" => "check.isolation",
         "legacy" => "check.legacy",
         "redirect" => "check.redirect",
+        "mixed" => "check.mixed",
+        "integrity" => "check.integrity",
         _ => "check.cors",
     };
     Finding {
@@ -221,6 +224,8 @@ fn evaluate_policies(
         "cors",
         "isolation",
         "legacy",
+        "mixed",
+        "integrity",
     ];
     if redirect_stopped {
         results.extend(
@@ -287,6 +292,12 @@ fn evaluate_policies(
         settings,
     ));
     results.push(legacy::evaluate(headers, settings));
+    let upgrades = csp::upgrades_requests(csp_headers);
+    let page = settings.page.as_ref();
+    results.push(document.check("mixed", || {
+        subresources::mixed(page, response_url, upgrades)
+    }));
+    results.push(document.check("integrity", || subresources::integrity(page)));
     Ok(results)
 }
 
@@ -1065,6 +1076,8 @@ mod tests {
                     bytes: 100,
                     end: crate::page::PageEnd::Complete,
                     meta_policies: u8::try_from(meta.len()).unwrap(),
+                    insecure: None,
+                    external: None,
                     meta_values: meta.iter().map(ToString::to_string).collect(),
                 }),
                 ..ObservedSettings::default()

@@ -326,17 +326,83 @@ test("the CSP rows say how much of the page was read and only shapes the engine 
     assert.equal(unreadable.get("page.read"), t("page.unreadable"));
     assert.equal(unreadable.has("page.metaCsp"), false);
   }
+  // A page that was read always records its external code, even when there is none.
+  const external = {
+    total: 0,
+    unchecked: 0,
+    blocked: 0,
+    uncheckedExamples: [],
+    blockedExamples: [],
+  };
   for (const page of [
-    { bytes: 2 * 1024 * 1024 + 1, end: "complete", metaPolicies: 0 },
+    { bytes: 2 * 1024 * 1024 + 1, end: "complete", metaPolicies: 0, external },
     { bytes: 1, end: "unreadable", metaPolicies: 0 },
-    { bytes: 1, end: "partial", metaPolicies: 0 },
-    { bytes: 1, end: "complete", metaPolicies: 256 },
+    { bytes: 1, end: "partial", metaPolicies: 0, external },
+    { bytes: 1, end: "complete", metaPolicies: 256, external },
+    { bytes: 1, end: "complete", metaPolicies: 1 },
   ]) {
     assert.equal(isReport({ ...sample, settings: withPage(page) }), false, JSON.stringify(page));
   }
   assert.ok(
-    isReport({ ...sample, settings: withPage({ bytes: 1, end: "complete", metaPolicies: 1 }) }),
+    isReport({
+      ...sample,
+      settings: withPage({ bytes: 1, end: "complete", metaPolicies: 1, external }),
+    }),
   );
+});
+
+test("mixed content and integrity rows list counts and addresses, and only saved shapes open", () => {
+  const sample = report();
+  const insecure = {
+    forms: 1,
+    formsOtherHost: 0,
+    active: 2,
+    passive: 0,
+    examples: [{ kind: "script", address: "http://cdn.test/a.js" }],
+  };
+  const external = {
+    total: 3,
+    unchecked: 1,
+    blocked: 1,
+    uncheckedExamples: [{ kind: "style", address: "https://fonts.test/a.css" }],
+    blockedExamples: [{ kind: "script", address: "https://cdn.test/b.js" }],
+  };
+  const page = { bytes: 900, end: "complete", metaPolicies: 0, insecure, external };
+  const settings = { ...sample.settings, page };
+  assert.ok(isReport({ ...sample, settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = (id: string) =>
+      new Map(settingRows(id, settings as never, t).map((row) => [row.key, row.value]));
+    const mixed = rows("mixed");
+    assert.ok(mixed.get("page.read")?.includes("900"));
+    assert.equal(mixed.get("mixed.examples"), `http://cdn.test/a.js (${t("resource.script")})`);
+    const integrity = rows("integrity");
+    assert.ok(integrity.get("integrity.unchecked")?.startsWith("https://fonts.test/a.css"));
+    assert.ok(integrity.get("integrity.blocked")?.startsWith("https://cdn.test/b.js"));
+  }
+  const broken = [
+    { ...page, insecure: { ...insecure, formsOtherHost: 2 } },
+    {
+      ...page,
+      insecure: { ...insecure, examples: [{ kind: "script", address: "https://a.test/" }] },
+    },
+    { ...page, insecure: { ...insecure, examples: [{ kind: "x", address: "http://a.test/" }] } },
+    {
+      ...page,
+      insecure: { ...insecure, examples: [{ kind: "image", address: "http://a.test/?q" }] },
+    },
+    { ...page, external: { ...external, unchecked: 3 } },
+    {
+      ...page,
+      external: { ...external, uncheckedExamples: [{ kind: "image", address: "https://a.test/" }] },
+    },
+    { ...page, external: undefined },
+    { bytes: 0, end: "unreadable", metaPolicies: 0, external },
+  ];
+  for (const value of broken) {
+    assert.equal(isReport({ ...sample, settings: { ...sample.settings, page: value } }), false);
+  }
 });
 
 test("the transport row shows the recorded TLS version and preserves the HTTP upgrade", () => {

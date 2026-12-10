@@ -14,6 +14,8 @@ export const checkIds = [
   "cors",
   "isolation",
   "legacy",
+  "mixed",
+  "integrity",
   "cookies",
   "disclosure",
   "cache",

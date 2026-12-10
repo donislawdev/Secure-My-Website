@@ -4,7 +4,14 @@ use reqwest::{
     header::{HeaderMap, HeaderValue},
 };
 
-const DOCUMENT_CHECKS: [&str; 4] = ["csp", "referrer", "framing", "permissions"];
+const DOCUMENT_CHECKS: [&str; 6] = [
+    "csp",
+    "referrer",
+    "framing",
+    "permissions",
+    "mixed",
+    "integrity",
+];
 
 fn headers(values: &[&str]) -> HeaderMap {
     let mut headers = HeaderMap::new();

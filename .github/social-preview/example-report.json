@@ -73,6 +73,20 @@
       "titleKey": "check.legacy"
     },
     {
+      "detailKey": "detail.pageNotRead",
+      "guidanceKey": "guidance.pageNotRead",
+      "id": "mixed",
+      "status": "notApplicable",
+      "titleKey": "check.mixed"
+    },
+    {
+      "detailKey": "detail.pageNotRead",
+      "guidanceKey": "guidance.pageNotRead",
+      "id": "integrity",
+      "status": "notApplicable",
+      "titleKey": "check.integrity"
+    },
+    {
       "detailKey": "detail.cookiesUnencrypted",
       "guidanceKey": "guidance.cookiesUnencrypted",
       "id": "cookies",

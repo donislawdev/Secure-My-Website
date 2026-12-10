@@ -134,7 +134,7 @@ fn walk(
 }
 
 /// The address without query, fragment, user name or password.
-fn shown(url: &Url) -> String {
+pub(crate) fn shown(url: &Url) -> String {
     let mut url = url.clone();
     url.set_query(None);
     url.set_fragment(None);
@@ -144,7 +144,7 @@ fn shown(url: &Url) -> String {
 }
 
 /// A saved address in the form [`shown`] writes.
-fn saved_address(text: &str) -> bool {
+pub(crate) fn saved_address(text: &str) -> bool {
     text.len() <= MAX_ADDRESS_BYTES
         && Url::parse(text).is_ok_and(|url| {
             matches!(url.scheme(), "http" | "https") && url.host().is_some() && shown(&url) == text

@@ -56,7 +56,7 @@ pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 14] = [
+pub const CHECK_IDS: [&str; 16] = [
     "https",
     "hsts",
     "csp",
@@ -67,6 +67,8 @@ pub const CHECK_IDS: [&str; 14] = [
     "cors",
     "isolation",
     "legacy",
+    "mixed",
+    "integrity",
     "cookies",
     "disclosure",
     "cache",
@@ -494,7 +496,7 @@ fn collect(
                 });
             // The client timeout set above also bounds reading the body.
             let body = &mut response;
-            settings.page = Some(page::read(body, compressed));
+            settings.page = Some(page::read(body, compressed, &target));
         }
         let findings = rules::evaluate_response(
             entry,

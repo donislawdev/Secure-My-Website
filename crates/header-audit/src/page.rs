@@ -6,14 +6,20 @@
 //! them, because html5ever compares each new attribute with every earlier one of
 //! the same tag. No tree is built, so memory follows the input, not the number or
 //! depth of elements. Scripts never run and nothing the page refers to is loaded.
-//! Only the content attributes of CSP meta elements are kept, for the CSP check,
-//! and they are never saved.
+//! The content attributes of CSP meta elements are kept for the CSP check and never
+//! saved. Of the resources the page loads, `resources` keeps counts and a few
+//! addresses without query strings.
+
+mod resources;
+
+pub use resources::{ExternalCode, InsecureContent, MAX_EXAMPLES, PageResource, ResourceKind};
 
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{
     BufferQueue, Tag, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
     states::RawKind,
 };
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use std::{
     cell::{Cell, RefCell},
@@ -36,6 +42,12 @@ pub struct PageContent {
     pub end: PageEnd,
     /// Content-Security-Policy meta elements in the head of the page.
     pub meta_policies: u8,
+    /// http:// addresses the page uses, recorded for an https page that was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub insecure: Option<InsecureContent>,
+    /// Scripts and stylesheets from other origins, recorded when the page was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external: Option<ExternalCode>,
     /// Their content attributes, for the CSP check only. Never saved.
     #[serde(skip)]
     pub(crate) meta_values: Vec<String>,
@@ -60,8 +72,15 @@ impl PageContent {
             bytes: 0,
             end: PageEnd::Unreadable,
             meta_policies: 0,
+            insecure: None,
+            external: None,
             meta_values: Vec::new(),
         }
+    }
+
+    /// Whether only part of the page was checked.
+    pub(crate) fn partial(&self) -> bool {
+        matches!(self.end, PageEnd::Limit | PageEnd::Interrupted)
     }
 
     /// How much of the page was checked, then how many CSP meta elements it has.
@@ -69,40 +88,131 @@ impl PageContent {
         &self,
         language: crate::text::Language,
     ) -> Vec<(&'static str, String)> {
-        let fill = |key: &str, name: &str, value: String| {
-            crate::text::fill(
-                language.text(key),
-                &std::collections::BTreeMap::from([(name, value)]),
-            )
-        };
-        let bytes = self.bytes.to_string();
-        let read = match self.end {
-            PageEnd::Complete => fill("page.complete", "bytes", bytes),
-            PageEnd::Limit => fill("page.limit", "bytes", bytes),
-            PageEnd::Interrupted => fill("page.interrupted", "bytes", bytes),
-            PageEnd::Unreadable => language.text("page.unreadable").to_owned(),
-        };
-        let mut rows = vec![("page.read", read)];
+        let mut rows = vec![self.read_row(language)];
         if self.end != PageEnd::Unreadable {
             let meta = match self.meta_policies {
                 0 => language.text("page.metaCspNone").to_owned(),
-                count => fill("page.metaCspCount", "count", count.to_string()),
+                count => fill(language, "page.metaCspCount", &[("count", count.into())]),
             };
             rows.push(("page.metaCsp", meta));
         }
         rows
     }
 
+    /// How much of the page was checked, then its http:// addresses.
+    pub(crate) fn mixed_rows(
+        &self,
+        language: crate::text::Language,
+    ) -> Vec<(&'static str, String)> {
+        let mut rows = vec![self.read_row(language)];
+        if let Some(found) = &self.insecure {
+            rows.push((
+                "mixed.found",
+                fill(
+                    language,
+                    "mixed.counts",
+                    &[
+                        ("forms", found.forms.into()),
+                        ("active", found.active.into()),
+                        ("passive", found.passive.into()),
+                    ],
+                ),
+            ));
+            if !found.examples.is_empty() {
+                rows.push(("mixed.examples", examples(&found.examples, language)));
+            }
+        }
+        rows
+    }
+
+    /// How much of the page was checked, then its scripts and stylesheets from
+    /// other origins.
+    pub(crate) fn integrity_rows(
+        &self,
+        language: crate::text::Language,
+    ) -> Vec<(&'static str, String)> {
+        let mut rows = vec![self.read_row(language)];
+        if let Some(found) = &self.external {
+            rows.push((
+                "integrity.found",
+                fill(
+                    language,
+                    "integrity.counts",
+                    &[
+                        ("total", found.total.into()),
+                        ("unchecked", found.unchecked.into()),
+                        ("blocked", found.blocked.into()),
+                    ],
+                ),
+            ));
+            if !found.unchecked_examples.is_empty() {
+                rows.push((
+                    "integrity.unchecked",
+                    examples(&found.unchecked_examples, language),
+                ));
+            }
+            if !found.blocked_examples.is_empty() {
+                rows.push((
+                    "integrity.blocked",
+                    examples(&found.blocked_examples, language),
+                ));
+            }
+        }
+        rows
+    }
+
+    fn read_row(&self, language: crate::text::Language) -> (&'static str, String) {
+        let bytes = [("bytes", self.bytes)];
+        let read = match self.end {
+            PageEnd::Complete => fill(language, "page.complete", &bytes),
+            PageEnd::Limit => fill(language, "page.limit", &bytes),
+            PageEnd::Interrupted => fill(language, "page.interrupted", &bytes),
+            PageEnd::Unreadable => language.text("page.unreadable").to_owned(),
+        };
+        ("page.read", read)
+    }
+
     /// Whether a saved record has the shape a real one has.
     pub(crate) fn valid(&self) -> bool {
         self.bytes <= MAX_PAGE_BYTES as u64
-            && (self.end != PageEnd::Unreadable || (self.bytes == 0 && self.meta_policies == 0))
+            && if self.end == PageEnd::Unreadable {
+                self.bytes == 0
+                    && self.meta_policies == 0
+                    && self.insecure.is_none()
+                    && self.external.is_none()
+            } else {
+                self.insecure.as_ref().is_none_or(InsecureContent::valid)
+                    && self.external.as_ref().is_some_and(ExternalCode::valid)
+            }
     }
+}
+
+fn fill(language: crate::text::Language, key: &str, values: &[(&str, u64)]) -> String {
+    let values = values
+        .iter()
+        .map(|(name, value)| (*name, value.to_string()))
+        .collect();
+    crate::text::fill(language.text(key), &values)
+}
+
+/// "http://a.test/app.js (script), http://a.test/logo.png (image)".
+fn examples(list: &[PageResource], language: crate::text::Language) -> String {
+    list.iter()
+        .map(|example| {
+            format!(
+                "{} ({})",
+                example.address,
+                language.text(example.kind.key())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Reads and checks the body of the final response. `compressed` is true when the
 /// response declares a content encoding, which this client never asks for.
-pub(crate) fn read(body: impl Read, compressed: bool) -> PageContent {
+/// `page` is the address of the response, which relative addresses start from.
+pub(crate) fn read(body: impl Read, compressed: bool, page: &Url) -> PageContent {
     if compressed {
         return PageContent::unreadable();
     }
@@ -113,14 +223,14 @@ pub(crate) fn read(body: impl Read, compressed: bool) -> PageContent {
         Err(_) => PageEnd::Interrupted,
     };
     bytes.truncate(MAX_PAGE_BYTES);
-    check(&bytes, end, Instant::now() + PARSE_BUDGET)
+    check(&bytes, end, Instant::now() + PARSE_BUDGET, page)
 }
 
-fn check(bytes: &[u8], end: PageEnd, deadline: Instant) -> PageContent {
+fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageContent {
     if bytes.starts_with(&[0xFE, 0xFF]) || bytes.starts_with(&[0xFF, 0xFE]) {
         return PageContent::unreadable();
     }
-    let tokenizer = Tokenizer::new(HeadSink::default(), TokenizerOpts::default());
+    let tokenizer = Tokenizer::new(HeadSink::new(page), TokenizerOpts::default());
     let queue = BufferQueue::default();
     let mut offset = 0;
     let mut stopped = false;
@@ -140,10 +250,13 @@ fn check(bytes: &[u8], end: PageEnd, deadline: Instant) -> PageContent {
     tokenizer.end();
     let sink = tokenizer.sink;
     let meta_values = sink.found.into_inner();
+    let (insecure, external) = sink.resources.into_inner().finish();
     PageContent {
         bytes: offset as u64,
         end: if stopped { PageEnd::Limit } else { end },
         meta_policies: u8::try_from(sink.count.get()).unwrap_or(u8::MAX),
+        insecure,
+        external: Some(external),
         meta_values,
     }
 }
@@ -167,9 +280,10 @@ const HEAD_ELEMENTS: [&str; 13] = [
 /// Follows the HTML parser only as far as needed to tell whether a meta element
 /// is a child of the head. When in doubt the head ends: a missed meta element
 /// keeps the result a header-only audit gives, while a wrongly counted one would
-/// report a policy that browsers do not apply.
-#[derive(Default)]
+/// report a policy that browsers do not apply. Every start tag outside template
+/// contents also goes to the resource collector.
 struct HeadSink {
+    resources: RefCell<resources::Collector>,
     body: Cell<bool>,
     /// Inside the text of a script, style, title or similar element.
     raw: Cell<bool>,
@@ -180,6 +294,17 @@ struct HeadSink {
 }
 
 impl HeadSink {
+    fn new(page: &Url) -> Self {
+        Self {
+            resources: RefCell::new(resources::Collector::new(page)),
+            body: Cell::new(false),
+            raw: Cell::new(false),
+            templates: Cell::new(0),
+            count: Cell::new(0),
+            found: RefCell::new(Vec::new()),
+        }
+    }
+
     fn in_head(&self) -> bool {
         !self.body.get() && !self.raw.get() && self.templates.get() == 0
     }
@@ -188,7 +313,11 @@ impl HeadSink {
         let name: &str = &tag.name;
         if name == "template" {
             self.templates.set(self.templates.get().saturating_add(1));
-        } else if self.in_head() {
+        } else if self.templates.get() == 0 {
+            // Template contents are inert: browsers load nothing from them.
+            self.resources.borrow_mut().start(tag);
+        }
+        if name != "template" && self.in_head() {
             if name == "meta" {
                 self.meta(tag);
             } else if !HEAD_ELEMENTS.contains(&name) {
@@ -267,13 +396,203 @@ impl TokenSink for HeadSink {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_PAGE_BYTES, PARSE_BUDGET, PageEnd, check, read};
+    use super::{
+        ExternalCode, InsecureContent, MAX_PAGE_BYTES, PARSE_BUDGET, PageContent, PageEnd,
+        PageResource, ResourceKind,
+    };
+    use reqwest::Url;
     use std::{
         io::{self, Read},
         time::Instant,
     };
 
     const CSP: &str = r#"<meta http-equiv="Content-Security-Policy" content="script-src 'self'">"#;
+
+    fn read(body: impl Read, compressed: bool) -> PageContent {
+        super::read(body, compressed, &Url::parse("https://shop.test/").unwrap())
+    }
+
+    fn check(bytes: &[u8], end: PageEnd, deadline: Instant) -> PageContent {
+        super::check(
+            bytes,
+            end,
+            deadline,
+            &Url::parse("https://shop.test/").unwrap(),
+        )
+    }
+
+    fn page(html: &str, address: &str) -> PageContent {
+        let url = Url::parse(address).unwrap();
+        super::check(
+            html.as_bytes(),
+            PageEnd::Complete,
+            Instant::now() + PARSE_BUDGET,
+            &url,
+        )
+    }
+
+    #[test]
+    fn insecure_addresses_are_counted_by_what_they_load_and_links_are_not() {
+        let html = r#"<!doctype html><html><head>
+            <link rel="stylesheet" href="http://cdn.test/a.css?v=private-canary">
+            <link rel="canonical" href="http://shop.test/">
+            <script src="http://cdn.test/a.js"></script>
+            <script type="text/plain" src="http://cdn.test/data.txt"></script>
+            </head><body>
+            <a href="http://other.test/">link</a>
+            <iframe src="http://video.test/embed"></iframe>
+            <object data="http://shop.test/x.swf"></object><embed src="http://shop.test/y">
+            <img src="http://img.test/a.png" srcset="http://img.test/b.png 2x, https://img.test/c.png 3x,http://img.test/d,e.png 4x">
+            <picture><source srcset="http://img.test/e.webp"></picture>
+            <video src="http://media.test/v.mp4" poster="http://img.test/p.jpg"><track src="http://media.test/t.vtt"></video>
+            <audio src="http://localhost/a.mp3"></audio>
+            <img src="http://127.0.0.1/x.png"><img src="http://[::1]/x.png"><img src="http://app.LOCALHOST/x.png">
+            <img src="data:image/png;base64,AAAA"><img src="">
+            <form action="http://shop.test/login"></form>
+            <form action="http://other.test/send"><button formaction="http://shop.test/b"></button><input formaction="http://other.test/c"></form>
+            <form action="/search"></form>
+            <template><script src="http://cdn.test/template.js"></script></template>
+            <noscript><img src="http://img.test/noscript.png"></noscript>
+            </body></html>"#;
+        let found = page(html, "https://shop.test/").insecure.unwrap();
+        assert_eq!(
+            (
+                found.forms,
+                found.forms_other_host,
+                found.active,
+                found.passive
+            ),
+            (4, 2, 5, 7)
+        );
+        let kinds: Vec<_> = found.examples.iter().map(|example| example.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                ResourceKind::Style,
+                ResourceKind::Script,
+                ResourceKind::Frame,
+                ResourceKind::Object,
+                ResourceKind::Object
+            ]
+        );
+        assert_eq!(found.examples[0].address, "http://cdn.test/a.css");
+        assert!(found.valid());
+        // A page over http has nothing to mix.
+        assert_eq!(page(html, "http://shop.test/").insecure, None);
+    }
+
+    #[test]
+    fn the_first_base_address_resolves_what_comes_after_it() {
+        let html = r#"<img src="before.png"><base href="http://cdn.test/"><base href="https://other.test/"><img src="after.png">"#;
+        let found = page(html, "https://shop.test/").insecure.unwrap();
+        assert_eq!(found.passive, 1);
+        assert_eq!(found.examples[0].address, "http://cdn.test/after.png");
+        let many = "<img src=http://img.test/a.png>".repeat(6);
+        let found = page(&many, "https://shop.test/").insecure.unwrap();
+        assert_eq!((found.passive, found.examples.len()), (6, 5));
+    }
+
+    #[test]
+    fn external_code_needs_a_checked_integrity_value_and_cors() {
+        let html = r#"
+            <script src="https://cdn.test/a.js"></script>
+            <script src="https://cdn.test/b.js" integrity="sha384-abc+/="></script>
+            <script src="https://cdn.test/c.js" integrity="sha384-abc?opt" crossorigin></script>
+            <script type="module" src="https://cdn.test/d.js" integrity="sha256-abc"></script>
+            <script src="https://cdn.test/e.js" integrity="md5-abc" crossorigin="anonymous"></script>
+            <script src="https://cdn.test/f.js" integrity="SHA384-abc" crossorigin></script>
+            <link rel="stylesheet" href="https://fonts.test/f.css">
+            <link rel="preload" as="style" href="https://fonts.test/p.css">
+            <script src="/own.js"></script><script src="https://shop.test/own2.js"></script>
+            <script src="https://shop.test:8443/x.js"></script>
+            <script type="application/ld+json" src="https://cdn.test/ld.json"></script>"#;
+        let found = page(html, "https://shop.test/").external.unwrap();
+        assert_eq!((found.total, found.unchecked, found.blocked), (8, 5, 1));
+        let unchecked: Vec<_> = found
+            .unchecked_examples
+            .iter()
+            .map(|example| example.address.as_str())
+            .collect();
+        assert_eq!(
+            unchecked,
+            [
+                "https://cdn.test/a.js",
+                "https://cdn.test/e.js",
+                "https://cdn.test/f.js",
+                "https://fonts.test/f.css",
+                "https://shop.test:8443/x.js"
+            ]
+        );
+        assert_eq!(found.blocked_examples[0].address, "https://cdn.test/b.js");
+        assert!(found.valid());
+    }
+
+    #[test]
+    fn saved_resource_records_with_an_impossible_shape_are_rejected() {
+        let example = |kind, address: &str| PageResource {
+            kind,
+            address: address.into(),
+        };
+        let insecure = |forms, other, examples| InsecureContent {
+            forms,
+            forms_other_host: other,
+            active: 1,
+            passive: 1,
+            examples,
+        };
+        for broken in [
+            insecure(1, 2, Vec::new()),
+            insecure(0, 0, vec![example(ResourceKind::Form, "http://shop.test/")]),
+            insecure(
+                1,
+                0,
+                vec![example(ResourceKind::Image, "https://shop.test/a.png")],
+            ),
+            insecure(
+                1,
+                0,
+                vec![example(ResourceKind::Image, "http://localhost/a.png")],
+            ),
+            insecure(
+                1,
+                0,
+                vec![example(ResourceKind::Image, "http://shop.test/a?b=1")],
+            ),
+            insecure(
+                9,
+                0,
+                vec![example(ResourceKind::Image, "http://shop.test/a"); 6],
+            ),
+        ] {
+            assert!(!broken.valid(), "{broken:?}");
+        }
+        let external = |total, examples| ExternalCode {
+            total,
+            unchecked: 1,
+            blocked: 1,
+            unchecked_examples: examples,
+            blocked_examples: Vec::new(),
+        };
+        assert!(!external(1, Vec::new()).valid());
+        assert!(
+            !external(
+                2,
+                vec![example(ResourceKind::Image, "https://cdn.test/a.png")]
+            )
+            .valid()
+        );
+        assert!(
+            external(
+                2,
+                vec![example(ResourceKind::Script, "https://cdn.test/a.js")]
+            )
+            .valid()
+        );
+        let mut unreadable = read(CSP.as_bytes(), true);
+        assert!(unreadable.valid());
+        unreadable.external = Some(ExternalCode::default());
+        assert!(!unreadable.valid());
+    }
 
     fn found(html: &str) -> Vec<String> {
         check(

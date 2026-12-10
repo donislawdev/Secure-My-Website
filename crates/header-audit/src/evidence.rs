@@ -110,6 +110,16 @@ impl ObservedSettings {
                     rows.extend(page.display_rows(language));
                 }
             }
+            "mixed" => {
+                if let Some(page) = &self.page {
+                    rows.extend(page.mixed_rows(language));
+                }
+            }
+            "integrity" => {
+                if let Some(page) = &self.page {
+                    rows.extend(page.integrity_rows(language));
+                }
+            }
             "https" => {
                 if let Some(cert) = &self.certificate {
                     rows.push(("cert.issued", cert.issued_utc.clone()));
