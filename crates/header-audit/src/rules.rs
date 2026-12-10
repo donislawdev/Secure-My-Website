@@ -44,6 +44,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "redirect" => "check.redirect",
         "mixed" => "check.mixed",
         "integrity" => "check.integrity",
+        "cspload" => "check.cspload",
         _ => "check.cors",
     };
     Finding {
@@ -226,6 +227,7 @@ fn evaluate_policies(
         "legacy",
         "mixed",
         "integrity",
+        "cspload",
     ];
     if redirect_stopped {
         results.extend(
@@ -259,6 +261,7 @@ fn evaluate_policies(
         (content_type::DocumentType::Html, Ok(_)) => csp::inspect(csp_headers, settings),
         _ => Ok(csp::Inspection::EMPTY),
     };
+    let assessable = policies.is_ok();
     results.push(document.check("csp", || {
         csp::evaluate(csp_headers, policies, !meta.is_empty(), &mut settings.facts)
     }));
@@ -293,11 +296,30 @@ fn evaluate_policies(
     ));
     results.push(legacy::evaluate(headers, settings));
     let upgrades = csp::upgrades_requests(csp_headers);
+    let has_policy = headers.contains_key("content-security-policy")
+        || headers.contains_key("content-security-policy-report-only")
+        || !meta.is_empty();
+    if let Some(page) = settings.page.as_mut()
+        && page.csp_load.is_some()
+    {
+        page.csp_load = Some(csp::fit::page_load(
+            headers,
+            &meta,
+            &page.code,
+            page.code_more,
+            response_url,
+            upgrades,
+            assessable,
+        ));
+    }
     let page = settings.page.as_ref();
     results.push(document.check("mixed", || {
         subresources::mixed(page, response_url, upgrades)
     }));
     results.push(document.check("integrity", || subresources::integrity(page)));
+    results.push(document.check("cspload", || {
+        subresources::csp_load(page, has_policy, assessable)
+    }));
     Ok(results)
 }
 
@@ -1078,6 +1100,9 @@ mod tests {
                     meta_policies: u8::try_from(meta.len()).unwrap(),
                     insecure: None,
                     external: None,
+                    csp_load: None,
+                    code: Vec::new(),
+                    code_more: false,
                     meta_values: meta.iter().map(ToString::to_string).collect(),
                 }),
                 ..ObservedSettings::default()

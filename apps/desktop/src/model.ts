@@ -16,6 +16,7 @@ export const checkIds = [
   "legacy",
   "mixed",
   "integrity",
+  "cspload",
   "cookies",
   "disclosure",
   "cache",

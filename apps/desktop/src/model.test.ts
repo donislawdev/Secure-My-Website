@@ -312,6 +312,21 @@ test("CSP details keep repeated directive names separate across policies and mod
   }
 });
 
+const emptyCspLoad = {
+  found: 0,
+  blocked: 0,
+  inlineBlocked: 0,
+  reportOnly: 0,
+  uncertain: 0,
+  more: false,
+  blockedExamples: [],
+  reportOnlyExamples: [],
+  scriptOrigins: [],
+  scriptOriginCount: 0,
+  styleOrigins: [],
+  styleOriginCount: 0,
+};
+
 test("the CSP rows say how much of the page was read and only shapes the engine writes open", () => {
   const sample = report();
   const withPage = (page: unknown) => ({ ...sample.settings, page });
@@ -326,7 +341,8 @@ test("the CSP rows say how much of the page was read and only shapes the engine 
     assert.equal(unreadable.get("page.read"), t("page.unreadable"));
     assert.equal(unreadable.has("page.metaCsp"), false);
   }
-  // A page that was read always records its external code, even when there is none.
+  // A page that was read always records its external code and how the CSP
+  // treats its scripts, even when there are none.
   const external = {
     total: 0,
     unchecked: 0,
@@ -334,19 +350,21 @@ test("the CSP rows say how much of the page was read and only shapes the engine 
     uncheckedExamples: [],
     blockedExamples: [],
   };
+  const read = { external, cspLoad: emptyCspLoad };
   for (const page of [
-    { bytes: 2 * 1024 * 1024 + 1, end: "complete", metaPolicies: 0, external },
+    { bytes: 2 * 1024 * 1024 + 1, end: "complete", metaPolicies: 0, ...read },
     { bytes: 1, end: "unreadable", metaPolicies: 0 },
-    { bytes: 1, end: "partial", metaPolicies: 0, external },
-    { bytes: 1, end: "complete", metaPolicies: 256, external },
+    { bytes: 1, end: "partial", metaPolicies: 0, ...read },
+    { bytes: 1, end: "complete", metaPolicies: 256, ...read },
     { bytes: 1, end: "complete", metaPolicies: 1 },
+    { bytes: 1, end: "complete", metaPolicies: 1, external },
   ]) {
     assert.equal(isReport({ ...sample, settings: withPage(page) }), false, JSON.stringify(page));
   }
   assert.ok(
     isReport({
       ...sample,
-      settings: withPage({ bytes: 1, end: "complete", metaPolicies: 1, external }),
+      settings: withPage({ bytes: 1, end: "complete", metaPolicies: 1, ...read }),
     }),
   );
 });
@@ -367,7 +385,14 @@ test("mixed content and integrity rows list counts and addresses, and only saved
     uncheckedExamples: [{ kind: "style", address: "https://fonts.test/a.css" }],
     blockedExamples: [{ kind: "script", address: "https://cdn.test/b.js" }],
   };
-  const page = { bytes: 900, end: "complete", metaPolicies: 0, insecure, external };
+  const page = {
+    bytes: 900,
+    end: "complete",
+    metaPolicies: 0,
+    insecure,
+    external,
+    cspLoad: emptyCspLoad,
+  };
   const settings = { ...sample.settings, page };
   assert.ok(isReport({ ...sample, settings }));
   for (const dictionary of [en, pl]) {
@@ -401,6 +426,58 @@ test("mixed content and integrity rows list counts and addresses, and only saved
     { bytes: 0, end: "unreadable", metaPolicies: 0, external },
   ];
   for (const value of broken) {
+    assert.equal(isReport({ ...sample, settings: { ...sample.settings, page: value } }), false);
+  }
+});
+
+test("CSP load rows count, list and name origins, and only saved shapes open", () => {
+  const sample = report();
+  const cspLoad = {
+    found: 30,
+    blocked: 2,
+    inlineBlocked: 1,
+    reportOnly: 1,
+    uncertain: 0,
+    more: false,
+    blockedExamples: [{ kind: "script", address: "https://widget.test/w.js" }],
+    reportOnlyExamples: [{ kind: "style", address: "https://fonts.test/f.css" }],
+    scriptOrigins: ["https://shop.test", "https://widget.test"],
+    scriptOriginCount: 22,
+    styleOrigins: ["https://fonts.test"],
+    styleOriginCount: 1,
+  };
+  const external = {
+    total: 0,
+    unchecked: 0,
+    blocked: 0,
+    uncheckedExamples: [],
+    blockedExamples: [],
+  };
+  const page = { bytes: 900, end: "complete", metaPolicies: 0, external, cspLoad };
+  const settings = { ...sample.settings, page };
+  assert.ok(isReport({ ...sample, settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = new Map(
+      settingRows("cspload", settings as never, t).map((row) => [row.key, row.value]),
+    );
+    assert.ok(rows.get("page.read")?.includes("900"));
+    assert.ok(rows.get("cspLoad.found")?.includes("30"));
+    assert.ok(rows.get("cspLoad.blocked")?.startsWith("https://widget.test/w.js"));
+    assert.ok(rows.get("cspLoad.reportOnly")?.startsWith("https://fonts.test/f.css"));
+    assert.ok(rows.get("cspLoad.scriptOrigins")?.includes("20"));
+    assert.equal(rows.get("cspLoad.styleOrigins"), "https://fonts.test");
+  }
+  for (const broken of [
+    { ...cspLoad, inlineBlocked: 3 },
+    { ...cspLoad, blocked: 20, reportOnly: 20 },
+    { ...cspLoad, more: "no" },
+    { ...cspLoad, scriptOrigins: ["https://shop.test/path"] },
+    { ...cspLoad, styleOriginCount: 0 },
+    { ...cspLoad, blockedExamples: [{ kind: "image", address: "https://a.test/" }] },
+    undefined,
+  ]) {
+    const value = { ...page, cspLoad: broken };
     assert.equal(isReport({ ...sample, settings: { ...sample.settings, page: value } }), false);
   }
 });

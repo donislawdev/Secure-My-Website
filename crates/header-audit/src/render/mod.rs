@@ -342,6 +342,7 @@ pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'s
         "redirect" if !rows.is_empty() => Some("redirect.scope"),
         "mixed" if !rows.is_empty() => Some("mixed.scope"),
         "integrity" if !rows.is_empty() => Some("integrity.scope"),
+        "cspload" if !rows.is_empty() => Some("cspLoad.scope"),
         "cookies" => Some("cookie.scope"),
         "disclosure" => Some("disclosure.scope"),
         "cache" => Some("cache.scope"),

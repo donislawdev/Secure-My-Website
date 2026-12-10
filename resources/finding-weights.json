@@ -12,6 +12,7 @@
     "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
     "20": [
+      "detail.cspLoadBlocked",
       "detail.mixedActive",
       "detail.integrityBlocked",
       "detail.cspNoScriptPolicy",
@@ -52,6 +53,7 @@
       "detail.hstsPreloadFirstResponse",
       "detail.mixedPassive",
       "detail.integrityMissing",
+      "detail.cspLoadReportOnly",
       "detail.corsWildcard",
       "detail.corsWildcardCredentials",
       "detail.corsCredentialsInvalid",
@@ -84,6 +86,10 @@
     ],
     "1": ["detail.redirectStopped", "detail.notModified"],
     "0": [
+      "detail.cspLoadUncertain",
+      "detail.cspLoadUnassessed",
+      "detail.cspLoadNone",
+      "detail.cspLoadNoPolicy",
       "detail.mixedNone",
       "detail.mixedHttpPage",
       "detail.pageNotRead",

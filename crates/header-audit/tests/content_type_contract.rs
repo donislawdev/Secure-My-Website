@@ -4,13 +4,14 @@ use reqwest::{
     header::{HeaderMap, HeaderValue},
 };
 
-const DOCUMENT_CHECKS: [&str; 6] = [
+const DOCUMENT_CHECKS: [&str; 7] = [
     "csp",
     "referrer",
     "framing",
     "permissions",
     "mixed",
     "integrity",
+    "cspload",
 ];
 
 fn headers(values: &[&str]) -> HeaderMap {

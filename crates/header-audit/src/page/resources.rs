@@ -13,6 +13,12 @@ use std::net::IpAddr;
 
 /// Addresses kept per list.
 pub const MAX_EXAMPLES: usize = 5;
+/// Origins of scripts, and of stylesheets, kept to help write a CSP.
+pub const MAX_ORIGINS: usize = 20;
+/// Scripts and stylesheets judged against the CSP. More are counted as `more`.
+pub(crate) const MAX_CODE_ITEMS: usize = 1000;
+/// Longer nonce attributes leave the element uncertain.
+const MAX_NONCE_BYTES: usize = 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,6 +89,82 @@ pub struct ExternalCode {
     pub blocked_examples: Vec<PageResource>,
 }
 
+/// How the policies of the page treat its scripts and stylesheets.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CspLoad {
+    /// Scripts and stylesheets in the HTML, with an address or with text.
+    pub found: u32,
+    /// Blocked by an enforced policy.
+    pub blocked: u32,
+    /// Of those, written in the page itself.
+    pub inline_blocked: u32,
+    /// Allowed today, blocked once a Report-Only policy is enforced.
+    pub report_only: u32,
+    /// Allowed or not depending on a hash this check cannot compute.
+    pub uncertain: u32,
+    /// More elements than this check judges.
+    pub more: bool,
+    pub blocked_examples: Vec<PageResource>,
+    pub report_only_examples: Vec<PageResource>,
+    pub script_origins: Vec<String>,
+    pub script_origin_count: u32,
+    pub style_origins: Vec<String>,
+    pub style_origin_count: u32,
+}
+
+impl CspLoad {
+    pub(crate) fn valid(&self) -> bool {
+        let examples = |list: &[PageResource], count: u32| {
+            list.len() <= MAX_EXAMPLES
+                && list.len() as u64 <= u64::from(count)
+                && list.iter().all(|example| {
+                    matches!(example.kind, ResourceKind::Script | ResourceKind::Style)
+                        && saved_address(&example.address)
+                })
+        };
+        let origins = |list: &[String], count: u32| {
+            list.len() <= MAX_ORIGINS
+                && list.len() as u64 <= u64::from(count)
+                && list.iter().all(|origin| {
+                    Url::parse(origin).is_ok_and(|url| {
+                        matches!(url.scheme(), "http" | "https")
+                            && url.origin().ascii_serialization() == *origin
+                    })
+                })
+        };
+        self.found as usize <= MAX_CODE_ITEMS
+            && u64::from(self.blocked) + u64::from(self.report_only) + u64::from(self.uncertain)
+                <= u64::from(self.found)
+            && self.inline_blocked <= self.blocked
+            && examples(&self.blocked_examples, self.blocked - self.inline_blocked)
+            && examples(&self.report_only_examples, self.report_only)
+            && origins(&self.script_origins, self.script_origin_count)
+            && origins(&self.style_origins, self.style_origin_count)
+            && u64::from(self.script_origin_count) + u64::from(self.style_origin_count)
+                <= u64::from(self.found)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CodeKind {
+    Script,
+    Style,
+}
+
+/// A script or stylesheet as the CSP check needs it. Never saved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CodeItem {
+    pub(crate) kind: CodeKind,
+    /// None for a script or style element with its text in the page.
+    pub(crate) url: Option<Url>,
+    pub(crate) nonce: Option<String>,
+    /// CSP meta elements before this element, which apply to it.
+    pub(crate) meta_before: u32,
+    /// Something about it, such as a very long nonce, keeps it from being judged.
+    pub(crate) uncertain: bool,
+}
+
 impl InsecureContent {
     pub(crate) fn total(&self) -> u64 {
         u64::from(self.forms) + u64::from(self.active) + u64::from(self.passive)
@@ -130,6 +212,19 @@ pub(crate) struct Collector {
     /// Only for an https page.
     insecure: Option<InsecureContent>,
     external: ExternalCode,
+    code: Vec<CodeItem>,
+    code_more: bool,
+    /// A script or style element whose text is still being read, and whether it
+    /// has any. Browsers skip an empty one.
+    inline: Option<(CodeItem, bool)>,
+}
+
+/// What the collector found, for `PageContent`.
+pub(crate) struct Collected {
+    pub(crate) insecure: Option<InsecureContent>,
+    pub(crate) external: ExternalCode,
+    pub(crate) code: Vec<CodeItem>,
+    pub(crate) code_more: bool,
 }
 
 impl Collector {
@@ -140,14 +235,60 @@ impl Collector {
             base_seen: false,
             insecure: (page.scheme() == "https").then(InsecureContent::default),
             external: ExternalCode::default(),
+            code: Vec::new(),
+            code_more: false,
+            inline: None,
         }
     }
 
-    pub(crate) fn finish(self) -> (Option<InsecureContent>, ExternalCode) {
-        (self.insecure, self.external)
+    /// An element still open at the end of the file is dropped: a script the
+    /// parser never closes does not run.
+    pub(crate) fn finish(self) -> Collected {
+        Collected {
+            insecure: self.insecure,
+            external: self.external,
+            code: self.code,
+            code_more: self.code_more,
+        }
     }
 
-    pub(crate) fn start(&mut self, tag: &Tag) {
+    /// Text inside a script, style or other raw text element.
+    pub(crate) fn text(&mut self) {
+        if let Some((_, text)) = self.inline.as_mut() {
+            *text = true;
+        }
+    }
+
+    /// The end tag of a raw text element.
+    pub(crate) fn end_raw(&mut self) {
+        if let Some((item, true)) = self.inline.take() {
+            self.push_code(item);
+        }
+    }
+
+    fn push_code(&mut self, item: CodeItem) {
+        if self.code.len() < MAX_CODE_ITEMS {
+            self.code.push(item);
+        } else {
+            self.code_more = true;
+        }
+    }
+
+    fn code_item(tag: &Tag, kind: CodeKind, url: Option<Url>, meta_before: u32) -> CodeItem {
+        let nonce = attribute(tag, "nonce");
+        CodeItem {
+            kind,
+            url,
+            nonce: nonce
+                .filter(|nonce| nonce.len() <= MAX_NONCE_BYTES)
+                .map(str::to_owned),
+            meta_before,
+            uncertain: nonce.is_some_and(|nonce| nonce.len() > MAX_NONCE_BYTES),
+        }
+    }
+
+    /// `meta_before` is the number of CSP meta elements before this tag.
+    pub(crate) fn start(&mut self, tag: &Tag, meta_before: u32) {
         let attribute = |name: &str| attribute(tag, name);
         match &*tag.name {
             "base" => {
@@ -165,7 +306,25 @@ impl Collector {
                 };
                 if let Some(src) = attribute("src") {
                     let cors = kind == ScriptKind::Module || attribute("crossorigin").is_some();
-                    self.code(ResourceKind::Script, src, attribute("integrity"), cors);
+                    let url = self.code(ResourceKind::Script, src, attribute("integrity"), cors);
+                    // A src that does not resolve loads nothing and runs nothing.
+                    if let Some(url) = url {
+                        let item = Self::code_item(tag, CodeKind::Script, Some(url), meta_before);
+                        self.push_code(item);
+                    }
+                } else {
+                    let item = Self::code_item(tag, CodeKind::Script, None, meta_before);
+                    self.inline = Some((item, false));
+                }
+            }
+            "style" => {
+                let css = attribute("type").is_none_or(|value| {
+                    let value = value.trim_ascii();
+                    value.is_empty() || value.eq_ignore_ascii_case("text/css")
+                });
+                if css {
+                    let item = Self::code_item(tag, CodeKind::Style, None, meta_before);
+                    self.inline = Some((item, false));
                 }
             }
             "link" => {
@@ -175,7 +334,11 @@ impl Collector {
                 });
                 if stylesheet && let Some(href) = attribute("href") {
                     let cors = attribute("crossorigin").is_some();
-                    self.code(ResourceKind::Style, href, attribute("integrity"), cors);
+                    let url = self.code(ResourceKind::Style, href, attribute("integrity"), cors);
+                    if let Some(url) = url {
+                        let item = Self::code_item(tag, CodeKind::Style, Some(url), meta_before);
+                        self.push_code(item);
+                    }
                 }
             }
             "iframe" | "frame" => self.load(ResourceKind::Frame, attribute("src")),
@@ -266,13 +429,17 @@ impl Collector {
 
     /// A script or stylesheet: mixed content, and integrity when it comes from
     /// another origin.
-    fn code(&mut self, kind: ResourceKind, value: &str, integrity: Option<&str>, cors: bool) {
-        let Some(url) = self.resolve(value) else {
-            return;
-        };
+    fn code(
+        &mut self,
+        kind: ResourceKind,
+        value: &str,
+        integrity: Option<&str>,
+        cors: bool,
+    ) -> Option<Url> {
+        let url = self.resolve(value)?;
         self.insecure_use(kind, &url);
         if url.origin() == self.page.origin() {
-            return;
+            return Some(url);
         }
         let external = &mut self.external;
         external.total = external.total.saturating_add(1);
@@ -283,10 +450,11 @@ impl Collector {
             external.blocked = external.blocked.saturating_add(1);
             keep(&mut external.blocked_examples, kind, &url);
         }
+        Some(url)
     }
 }
 
-fn keep(list: &mut Vec<PageResource>, kind: ResourceKind, url: &Url) {
+pub(crate) fn keep(list: &mut Vec<PageResource>, kind: ResourceKind, url: &Url) {
     let address = shown(url);
     if list.len() < MAX_EXAMPLES && address.len() <= MAX_ADDRESS_BYTES {
         list.push(PageResource { kind, address });

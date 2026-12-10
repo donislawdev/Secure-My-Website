@@ -12,7 +12,10 @@
 
 mod resources;
 
-pub use resources::{ExternalCode, InsecureContent, MAX_EXAMPLES, PageResource, ResourceKind};
+pub(crate) use resources::{CodeItem, CodeKind, keep};
+pub use resources::{
+    CspLoad, ExternalCode, InsecureContent, MAX_EXAMPLES, MAX_ORIGINS, PageResource, ResourceKind,
+};
 
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{
@@ -48,6 +51,14 @@ pub struct PageContent {
     /// Scripts and stylesheets from other origins, recorded when the page was read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external: Option<ExternalCode>,
+    /// How the CSP treats the scripts and stylesheets of a page that was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub csp_load: Option<CspLoad>,
+    /// The scripts and stylesheets themselves, for the CSP check only. Never saved.
+    #[serde(skip)]
+    pub(crate) code: Vec<CodeItem>,
+    #[serde(skip)]
+    pub(crate) code_more: bool,
     /// Their content attributes, for the CSP check only. Never saved.
     #[serde(skip)]
     pub(crate) meta_values: Vec<String>,
@@ -74,6 +85,9 @@ impl PageContent {
             meta_policies: 0,
             insecure: None,
             external: None,
+            csp_load: None,
+            code: Vec::new(),
+            code_more: false,
             meta_values: Vec::new(),
         }
     }
@@ -161,6 +175,68 @@ impl PageContent {
         rows
     }
 
+    /// How much of the page was checked, what the CSP blocks and where the
+    /// scripts and stylesheets come from.
+    pub(crate) fn csp_load_rows(
+        &self,
+        language: crate::text::Language,
+    ) -> Vec<(&'static str, String)> {
+        let mut rows = vec![self.read_row(language)];
+        let Some(found) = &self.csp_load else {
+            return rows;
+        };
+        rows.push((
+            "cspLoad.found",
+            fill(
+                language,
+                "cspLoad.counts",
+                &[
+                    ("found", found.found.into()),
+                    ("blocked", found.blocked.into()),
+                    ("inline", found.inline_blocked.into()),
+                    ("reportOnly", found.report_only.into()),
+                    ("uncertain", found.uncertain.into()),
+                ],
+            ),
+        ));
+        if !found.blocked_examples.is_empty() {
+            rows.push((
+                "cspLoad.blocked",
+                examples(&found.blocked_examples, language),
+            ));
+        }
+        if !found.report_only_examples.is_empty() {
+            rows.push((
+                "cspLoad.reportOnly",
+                examples(&found.report_only_examples, language),
+            ));
+        }
+        for (key, list, count) in [
+            (
+                "cspLoad.scriptOrigins",
+                &found.script_origins,
+                found.script_origin_count,
+            ),
+            (
+                "cspLoad.styleOrigins",
+                &found.style_origins,
+                found.style_origin_count,
+            ),
+        ] {
+            if list.is_empty() {
+                continue;
+            }
+            let mut value = list.join(", ");
+            let more = u64::from(count).saturating_sub(list.len() as u64);
+            if more > 0 {
+                value.push(' ');
+                value.push_str(&fill(language, "cspLoad.andMore", &[("count", more)]));
+            }
+            rows.push((key, value));
+        }
+        rows
+    }
+
     fn read_row(&self, language: crate::text::Language) -> (&'static str, String) {
         let bytes = [("bytes", self.bytes)];
         let read = match self.end {
@@ -180,9 +256,11 @@ impl PageContent {
                     && self.meta_policies == 0
                     && self.insecure.is_none()
                     && self.external.is_none()
+                    && self.csp_load.is_none()
             } else {
                 self.insecure.as_ref().is_none_or(InsecureContent::valid)
                     && self.external.as_ref().is_some_and(ExternalCode::valid)
+                    && self.csp_load.as_ref().is_some_and(CspLoad::valid)
             }
     }
 }
@@ -250,13 +328,17 @@ fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageConte
     tokenizer.end();
     let sink = tokenizer.sink;
     let meta_values = sink.found.into_inner();
-    let (insecure, external) = sink.resources.into_inner().finish();
+    let collected = sink.resources.into_inner().finish();
     PageContent {
         bytes: offset as u64,
         end: if stopped { PageEnd::Limit } else { end },
         meta_policies: u8::try_from(sink.count.get()).unwrap_or(u8::MAX),
-        insecure,
-        external: Some(external),
+        insecure: collected.insecure,
+        external: Some(collected.external),
+        // The CSP check fills this in, once the policies are known.
+        csp_load: Some(CspLoad::default()),
+        code: collected.code,
+        code_more: collected.code_more,
         meta_values,
     }
 }
@@ -315,7 +397,7 @@ impl HeadSink {
             self.templates.set(self.templates.get().saturating_add(1));
         } else if self.templates.get() == 0 {
             // Template contents are inert: browsers load nothing from them.
-            self.resources.borrow_mut().start(tag);
+            self.resources.borrow_mut().start(tag, self.count.get());
         }
         if name != "template" && self.in_head() {
             if name == "meta" {
@@ -341,7 +423,9 @@ impl HeadSink {
 
     fn end(&self, tag: &Tag) {
         // In raw text only the end tag of the element is a tag.
-        self.raw.set(false);
+        if self.raw.replace(false) {
+            self.resources.borrow_mut().end_raw();
+        }
         match &*tag.name {
             "template" => self.templates.set(self.templates.get().saturating_sub(1)),
             "body" | "html" | "br" if self.templates.get() == 0 => self.body.set(true),
@@ -388,6 +472,9 @@ impl TokenSink for HeadSink {
                 }
             }
             Token::NullCharacterToken if self.in_head() => self.body.set(true),
+            Token::CharacterTokens(_) | Token::NullCharacterToken if self.raw.get() => {
+                self.resources.borrow_mut().text();
+            }
             _ => {}
         }
         TokenSinkResult::Continue
@@ -479,6 +566,56 @@ mod tests {
         assert!(found.valid());
         // A page over http has nothing to mix.
         assert_eq!(page(html, "http://shop.test/").insecure, None);
+    }
+
+    #[test]
+    fn scripts_and_styles_are_collected_with_their_position_and_nonce() {
+        use super::CodeKind::{Script, Style};
+        let html = r#"<head>
+            <script src="/a.js" nonce="n1"></script>
+            <script>run()</script>
+            <script></script>
+            <script type="application/ld+json">{}</script>
+            <style>p{}</style>
+            <style type="text/less">p{}</style>
+            <meta http-equiv="Content-Security-Policy" content="script-src 'self'">
+            <link rel="stylesheet" href="https://cdn.test/s.css">
+            <template><script>inert()</script></template>
+            </head><body><script>never_closed()"#;
+        let page = page(html, "https://shop.test/");
+        let found: Vec<_> = page
+            .code
+            .iter()
+            .map(|item| {
+                (
+                    item.kind,
+                    item.url.as_ref().map(Url::as_str),
+                    item.nonce.as_deref(),
+                    item.meta_before,
+                )
+            })
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (Script, Some("https://shop.test/a.js"), Some("n1"), 0),
+                (Script, None, None, 0),
+                (Style, None, None, 0),
+                (Style, Some("https://cdn.test/s.css"), None, 1),
+            ]
+        );
+        assert!(!page.code_more);
+        let many = "<script>x()</script>".repeat(super::resources::MAX_CODE_ITEMS + 1);
+        let page = super::check(
+            many.as_bytes(),
+            PageEnd::Complete,
+            Instant::now() + PARSE_BUDGET * 4,
+            &Url::parse("https://shop.test/").unwrap(),
+        );
+        assert_eq!(
+            (page.code.len(), page.code_more),
+            (super::resources::MAX_CODE_ITEMS, true)
+        );
     }
 
     #[test]
@@ -734,11 +871,28 @@ mod tests {
 
     #[test]
     fn a_real_audit_reads_the_page_and_judges_its_meta_policy() {
-        let page = format!("<!doctype html><html><head>{CSP}</head><body>Shop</body></html>");
+        let page = format!(
+            "<!doctype html><html><head>{CSP}</head><body>Shop<script>x()</script></body></html>"
+        );
         let address = server(html_response("", page.as_bytes()));
         let report = crate::inspect(&address, None, false).unwrap();
         let csp = report.findings.iter().find(|f| f.id == "csp").unwrap();
         assert_ne!(csp.detail_key, "detail.cspMissing");
+        // The meta policy allows only 'self', so the inline script after it is blocked.
+        let load = report.findings.iter().find(|f| f.id == "cspload").unwrap();
+        assert_eq!(load.detail_key, "detail.cspLoadBlocked");
+        let saved = report
+            .settings
+            .page
+            .as_ref()
+            .unwrap()
+            .csp_load
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            (saved.found, saved.blocked, saved.inline_blocked),
+            (1, 1, 1)
+        );
         let saved = report.settings.page.as_ref().unwrap();
         assert_eq!(
             (saved.bytes, saved.end, saved.meta_policies),

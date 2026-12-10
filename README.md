@@ -42,11 +42,11 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Sixteen checks** - HTTPS and the certificate, the redirect from http://, HSTS,
+- **Seventeen checks** - HTTPS and the certificate, the redirect from http://, HSTS,
   Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame protection,
   Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the integrity of
-  scripts from other hosts, cookies, headers that name your server software, and response caching.
-  [What each one looks at](#what-it-checks).
+  scripts from other hosts, whether the CSP blocks what the page loads, cookies, headers that name
+  your server software, and response caching. [What each one looks at](#what-it-checks).
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
 - **Find the pages worth checking** - it reads the sitemaps of a site, or a sitemap, CSV or text
@@ -339,6 +339,7 @@ result says what it means, what could go wrong and, for a problem, what to send 
 | Outdated headers | security headers that browsers dropped, such as `X-XSS-Protection` and `Expect-CT` | never, they do nothing in current browsers |
 | Mixed content | addresses in the HTML of an HTTPS page that load scripts, styles, frames, images or media, or send forms, over `http://` | a form sends over `http://`, or scripts, styles or frames load over it |
 | Integrity of external code (SRI) | scripts and stylesheets from other hosts in the HTML of the page, with their `integrity` and `crossorigin` attributes | browsers refuse one, because it has `integrity` but no `crossorigin` |
+| CSP and what the page loads | the scripts and stylesheets in the HTML of the page, compared with each Content-Security-Policy as a browser would, and the hosts they come from | the CSP blocks a script or stylesheet the page loads |
 | Cookies | every cookie the responses set: `Secure`, `HttpOnly`, `SameSite`, domain and lifetime | browsers reject a cookie, or a cookie can travel over plain HTTP |
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By` | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
@@ -645,7 +646,8 @@ token, and the token is never decoded, checked or refreshed.
 
 - `GET` requests to the addresses you enter. Of the response bodies, only the HTML of the final page
   is read, at most 2 MB and within the time limit, for a Content-Security-Policy in a `<meta>` tag
-  and for the addresses of the scripts, styles, images, frames and forms it uses. Its scripts never
+  and for the addresses and nonce attributes of the scripts, styles, images, frames and forms it
+  uses. Its scripts never
   run and nothing it links to is loaded. The report keeps counts and the first few addresses of
   insecure or unchecked resources, without query strings, and nothing else from the page. A page
   sent compressed is not read, and the report says so. Without a token it

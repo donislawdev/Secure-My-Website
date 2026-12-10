@@ -881,10 +881,10 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
                 format!("## {}", language.text("finding.technical")),
             ]
         );
-        // HSTS and the ten page checks, isolation, outdated headers, mixed content
-        // and integrity included, are worth a look.
+        // HSTS and the eleven page checks, isolation, outdated headers, mixed
+        // content, integrity and the CSP of the page included, are worth a look.
         let review = format!(
-            "### {} {} (11)",
+            "### {} {} (12)",
             header_audit::render::status_mark(Status::Review).text,
             language.text("status.review")
         );

@@ -8,6 +8,7 @@ use reqwest::header::HeaderMap;
 mod compilation_tests;
 #[cfg(test)]
 mod duplicate_tests;
+pub(super) mod fit;
 mod hosts;
 #[cfg(test)]
 mod inline_tests;

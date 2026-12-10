@@ -18,6 +18,11 @@ Notable changes to Secure My Website, newest first. The format follows
   address without https:// are moved straight to HTTPS on the same host. It follows redirects on
   that host only and shows where any other redirect would lead without requesting it. Nothing
   answering on port 80 is fine.
+- A new check, CSP and what the page loads, tells you whether your Content-Security-Policy blocks
+  scripts or stylesheets in the HTML of the page, and whether a Content-Security-Policy-Report-Only
+  policy would block them once you enforce it. It follows nonces, 'strict-dynamic' and policies
+  in `<meta>` tags, and lists the hosts the scripts and stylesheets come from, to help you write a
+  policy. When the answer depends on a hash it cannot compute, it says so instead of guessing.
 - Two new checks read the HTML of the page. Mixed content finds forms that send over http:// and
   scripts, styles, frames, images or media loaded over it on an HTTPS page, and takes a CSP
   upgrade-insecure-requests into account. Integrity of external code (SRI) finds scripts and

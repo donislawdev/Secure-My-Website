@@ -60,6 +60,21 @@ export interface PageContent {
     uncheckedExamples: PageResource[];
     blockedExamples: PageResource[];
   };
+  /** How the CSP treats the scripts and stylesheets of the page. */
+  cspLoad?: {
+    found: number;
+    blocked: number;
+    inlineBlocked: number;
+    reportOnly: number;
+    uncertain: number;
+    more: boolean;
+    blockedExamples: PageResource[];
+    reportOnlyExamples: PageResource[];
+    scriptOrigins: string[];
+    scriptOriginCount: number;
+    styleOrigins: string[];
+    styleOriginCount: number;
+  };
 }
 
 export interface ObservedSettings {
@@ -119,7 +134,14 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.integrityMissing":
     case "detail.integrity":
     case "detail.integrityNone":
+    case "detail.cspLoadBlocked":
+    case "detail.cspLoadReportOnly":
+    case "detail.cspLoadUncertain":
+    case "detail.cspLoadUnassessed":
+    case "detail.cspLoadNone":
       return "state.observed";
+    case "detail.cspLoadNoPolicy":
+      return "state.absent";
     case "detail.mixedHttpPage":
     case "detail.pageNotRead":
       return "state.skipped";
@@ -367,10 +389,55 @@ function isExternal(value: unknown): boolean {
   );
 }
 
+/** Mirrors MAX_ORIGINS and MAX_CODE_ITEMS in page/resources.rs. */
+const maxOrigins = 20;
+const maxCodeItems = 1000;
+
+function isOriginList(value: unknown, count: number): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length <= maxOrigins &&
+    value.length <= count &&
+    value.every(
+      (origin: unknown) =>
+        typeof origin === "string" &&
+        origin.length <= 2048 &&
+        /^https?:\/\/[^\s/?#@]+$/.test(origin),
+    )
+  );
+}
+
+function isCspLoad(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const load = value as Record<string, unknown>;
+  const { found, blocked, inlineBlocked, reportOnly, uncertain, more } = load;
+  const { scriptOriginCount, styleOriginCount } = load;
+  const code = ["script", "style"];
+  const address = /^https?:\/\/[^\s?#@]+$/;
+  return (
+    isCount(found) &&
+    found <= maxCodeItems &&
+    isCount(blocked) &&
+    isCount(inlineBlocked) &&
+    isCount(reportOnly) &&
+    isCount(uncertain) &&
+    blocked + reportOnly + uncertain <= found &&
+    inlineBlocked <= blocked &&
+    typeof more === "boolean" &&
+    isResourceList(load.blockedExamples, blocked - inlineBlocked, address, code) &&
+    isResourceList(load.reportOnlyExamples, reportOnly, address, code) &&
+    isCount(scriptOriginCount) &&
+    isCount(styleOriginCount) &&
+    scriptOriginCount + styleOriginCount <= found &&
+    isOriginList(load.scriptOrigins, scriptOriginCount) &&
+    isOriginList(load.styleOrigins, styleOriginCount)
+  );
+}
+
 function isPageContent(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const page = value as Record<string, unknown>;
-  const { bytes, end, metaPolicies, insecure, external } = page;
+  const { bytes, end, metaPolicies, insecure, external, cspLoad } = page;
   const read = end === "complete" || end === "limit" || end === "interrupted";
   return (
     Number.isInteger(bytes) &&
@@ -380,12 +447,15 @@ function isPageContent(value: unknown): boolean {
     (metaPolicies as number) >= 0 &&
     (metaPolicies as number) <= 255 &&
     (read
-      ? (insecure === undefined || isInsecure(insecure)) && isExternal(external)
+      ? (insecure === undefined || isInsecure(insecure)) &&
+        isExternal(external) &&
+        isCspLoad(cspLoad)
       : end === "unreadable" &&
         bytes === 0 &&
         metaPolicies === 0 &&
         insecure === undefined &&
-        external === undefined)
+        external === undefined &&
+        cspLoad === undefined)
   );
 }
 
@@ -500,7 +570,7 @@ export function settingFactRows(
   }
   if (id === "cors" && settings.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
   const page = settings.page;
-  if (page && (id === "csp" || id === "mixed" || id === "integrity")) {
+  if (page && (id === "csp" || id === "mixed" || id === "integrity" || id === "cspload")) {
     rows.set("page.read", [
       page.end === "unreadable"
         ? t("page.unreadable")
@@ -534,6 +604,35 @@ export function settingFactRows(
     }
     if (found.blockedExamples.length > 0) {
       rows.set("integrity.blocked", [listed(found.blockedExamples)]);
+    }
+  }
+  if (id === "cspload" && page?.cspLoad) {
+    const found = page.cspLoad;
+    rows.set("cspLoad.found", [
+      fill(t("cspLoad.counts"), {
+        found: found.found,
+        blocked: found.blocked,
+        inline: found.inlineBlocked,
+        reportOnly: found.reportOnly,
+        uncertain: found.uncertain,
+      }),
+    ]);
+    if (found.blockedExamples.length > 0) {
+      rows.set("cspLoad.blocked", [listed(found.blockedExamples)]);
+    }
+    if (found.reportOnlyExamples.length > 0) {
+      rows.set("cspLoad.reportOnly", [listed(found.reportOnlyExamples)]);
+    }
+    const origins = (list: string[], count: number) => {
+      const more = count - list.length;
+      const shown = list.join(", ");
+      return more > 0 ? `${shown} ${fill(t("cspLoad.andMore"), { count: more })}` : shown;
+    };
+    if (found.scriptOrigins.length > 0) {
+      rows.set("cspLoad.scriptOrigins", [origins(found.scriptOrigins, found.scriptOriginCount)]);
+    }
+    if (found.styleOrigins.length > 0) {
+      rows.set("cspLoad.styleOrigins", [origins(found.styleOrigins, found.styleOriginCount)]);
     }
   }
   if (id === "csp" && page) {

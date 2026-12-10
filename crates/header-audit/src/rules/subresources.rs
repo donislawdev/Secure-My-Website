@@ -63,16 +63,41 @@ pub(super) fn integrity(page: Option<&PageContent>) -> Finding {
     finding("integrity", status, detail)
 }
 
+/// `has_policy` is true when the response or the page declares any CSP, and
+/// `assessable` false when the CSP check could not read the policies.
+pub(super) fn csp_load(page: Option<&PageContent>, has_policy: bool, assessable: bool) -> Finding {
+    let Some((page, found)) = read(page).and_then(|page| Some((page, page.csp_load.as_ref()?)))
+    else {
+        return finding("cspload", Status::NotApplicable, "detail.pageNotRead");
+    };
+    let (status, detail) = if !has_policy {
+        (Status::NotApplicable, "detail.cspLoadNoPolicy")
+    } else if !assessable {
+        (Status::Info, "detail.cspLoadUnassessed")
+    } else if found.blocked > 0 {
+        (Status::Warning, "detail.cspLoadBlocked")
+    } else if found.report_only > 0 {
+        (Status::Review, "detail.cspLoadReportOnly")
+    } else if found.uncertain > 0 {
+        (Status::Info, "detail.cspLoadUncertain")
+    } else if page.partial() || found.more {
+        (Status::Info, "detail.pagePartial")
+    } else {
+        (Status::Pass, "detail.cspLoadNone")
+    };
+    finding("cspload", status, detail)
+}
+
 fn read(page: Option<&PageContent>) -> Option<&PageContent> {
     page.filter(|page| page.end != PageEnd::Unreadable)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{integrity, mixed};
+    use super::{csp_load, integrity, mixed};
     use crate::{
         Status,
-        page::{ExternalCode, InsecureContent, PageContent, PageEnd},
+        page::{CspLoad, ExternalCode, InsecureContent, PageContent, PageEnd},
     };
     use reqwest::Url;
 
@@ -83,8 +108,100 @@ mod tests {
             meta_policies: 0,
             insecure: Some(insecure),
             external: Some(external),
+            csp_load: Some(CspLoad::default()),
+            code: Vec::new(),
+            code_more: false,
             meta_values: Vec::new(),
         }
+    }
+
+    #[test]
+    fn csp_load_follows_the_design_table() {
+        let load = |blocked, report_only, uncertain, more| CspLoad {
+            found: 9,
+            blocked,
+            report_only,
+            uncertain,
+            more,
+            ..CspLoad::default()
+        };
+        let cases = [
+            (
+                load(1, 1, 1, false),
+                PageEnd::Complete,
+                true,
+                true,
+                Status::Warning,
+                "detail.cspLoadBlocked",
+            ),
+            (
+                load(0, 1, 1, false),
+                PageEnd::Limit,
+                true,
+                true,
+                Status::Review,
+                "detail.cspLoadReportOnly",
+            ),
+            (
+                load(0, 0, 1, false),
+                PageEnd::Complete,
+                true,
+                true,
+                Status::Info,
+                "detail.cspLoadUncertain",
+            ),
+            (
+                load(0, 0, 0, true),
+                PageEnd::Complete,
+                true,
+                true,
+                Status::Info,
+                "detail.pagePartial",
+            ),
+            (
+                load(0, 0, 0, false),
+                PageEnd::Interrupted,
+                true,
+                true,
+                Status::Info,
+                "detail.pagePartial",
+            ),
+            (
+                load(0, 0, 0, false),
+                PageEnd::Complete,
+                true,
+                true,
+                Status::Pass,
+                "detail.cspLoadNone",
+            ),
+            (
+                load(1, 0, 0, false),
+                PageEnd::Complete,
+                true,
+                false,
+                Status::Info,
+                "detail.cspLoadUnassessed",
+            ),
+            (
+                load(0, 0, 0, false),
+                PageEnd::Complete,
+                false,
+                true,
+                Status::NotApplicable,
+                "detail.cspLoadNoPolicy",
+            ),
+        ];
+        for (found, end, has_policy, assessable, status, detail) in cases {
+            let mut page = page(end, insecure(0, 0, 0, 0), ExternalCode::default());
+            page.csp_load = Some(found);
+            let result = csp_load(Some(&page), has_policy, assessable);
+            assert_eq!(
+                (result.status, result.detail_key),
+                (status, detail),
+                "{page:?}"
+            );
+        }
+        assert_eq!(csp_load(None, true, true).detail_key, "detail.pageNotRead");
     }
 
     fn insecure(forms: u32, other: u32, active: u32, passive: u32) -> InsecureContent {

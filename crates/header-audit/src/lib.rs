@@ -56,7 +56,7 @@ pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 16] = [
+pub const CHECK_IDS: [&str; 17] = [
     "https",
     "hsts",
     "csp",
@@ -69,6 +69,7 @@ pub const CHECK_IDS: [&str; 16] = [
     "legacy",
     "mixed",
     "integrity",
+    "cspload",
     "cookies",
     "disclosure",
     "cache",

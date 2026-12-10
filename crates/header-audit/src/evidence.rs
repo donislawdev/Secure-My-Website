@@ -120,6 +120,11 @@ impl ObservedSettings {
                     rows.extend(page.integrity_rows(language));
                 }
             }
+            "cspload" => {
+                if let Some(page) = &self.page {
+                    rows.extend(page.csp_load_rows(language));
+                }
+            }
             "https" => {
                 if let Some(cert) = &self.certificate {
                     rows.push(("cert.issued", cert.issued_utc.clone()));

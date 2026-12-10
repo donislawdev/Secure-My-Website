@@ -87,6 +87,13 @@
       "titleKey": "check.integrity"
     },
     {
+      "detailKey": "detail.pageNotRead",
+      "guidanceKey": "guidance.pageNotRead",
+      "id": "cspload",
+      "status": "notApplicable",
+      "titleKey": "check.cspload"
+    },
+    {
       "detailKey": "detail.cookiesUnencrypted",
       "guidanceKey": "guidance.cookiesUnencrypted",
       "id": "cookies",
