@@ -23,7 +23,9 @@ test("disclosure inventories open in the same shapes the Rust reader accepts", (
     const settings = { facts: [], hsts: null, nosniff: null, framing: null };
     assert.equal(isObservedSettings({ ...settings, disclosure: c.inventory }), c.valid, c.name);
   }
-  assert.equal(catalog.length, 88);
+  // 88 headers, then the page's generator meta element.
+  assert.equal(catalog.length, 89);
+  assert.equal(catalog.at(-1)?.name, '<meta name="generator">');
   assert.ok(catalog.every((entry) => ["software", "component"].includes(entry.kind)));
 });
 

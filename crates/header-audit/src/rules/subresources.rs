@@ -44,13 +44,25 @@ pub(super) fn mixed(page: Option<&PageContent>, page_url: &Url, upgrades: bool) 
     finding("mixed", status, detail)
 }
 
-pub(super) fn integrity(page: Option<&PageContent>) -> Finding {
+/// `policy` is what Integrity-Policy and its Report-Only version would block on
+/// the page, in the browsers that support them.
+pub(super) fn integrity(
+    page: Option<&PageContent>,
+    policy: Option<&super::integrity_policy::IntegrityPolicies>,
+) -> Finding {
     let Some((page, found)) = read(page).and_then(|page| Some((page, page.external.as_ref()?)))
     else {
         return finding("integrity", Status::NotApplicable, "detail.pageNotRead");
     };
-    let (status, detail) = if found.blocked > 0 {
+    let blocks = |policy: Option<&super::integrity_policy::IntegrityPolicy>| {
+        policy.is_some_and(super::integrity_policy::IntegrityPolicy::blocks)
+    };
+    let (status, detail) = if blocks(policy.and_then(|p| p.enforced.as_ref())) {
+        (Status::Warning, "detail.integrityPolicyBlocks")
+    } else if found.blocked > 0 {
         (Status::Warning, "detail.integrityBlocked")
+    } else if blocks(policy.and_then(|p| p.report_only.as_ref())) {
+        (Status::Review, "detail.integrityPolicyReportOnly")
     } else if found.unchecked > 0 {
         (Status::Review, "detail.integrityMissing")
     } else if page.partial() {
@@ -111,6 +123,8 @@ mod tests {
             csp_load: Some(CspLoad::default()),
             code: Vec::new(),
             code_more: false,
+            referrer_meta: None,
+            generator: None,
             meta_values: Vec::new(),
         }
     }
@@ -356,13 +370,58 @@ mod tests {
         ];
         for (found, end, status, detail) in cases {
             let page = page(end, insecure(0, 0, 0, 0), found);
-            let result = integrity(Some(&page));
+            let result = integrity(Some(&page), None);
             assert_eq!(
                 (result.status, result.detail_key),
                 (status, detail),
                 "{page:?}"
             );
         }
-        assert_eq!(integrity(None).detail_key, "detail.pageNotRead");
+        assert_eq!(integrity(None, None).detail_key, "detail.pageNotRead");
+        // An Integrity-Policy that blocks part of the page comes first; one that
+        // only reports follows elements the browser refuses on its own.
+        use super::super::integrity_policy::{IntegrityPolicies, IntegrityPolicy};
+        let blocking = |blocked| IntegrityPolicy {
+            blocked: Some(blocked),
+            ..IntegrityPolicy::default()
+        };
+        let policies = |enforced, report_only| IntegrityPolicies {
+            enforced: Some(blocking(enforced)),
+            report_only: Some(blocking(report_only)),
+        };
+        for (policy, found, status, detail) in [
+            (
+                policies(1, 1),
+                external(3, 0, 1),
+                Status::Warning,
+                "detail.integrityPolicyBlocks",
+            ),
+            (
+                policies(0, 1),
+                external(3, 0, 1),
+                Status::Warning,
+                "detail.integrityBlocked",
+            ),
+            (
+                policies(0, 1),
+                external(3, 2, 0),
+                Status::Review,
+                "detail.integrityPolicyReportOnly",
+            ),
+            (
+                policies(0, 0),
+                external(3, 0, 0),
+                Status::Pass,
+                "detail.integrity",
+            ),
+        ] {
+            let page = page(PageEnd::Complete, insecure(0, 0, 0, 0), found);
+            let result = integrity(Some(&page), Some(&policy));
+            assert_eq!(
+                (result.status, result.detail_key),
+                (status, detail),
+                "{policy:?}"
+            );
+        }
     }
 }

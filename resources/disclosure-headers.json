@@ -86,5 +86,6 @@
   { "name": "X-dtAgentId", "kind": "component" },
   { "name": "X-dtHealthCheck", "kind": "component" },
   { "name": "X-dtInjectedServlet", "kind": "component" },
-  { "name": "X-ruxit-JS-Agent", "kind": "component" }
+  { "name": "X-ruxit-JS-Agent", "kind": "component" },
+  { "name": "<meta name=\"generator\">", "kind": "software" }
 ]

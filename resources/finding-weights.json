@@ -12,6 +12,7 @@
     "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
     "20": [
+      "detail.integrityPolicyBlocks",
       "detail.cspLoadBlocked",
       "detail.mixedActive",
       "detail.integrityBlocked",
@@ -54,6 +55,7 @@
       "detail.mixedPassive",
       "detail.integrityMissing",
       "detail.cspLoadReportOnly",
+      "detail.integrityPolicyReportOnly",
       "detail.reportingUndefined",
       "detail.reportingInsecure",
       "detail.securityTxtNoContact",
@@ -123,6 +125,7 @@
       "detail.redirect",
       "detail.redirectNoHttp",
       "detail.redirectNoAnswer",
+      "detail.redirectClosed",
       "detail.redirectNotChecked",
       "detail.redirectEnteredHttp",
       "detail.hsts",

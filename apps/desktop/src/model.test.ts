@@ -358,6 +358,8 @@ test("the CSP rows say how much of the page was read and only shapes the engine 
     { bytes: 1, end: "complete", metaPolicies: 256, ...read },
     { bytes: 1, end: "complete", metaPolicies: 1 },
     { bytes: 1, end: "complete", metaPolicies: 1, external },
+    { bytes: 1, end: "complete", metaPolicies: 1, ...read, referrerMeta: "never" },
+    { bytes: 1, end: "unreadable", metaPolicies: 0, referrerMeta: "origin" },
   ]) {
     assert.equal(isReport({ ...sample, settings: withPage(page) }), false, JSON.stringify(page));
   }
@@ -367,6 +369,17 @@ test("the CSP rows say how much of the page was read and only shapes the engine 
       settings: withPage({ bytes: 1, end: "complete", metaPolicies: 1, ...read }),
     }),
   );
+  const referrer = withPage({
+    bytes: 1,
+    end: "complete",
+    metaPolicies: 0,
+    ...read,
+    referrerMeta: "no-referrer",
+  });
+  assert.ok(isReport({ ...sample, settings: referrer }));
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  const rows = settingRows("referrer", referrer as never, t);
+  assert.ok(rows.some((row) => row.key === "page.referrerMeta" && row.value === "no-referrer"));
 });
 
 test("mixed content and integrity rows list counts and addresses, and only saved shapes open", () => {
@@ -517,8 +530,36 @@ test("reporting and security.txt rows read the saved checks, and only saved shap
       },
     },
   };
-  const settings = { ...sample.settings, reporting, securityTxt };
+  const integrityPolicy = {
+    enforced: {
+      destinations: ["script"],
+      unreadable: false,
+      blocked: 2,
+      blockedExamples: [{ kind: "script", address: "https://shop.test/own.js" }],
+    },
+    reportOnly: { destinations: [], unreadable: true, blockedExamples: [] },
+  };
+  const settings = { ...sample.settings, reporting, securityTxt, integrityPolicy };
   assert.ok(isReport({ ...sample, settings }));
+  const policyRows = new Map(
+    settingRows(
+      "integrity",
+      settings as never,
+      (key) => (en as Record<string, string>)[key] ?? key,
+    ).map((row) => [row.key, row.value]),
+  );
+  assert.ok(policyRows.get("integrityPolicy.enforced")?.includes("2"));
+  assert.equal(policyRows.get("integrityPolicy.blockedExamples"), "https://shop.test/own.js");
+  assert.equal(policyRows.get("integrityPolicy.reportOnly"), en["integrityPolicy.unreadable"]);
+  for (const broken of [
+    { enforced: { ...integrityPolicy.enforced, destinations: ["script", "script"] } },
+    { enforced: { ...integrityPolicy.enforced, blocked: 0 } },
+    { reportOnly: { destinations: ["style"], unreadable: true, blockedExamples: [] } },
+    {},
+  ]) {
+    const value = { ...sample.settings, integrityPolicy: broken };
+    assert.equal(isReport({ ...sample, settings: value }), false, JSON.stringify(broken));
+  }
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     const rows = (id: string) =>

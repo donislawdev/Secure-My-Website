@@ -59,6 +59,14 @@ pub struct PageContent {
     pub(crate) code: Vec<CodeItem>,
     #[serde(skip)]
     pub(crate) code_more: bool,
+    /// The referrer policy the page sets with `<meta name="referrer">`, which
+    /// replaces the one of the Referrer-Policy header.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub referrer_meta: Option<String>,
+    /// The content of `<meta name="generator">`, for the disclosure check,
+    /// which keeps what it shows. Never saved here.
+    #[serde(skip)]
+    pub(crate) generator: Option<String>,
     /// Their content attributes, for the CSP check only. Never saved.
     #[serde(skip)]
     pub(crate) meta_values: Vec<String>,
@@ -88,6 +96,8 @@ impl PageContent {
             csp_load: None,
             code: Vec::new(),
             code_more: false,
+            referrer_meta: None,
+            generator: None,
             meta_values: Vec::new(),
         }
     }
@@ -257,10 +267,15 @@ impl PageContent {
                     && self.insecure.is_none()
                     && self.external.is_none()
                     && self.csp_load.is_none()
+                    && self.referrer_meta.is_none()
             } else {
                 self.insecure.as_ref().is_none_or(InsecureContent::valid)
                     && self.external.as_ref().is_some_and(ExternalCode::valid)
                     && self.csp_load.as_ref().is_some_and(CspLoad::valid)
+                    && self
+                        .referrer_meta
+                        .as_deref()
+                        .is_none_or(resources::referrer_policy)
             }
     }
 }
@@ -339,6 +354,8 @@ fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageConte
         csp_load: Some(CspLoad::default()),
         code: collected.code,
         code_more: collected.code_more,
+        referrer_meta: collected.referrer.map(str::to_owned),
+        generator: collected.generator,
         meta_values,
     }
 }
@@ -616,6 +633,33 @@ mod tests {
             (page.code.len(), page.code_more),
             (super::resources::MAX_CODE_ITEMS, true)
         );
+    }
+
+    #[test]
+    fn referrer_and_generator_meta_elements_are_read_as_the_html_standard_says() {
+        let read = |html: &str| page(html, "https://shop.test/");
+        // The last valid policy wins, anywhere in the document; legacy names map.
+        let found = read(
+            r#"<head><meta name="Referrer" content="unsafe-url"><meta name="generator" content=" WordPress 6.1 "></head>
+            <body><meta name="referrer" content="NEVER"><meta name="referrer" content="bogus">
+            <meta name="generator" content="Other 1.0"><template><meta name="referrer" content="always"></template>"#,
+        );
+        assert_eq!(found.referrer_meta.as_deref(), Some("no-referrer"));
+        assert_eq!(found.generator.as_deref(), Some("WordPress 6.1"));
+        assert!(found.valid());
+        for (content, expected) in [
+            ("default", Some("strict-origin-when-cross-origin")),
+            ("always", Some("unsafe-url")),
+            ("origin-when-crossorigin", Some("origin-when-cross-origin")),
+            (" no-referrer", None),
+            ("", None),
+        ] {
+            let html = format!(r#"<meta name="referrer" content="{content}">"#);
+            assert_eq!(read(&html).referrer_meta.as_deref(), expected, "{content}");
+        }
+        let mut broken = found;
+        broken.referrer_meta = Some("never".into());
+        assert!(!broken.valid());
     }
 
     #[test]

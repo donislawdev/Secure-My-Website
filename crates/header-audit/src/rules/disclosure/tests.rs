@@ -49,7 +49,11 @@ fn records(settings: &ObservedSettings) -> Vec<(&str, Option<&str>, Reveals, boo
 
 #[test]
 fn the_catalog_holds_the_owasp_list_as_distinct_valid_header_names() {
-    let catalog = catalog();
+    // The generator meta element closes the list, under a name no header can have.
+    let (generator, catalog) = catalog().split_last().unwrap();
+    assert_eq!(generator.name, GENERATOR);
+    assert!(generator.kind == Kind::Software);
+    assert!(HeaderName::from_bytes(GENERATOR.as_bytes()).is_err());
     assert_eq!(catalog.len(), 88);
     assert_eq!(catalog[0].name, "Server");
     assert_eq!(catalog[1].name, "X-Powered-By");
@@ -75,6 +79,42 @@ fn the_catalog_holds_the_owasp_list_as_distinct_valid_header_names() {
             entry.name
         );
     }
+}
+
+#[test]
+fn the_generator_meta_element_joins_the_headers_and_names_a_version() {
+    let mut collector = Collector::default();
+    collector.observe(&headers(&[("Server", b"nginx")]), true);
+    collector.observe_generator("WordPress 6.1");
+    // The same content in a header of another name stays a separate record.
+    collector.observe_generator("WordPress 6.1");
+    let mut settings = ObservedSettings::default();
+    let finding = collector.finish(&mut settings);
+    assert_eq!(
+        (finding.status, finding.detail_key),
+        (Status::Review, "detail.disclosureVersion")
+    );
+    let inventory = settings.disclosure.unwrap();
+    assert!(inventory.valid());
+    assert_eq!(
+        records(&ObservedSettings {
+            disclosure: Some(inventory.clone()),
+            ..ObservedSettings::default()
+        }),
+        [
+            ("Server", Some("nginx"), Reveals::Software, true),
+            (GENERATOR, Some("WordPress 6.1"), Reveals::Version, true),
+        ]
+    );
+    // Content the report cannot show still counts, without its value.
+    let mut collector = Collector::default();
+    collector.observe_generator("Caf\u{e9} CMS");
+    let mut settings = ObservedSettings::default();
+    assert_eq!(
+        collector.finish(&mut settings).detail_key,
+        "detail.disclosureSoftware"
+    );
+    assert_eq!(settings.disclosure.unwrap().records[0].value, None);
 }
 
 #[test]

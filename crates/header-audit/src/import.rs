@@ -102,6 +102,7 @@ struct InputSettings {
     http_entry: Option<crate::http_entry::HttpEntry>,
     page: Option<crate::page::PageContent>,
     reporting: Option<crate::Reporting>,
+    integrity_policy: Option<crate::IntegrityPolicies>,
     security_txt: Option<crate::security_txt::SecurityTxt>,
     cors_origin: Option<String>,
     cors_exposure: Option<crate::CorsExposure>,
@@ -184,6 +185,7 @@ impl InputSettings {
             || self.http_entry.as_ref().is_some_and(|e| !e.valid())
             || self.page.as_ref().is_some_and(|p| !p.valid())
             || self.reporting.as_ref().is_some_and(|r| !r.valid())
+            || self.integrity_policy.as_ref().is_some_and(|p| !p.valid())
             || self.security_txt.as_ref().is_some_and(|s| !s.valid())
         {
             return Err(ImportError::Invalid);
@@ -220,6 +222,7 @@ impl InputSettings {
             http_entry: self.http_entry,
             page: self.page,
             reporting: self.reporting,
+            integrity_policy: self.integrity_policy,
             security_txt: self.security_txt,
             cors_origin: self.cors_origin,
             cors_exposure: self.cors_exposure,

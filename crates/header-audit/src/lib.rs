@@ -15,6 +15,7 @@ pub mod page;
 pub mod pages;
 pub mod security_txt;
 
+pub use rules::integrity_policy::{Destination, IntegrityPolicies, IntegrityPolicy};
 pub use rules::reporting::{ReportSource, ReportTarget, Reporting};
 pub mod project;
 pub mod protocol;
@@ -155,6 +156,9 @@ pub struct ObservedSettings {
     /// Where the page asks browsers to send reports, when it does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reporting: Option<Reporting>,
+    /// Integrity-Policy and its Report-Only version, when the page sends them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub integrity_policy: Option<IntegrityPolicies>,
     /// The site's security.txt, for an https address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub security_txt: Option<security_txt::SecurityTxt>,

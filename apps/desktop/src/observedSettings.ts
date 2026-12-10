@@ -44,6 +44,8 @@ export interface PageContent {
   bytes: number;
   end: "complete" | "limit" | "interrupted" | "unreadable";
   metaPolicies: number;
+  /** The policy of `<meta name="referrer">`, which replaces the header. */
+  referrerMeta?: string;
   /** http:// addresses, for an https page. */
   insecure?: {
     forms: number;
@@ -93,6 +95,8 @@ export interface ObservedSettings {
   page?: PageContent | null;
   /** Recorded when the page asks browsers to send reports. */
   reporting?: Reporting | null;
+  /** Recorded when the page sends Integrity-Policy or its Report-Only version. */
+  integrityPolicy?: IntegrityPolicies | null;
   /** Recorded for an https address in a scan. */
   securityTxt?: SecurityTxt | null;
   corsOrigin?: string | null;
@@ -148,6 +152,8 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.reportingNone":
     case "detail.securityTxtMissing":
       return "state.absent";
+    case "detail.integrityPolicyBlocks":
+    case "detail.integrityPolicyReportOnly":
     case "detail.reportingUndefined":
     case "detail.reportingInsecure":
     case "detail.reportingUnreadable":
@@ -330,8 +336,50 @@ const reportHeaders = {
   coopReportOnly: "Cross-Origin-Opener-Policy-Report-Only",
   coep: "Cross-Origin-Embedder-Policy",
   coepReportOnly: "Cross-Origin-Embedder-Policy-Report-Only",
+  integrityPolicy: "Integrity-Policy",
+  integrityPolicyReportOnly: "Integrity-Policy-Report-Only",
   nel: "NEL",
 } as const;
+
+/** Mirrors IntegrityPolicy in rules/integrity_policy.rs. */
+export interface IntegrityPolicy {
+  destinations: ("script" | "style")[];
+  unreadable: boolean;
+  blocked?: number;
+  blockedExamples: PageResource[];
+}
+
+export interface IntegrityPolicies {
+  enforced?: IntegrityPolicy;
+  reportOnly?: IntegrityPolicy;
+}
+
+function isIntegrityPolicy(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const p = value as Record<string, unknown>;
+  const destinations = p.destinations;
+  const blocked = p.blocked ?? 0;
+  return (
+    Array.isArray(destinations) &&
+    destinations.length <= 2 &&
+    new Set(destinations).size === destinations.length &&
+    destinations.every((d: unknown) => d === "script" || d === "style") &&
+    typeof p.unreadable === "boolean" &&
+    (!p.unreadable || destinations.length === 0) &&
+    isCount(blocked) &&
+    isResourceList(p.blockedExamples, blocked, /^https?:\/\/[^\s?#@]+$/, ["script", "style"])
+  );
+}
+
+function isIntegrityPolicies(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { enforced, reportOnly } = value as Record<string, unknown>;
+  return (
+    (enforced !== undefined || reportOnly !== undefined) &&
+    (enforced === undefined || isIntegrityPolicy(enforced)) &&
+    (reportOnly === undefined || isIntegrityPolicy(reportOnly))
+  );
+}
 
 /** Where the page asks browsers to send reports. */
 export interface Reporting {
@@ -577,6 +625,18 @@ function isExternal(value: unknown): boolean {
   );
 }
 
+/** Mirrors REFERRER_POLICIES in page/resources.rs. */
+const referrerPolicies = [
+  "no-referrer",
+  "no-referrer-when-downgrade",
+  "same-origin",
+  "origin",
+  "strict-origin",
+  "origin-when-cross-origin",
+  "strict-origin-when-cross-origin",
+  "unsafe-url",
+];
+
 /** Mirrors MAX_ORIGINS and MAX_CODE_ITEMS in page/resources.rs. */
 const maxOrigins = 20;
 const maxCodeItems = 1000;
@@ -625,7 +685,7 @@ function isCspLoad(value: unknown): boolean {
 function isPageContent(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const page = value as Record<string, unknown>;
-  const { bytes, end, metaPolicies, insecure, external, cspLoad } = page;
+  const { bytes, end, metaPolicies, insecure, external, cspLoad, referrerMeta } = page;
   const read = end === "complete" || end === "limit" || end === "interrupted";
   return (
     Number.isInteger(bytes) &&
@@ -637,13 +697,16 @@ function isPageContent(value: unknown): boolean {
     (read
       ? (insecure === undefined || isInsecure(insecure)) &&
         isExternal(external) &&
-        isCspLoad(cspLoad)
+        isCspLoad(cspLoad) &&
+        (referrerMeta === undefined ||
+          (typeof referrerMeta === "string" && referrerPolicies.includes(referrerMeta)))
       : end === "unreadable" &&
         bytes === 0 &&
         metaPolicies === 0 &&
         insecure === undefined &&
         external === undefined &&
-        cspLoad === undefined)
+        cspLoad === undefined &&
+        referrerMeta === undefined)
   );
 }
 
@@ -716,6 +779,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.httpEntry == null || isHttpEntry(s.httpEntry)) &&
     (s.page == null || isPageContent(s.page)) &&
     (s.reporting == null || isReporting(s.reporting)) &&
+    (s.integrityPolicy == null || isIntegrityPolicies(s.integrityPolicy)) &&
     (s.securityTxt == null || isSecurityTxt(s.securityTxt)) &&
     Array.isArray(s.facts) &&
     s.facts.length <= 200 &&
@@ -796,6 +860,9 @@ export function settingFactRows(
       rows.set("integrity.blocked", [listed(found.blockedExamples)]);
     }
   }
+  if (id === "referrer" && page?.referrerMeta) {
+    rows.set("page.referrerMeta", [page.referrerMeta]);
+  }
   if (id === "cspload" && page?.cspLoad) {
     const found = page.cspLoad;
     rows.set("cspLoad.found", [
@@ -832,6 +899,42 @@ export function settingFactRows(
           ? t("page.metaCspNone")
           : fill(t("page.metaCspCount"), { count: page.metaPolicies }),
       ]);
+    }
+  }
+  if (id === "integrity" && settings.integrityPolicy) {
+    const covers = (policy: IntegrityPolicy) => {
+      if (policy.unreadable) return t("integrityPolicy.unreadable");
+      const kinds = policy.destinations;
+      const what = t(
+        kinds.length === 0
+          ? "integrityPolicy.nothing"
+          : kinds.length === 2
+            ? "integrityPolicy.scriptsStyles"
+            : kinds[0] === "script"
+              ? "integrityPolicy.scripts"
+              : "integrityPolicy.styles",
+      );
+      return policy.blocked === undefined
+        ? what
+        : fill(t("integrityPolicy.value"), { covers: what, blocked: policy.blocked });
+    };
+    for (const [key, examplesKey, policy] of [
+      [
+        "integrityPolicy.enforced",
+        "integrityPolicy.blockedExamples",
+        settings.integrityPolicy.enforced,
+      ],
+      [
+        "integrityPolicy.reportOnly",
+        "integrityPolicy.reportOnlyExamples",
+        settings.integrityPolicy.reportOnly,
+      ],
+    ] as const) {
+      if (!policy) continue;
+      rows.set(key, [covers(policy)]);
+      if (policy.blockedExamples.length > 0) {
+        rows.set(examplesKey, [policy.blockedExamples.map((e) => e.address).join(", ")]);
+      }
     }
   }
   if (id === "reporting" && settings.reporting) {

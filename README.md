@@ -332,18 +332,18 @@ result says what it means, what could go wrong and, for a problem, what to send 
 | Strict-Transport-Security (HSTS) | whether browsers keep using HTTPS for the site, and for how long; with `preload`, whether the site meets the [HSTS preload list](https://hstspreload.org/) requirements this program can check (not the subdomains) | it is missing, has a mistake browsers ignore it for, or turns HSTS off with `max-age=0` |
 | Content-Security-Policy (CSP) | whether the policy stops a script injected into the page | it is missing or empty, does not limit scripts, allows `'unsafe-inline'` without a nonce or a hash, or loads scripts from anywhere |
 | X-Content-Type-Options | `nosniff`, and the type the response declares | there is no valid `nosniff` |
-| Referrer-Policy | how much of the page address other sites see | it sends the full address to other sites (`unsafe-url`, `no-referrer-when-downgrade`) |
+| Referrer-Policy | how much of the page address other sites see, from the header or a `<meta name="referrer">` tag in the page, which replaces it | it sends the full address to other sites (`unsafe-url`, `no-referrer-when-downgrade`) |
 | Frame protection | whether other sites may show the page inside a frame | nothing stops them, or `frame-ancestors` allows any site |
 | Permissions-Policy | which browser features, such as the camera, the page restricts | never, adding one is optional |
 | Cross-origin access (CORS) | which other sites may read the response in a browser | `null` is allowed together with cookies |
 | Cross-origin isolation (COOP, COEP, CORP) | whether pages of other sites can reach this window or load this response | never, only the site team knows whether a page needs isolation |
 | Outdated headers | security headers that browsers dropped, such as `X-XSS-Protection` and `Expect-CT` | never, they do nothing in current browsers |
 | Mixed content | addresses in the HTML of an HTTPS page that load scripts, styles, frames, images or media, or send forms, over `http://` | a form sends over `http://`, or scripts, styles or frames load over it |
-| Integrity of external code (SRI) | scripts and stylesheets from other hosts in the HTML of the page, with their `integrity` and `crossorigin` attributes | browsers refuse one, because it has `integrity` but no `crossorigin` |
+| Integrity of external code (SRI) | scripts and stylesheets from other hosts in the HTML of the page, with their `integrity` and `crossorigin` attributes, and `Integrity-Policy` | browsers refuse one, because it has `integrity` but no `crossorigin`, or `Integrity-Policy` blocks part of the page |
 | CSP and what the page loads | the scripts and stylesheets in the HTML of the page, compared with each Content-Security-Policy as a browser would, and the hosts they come from | the CSP blocks a script or stylesheet the page loads |
 | Violation reporting | where CSP, COOP, COEP and NEL ask browsers to send reports, and whether `Reporting-Endpoints` or the old `Report-To` gives each name an https address | a report name has no address, or only an address browsers ignore |
 | Cookies | every cookie the responses set: `Secure`, `HttpOnly`, `SameSite`, domain and lifetime | browsers reject a cookie, or a cookie can travel over plain HTTP |
-| Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By` | never, a version is worth a look but proves no flaw |
+| Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact or no valid expiry date, or the date has passed |
 

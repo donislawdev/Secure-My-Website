@@ -509,7 +509,7 @@ fn cookie_inventories_open_only_in_shapes_an_audit_produces() {
         broken["settings"]["cookies"]["records"][0][field] = invalid;
         assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid, "{field}");
     }
-    for observed in [json!(0), json!(769), json!(-1), json!(1.5)] {
+    for observed in [json!(0), json!(770), json!(-1), json!(1.5)] {
         let mut broken = input.clone();
         broken["settings"]["cookies"]["observed"] = observed;
         assert_eq!(parse(&broken).unwrap_err(), ImportError::Invalid);

@@ -163,6 +163,9 @@ pub(crate) struct CodeItem {
     pub(crate) meta_before: u32,
     /// Something about it, such as a very long nonce, keeps it from being judged.
     pub(crate) uncertain: bool,
+    /// It has integrity metadata browsers check and is requested with CORS, so
+    /// an Integrity-Policy lets it load.
+    pub(crate) checked: bool,
 }
 
 impl InsecureContent {
@@ -217,7 +220,46 @@ pub(crate) struct Collector {
     /// A script or style element whose text is still being read, and whether it
     /// has any. Browsers skip an empty one.
     inline: Option<(CodeItem, bool)>,
+    referrer: Option<&'static str>,
+    generator: Option<String>,
 }
+
+/// Referrer policies a meta element can set, after the HTML standard maps the
+/// legacy names.
+const REFERRER_POLICIES: [&str; 8] = [
+    "no-referrer",
+    "no-referrer-when-downgrade",
+    "same-origin",
+    "origin",
+    "strict-origin",
+    "origin-when-cross-origin",
+    "strict-origin-when-cross-origin",
+    "unsafe-url",
+];
+
+/// Whether a saved referrer policy of a meta element is one a page can set.
+pub(crate) fn referrer_policy(value: &str) -> bool {
+    REFERRER_POLICIES.contains(&value)
+}
+
+/// The policy a `<meta name="referrer">` sets, as the HTML standard reads its
+/// content: lower case, legacy names mapped, anything else ignored.
+fn meta_referrer(content: &str) -> Option<&'static str> {
+    let value = content.to_ascii_lowercase();
+    let value = match value.as_str() {
+        "never" => "no-referrer",
+        "default" => "strict-origin-when-cross-origin",
+        "always" => "unsafe-url",
+        "origin-when-crossorigin" => "origin-when-cross-origin",
+        other => other,
+    };
+    REFERRER_POLICIES
+        .into_iter()
+        .find(|policy| *policy == value)
+}
+
+/// The first bytes of a generator kept for the disclosure check.
+const MAX_GENERATOR_BYTES: usize = 512;
 
 /// What the collector found, for `PageContent`.
 pub(crate) struct Collected {
@@ -225,6 +267,10 @@ pub(crate) struct Collected {
     pub(crate) external: ExternalCode,
     pub(crate) code: Vec<CodeItem>,
     pub(crate) code_more: bool,
+    /// The policy of the last `<meta name="referrer">` with a valid one.
+    pub(crate) referrer: Option<&'static str>,
+    /// The content of the first `<meta name="generator">`, cut to 512 bytes.
+    pub(crate) generator: Option<String>,
 }
 
 impl Collector {
@@ -238,6 +284,8 @@ impl Collector {
             code: Vec::new(),
             code_more: false,
             inline: None,
+            referrer: None,
+            generator: None,
         }
     }
 
@@ -249,6 +297,8 @@ impl Collector {
             external: self.external,
             code: self.code,
             code_more: self.code_more,
+            referrer: self.referrer,
+            generator: self.generator,
         }
     }
 
@@ -274,7 +324,14 @@ impl Collector {
         }
     }
 
-    fn code_item(tag: &Tag, kind: CodeKind, url: Option<Url>, meta_before: u32) -> CodeItem {
+    /// `cors` is whether the element is requested in CORS mode.
+    fn code_item(
+        tag: &Tag,
+        kind: CodeKind,
+        url: Option<Url>,
+        meta_before: u32,
+        cors: bool,
+    ) -> CodeItem {
         let nonce = attribute(tag, "nonce");
         CodeItem {
             kind,
@@ -284,6 +341,7 @@ impl Collector {
                 .map(str::to_owned),
             meta_before,
             uncertain: nonce.is_some_and(|nonce| nonce.len() > MAX_NONCE_BYTES),
+            checked: cors && attribute(tag, "integrity").is_some_and(checked_integrity),
         }
     }
 
@@ -291,6 +349,26 @@ impl Collector {
     pub(crate) fn start(&mut self, tag: &Tag, meta_before: u32) {
         let attribute = |name: &str| attribute(tag, name);
         match &*tag.name {
+            // Unlike a CSP, these count anywhere in the document (HTML standard,
+            // "Standard metadata names"); the last valid referrer policy wins.
+            "meta" => {
+                let name = attribute("name").unwrap_or_default();
+                let content = attribute("content").unwrap_or_default();
+                if name.eq_ignore_ascii_case("referrer") {
+                    if let Some(policy) = meta_referrer(content) {
+                        self.referrer = Some(policy);
+                    }
+                } else if name.eq_ignore_ascii_case("generator") && self.generator.is_none() {
+                    let content = content.trim_ascii();
+                    if !content.is_empty() {
+                        let mut end = content.len().min(MAX_GENERATOR_BYTES);
+                        while !content.is_char_boundary(end) {
+                            end -= 1;
+                        }
+                        self.generator = Some(content[..end].to_owned());
+                    }
+                }
+            }
             "base" => {
                 // Only the first base element with an address counts.
                 if !self.base_seen
@@ -309,11 +387,12 @@ impl Collector {
                     let url = self.code(ResourceKind::Script, src, attribute("integrity"), cors);
                     // A src that does not resolve loads nothing and runs nothing.
                     if let Some(url) = url {
-                        let item = Self::code_item(tag, CodeKind::Script, Some(url), meta_before);
+                        let item =
+                            Self::code_item(tag, CodeKind::Script, Some(url), meta_before, cors);
                         self.push_code(item);
                     }
                 } else {
-                    let item = Self::code_item(tag, CodeKind::Script, None, meta_before);
+                    let item = Self::code_item(tag, CodeKind::Script, None, meta_before, false);
                     self.inline = Some((item, false));
                 }
             }
@@ -323,7 +402,7 @@ impl Collector {
                     value.is_empty() || value.eq_ignore_ascii_case("text/css")
                 });
                 if css {
-                    let item = Self::code_item(tag, CodeKind::Style, None, meta_before);
+                    let item = Self::code_item(tag, CodeKind::Style, None, meta_before, false);
                     self.inline = Some((item, false));
                 }
             }
@@ -336,7 +415,8 @@ impl Collector {
                     let cors = attribute("crossorigin").is_some();
                     let url = self.code(ResourceKind::Style, href, attribute("integrity"), cors);
                     if let Some(url) = url {
-                        let item = Self::code_item(tag, CodeKind::Style, Some(url), meta_before);
+                        let item =
+                            Self::code_item(tag, CodeKind::Style, Some(url), meta_before, cors);
                         self.push_code(item);
                     }
                 }

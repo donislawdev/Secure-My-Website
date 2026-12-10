@@ -14,6 +14,7 @@ pub(crate) mod date;
 pub(crate) mod disclosure;
 mod framing;
 mod guidance;
+pub(crate) mod integrity_policy;
 pub(crate) mod isolation;
 pub(crate) mod legacy;
 mod permissions;
@@ -178,6 +179,9 @@ pub(super) fn evaluate_response(
     }
     let sets_cookie = chain.cookies.observe(response_url, headers);
     chain.disclosure.observe(headers, true);
+    if let Some(generator) = settings.page.as_ref().and_then(|p| p.generator.as_deref()) {
+        chain.disclosure.observe_generator(generator);
+    }
     results.push(chain.cookies.finish(settings));
     results.push(chain.disclosure.finish(settings));
     results.push(cache::evaluate(
@@ -289,7 +293,13 @@ fn evaluate_policies(
             finding("nosniff", Status::Warning, "detail.nosniffMissing")
         }
     });
-    results.push(document.check("referrer", || referrer::evaluate(headers)));
+    let referrer_meta = settings
+        .page
+        .as_ref()
+        .and_then(|page| page.referrer_meta.clone());
+    results.push(document.check("referrer", || {
+        referrer::evaluate(headers, referrer_meta.as_deref())
+    }));
     results.push(document.check("framing", || framing::evaluate(headers, policies, settings)));
     results.push(document.check("permissions", || permissions::evaluate(headers, settings)));
     cors::collect_facts(headers, &mut settings.facts);
@@ -322,7 +332,14 @@ fn evaluate_policies(
     results.push(document.check("mixed", || {
         subresources::mixed(page, response_url, upgrades)
     }));
-    results.push(document.check("integrity", || subresources::integrity(page)));
+    // Only a page that was read has its scripts and stylesheets to judge.
+    let code = page
+        .filter(|page| page.csp_load.is_some())
+        .map(|page| page.code.as_slice());
+    let integrity_policies = integrity_policy::inspect(headers, code);
+    results.push(document.check("integrity", || {
+        subresources::integrity(page, integrity_policies.as_ref())
+    }));
     results.push(document.check("cspload", || {
         subresources::csp_load(page, has_policy, assessable)
     }));
@@ -332,6 +349,7 @@ fn evaluate_policies(
         .flatten();
     results.push(document.check("reporting", || reporting::evaluate(found.as_ref())));
     settings.reporting = found;
+    settings.integrity_policy = integrity_policies;
     Ok(results)
 }
 
@@ -1115,6 +1133,8 @@ mod tests {
                     csp_load: None,
                     code: Vec::new(),
                     code_more: false,
+                    referrer_meta: None,
+                    generator: None,
                     meta_values: meta.iter().map(ToString::to_string).collect(),
                 }),
                 ..ObservedSettings::default()

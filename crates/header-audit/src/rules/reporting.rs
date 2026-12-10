@@ -25,7 +25,7 @@ pub struct Reporting {
     /// Names whose address is not https, which browsers ignore.
     pub insecure_endpoints: Vec<String>,
     /// Reporting-Endpoints was sent, but browsers ignore all of it because it
-    /// does not parse, or some of it because a value is not a string.
+    /// does not parse, or an address in it because it has no quotes.
     pub endpoints_unreadable: bool,
     /// Group names in the old Report-To header.
     pub legacy_groups: Vec<String>,
@@ -56,6 +56,8 @@ pub enum ReportSource {
     CoopReportOnly,
     Coep,
     CoepReportOnly,
+    IntegrityPolicy,
+    IntegrityPolicyReportOnly,
     Nel,
 }
 
@@ -68,6 +70,8 @@ impl ReportSource {
             Self::CoopReportOnly => "Cross-Origin-Opener-Policy-Report-Only",
             Self::Coep => "Cross-Origin-Embedder-Policy",
             Self::CoepReportOnly => "Cross-Origin-Embedder-Policy-Report-Only",
+            Self::IntegrityPolicy => "Integrity-Policy",
+            Self::IntegrityPolicyReportOnly => "Integrity-Policy-Report-Only",
             Self::Nel => "NEL",
         }
     }
@@ -208,11 +212,18 @@ pub(super) fn inspect(headers: &HeaderMap, page: &Url) -> Option<Reporting> {
         any = true;
         match dictionary(&value) {
             Some(members) => {
-                for (name, address) in members {
-                    // Browsers skip a member whose value is not a string.
-                    let Some(address) = address else {
-                        found.endpoints_unreadable = true;
-                        continue;
+                for (name, value) in members {
+                    // Browsers skip a member whose value is not a string. A number
+                    // such as a max_age copied from Report-To changes nothing
+                    // (www.dropbox.com, 2026-12-10), but an address without quotes
+                    // is a mistake that loses the endpoint.
+                    let address = match value {
+                        Item::Text(address) => address,
+                        Item::Token(token) if token.contains("://") => {
+                            found.endpoints_unreadable = true;
+                            continue;
+                        }
+                        _ => continue,
                     };
                     let secure = page.join(&address).is_ok_and(|url| secure_url(&url));
                     let list = if secure {
@@ -298,6 +309,23 @@ pub(super) fn inspect(headers: &HeaderMap, page: &Url) -> Option<Reporting> {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+    for (header, source) in [
+        ("integrity-policy", ReportSource::IntegrityPolicy),
+        (
+            "integrity-policy-report-only",
+            ReportSource::IntegrityPolicyReportOnly,
+        ),
+    ] {
+        let members = joined(header).and_then(|value| dictionary(&value));
+        for (key, value) in members.into_iter().flatten() {
+            if let ("endpoints", Item::List(names)) = (key.as_str(), value) {
+                for name in names {
+                    any = true;
+                    target(&mut found, source, &name);
                 }
             }
         }
@@ -400,11 +428,11 @@ fn json_objects(value: &str) -> Vec<serde_json::Map<String, serde_json::Value>> 
 }
 
 /// A Structured Fields dictionary (RFC 9651) as `Reporting-Endpoints` uses it:
-/// each member's name, and its value when that is a string. None when the text
-/// is not a dictionary, which makes browsers ignore the whole header. A later
-/// member with the same name replaces an earlier one.
-fn dictionary(text: &str) -> Option<Vec<(String, Option<String>)>> {
-    let mut members: Vec<(String, Option<String>)> = Vec::new();
+/// each member's name and value. None when the text is not a dictionary, which
+/// makes browsers ignore the whole header. A later member with the same name
+/// replaces an earlier one.
+pub(super) fn dictionary(text: &str) -> Option<Vec<(String, Item)>> {
+    let mut members: Vec<(String, Item)> = Vec::new();
     let mut rest = text.trim_start_matches(' ');
     if rest.trim_ascii().is_empty() {
         return None;
@@ -417,7 +445,7 @@ fn dictionary(text: &str) -> Option<Vec<(String, Option<String>)>> {
             rest = after;
             value
         } else {
-            None
+            Item::Other
         };
         rest = parameters(rest)?;
         members.retain(|(known, _)| *known != key);
@@ -444,30 +472,53 @@ fn sf_key(text: &str) -> Option<(String, &str)> {
     Some((text[..end].to_owned(), &text[end..]))
 }
 
-/// A bare item: the text of a string, or None for any other valid item.
-fn bare_item(text: &str) -> Option<(Option<String>, &str)> {
-    if text.starts_with('"') {
-        let (value, rest) = sf_string(text)?;
-        return Some((Some(value), rest));
-    }
-    if let Some(inner) = text.strip_prefix('(') {
-        // An inner list: skip to its end, outside strings.
-        let mut quoted = false;
-        let mut escaped = false;
-        for (index, c) in inner.char_indices() {
-            match c {
-                _ if escaped => escaped = false,
-                '\\' if quoted => escaped = true,
-                '"' => quoted = !quoted,
-                ')' if !quoted => return Some((None, &inner[index + 1..])),
-                _ => {}
+/// The value of a dictionary member.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Item {
+    Text(String),
+    /// A token, such as script or, written without quotes, an address.
+    Token(String),
+    /// The tokens of an inner list, without its strings or other items.
+    List(Vec<String>),
+    /// A number, byte sequence or boolean.
+    Other,
+}
+
+/// A bare item, or an inner list, with the rest of the text after it.
+fn bare_item(text: &str) -> Option<(Item, &str)> {
+    if let Some(mut inner) = text.strip_prefix('(') {
+        let mut tokens = Vec::new();
+        loop {
+            inner = inner.trim_start_matches(' ');
+            if let Some(rest) = inner.strip_prefix(')') {
+                return Some((Item::List(tokens), rest));
+            }
+            // Inner lists do not nest.
+            if inner.starts_with('(') {
+                return None;
+            }
+            let (item, rest) = bare_item(inner)?;
+            if let Item::Token(token) = item {
+                tokens.push(token);
+            }
+            inner = parameters(rest)?;
+            if !inner.starts_with([' ', ')']) {
+                return None;
             }
         }
-        return None;
     }
-    // Tokens, numbers, byte sequences and booleans: none of them is a string.
-    let end = text.find([',', ';', ' ', '\t']).unwrap_or(text.len());
-    (end > 0).then(|| (None, &text[end..]))
+    if text.starts_with('"') {
+        let (value, rest) = sf_string(text)?;
+        return Some((Item::Text(value), rest));
+    }
+    let end = text.find([',', ';', ' ', '\t', ')']).unwrap_or(text.len());
+    let word = &text[..end];
+    let item = match word.bytes().next()? {
+        b'a'..=b'z' | b'A'..=b'Z' | b'*' => Item::Token(word.to_owned()),
+        // Numbers, byte sequences and booleans.
+        _ => Item::Other,
+    };
+    Some((item, &text[end..]))
 }
 
 /// An sf-string: printable ASCII in quotes, with \" and \\ escapes.
@@ -502,18 +553,24 @@ fn parameters(mut text: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ReportSource, Reporting, dictionary, evaluate, inspect, report_to_parameter};
+    use super::{
+        Item, ReportSource, Reporting, dictionary, evaluate, inspect, report_to_parameter,
+    };
     use crate::Status;
     use http::{HeaderMap, HeaderValue};
     use reqwest::Url;
 
     #[test]
     fn reporting_endpoints_parse_as_a_structured_fields_dictionary() {
+        // None stands for a value that is not a string.
         let some = |pairs: &[(&str, Option<&str>)]| {
             Some(
                 pairs
                     .iter()
-                    .map(|(k, v)| ((*k).to_owned(), v.map(str::to_owned)))
+                    .map(|(k, v)| {
+                        let item = v.map_or(Item::Other, |v| Item::Text(v.to_owned()));
+                        ((*k).to_owned(), item)
+                    })
                     .collect::<Vec<_>>(),
             )
         };
@@ -531,8 +588,35 @@ mod tests {
                 ]),
             ),
             (r#"a="1", a="2""#, some(&[("a", Some("2"))])),
-            (r#"a=("x" y);p, b=tok"#, some(&[("a", None), ("b", None)])),
             ("flag", some(&[("flag", None)])),
+            ("a=3600", some(&[("a", None)])),
+            (
+                r#"a=("x" y;q=1 *z 4), b=tok"#,
+                Some(vec![
+                    ("a".to_owned(), Item::List(vec!["y".into(), "*z".into()])),
+                    ("b".to_owned(), Item::Token("tok".into())),
+                ]),
+            ),
+            (
+                "blocked-destinations=(script style), endpoints=()",
+                Some(vec![
+                    (
+                        "blocked-destinations".to_owned(),
+                        Item::List(vec!["script".into(), "style".into()]),
+                    ),
+                    ("endpoints".to_owned(), Item::List(vec![])),
+                ]),
+            ),
+            (
+                "csp=https://r.test/csp",
+                Some(vec![(
+                    "csp".to_owned(),
+                    Item::Token("https://r.test/csp".into()),
+                )]),
+            ),
+            ("a=(x (y))", None),
+            ("a=(x", None),
+            ("a=(x)y", None),
             (r#"A="https://r.test""#, None),
             (r#"a="https://r.test","#, None),
             (r#"a="unterminated"#, None),
@@ -567,7 +651,7 @@ mod tests {
             r#"csp="https://r.test/csp", old="http://r.test/""#,
         );
         type Headers = &'static [(&'static str, &'static str)];
-        let cases: [(Headers, Status, &str); 12] = [
+        let cases: [(Headers, Status, &str); 14] = [
             (&[], Status::NotApplicable, "detail.reportingNone"),
             (
                 &[
@@ -668,6 +752,31 @@ mod tests {
                 ],
                 Status::Pass,
                 "detail.reporting",
+            ),
+            (
+                &[
+                    (
+                        "reporting-endpoints",
+                        r#"csp="https://r.test/", max_age=86400"#,
+                    ),
+                    (
+                        "content-security-policy",
+                        "default-src 'self'; report-to csp",
+                    ),
+                ],
+                Status::Pass,
+                "detail.reporting",
+            ),
+            (
+                &[
+                    ("reporting-endpoints", "max_age=86400"),
+                    (
+                        "content-security-policy",
+                        "default-src 'self'; report-to max_age",
+                    ),
+                ],
+                Status::Warning,
+                "detail.reportingUndefined",
             ),
         ];
         for (pairs, status, detail) in cases {

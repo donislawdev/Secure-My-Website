@@ -18,6 +18,17 @@ Notable changes to Secure My Website, newest first. The format follows
   address without https:// are moved straight to HTTPS on the same host. It follows redirects on
   that host only and shows where any other redirect would lead without requesting it. Nothing
   answering on port 80 is fine.
+- Referrer-Policy now also reads a `<meta name="referrer">` tag in the page, which browsers use
+  instead of the header, so a page that sets its policy there no longer counts as having none.
+- Software disclosure now also reads the `<meta name="generator">` tag of the page, such as
+  "WordPress 6.1".
+- Integrity of external code now reads `Integrity-Policy` and `Integrity-Policy-Report-Only`, and
+  tells you when they block, or would block, scripts or stylesheets of the page that have no
+  `integrity` value or no `crossorigin` attribute.
+- The redirect check no longer asks you to look at port 80 when it takes the connection and
+  closes it without an answer: no page is served there, the same as a closed port.
+- Violation reporting no longer calls `Reporting-Endpoints` unreadable when it carries a number
+  such as `max_age`, which browsers skip without harm.
 - A new check, security.txt, reads the site's `/.well-known/security.txt` (RFC 9116) once per host
   and tells you when it is missing, has no contact, has no valid expiry date, or has expired.
 - A new check, violation reporting, tells you when CSP, COOP, COEP or NEL ask browsers to send

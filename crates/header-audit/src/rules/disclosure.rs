@@ -2,6 +2,10 @@
 //! behind it. The names come from the OWASP Secure Headers Project list of
 //! headers to remove, kept in resources/disclosure-headers.json.
 //!
+//! The last entry of that list, `<meta name="generator">`, is the generator
+//! meta element of the page. No header can have that name, because a field name
+//! has no spaces or quotes, so it never matches a header.
+//!
 //! RFC 9110 section 10.2.4 asks servers not to send needlessly fine-grained
 //! detail. A version alone does not show that a flaw is present, because fixes
 //! are often applied without changing it, so this check never warns.
@@ -22,7 +26,9 @@ pub const MAX_TEXT_BYTES: usize = 2048;
 /// The longest value a report shows.
 pub const MAX_VALUE_BYTES: usize = 256;
 /// Distinct fields one audit can see: every field of every followed response.
-pub const MAX_OBSERVED: u16 = (crate::MAX_FIELDS * (crate::MAX_REDIRECTS + 1)) as u16;
+pub const MAX_OBSERVED: u16 = (crate::MAX_FIELDS * (crate::MAX_REDIRECTS + 1) + 1) as u16;
+/// The catalog name of the page's generator meta element.
+const GENERATOR: &str = "<meta name=\"generator\">";
 
 #[derive(Deserialize)]
 struct Entry {
@@ -117,7 +123,6 @@ pub(crate) struct Collector {
 
 impl Collector {
     pub(crate) fn observe(&mut self, headers: &HeaderMap, final_response: bool) {
-        let catalog = catalog();
         let mut fields: Vec<(usize, &[u8])> = headers
             .iter()
             .filter_map(|(name, value)| Some((position(name.as_str())?, value.as_bytes())))
@@ -125,53 +130,69 @@ impl Collector {
         // Map iteration order is unspecified. Repeats of one name keep theirs.
         fields.sort_by_key(|(index, _)| *index);
         for (index, raw) in fields {
-            let entry = &catalog[index];
-            let value = trim(raw);
-            let key = match entry.kind {
-                Kind::Software if value.is_empty() => continue,
-                Kind::Software => Some(value.to_vec()),
-                Kind::Component => None,
-            };
-            if let Some(seen) = self
-                .seen
-                .iter()
-                .find(|seen| seen.index == index && seen.value == key)
-            {
-                if let (true, Some(record)) = (final_response, seen.record) {
-                    self.inventory.records[record].final_response = true;
-                }
-                continue;
-            }
-            let (reveals, shown) = match entry.kind {
-                Kind::Component => (Reveals::Component, None),
-                Kind::Software if names_version(value) => (Reveals::Version, shown_value(value)),
-                Kind::Software => (Reveals::Software, shown_value(value)),
-            };
-            self.version |= reveals == Reveals::Version;
-            let inventory = &mut self.inventory;
-            let bytes = shown.as_ref().map_or(0, String::len);
-            // Keep a prefix of the distinct fields, so a gap never hides an
-            // earlier field while a later one is listed.
-            let record = (usize::from(inventory.observed) == inventory.records.len()
-                && inventory.records.len() < MAX_RECORDS
-                && self.text_bytes + bytes <= MAX_TEXT_BYTES)
-                .then(|| {
-                    self.text_bytes += bytes;
-                    inventory.records.push(DisclosureRecord {
-                        header: entry.name.clone(),
-                        value: shown,
-                        reveals,
-                        final_response,
-                    });
-                    inventory.records.len() - 1
-                });
-            inventory.observed = inventory.observed.saturating_add(1);
-            self.seen.push(Seen {
-                index,
-                value: key,
-                record,
-            });
+            self.record(index, raw, final_response);
         }
+    }
+
+    /// One field, or the generator meta element, at `index` of the catalog.
+    fn record(&mut self, index: usize, raw: &[u8], final_response: bool) {
+        let entry = &catalog()[index];
+        let value = trim(raw);
+        let key = match entry.kind {
+            Kind::Software if value.is_empty() => return,
+            Kind::Software => Some(value.to_vec()),
+            Kind::Component => None,
+        };
+        if let Some(seen) = self
+            .seen
+            .iter()
+            .find(|seen| seen.index == index && seen.value == key)
+        {
+            if let (true, Some(record)) = (final_response, seen.record) {
+                self.inventory.records[record].final_response = true;
+            }
+            return;
+        }
+        let (reveals, shown) = match entry.kind {
+            Kind::Component => (Reveals::Component, None),
+            Kind::Software if names_version(value) => (Reveals::Version, shown_value(value)),
+            Kind::Software => (Reveals::Software, shown_value(value)),
+        };
+        self.version |= reveals == Reveals::Version;
+        let inventory = &mut self.inventory;
+        let bytes = shown.as_ref().map_or(0, String::len);
+        // Keep a prefix of the distinct fields, so a gap never hides an
+        // earlier field while a later one is listed.
+        let record = (usize::from(inventory.observed) == inventory.records.len()
+            && inventory.records.len() < MAX_RECORDS
+            && self.text_bytes + bytes <= MAX_TEXT_BYTES)
+            .then(|| {
+                self.text_bytes += bytes;
+                inventory.records.push(DisclosureRecord {
+                    header: entry.name.clone(),
+                    value: shown,
+                    reveals,
+                    final_response,
+                });
+                inventory.records.len() - 1
+            });
+        inventory.observed = inventory.observed.saturating_add(1);
+        self.seen.push(Seen {
+            index,
+            value: key,
+            record,
+        });
+    }
+
+    /// The content of the page's `<meta name="generator">`, after the headers of
+    /// the final response.
+    pub(crate) fn observe_generator(&mut self, content: &str) {
+        let index = catalog()
+            .iter()
+            .position(|entry| entry.name == GENERATOR)
+            .expect("the catalog lists the generator meta element");
+        // Content with characters a report cannot show still counts, unshown.
+        self.record(index, content.as_bytes(), true);
     }
 
     /// The disclosure check, with the inventory stored in the settings.

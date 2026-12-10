@@ -110,6 +110,11 @@ impl ObservedSettings {
                     rows.extend(page.display_rows(language));
                 }
             }
+            "referrer" => {
+                if let Some(policy) = self.page.as_ref().and_then(|p| p.referrer_meta.clone()) {
+                    rows.push(("page.referrerMeta", policy));
+                }
+            }
             "mixed" => {
                 if let Some(page) = &self.page {
                     rows.extend(page.mixed_rows(language));
@@ -118,6 +123,9 @@ impl ObservedSettings {
             "integrity" => {
                 if let Some(page) = &self.page {
                     rows.extend(page.integrity_rows(language));
+                }
+                if let Some(policies) = &self.integrity_policy {
+                    rows.extend(policies.display_rows(language));
                 }
             }
             "cspload" => {

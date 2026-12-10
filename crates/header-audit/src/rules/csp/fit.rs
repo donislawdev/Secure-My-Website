@@ -465,6 +465,7 @@ mod tests {
             nonce: nonce.map(str::to_owned),
             meta_before: 0,
             uncertain: false,
+            checked: false,
         }
     }
 

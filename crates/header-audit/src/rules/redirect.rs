@@ -63,6 +63,11 @@ fn assess(entry: &HttpEntry) -> (Status, &'static str) {
             HttpEntryEnd::Failed { key } if key == AuditError::Timeout.key() => {
                 (Status::Info, "detail.redirectNoAnswer")
             }
+            // Port 80 takes the connection and closes it, or answers with something
+            // that is not HTTP: no page is served there either (www.gov.pl, 2026-12-10).
+            HttpEntryEnd::Failed { key } if key == AuditError::Response.key() => {
+                (Status::Info, "detail.redirectClosed")
+            }
             _ => (Status::Review, "detail.redirectBroken"),
         };
     };
@@ -149,6 +154,11 @@ mod tests {
                 failed(&[], "error.timeout"),
                 Status::Info,
                 "detail.redirectNoAnswer",
+            ),
+            (
+                failed(&[], "error.response"),
+                Status::Info,
+                "detail.redirectClosed",
             ),
             (
                 failed(&[], "error.headersLimit"),

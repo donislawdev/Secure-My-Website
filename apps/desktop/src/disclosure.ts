@@ -29,7 +29,7 @@ type Reveals = keyof typeof revealKeys;
 const maxRecords = 24;
 const maxTextBytes = 2048;
 const maxValueBytes = 256;
-const maxObserved = 768;
+const maxObserved = 769;
 
 const kinds = new Map(catalog.map((entry) => [entry.name, entry.kind]));
 
