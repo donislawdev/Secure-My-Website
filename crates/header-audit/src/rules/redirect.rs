@@ -28,9 +28,30 @@ pub(super) fn pending(entry: &Url) -> Finding {
     }
 }
 
-pub(crate) fn evaluate(entry: &HttpEntry) -> Finding {
+/// Puts the result of the http:// check in place, and settles whether a header
+/// that asks for preload meets the list's redirect requirement too.
+pub(crate) fn apply(findings: &mut [Finding], entry: &HttpEntry) {
     let (status, detail) = assess(entry);
-    finding("redirect", status, detail)
+    let preload = match detail {
+        "detail.redirect" | "detail.redirectNoHttp" => {
+            Some((Status::Pass, "detail.hstsPreloadReady"))
+        }
+        "detail.redirectMissing"
+        | "detail.redirectLate"
+        | "detail.redirectOtherHost"
+        | "detail.redirectBroken" => Some((Status::Review, "detail.hstsPreloadRedirect")),
+        // No answer on port 80 leaves the requirement unconfirmed.
+        _ => None,
+    };
+    for slot in findings.iter_mut() {
+        if slot.id == "redirect" {
+            *slot = finding("redirect", status, detail);
+        } else if slot.detail_key == "detail.hstsPreloadHeader"
+            && let Some((status, detail)) = preload
+        {
+            *slot = finding("hsts", status, detail);
+        }
+    }
 }
 
 fn assess(entry: &HttpEntry) -> (Status, &'static str) {
@@ -75,7 +96,7 @@ fn assess(entry: &HttpEntry) -> (Status, &'static str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{assess, pending};
+    use super::{apply, assess, finding, pending};
     use crate::{
         Status,
         http_entry::{HttpEntry, HttpEntryEnd, HttpStep},
@@ -205,6 +226,43 @@ mod tests {
         for (entry, status, detail) in cases {
             assert_eq!(assess(&entry), (status, detail), "{entry:?}");
         }
+    }
+
+    #[test]
+    fn a_header_that_asks_for_preload_is_settled_by_the_redirect() {
+        let cases = [
+            (
+                page(&[HTTP, ("https://shop.test/", 200)]),
+                "detail.hstsPreloadReady",
+            ),
+            (failed(&[], "error.connection"), "detail.hstsPreloadReady"),
+            (
+                page(&[("http://shop.test/", 200)]),
+                "detail.hstsPreloadRedirect",
+            ),
+            (
+                other(&[HTTP], "https://www.shop.test/"),
+                "detail.hstsPreloadRedirect",
+            ),
+            (
+                failed(&[HTTP], "error.redirectLoop"),
+                "detail.hstsPreloadRedirect",
+            ),
+            (failed(&[], "error.timeout"), "detail.hstsPreloadHeader"),
+        ];
+        for (entry, expected) in cases {
+            let mut findings = [
+                finding("hsts", Status::Pass, "detail.hstsPreloadHeader"),
+                pending(&Url::parse("https://shop.test/").unwrap()),
+            ];
+            apply(&mut findings, &entry);
+            assert_eq!(findings[0].detail_key, expected, "{entry:?}");
+            assert_eq!(findings[1].detail_key, assess(&entry).1);
+        }
+        // Other HSTS results stay as they are.
+        let mut findings = [finding("hsts", Status::Review, "detail.hstsShort")];
+        apply(&mut findings, &failed(&[], "error.connection"));
+        assert_eq!(findings[0].detail_key, "detail.hstsShort");
     }
 
     #[test]

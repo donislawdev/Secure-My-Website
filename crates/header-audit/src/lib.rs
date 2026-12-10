@@ -378,9 +378,7 @@ pub(crate) fn inspect_with(
         && origin.scheme() == "https"
     {
         let entry = check(&origin);
-        if let Some(slot) = audit.findings.iter_mut().find(|f| f.id == "redirect") {
-            *slot = rules::redirect::evaluate(&entry);
-        }
+        rules::redirect::apply(&mut audit.findings, &entry);
         audit.settings.http_entry = Some(entry);
     }
     Ok(audit)
@@ -463,7 +461,7 @@ fn collect(
             if previous_targets.len() == MAX_REDIRECTS {
                 return Err(AuditError::RedirectLimit);
             }
-            chain.observe_redirect(&target, response.headers());
+            chain.observe_redirect(&target, status, response.headers());
             previous_targets.push(target);
             target = next;
             continue;

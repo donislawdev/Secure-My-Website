@@ -19,6 +19,9 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.hstsHttp" => "guidance.hstsHttp",
         "detail.hstsIp" => "guidance.hstsIp",
         "detail.hstsUncertain" | "detail.hstsLimited" => "guidance.hstsInspect",
+        "detail.hstsPreloadReady" | "detail.hstsPreloadHeader" => "guidance.hstsPreload",
+        "detail.hstsPreloadRedirect" => "guidance.hstsPreloadRedirect",
+        "detail.hstsPreloadFirstResponse" => "guidance.hstsPreloadFirstResponse",
         "detail.cspUncertain" | "detail.cspLimited" => "guidance.cspInspect",
         "detail.cspMultiple" => "guidance.cspMultiple",
         "detail.cspInline" | "detail.cspEval" | "detail.cspInlineEval" => {

@@ -18,6 +18,10 @@ Notable changes to Secure My Website, newest first. The format follows
   address without https:// are moved straight to HTTPS on the same host. It follows redirects on
   that host only and shows where any other redirect would lead without requesting it. Nothing
   answering on port 80 is fine.
+- When the HSTS header asks for preload, the HSTS check now tells you whether the site meets the
+  HSTS preload list requirements it can check: the header itself, a redirect from http:// straight
+  to HTTPS on the same host, and the same header on an HTTPS redirect before the page. It also says
+  that the subdomains, which the list requires too, are not checked.
 - A scan of several addresses now shows Differences between addresses: the checks whose result is
   not the same on every checked page, for example a header that one page sends and another does
   not. It appears in the window, in the command line and in HTML and Markdown reports. Cookies,

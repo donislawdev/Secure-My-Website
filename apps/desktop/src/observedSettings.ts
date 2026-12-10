@@ -132,6 +132,10 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.hsts":
     case "detail.hstsShort":
     case "detail.hstsPreloadRequirements":
+    case "detail.hstsPreloadReady":
+    case "detail.hstsPreloadHeader":
+    case "detail.hstsPreloadRedirect":
+    case "detail.hstsPreloadFirstResponse":
     case "detail.hstsLimited":
     case "detail.cspEmpty":
     case "detail.cspNoScriptPolicy":

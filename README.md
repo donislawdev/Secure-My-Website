@@ -327,7 +327,7 @@ result says what it means, what could go wrong and, for a problem, what to send 
 |---|---|---|
 | HTTPS transport | the connection, the TLS version, and the certificate with the dates it is valid from and until | the page loads over plain HTTP, or the certificate is about to expire |
 | HTTP to HTTPS redirect | for an https:// address, what `http://` of the same host answers, once per host | `http://` answers without moving visitors to HTTPS |
-| Strict-Transport-Security (HSTS) | whether browsers keep using HTTPS for the site, and for how long | it is missing, has a mistake browsers ignore it for, or turns HSTS off with `max-age=0` |
+| Strict-Transport-Security (HSTS) | whether browsers keep using HTTPS for the site, and for how long; with `preload`, whether the site meets the [HSTS preload list](https://hstspreload.org/) requirements this program can check (not the subdomains) | it is missing, has a mistake browsers ignore it for, or turns HSTS off with `max-age=0` |
 | Content-Security-Policy (CSP) | whether the policy stops a script injected into the page | it is missing or empty, does not limit scripts, allows `'unsafe-inline'` without a nonce or a hash, or loads scripts from anywhere |
 | X-Content-Type-Options | `nosniff`, and the type the response declares | there is no valid `nosniff` |
 | Referrer-Policy | how much of the page address other sites see | it sends the full address to other sites (`unsafe-url`, `no-referrer-when-downgrade`) |

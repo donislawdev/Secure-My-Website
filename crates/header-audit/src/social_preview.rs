@@ -69,9 +69,7 @@ fn example_report(text: &str) -> Report {
         ],
         end: HttpEntryEnd::Page,
     };
-    if let Some(slot) = findings.iter_mut().find(|f| f.id == "redirect") {
-        *slot = rules::redirect::evaluate(&entry);
-    }
+    rules::redirect::apply(&mut findings, &entry);
     settings.http_entry = Some(entry);
     Report {
         settings,

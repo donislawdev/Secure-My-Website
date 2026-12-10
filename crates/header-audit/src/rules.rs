@@ -23,6 +23,8 @@ mod renewal;
 
 /// An HSTS lifetime below six months (15,768,000 seconds) is judged short.
 const HSTS_MIN_SECONDS: u64 = 15_768_000;
+/// The shortest lifetime the HSTS preload list accepts, one year.
+const PRELOAD_MIN_SECONDS: u64 = 31_536_000;
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
     let title_key = match id {
@@ -104,6 +106,9 @@ pub(crate) struct Chain {
     authentication: RequestAuthentication,
     cookies: cookies::Collector,
     disclosure: disclosure::Collector,
+    /// Whether the first redirect over https sent HSTS the preload list accepts.
+    /// The list reads that response, not the page it leads to.
+    first_secure_redirect: Option<bool>,
 }
 
 impl Chain {
@@ -112,13 +117,19 @@ impl Chain {
             authentication,
             cookies: cookies::Collector::default(),
             disclosure: disclosure::Collector::default(),
+            first_secure_redirect: None,
         }
     }
 
     /// A redirect the audit followed.
-    pub(crate) fn observe_redirect(&mut self, url: &Url, headers: &HeaderMap) {
+    pub(crate) fn observe_redirect(&mut self, url: &Url, status: u16, headers: &HeaderMap) {
         self.cookies.observe(url, headers);
         self.disclosure.observe(headers, false);
+        if self.first_secure_redirect.is_none() && url.scheme() == "https" && url.domain().is_some()
+        {
+            self.first_secure_redirect =
+                Some(read_hsts(status, headers).is_ok_and(|hsts| hsts.preload_ready()));
+        }
     }
 }
 
@@ -141,6 +152,13 @@ pub(super) fn evaluate_response(
         redirect_stopped,
         settings,
     )?;
+    if chain.first_secure_redirect == Some(false)
+        && let Some(slot) = results
+            .iter_mut()
+            .find(|f| f.detail_key == "detail.hstsPreloadHeader")
+    {
+        *slot = finding("hsts", Status::Review, "detail.hstsPreloadFirstResponse");
+    }
     let sets_cookie = chain.cookies.observe(response_url, headers);
     chain.disclosure.observe(headers, true);
     results.push(chain.cookies.finish(settings));
@@ -263,6 +281,75 @@ fn hsts(
     if url.domain().is_none() {
         return Ok(finding("hsts", Status::NotApplicable, "detail.hstsIp"));
     }
+    let reading = read_hsts(status, headers)?;
+    let (result, detail) = match reading {
+        HstsReading::Missing => (Status::Warning, "detail.hstsMissing"),
+        HstsReading::Uncertain => (Status::Review, "detail.hstsUncertain"),
+        HstsReading::Invalid => (Status::Warning, "detail.hstsInvalid"),
+        HstsReading::Limited => (Status::Review, "detail.hstsLimited"),
+        HstsReading::Valid {
+            max_age,
+            include_subdomains,
+            preload,
+        } => {
+            settings.facts.push(SettingFact::new(
+                "fact.hsts.preload",
+                if preload {
+                    "value.flagPresent"
+                } else {
+                    "value.flagAbsent"
+                },
+            ));
+            settings.hsts = Some(ObservedHsts {
+                max_age_seconds: max_age.map(|seconds| seconds.to_string()),
+                include_subdomains,
+            });
+            match max_age {
+                Some(0) => (Status::Warning, "detail.hstsDisabled"),
+                _ if preload && !reading.preload_ready() => {
+                    (Status::Review, "detail.hstsPreloadRequirements")
+                }
+                // The redirect chain and the check of http:// settle the rest.
+                _ if preload => (Status::Pass, "detail.hstsPreloadHeader"),
+                // Six months, the Mozilla HTTP Observatory minimum. A short
+                // lifetime is normal while rolling HSTS out.
+                Some(seconds) if seconds < HSTS_MIN_SECONDS => (Status::Review, "detail.hstsShort"),
+                _ => (Status::Pass, "detail.hsts"),
+            }
+        }
+    };
+    Ok(finding("hsts", result, detail))
+}
+
+/// What the HSTS header of one response says.
+enum HstsReading {
+    Missing,
+    Uncertain,
+    Invalid,
+    Limited,
+    Valid {
+        /// None for a number too large for u64.
+        max_age: Option<u64>,
+        include_subdomains: bool,
+        preload: bool,
+    },
+}
+
+impl HstsReading {
+    /// A lifetime, subdomain coverage and preload flag the preload list accepts.
+    fn preload_ready(&self) -> bool {
+        matches!(
+            self,
+            Self::Valid {
+                max_age,
+                include_subdomains: true,
+                preload: true,
+            } if max_age.is_none_or(|seconds| seconds >= PRELOAD_MIN_SECONDS)
+        )
+    }
+}
+
+fn read_hsts(status: u16, headers: &HeaderMap) -> Result<HstsReading, AuditError> {
     let fields: Vec<_> = headers
         .iter()
         .map(|(name, value)| RawHeaderField::new(name.as_str().as_bytes(), value.as_bytes()))
@@ -294,9 +381,9 @@ fn hsts(
         },
     )
     .map_err(|_| AuditError::Response)?;
-    let (result, detail) = match assess_hsts_input(&observation) {
-        HstsInput::Missing(_) => (Status::Warning, "detail.hstsMissing"),
-        HstsInput::NotAssessed(_) => (Status::Review, "detail.hstsUncertain"),
+    Ok(match assess_hsts_input(&observation) {
+        HstsInput::Missing(_) => HstsReading::Missing,
+        HstsInput::NotAssessed(_) => HstsReading::Uncertain,
         HstsInput::Ready { value, .. } => {
             let mut scratch = [HstsDirectiveSlot::EMPTY; 64];
             match parse_hsts(
@@ -308,44 +395,19 @@ fn hsts(
                 },
                 &mut scratch,
             ) {
-                HstsParseResult::Invalid(_) => (Status::Warning, "detail.hstsInvalid"),
-                HstsParseResult::Limited(_) => (Status::Review, "detail.hstsLimited"),
-                HstsParseResult::Valid(v) => {
-                    settings.facts.push(SettingFact::new(
-                        "fact.hsts.preload",
-                        if v.preload_flag() {
-                            "value.flagPresent"
-                        } else {
-                            "value.flagAbsent"
-                        },
-                    ));
-                    settings.hsts = Some(ObservedHsts {
-                        max_age_seconds: match v.max_age() {
-                            HstsMaxAge::Seconds(value) => Some(value.to_string()),
-                            HstsMaxAge::ExceedsU64 => None,
-                        },
-                        include_subdomains: v.include_subdomains(),
-                    });
-                    match v.max_age() {
-                        HstsMaxAge::Seconds(0) => (Status::Warning, "detail.hstsDisabled"),
-                        age if v.preload_flag()
-                            && (!v.include_subdomains()
-                                || matches!(age, HstsMaxAge::Seconds(seconds) if seconds < 31_536_000)) =>
-                        {
-                            (Status::Review, "detail.hstsPreloadRequirements")
-                        }
-                        // Six months, the Mozilla HTTP Observatory minimum. A short
-                        // lifetime is normal while rolling HSTS out.
-                        HstsMaxAge::Seconds(seconds) if seconds < HSTS_MIN_SECONDS => {
-                            (Status::Review, "detail.hstsShort")
-                        }
-                        _ => (Status::Pass, "detail.hsts"),
-                    }
-                }
+                HstsParseResult::Invalid(_) => HstsReading::Invalid,
+                HstsParseResult::Limited(_) => HstsReading::Limited,
+                HstsParseResult::Valid(v) => HstsReading::Valid {
+                    max_age: match v.max_age() {
+                        HstsMaxAge::Seconds(seconds) => Some(seconds),
+                        HstsMaxAge::ExceedsU64 => None,
+                    },
+                    include_subdomains: v.include_subdomains(),
+                    preload: v.preload_flag(),
+                },
             }
         }
-    };
-    Ok(finding("hsts", result, detail))
+    })
 }
 
 #[cfg(test)]
@@ -406,7 +468,7 @@ mod tests {
         ];
         for (redirect, fields, expected) in cases {
             let mut chain = Chain::new(RequestAuthentication::None);
-            chain.observe_redirect(&url, &map(redirect));
+            chain.observe_redirect(&url, 301, &map(redirect));
             let mut headers = map(fields);
             headers.insert("content-type", HeaderValue::from_static("text/html"));
             let mut settings = ObservedSettings::default();
@@ -946,7 +1008,12 @@ mod tests {
             (
                 "max-age=31536000; preload; includesubdomains",
                 true,
-                "detail.hsts",
+                "detail.hstsPreloadHeader",
+            ),
+            (
+                "max-age=99999999999999999999; preload; includesubdomains",
+                true,
+                "detail.hstsPreloadHeader",
             ),
             ("max-age=0; preload", true, "detail.hstsDisabled"),
         ] {
@@ -960,6 +1027,49 @@ mod tests {
                     "value.flagAbsent"
                 }
             )));
+        }
+    }
+
+    #[test]
+    fn the_first_https_redirect_must_carry_the_preload_header_too() {
+        const READY: &str = "max-age=31536000; includeSubDomains; preload";
+        let headers = |hsts: Option<&'static str>| {
+            let mut headers = HeaderMap::new();
+            headers.insert("content-type", HeaderValue::from_static("text/html"));
+            if let Some(value) = hsts {
+                headers.insert("strict-transport-security", HeaderValue::from_static(value));
+            }
+            headers
+        };
+        let secure = Url::parse("https://example.test/").unwrap();
+        let plain = Url::parse("http://example.test/").unwrap();
+        let last = Url::parse("https://www.example.test/").unwrap();
+        for (redirect, hsts, expected) in [
+            (&secure, Some(READY), "detail.hstsPreloadHeader"),
+            (&secure, None, "detail.hstsPreloadFirstResponse"),
+            (
+                &secure,
+                Some("max-age=31536000"),
+                "detail.hstsPreloadFirstResponse",
+            ),
+            // Over http a redirect cannot carry HSTS; the final response is the first https one.
+            (&plain, None, "detail.hstsPreloadHeader"),
+        ] {
+            let mut chain = Chain::new(RequestAuthentication::None);
+            chain.observe_redirect(redirect, 301, &headers(hsts));
+            let mut settings = ObservedSettings::default();
+            let findings = evaluate_response(
+                redirect,
+                &last,
+                200,
+                &headers(Some(READY)),
+                false,
+                &mut settings,
+                chain,
+            )
+            .unwrap();
+            let found = findings.iter().find(|f| f.id == "hsts").unwrap();
+            assert_eq!(found.detail_key, expected, "{redirect} {hsts:?}");
         }
     }
 
