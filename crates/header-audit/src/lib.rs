@@ -1,5 +1,6 @@
 //! One bounded HTTP observation shared by the desktop application and CLI.
-//! The target document is never executed, and response bodies are not consumed.
+//! The target document is never executed. Only the HTML of the final page is
+//! read, within the limits of `page`.
 
 pub mod accepted;
 pub mod auth;
@@ -10,6 +11,7 @@ pub mod export;
 pub mod files;
 pub mod http_entry;
 pub mod import;
+pub mod page;
 pub mod pages;
 pub mod project;
 pub mod protocol;
@@ -139,6 +141,9 @@ pub struct ObservedSettings {
     /// What http://<host>/ answered, for an https address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_entry: Option<http_entry::HttpEntry>,
+    /// How much of the HTML of the page was checked, when it was read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<page::PageContent>,
     pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
@@ -446,7 +451,7 @@ fn collect(
         if let Some(token) = &token {
             request = request.header(reqwest::header::AUTHORIZATION, token.header());
         }
-        let response = request.send().map_err(transport_error)?;
+        let mut response = request.send().map_err(transport_error)?;
         validate_headers(response.headers())?;
         let status = response.status().as_u16();
         let redirects = matches!(status, 301 | 302 | 303 | 307 | 308);
@@ -475,6 +480,21 @@ fn collect(
                 response.extensions().get::<reqwest::tls::TlsInfo>(),
                 &mut settings,
             );
+        }
+        if !redirects && rules::reads_page(status, response.headers()) {
+            let compressed = response
+                .headers()
+                .get_all("content-encoding")
+                .iter()
+                .any(|value| {
+                    !value
+                        .as_bytes()
+                        .trim_ascii()
+                        .eq_ignore_ascii_case(b"identity")
+                });
+            // The client timeout set above also bounds reading the body.
+            let body = &mut response;
+            settings.page = Some(page::read(body, compressed));
         }
         let findings = rules::evaluate_response(
             entry,

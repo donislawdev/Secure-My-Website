@@ -105,6 +105,11 @@ impl ObservedSettings {
                     rows.extend(entry.display_rows(language));
                 }
             }
+            "csp" => {
+                if let Some(page) = &self.page {
+                    rows.extend(page.display_rows(language));
+                }
+            }
             "https" => {
                 if let Some(cert) = &self.certificate {
                     rows.push(("cert.issued", cert.issued_utc.clone()));

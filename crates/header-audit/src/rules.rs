@@ -62,6 +62,15 @@ fn single<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     }
 }
 
+/// Whether the final response is a page whose HTML the checks read.
+pub(crate) fn reads_page(status: u16, headers: &HeaderMap) -> bool {
+    (200..300).contains(&status)
+        && matches!(
+            content_type::DocumentType::inspect(status, headers).0,
+            content_type::DocumentType::Html
+        )
+}
+
 /// Evaluates one HTTP-client response, not a browser's effective policy.
 pub fn evaluate(
     url: &Url,
@@ -229,12 +238,24 @@ fn evaluate_policies(
     }
     let (document, declared) = content_type::DocumentType::inspect(status, headers);
     settings.content_type = Some(declared);
-    let policies = match document {
-        content_type::DocumentType::Html => csp::inspect(headers, settings),
+    // CSP meta elements of the page are further enforced policies.
+    let meta = settings
+        .page
+        .as_ref()
+        .map(|page| page.meta_values.clone())
+        .unwrap_or_default();
+    let combined = csp::with_meta(headers, &meta);
+    let csp_headers = match &combined {
+        Ok(Some(combined)) => combined,
+        _ => headers,
+    };
+    let policies = match (document, &combined) {
+        (content_type::DocumentType::Html, Err(issue)) => Err(*issue),
+        (content_type::DocumentType::Html, Ok(_)) => csp::inspect(csp_headers, settings),
         _ => Ok(csp::Inspection::EMPTY),
     };
     results.push(document.check("csp", || {
-        csp::evaluate(headers, policies, &mut settings.facts)
+        csp::evaluate(csp_headers, policies, !meta.is_empty(), &mut settings.facts)
     }));
     results.push(match single(headers, "x-content-type-options") {
         Some(v) if v.eq_ignore_ascii_case("nosniff") => {
@@ -1028,6 +1049,64 @@ mod tests {
                 }
             )));
         }
+    }
+
+    #[test]
+    fn csp_meta_elements_are_judged_as_further_enforced_policies() {
+        let url = Url::parse("https://example.test/").unwrap();
+        let run = |header: Option<&'static str>, meta: &[&str], id: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert("content-type", HeaderValue::from_static("text/html"));
+            if let Some(value) = header {
+                headers.insert("content-security-policy", HeaderValue::from_static(value));
+            }
+            let mut settings = ObservedSettings {
+                page: Some(crate::page::PageContent {
+                    bytes: 100,
+                    end: crate::page::PageEnd::Complete,
+                    meta_policies: u8::try_from(meta.len()).unwrap(),
+                    meta_values: meta.iter().map(ToString::to_string).collect(),
+                }),
+                ..ObservedSettings::default()
+            };
+            let chain = Chain::new(RequestAuthentication::None);
+            let findings =
+                evaluate_response(&url, &url, 200, &headers, false, &mut settings, chain).unwrap();
+            findings
+                .into_iter()
+                .find(|f| f.id == id)
+                .unwrap()
+                .detail_key
+        };
+        const STRICT: &str = "script-src 'self'; object-src 'none'; base-uri 'none'";
+        assert_eq!(run(None, &[], "csp"), "detail.cspMissing");
+        // Without a header, a meta policy is judged as the same header would be.
+        assert_eq!(run(None, &[STRICT], "csp"), run(Some(STRICT), &[], "csp"));
+        assert_ne!(run(None, &[STRICT], "csp"), "detail.cspMissing");
+        let weak = "script-src 'self' 'unsafe-inline'";
+        assert_eq!(run(None, &[weak], "csp"), run(Some(weak), &[], "csp"));
+        // Directives browsers ignore in a meta element are removed first.
+        assert_eq!(
+            run(
+                None,
+                &["frame-ancestors 'none'; report-uri /r; sandbox"],
+                "csp"
+            ),
+            run(Some(" "), &[], "csp")
+        );
+        // A comma, too many elements or a value over the limit is not assessed.
+        assert_eq!(
+            run(None, &["script-src 'self', a"], "csp"),
+            "detail.cspUncertain"
+        );
+        assert_eq!(run(None, &[STRICT; 17], "csp"), "detail.cspLimited");
+        let long = format!("script-src {}", "a".repeat(crate::MAX_VALUE_BYTES));
+        assert_eq!(run(None, &[&long], "csp"), "detail.cspLimited");
+        // Frame protection reads only headers: frame-ancestors in meta does nothing.
+        assert_eq!(
+            run(None, &["frame-ancestors 'none'"], "framing"),
+            run(None, &[], "framing")
+        );
     }
 
     #[test]

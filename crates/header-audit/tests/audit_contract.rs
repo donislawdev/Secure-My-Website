@@ -26,7 +26,8 @@ fn request(stream: &mut TcpStream) -> Vec<u8> {
     panic!("fixture request exceeded its limit");
 }
 
-fn fixture(response: &'static str) -> (String, thread::JoinHandle<()>) {
+#[test]
+fn local_http_audit_reads_at_most_the_page_limit_and_exports_no_secrets() {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!(
         "http://{}/private-path?token=private-canary",
@@ -35,21 +36,24 @@ fn fixture(response: &'static str) -> (String, thread::JoinHandle<()>) {
     let worker = thread::spawn(move || {
         let (mut stream, _) = server.accept().unwrap();
         request(&mut stream);
-        stream.write_all(response.as_bytes()).unwrap();
-        // No body is sent. An audit must complete without waiting for it.
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000000000\r\nX-Content-Type-Options: nosniff\r\nSet-Cookie: private-cookie=private-canary\r\n\r\n<html><head><meta name=\"secret\" content=\"private-canary\"></head><body>";
+        let _ = stream.write_all(head.as_bytes());
+        // Twice the page limit and far less than announced: the audit must stop
+        // at its limit instead of waiting for the rest.
+        let filler = vec![b'x'; 64 * 1024];
+        for _ in 0..64 {
+            if stream.write_all(&filler).is_err() {
+                return;
+            }
+        }
         let mut byte = [0];
-        assert_eq!(stream.read(&mut byte).unwrap(), 0);
+        let _ = stream.read(&mut byte);
     });
-    (url, worker)
-}
-
-#[test]
-fn local_http_audit_finishes_without_reading_the_body_or_exporting_secrets() {
-    let (url, worker) = fixture(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 1000000000\r\nX-Content-Type-Options: nosniff\r\nSet-Cookie: private-cookie=private-canary\r\n\r\n",
-    );
     let report = audit(&url).unwrap();
     worker.join().unwrap();
+    let page = report.settings.page.as_ref().unwrap();
+    assert_eq!(page.end, header_audit::page::PageEnd::Limit);
+    assert_eq!(page.bytes, header_audit::page::MAX_PAGE_BYTES as u64);
     assert_eq!(report.findings.len(), header_audit::CHECK_IDS.len());
     assert_eq!(report.http_status, 200);
     assert_eq!(

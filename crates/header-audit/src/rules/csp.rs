@@ -100,9 +100,52 @@ impl Inspection {
     };
 }
 
+/// The response headers with the CSP meta elements of the page added as further
+/// enforced policies, without the directives browsers ignore in a meta element
+/// (HTML, "Content security policy state"). None when the page has none.
+pub(super) fn with_meta(headers: &HeaderMap, meta: &[String]) -> Result<Option<HeaderMap>, Issue> {
+    if meta.is_empty() {
+        return Ok(None);
+    }
+    if meta.len() > crate::page::MAX_META_POLICIES
+        || meta
+            .iter()
+            .any(|value| value.len() > crate::MAX_VALUE_BYTES)
+    {
+        return Err(Issue::Limited);
+    }
+    let mut combined = headers.clone();
+    for value in meta {
+        // A comma separates policies in a header, but not in a meta element.
+        if value.contains(',') {
+            return Err(Issue::Uncertain);
+        }
+        let kept = value
+            .split(';')
+            .filter(|directive| {
+                let name = directive
+                    .trim_ascii_start()
+                    .split(|c: char| c.is_ascii_whitespace())
+                    .next()
+                    .unwrap_or_default();
+                !["report-uri", "frame-ancestors", "sandbox"]
+                    .iter()
+                    .any(|ignored| name.eq_ignore_ascii_case(ignored))
+            })
+            .collect::<Vec<_>>()
+            .join(";");
+        let value = http::HeaderValue::from_str(&kept).map_err(|_| Issue::Uncertain)?;
+        combined.append("content-security-policy", value);
+    }
+    Ok(Some(combined))
+}
+
+/// `meta` is true when the page has CSP meta elements, which `headers` then
+/// already holds, unless they could not be assessed.
 pub(super) fn evaluate(
     headers: &HeaderMap,
     inspection: Result<Inspection, Issue>,
+    meta: bool,
     facts: &mut Vec<crate::evidence::SettingFact>,
 ) -> Finding {
     use crate::evidence::SettingFact;
@@ -133,7 +176,7 @@ pub(super) fn evaluate(
             },
         ));
     }
-    if !headers.contains_key("content-security-policy") {
+    if !headers.contains_key("content-security-policy") && !meta {
         return finding(
             "csp",
             Status::Warning,

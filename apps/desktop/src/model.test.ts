@@ -312,6 +312,33 @@ test("CSP details keep repeated directive names separate across policies and mod
   }
 });
 
+test("the CSP rows say how much of the page was read and only shapes the engine writes open", () => {
+  const sample = report();
+  const withPage = (page: unknown) => ({ ...sample.settings, page });
+  const rowsOf = (page: unknown, t: (key: string) => string) =>
+    new Map(settingRows("csp", withPage(page) as never, t).map((row) => [row.key, row.value]));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = rowsOf({ bytes: 512, end: "limit", metaPolicies: 2 }, t);
+    assert.ok(rows.get("page.read")?.includes("512"));
+    assert.ok(rows.get("page.metaCsp")?.startsWith("2"));
+    const unreadable = rowsOf({ bytes: 0, end: "unreadable", metaPolicies: 0 }, t);
+    assert.equal(unreadable.get("page.read"), t("page.unreadable"));
+    assert.equal(unreadable.has("page.metaCsp"), false);
+  }
+  for (const page of [
+    { bytes: 2 * 1024 * 1024 + 1, end: "complete", metaPolicies: 0 },
+    { bytes: 1, end: "unreadable", metaPolicies: 0 },
+    { bytes: 1, end: "partial", metaPolicies: 0 },
+    { bytes: 1, end: "complete", metaPolicies: 256 },
+  ]) {
+    assert.equal(isReport({ ...sample, settings: withPage(page) }), false, JSON.stringify(page));
+  }
+  assert.ok(
+    isReport({ ...sample, settings: withPage({ bytes: 1, end: "complete", metaPolicies: 1 }) }),
+  );
+});
+
 test("the transport row shows the recorded TLS version and preserves the HTTP upgrade", () => {
   const sample = report();
   assert.ok(isReport(sample));

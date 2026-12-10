@@ -1,4 +1,5 @@
 import type { Finding } from "./model.ts";
+import { fill } from "./i18n.ts";
 import { isPermissionPolicies, type PermissionPolicies } from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
@@ -30,6 +31,13 @@ export interface HttpEntry {
     { kind: "page" } | { kind: "otherAddress"; location: string } | { kind: "failed"; key: string };
 }
 
+/** How much of the HTML of the page was checked, and its CSP meta elements. */
+export interface PageContent {
+  bytes: number;
+  end: "complete" | "limit" | "interrupted" | "unreadable";
+  metaPolicies: number;
+}
+
 export interface ObservedSettings {
   permissionPolicies?: PermissionPolicies;
   csp?: CspInventory;
@@ -42,6 +50,8 @@ export interface ObservedSettings {
   } | null;
   /** Recorded for an https address in a scan. */
   httpEntry?: HttpEntry | null;
+  /** Recorded when the HTML of the final page was read. */
+  page?: PageContent | null;
   corsOrigin?: string | null;
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
@@ -260,6 +270,27 @@ function isHttpEntry(value: unknown): boolean {
   }
 }
 
+/** Mirrors MAX_PAGE_BYTES in page.rs. */
+const maxPageBytes = 2 * 1024 * 1024;
+
+function isPageContent(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const page = value as Record<string, unknown>;
+  const { bytes, end, metaPolicies } = page;
+  return (
+    Number.isInteger(bytes) &&
+    (bytes as number) >= 0 &&
+    (bytes as number) <= maxPageBytes &&
+    Number.isInteger(metaPolicies) &&
+    (metaPolicies as number) >= 0 &&
+    (metaPolicies as number) <= 255 &&
+    (end === "complete" ||
+      end === "limit" ||
+      end === "interrupted" ||
+      (end === "unreadable" && bytes === 0 && metaPolicies === 0))
+  );
+}
+
 function isCertificate(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const cert = value as Record<string, unknown>;
@@ -327,6 +358,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
         isWebOrigin(s.corsOrigin))) &&
     (s.certificate == null || isCertificate(s.certificate)) &&
     (s.httpEntry == null || isHttpEntry(s.httpEntry)) &&
+    (s.page == null || isPageContent(s.page)) &&
     Array.isArray(s.facts) &&
     s.facts.length <= 200 &&
     s.facts.every(
@@ -369,6 +401,21 @@ export function settingFactRows(
     rows.set(labelKey, values);
   }
   if (id === "cors" && settings.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
+  if (id === "csp" && settings.page) {
+    const page = settings.page;
+    rows.set("page.read", [
+      page.end === "unreadable"
+        ? t("page.unreadable")
+        : fill(t(`page.${page.end}`), { bytes: page.bytes }),
+    ]);
+    if (page.end !== "unreadable") {
+      rows.set("page.metaCsp", [
+        page.metaPolicies === 0
+          ? t("page.metaCspNone")
+          : fill(t("page.metaCspCount"), { count: page.metaPolicies }),
+      ]);
+    }
+  }
   if (id === "redirect" && settings.httpEntry) {
     const entry = settings.httpEntry;
     if (entry.steps.length > 0) {

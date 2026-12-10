@@ -640,7 +640,10 @@ token, and the token is never decoded, checked or refreshed.
 
 ## What it sends and what it keeps
 
-- `GET` requests to the addresses you enter. Response bodies are not read. Without a token it
+- `GET` requests to the addresses you enter. Of the response bodies, only the HTML of the final page
+  is read, at most 2 MB and within the time limit, to find a Content-Security-Policy in a `<meta>`
+  tag. Its scripts never run, nothing it links to is loaded, and none of its content is saved. A
+  page sent compressed is not read, and the report says so. Without a token it
   follows up to five redirects within the same site, or from `http://` to `https://` on the same
   host. Redirects to another host, or from HTTPS back to HTTP, are reported, not followed.
 - For an `https://` address, one `GET` of `http://` of the same host (port 80, path `/`), once per
