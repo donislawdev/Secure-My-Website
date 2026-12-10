@@ -10,7 +10,7 @@ pub(crate) mod content_type;
 pub(crate) mod cookies;
 pub(crate) mod cors;
 pub(crate) mod csp;
-mod date;
+pub(crate) mod date;
 pub(crate) mod disclosure;
 mod framing;
 mod guidance;
@@ -18,6 +18,7 @@ pub(crate) mod isolation;
 pub(crate) mod legacy;
 mod permissions;
 mod referrer;
+mod renewal;
 
 /// An HSTS lifetime below six months (15,768,000 seconds) is judged short.
 const HSTS_MIN_SECONDS: u64 = 15_768_000;
@@ -164,11 +165,20 @@ fn evaluate_policies(
     // The collector permits HTTP-to-HTTPS upgrades and refuses downgrades. Moving a
     // visitor from HTTP to HTTPS is what a site should do. Only HSTS protects that
     // first request, and the HSTS check judges it.
-    let (transport, detail) = match (entry.scheme(), response_url.scheme()) {
+    let (mut transport, mut detail) = match (entry.scheme(), response_url.scheme()) {
         ("http", "https") => (Status::Pass, "detail.httpsAfterHttp"),
         (_, "https") => (Status::Pass, "detail.https"),
         _ => (Status::Warning, "detail.cleartext"),
     };
+    // A result has one text, so a certificate near its end outranks the pass texts.
+    if response_url.scheme() == "https"
+        && let Some(found) = settings
+            .certificate
+            .as_ref()
+            .and_then(|certificate| renewal::assess(certificate, date::now()))
+    {
+        (transport, detail) = found;
+    }
     let mut results = vec![finding("https", transport, detail)];
     let policy_checks = [
         "csp",

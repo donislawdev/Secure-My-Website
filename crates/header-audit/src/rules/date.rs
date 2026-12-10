@@ -1,7 +1,8 @@
 //! The cookie-date algorithm of draft-ietf-httpbis-rfc6265bis-22, section 5.1.1.
 //!
 //! It also reads the HTTP dates of Expires and Date. It accepts the three forms
-//! of RFC 9110 section 5.6.7 and more, as browsers do.
+//! of RFC 9110 section 5.6.7 and more, as browsers do. Certificate dates in the
+//! report use one fixed form, read by `parse_utc`.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -51,6 +52,38 @@ pub(super) fn parse(text: &[u8]) -> Option<i64> {
         || minute > 59
         || second > 59
         || day > days_in_month(year, month)
+    {
+        return None;
+    }
+    Some(days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second)
+}
+
+/// Seconds since the Unix epoch for `YYYY-MM-DDTHH:MM:SSZ`, the form the report
+/// uses for certificate dates, or None for any other text or an impossible date.
+pub(crate) fn parse_utc(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    let shaped = bytes.len() == 20
+        && bytes
+            .iter()
+            .zip(b"0000-00-00T00:00:00Z")
+            .all(|(byte, pattern)| {
+                if *pattern == b'0' {
+                    byte.is_ascii_digit()
+                } else {
+                    byte == pattern
+                }
+            });
+    if !shaped {
+        return None;
+    }
+    let field = |start: usize, end: usize| number(&bytes[start..end]);
+    let (year, month, day) = (field(0, 4), field(5, 7), field(8, 10));
+    let (hour, minute, second) = (field(11, 13), field(14, 16), field(17, 19));
+    if !(1..=12).contains(&month)
+        || !(1..=days_in_month(year, month)).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 59
     {
         return None;
     }
@@ -124,7 +157,33 @@ const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use super::{parse, parse_utc};
+
+    #[test]
+    fn certificate_dates_read_only_the_fixed_form_of_a_real_date() {
+        assert_eq!(parse_utc("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_utc("1994-11-06T08:49:37Z"), Some(784_111_777));
+        assert_eq!(parse_utc("2024-02-29T23:59:59Z"), Some(1_709_251_199));
+        assert_eq!(parse_utc("4096-01-01T00:00:00Z"), Some(67_090_118_400));
+        for text in [
+            "",
+            "2024-02-30T00:00:00Z",
+            "2023-02-29T00:00:00Z",
+            "2024-13-01T00:00:00Z",
+            "2024-00-01T00:00:00Z",
+            "2024-01-00T00:00:00Z",
+            "2024-01-01T24:00:00Z",
+            "2024-01-01T00:60:00Z",
+            "2024-01-01T00:00:60Z",
+            "2024-01-01 00:00:00Z",
+            "2024-01-01T00:00:00",
+            "2024-01-01T00:00:00+00:00",
+            "2024-1-01T00:00:00Z",
+            "+024-01-01T00:00:00Z",
+        ] {
+            assert_eq!(parse_utc(text), None, "{text}");
+        }
+    }
 
     #[test]
     fn the_three_classic_http_date_forms_and_lenient_tokens_parse() {

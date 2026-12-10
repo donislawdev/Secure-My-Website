@@ -27,6 +27,7 @@ export interface ObservedSettings {
   permissionPolicies?: PermissionPolicies;
   csp?: CspInventory;
   certificate?: {
+    issuedUtc: string;
     expiresUtc: string;
     sanNames: string[];
     issuerCommonName: string | null;
@@ -56,6 +57,8 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.https":
     case "detail.cleartext":
     case "detail.httpsAfterHttp":
+    case "detail.certificateRenewalDue":
+    case "detail.certificateEndsSoon":
       return "state.observed";
     case "detail.cspMissing":
     case "detail.referrerMissing":
@@ -205,14 +208,16 @@ function isCertificate(value: unknown): boolean {
   const counts = cert.sanCounts;
   const validCount = (v: unknown) =>
     typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 65536;
+  const utc = (v: unknown) =>
+    typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(v);
   return (
-    typeof cert.expiresUtc === "string" &&
+    utc(cert.issuedUtc) &&
+    utc(cert.expiresUtc) &&
     Array.isArray(cert.sanNames) &&
     cert.sanNames.length <= 32 &&
     cert.sanNames.every(
       (v: unknown) => typeof v === "string" && /^[a-z0-9*.:\-]{1,253}$/i.test(v),
     ) &&
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(cert.expiresUtc) &&
     (cert.issuerCommonName === null ||
       (typeof cert.issuerCommonName === "string" &&
         /^[ -~]{1,128}$/.test(cert.issuerCommonName))) &&
@@ -307,6 +312,7 @@ export function settingFactRows(
   if (id === "cors" && settings.corsOrigin) rows.set("finding.corsOrigin", [settings.corsOrigin]);
   if (id === "https" && settings.certificate) {
     const c = settings.certificate;
+    rows.set("cert.issued", [c.issuedUtc]);
     rows.set("cert.expires", [c.expiresUtc]);
     if (c.sanNames.length) rows.set("cert.sanList", c.sanNames);
     rows.set("cert.issuer", [c.issuerCommonName ?? t("value.unassessed")]);
@@ -376,7 +382,14 @@ export function observedSetting(
           .replace("{setting}", t(finding.detailKey.replace("detail.", "observed.")))
       : counts;
   }
-  if (finding.detailKey === "detail.https" || finding.detailKey === "detail.httpsAfterHttp") {
+  if (
+    [
+      "detail.https",
+      "detail.httpsAfterHttp",
+      "detail.certificateRenewalDue",
+      "detail.certificateEndsSoon",
+    ].includes(finding.detailKey)
+  ) {
     const version = settings.facts.find((fact) => fact.labelKey === "fact.https.tls")?.valueKey;
     if (version && ["value.tls10", "value.tls11", "value.tls12", "value.tls13"].includes(version)) {
       return t("observed.transportWithTls")

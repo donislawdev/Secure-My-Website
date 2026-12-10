@@ -102,6 +102,7 @@ impl ObservedSettings {
             }
             "https" => {
                 if let Some(cert) = &self.certificate {
+                    rows.push(("cert.issued", cert.issued_utc.clone()));
                     rows.push(("cert.expires", cert.expires_utc.clone()));
                     if !cert.san_names.is_empty() {
                         rows.push(("cert.sanList", cert.san_names.join(", ")));

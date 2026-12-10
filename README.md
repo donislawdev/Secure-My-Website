@@ -324,7 +324,7 @@ result says what it means, what could go wrong and, for a problem, what to send 
 
 | Check | What it looks at | To fix when |
 |---|---|---|
-| HTTPS transport | the connection, the TLS version and the certificate | the page loads over plain HTTP |
+| HTTPS transport | the connection, the TLS version, and the certificate with the dates it is valid from and until | the page loads over plain HTTP, or the certificate is about to expire |
 | Strict-Transport-Security (HSTS) | whether browsers keep using HTTPS for the site, and for how long | it is missing, has a mistake browsers ignore it for, or turns HSTS off with `max-age=0` |
 | Content-Security-Policy (CSP) | whether the policy stops a script injected into the page | it is missing or empty, does not limit scripts, allows `'unsafe-inline'` without a nonce or a hash, or loads scripts from anywhere |
 | X-Content-Type-Options | `nosniff`, and the type the response declares | there is no valid `nosniff` |

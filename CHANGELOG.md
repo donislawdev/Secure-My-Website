@@ -6,6 +6,14 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- HTTPS transport now tells you when the site's certificate is close to its expiry date. It says
+  Worth a look once automatic renewal should already have replaced the certificate, and To fix when
+  only days or hours are left. The limits depend on how long the certificate was issued for, so
+  short-lived certificates do not trigger false alarms. The technical details also show the date
+  the certificate is valid from.
+
 ## [0.2.0] - 2026-12-09
 
 The first release, so there is no earlier version to compare it with. What the program does, how to

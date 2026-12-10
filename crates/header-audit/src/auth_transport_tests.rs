@@ -343,6 +343,30 @@ fn rejected_certificates_explain_the_problem_before_sending_any_http() {
 }
 
 #[test]
+fn certificate_dates_reach_the_https_result_of_a_real_audit() {
+    let now = time::OffsetDateTime::now_utc();
+    // A 150-day head start keeps the fixed caps (30 and 7 days) in charge.
+    for (days_left, expected) in [
+        (3, (Status::Warning, "detail.certificateEndsSoon")),
+        (20, (Status::Review, "detail.certificateRenewalDue")),
+        (60, (Status::Pass, "detail.https")),
+    ] {
+        let fixture = tls_fixture_with("127.0.0.1", &rustls::version::TLS13, |p| {
+            p.not_before = now - time::Duration::days(150);
+            p.not_after = now + time::Duration::days(days_left);
+        });
+        let (result, _) = observe_with_certificate(200, &[], fixture, true);
+        let report = result.unwrap();
+        let transport = report.findings.iter().find(|f| f.id == "https").unwrap();
+        assert_eq!(
+            (transport.status, transport.detail_key),
+            expected,
+            "{days_left} days left"
+        );
+    }
+}
+
+#[test]
 fn transport_remembers_http_entry_after_verified_tls_redirects() {
     const HOST: &str = "upgrade.test";
     let (config, root) = tls_fixture(HOST);
@@ -390,6 +414,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
             cert.issuer_common_name.as_deref(),
             Some("Ephemeral audit test CA")
         );
+        assert_eq!(cert.issued_utc, "1975-01-01T00:00:00Z");
         assert_eq!(cert.expires_utc, "4096-01-01T00:00:00Z");
         assert_eq!(cert.san_counts.as_ref().unwrap().dns, 1);
         assert_eq!(cert.san_counts.as_ref().unwrap().ip, 0);

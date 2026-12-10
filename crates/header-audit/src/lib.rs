@@ -451,6 +451,13 @@ fn collect(
         // A redirect reaching the report was not followed.
         let entry = previous_targets.first().unwrap_or(&target);
         let mut settings = ObservedSettings::default();
+        // Before the rules, because the HTTPS check reads the certificate dates.
+        if target.scheme() == "https" {
+            certificate::observe(
+                response.extensions().get::<reqwest::tls::TlsInfo>(),
+                &mut settings,
+            );
+        }
         let findings = rules::evaluate_response(
             entry,
             &target,
@@ -460,12 +467,6 @@ fn collect(
             &mut settings,
             chain,
         )?;
-        if target.scheme() == "https" {
-            certificate::observe(
-                response.extensions().get::<reqwest::tls::TlsInfo>(),
-                &mut settings,
-            );
-        }
         let report = Report {
             settings,
             http_version: protocol::HttpVersion::from_response(response.version()),

@@ -322,7 +322,7 @@ test("the transport row shows the recorded TLS version and preserves the HTTP up
       nosniff: null,
       facts: [{ labelKey: "fact.https.tls", valueKey: "value.tls12" }],
     };
-    for (const key of ["https", "httpsAfterHttp"]) {
+    for (const key of ["https", "httpsAfterHttp", "certificateRenewalDue", "certificateEndsSoon"]) {
       const finding: Finding = { ...sample.findings[0]!, detailKey: `detail.${key}` };
       assert.equal(observedSetting(finding, settings, t), `${t(`observed.${key}`)} · TLS 1.2`);
       assert.equal(observedSetting(finding, noSettings, t), t(`observed.${key}`));

@@ -1,4 +1,4 @@
-use crate::{ObservedSettings, evidence::SettingFact};
+use crate::{ObservedSettings, evidence::SettingFact, rules::date};
 use reqwest::tls::{TlsInfo, Version};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -26,6 +26,8 @@ fn dns_name(value: &str) -> bool {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CertificateSummary {
+    /// Start of validity (not before), in the same form as `expires_utc`.
+    pub issued_utc: String,
     pub expires_utc: String,
     /// A common name can identify a private CA.
     pub issuer_common_name: Option<String>,
@@ -42,23 +44,13 @@ pub struct SanCounts {
 
 impl CertificateSummary {
     pub(crate) fn valid_for_display(&self) -> bool {
-        let timestamp = self.expires_utc.as_bytes();
-        timestamp.len() == 20
+        date::parse_utc(&self.issued_utc).is_some()
+            && date::parse_utc(&self.expires_utc).is_some()
             && self.san_names.len() <= MAX_SAN_NAMES
             && self
                 .san_names
                 .iter()
                 .all(|s| dns_name(s) || s.parse::<IpAddr>().is_ok())
-            && timestamp
-                .iter()
-                .zip(b"0000-00-00T00:00:00Z")
-                .all(|(byte, pattern)| {
-                    if *pattern == b'0' {
-                        byte.is_ascii_digit()
-                    } else {
-                        byte == pattern
-                    }
-                })
             && self.issuer_common_name.as_ref().is_none_or(|name| {
                 !name.trim().is_empty()
                     && name.len() <= 128
@@ -95,20 +87,26 @@ pub(crate) fn parse_leaf(der: &[u8]) -> Option<X509Certificate<'_>> {
     Some(certificate)
 }
 
-fn summarize(der: &[u8]) -> Option<CertificateSummary> {
-    let certificate = parse_leaf(der)?;
-    let expiry = ASN1Time::from_timestamp(certificate.validity().not_after.timestamp())
+/// The report form of a certificate time, `YYYY-MM-DDTHH:MM:SSZ`.
+fn utc(time: &ASN1Time) -> Option<String> {
+    let moment = ASN1Time::from_timestamp(time.timestamp())
         .ok()?
         .to_datetime();
-    let expires_utc = format!(
+    Some(format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        expiry.year(),
-        u8::from(expiry.month()),
-        expiry.day(),
-        expiry.hour(),
-        expiry.minute(),
-        expiry.second()
-    );
+        moment.year(),
+        u8::from(moment.month()),
+        moment.day(),
+        moment.hour(),
+        moment.minute(),
+        moment.second()
+    ))
+}
+
+fn summarize(der: &[u8]) -> Option<CertificateSummary> {
+    let certificate = parse_leaf(der)?;
+    let issued_utc = utc(&certificate.validity().not_before)?;
+    let expires_utc = utc(&certificate.validity().not_after)?;
     let mut names = certificate.issuer().iter_common_name();
     let issuer_common_name = names
         .next()
@@ -152,6 +150,7 @@ fn summarize(der: &[u8]) -> Option<CertificateSummary> {
             counts
         });
     Some(CertificateSummary {
+        issued_utc,
         expires_utc,
         issuer_common_name,
         san_counts,

@@ -3,7 +3,7 @@
   "startWith": 3,
   "weights": {
     "100": ["detail.cleartext"],
-    "50": ["detail.cacheShared", "detail.corsNullCredentials"],
+    "50": ["detail.certificateEndsSoon", "detail.cacheShared", "detail.corsNullCredentials"],
     "40": ["detail.cookiesUnencrypted"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
     "20": [
@@ -20,6 +20,7 @@
     ],
     "15": ["detail.cookiesReview", "detail.cacheCookieCopy"],
     "10": [
+      "detail.certificateRenewalDue",
       "detail.cookiesRejected",
       "detail.cspEval",
       "detail.cspMultiple",

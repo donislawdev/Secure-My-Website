@@ -236,10 +236,13 @@ fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
         json!({"corsOrigin":"https://user:secret@client.test"}),
         json!({"corsOrigin":"https://client.test/?secret"}),
         json!({"hsts":{"maxAgeSeconds":"18446744073709551616","includeSubdomains":true}}),
-        json!({"certificate":{"expiresUtc":"private-canary","sanNames":[]}}),
-        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":[],"issuerCommonName":"bad\ntext"}}),
-        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":["x.test/path"]}}),
-        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":null,"sanCounts":null}}),
+        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"private-canary","sanNames":[]}}),
+        json!({"certificate":{"issuedUtc":"private-canary","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"certificate":{"issuedUtc":"2039-02-29T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[],"issuerCommonName":"bad\ntext"}}),
+        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":["x.test/path"]}}),
+        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":null,"sanCounts":null}}),
     ] {
         let mut input = r.clone();
         input["settings"]

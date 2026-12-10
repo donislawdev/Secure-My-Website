@@ -371,6 +371,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             report_only: Some(list),
         }),
         certificate: Some(CertificateSummary {
+            issued_utc: "2029-10-01T00:00:00Z".into(),
             expires_utc: "2030-01-01T00:00:00Z".into(),
             issuer_common_name: Some("E".repeat(128)),
             san_counts: None,

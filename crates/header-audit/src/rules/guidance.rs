@@ -2,6 +2,8 @@
 pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
     match detail_key {
         "detail.httpsAfterHttp" => "guidance.httpsAfterHttp",
+        "detail.certificateRenewalDue" => "guidance.certificateRenewalDue",
+        "detail.certificateEndsSoon" => "guidance.certificateEndsSoon",
         "detail.redirectStopped" => "guidance.redirect",
         "detail.contentTypeUncertain" => "guidance.contentType",
         "detail.documentOnly" => "guidance.outsideHtml",
