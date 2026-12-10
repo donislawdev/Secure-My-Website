@@ -104,11 +104,12 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
         check(&result, "nosniff", Status::Warning, "guidance.nosniff");
         let stopped = findings("https://example.test", &fields, true);
         check(&stopped, "https", Status::Pass, "guidance.https");
-        for f in stopped
-            .iter()
-            .skip(1)
-            .filter(|f| !matches!(f.id, "cookies" | "disclosure" | "cache" | "redirect"))
-        {
+        for f in stopped.iter().skip(1).filter(|f| {
+            !matches!(
+                f.id,
+                "cookies" | "disclosure" | "cache" | "redirect" | "securitytxt"
+            )
+        }) {
             check(&stopped, f.id, Status::Review, "guidance.redirect");
         }
         // The redirect check reads a request of its own, which this run did not make.

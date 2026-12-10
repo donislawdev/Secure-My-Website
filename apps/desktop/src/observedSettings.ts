@@ -91,6 +91,10 @@ export interface ObservedSettings {
   httpEntry?: HttpEntry | null;
   /** Recorded when the HTML of the final page was read. */
   page?: PageContent | null;
+  /** Recorded when the page asks browsers to send reports. */
+  reporting?: Reporting | null;
+  /** Recorded for an https address in a scan. */
+  securityTxt?: SecurityTxt | null;
   corsOrigin?: string | null;
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
@@ -141,7 +145,31 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.cspLoadNone":
       return "state.observed";
     case "detail.cspLoadNoPolicy":
+    case "detail.reportingNone":
+    case "detail.securityTxtMissing":
       return "state.absent";
+    case "detail.reportingUndefined":
+    case "detail.reportingInsecure":
+    case "detail.reportingUnreadable":
+    case "detail.reportingUriInsecure":
+    case "detail.reportingLegacy":
+    case "detail.reportingUriOnly":
+    case "detail.reporting":
+    case "detail.securityTxtNoContact":
+    case "detail.securityTxtNoExpires":
+    case "detail.securityTxtExpired":
+    case "detail.securityTxtNotText":
+    case "detail.securityTxtTooLarge":
+    case "detail.securityTxtOtherHost":
+    case "detail.securityTxtCanonical":
+    case "detail.securityTxtContactInsecure":
+    case "detail.securityTxtLongExpiry":
+    case "detail.securityTxt":
+      return "state.observed";
+    case "detail.securityTxtNoAnswer":
+    case "detail.securityTxtNotChecked":
+    case "detail.securityTxtEnteredHttp":
+      return "state.skipped";
     case "detail.mixedHttpPage":
     case "detail.pageNotRead":
       return "state.skipped";
@@ -292,6 +320,166 @@ function isHsts(value: unknown): value is HstsSettings {
   const h = value as Record<string, unknown>;
   const age = h.maxAgeSeconds;
   return typeof h.includeSubdomains === "boolean" && (age === null || isDecimalSeconds(age));
+}
+
+/** Mirrors ReportSource in rules/reporting.rs, with the header each one names. */
+const reportHeaders = {
+  csp: "Content-Security-Policy",
+  cspReportOnly: "Content-Security-Policy-Report-Only",
+  coop: "Cross-Origin-Opener-Policy",
+  coopReportOnly: "Cross-Origin-Opener-Policy-Report-Only",
+  coep: "Cross-Origin-Embedder-Policy",
+  coepReportOnly: "Cross-Origin-Embedder-Policy-Report-Only",
+  nel: "NEL",
+} as const;
+
+/** Where the page asks browsers to send reports. */
+export interface Reporting {
+  endpoints: string[];
+  insecureEndpoints: string[];
+  endpointsUnreadable: boolean;
+  legacyGroups: string[];
+  targets: { source: keyof typeof reportHeaders; name: string }[];
+  otherTargets: number;
+  reportUri: number;
+  reportUriInsecure: number;
+  truncated: boolean;
+}
+
+/** The fields of a security.txt file that were read. */
+export interface SecurityFile {
+  bytes: number;
+  contacts: string[];
+  contactCount: number;
+  contactsInsecure: number;
+  expires: string | null;
+  expiresCount: number;
+  canonicalCount: number;
+  canonicalMatches: boolean;
+  signed: boolean;
+}
+
+/** The security.txt check of a host. */
+export interface SecurityTxt {
+  address: string;
+  status: number | null;
+  end:
+    | { kind: "found"; file: SecurityFile }
+    | { kind: "missing" | "notText" | "tooLarge" }
+    | { kind: "otherAddress"; location: string }
+    | { kind: "failed"; key: string };
+}
+
+/** Mirrors MAX_NAMES in rules/reporting.rs and MAX_CONTACTS in security_txt.rs. */
+const maxReportNames = 16;
+const maxContacts = 5;
+
+const isReportName = (value: unknown): value is string =>
+  typeof value === "string" && /^[!-~]{1,64}$/.test(value);
+
+function isNameList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= maxReportNames && value.every(isReportName);
+}
+
+function isReporting(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    isNameList(r.endpoints) &&
+    isNameList(r.insecureEndpoints) &&
+    isNameList(r.legacyGroups) &&
+    typeof r.endpointsUnreadable === "boolean" &&
+    typeof r.truncated === "boolean" &&
+    Array.isArray(r.targets) &&
+    r.targets.length <= maxReportNames &&
+    r.targets.every((target: unknown) => {
+      if (typeof target !== "object" || target === null) return false;
+      const { source, name } = target as Record<string, unknown>;
+      return (
+        typeof source === "string" && Object.hasOwn(reportHeaders, source) && isReportName(name)
+      );
+    }) &&
+    isCount(r.otherTargets) &&
+    isCount(r.reportUri) &&
+    isCount(r.reportUriInsecure) &&
+    r.reportUriInsecure <= r.reportUri
+  );
+}
+
+/** Where a target's reports go, as browsers resolve its name. */
+function resolveTarget(
+  reporting: Reporting,
+  target: Reporting["targets"][number],
+): "endpoint" | "legacy" | "insecure" | "missing" {
+  const nel = target.source === "nel";
+  if (!nel && reporting.endpoints.includes(target.name)) return "endpoint";
+  if (reporting.legacyGroups.includes(target.name)) return "legacy";
+  if (!nel && reporting.insecureEndpoints.includes(target.name)) return "insecure";
+  return "missing";
+}
+
+const rfc3339 = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/;
+
+function isSecurityFile(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const f = value as Record<string, unknown>;
+  return (
+    isCount(f.bytes) &&
+    f.bytes <= 32 * 1024 &&
+    isCount(f.contactCount) &&
+    isCount(f.contactsInsecure) &&
+    f.contactsInsecure <= f.contactCount &&
+    Array.isArray(f.contacts) &&
+    f.contacts.length <= maxContacts &&
+    f.contacts.length <= f.contactCount &&
+    f.contacts.every(
+      (contact: unknown) =>
+        typeof contact === "string" &&
+        contact.length > 0 &&
+        contact.length <= 2048 &&
+        !/\p{Cc}/u.test(contact),
+    ) &&
+    isCount(f.expiresCount) &&
+    (f.expires === null ||
+      (typeof f.expires === "string" && rfc3339.test(f.expires) && f.expiresCount > 0)) &&
+    isCount(f.canonicalCount) &&
+    typeof f.canonicalMatches === "boolean" &&
+    (!f.canonicalMatches || f.canonicalCount > 0) &&
+    typeof f.signed === "boolean"
+  );
+}
+
+function isSecurityTxt(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const s = value as Record<string, unknown>;
+  const end = s.end as Record<string, unknown> | null;
+  const status = s.status;
+  if (
+    !isEntryAddress(s.address) ||
+    !(s.address as string).startsWith("https://") ||
+    !(
+      status === null ||
+      (Number.isInteger(status) && (status as number) >= 100 && (status as number) <= 999)
+    ) ||
+    typeof end !== "object" ||
+    end === null
+  ) {
+    return false;
+  }
+  switch (end.kind) {
+    case "found":
+      return isSecurityFile(end.file);
+    case "missing":
+    case "notText":
+    case "tooLarge":
+      return true;
+    case "otherAddress":
+      return isEntryAddress(end.location);
+    case "failed":
+      return typeof end.key === "string" && /^error\.[A-Za-z0-9.]{1,64}$/.test(end.key);
+    default:
+      return false;
+  }
 }
 
 /** A saved address as the program writes it: http or https, no query, fragment or user. */
@@ -527,6 +715,8 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.certificate == null || isCertificate(s.certificate)) &&
     (s.httpEntry == null || isHttpEntry(s.httpEntry)) &&
     (s.page == null || isPageContent(s.page)) &&
+    (s.reporting == null || isReporting(s.reporting)) &&
+    (s.securityTxt == null || isSecurityTxt(s.securityTxt)) &&
     Array.isArray(s.facts) &&
     s.facts.length <= 200 &&
     s.facts.every(
@@ -642,6 +832,85 @@ export function settingFactRows(
           ? t("page.metaCspNone")
           : fill(t("page.metaCspCount"), { count: page.metaPolicies }),
       ]);
+    }
+  }
+  if (id === "reporting" && settings.reporting) {
+    const found = settings.reporting;
+    if (found.endpoints.length > 0) rows.set("reporting.endpoints", [found.endpoints.join(", ")]);
+    if (found.insecureEndpoints.length > 0) {
+      rows.set("reporting.insecureEndpoints", [found.insecureEndpoints.join(", ")]);
+    }
+    if (found.endpointsUnreadable) {
+      rows.set("reporting.unreadable", [t("reporting.unreadableValue")]);
+    }
+    if (found.legacyGroups.length > 0) {
+      rows.set("reporting.legacyGroups", [found.legacyGroups.join(", ")]);
+    }
+    if (found.targets.length > 0) {
+      const states = {
+        endpoint: "reporting.stateEndpoint",
+        legacy: "reporting.stateLegacy",
+        insecure: "reporting.stateInsecure",
+        missing: "reporting.stateMissing",
+      } as const;
+      const targets = found.targets.map((target) =>
+        fill(t("reporting.target"), {
+          header: reportHeaders[target.source],
+          name: target.name,
+          state: t(states[resolveTarget(found, target)]),
+        }),
+      );
+      rows.set("reporting.targets", [targets.join("; ")]);
+    }
+    if (found.otherTargets > 0) rows.set("reporting.otherTargets", [String(found.otherTargets)]);
+    if (found.reportUri > 0) {
+      rows.set("reporting.reportUri", [
+        fill(t("reporting.reportUriCounts"), {
+          count: found.reportUri,
+          insecure: found.reportUriInsecure,
+        }),
+      ]);
+    }
+  }
+  if (id === "securitytxt" && settings.securityTxt) {
+    const found = settings.securityTxt;
+    rows.set("securityTxt.address", [
+      found.status === null
+        ? found.address
+        : fill(t("securityTxt.addressStatus"), { address: found.address, status: found.status }),
+    ]);
+    const end = found.end;
+    if (end.kind === "otherAddress") {
+      rows.set("securityTxt.redirect", [end.location]);
+    } else if (end.kind === "failed") {
+      rows.set("securityTxt.result", [t(end.key)]);
+    } else if (end.kind === "found") {
+      const file = end.file;
+      const more = file.contactCount - file.contacts.length;
+      rows.set("securityTxt.contacts", [
+        file.contacts.length === 0
+          ? t("securityTxt.noContact")
+          : file.contacts.join(", ") +
+            (more > 0 ? ` ${fill(t("securityTxt.andMore"), { count: more })}` : ""),
+      ]);
+      if (file.contactsInsecure > 0) {
+        rows.set("securityTxt.contactsInsecure", [String(file.contactsInsecure)]);
+      }
+      rows.set("securityTxt.expires", [
+        file.expiresCount === 0
+          ? t("securityTxt.expiresMissing")
+          : file.expiresCount > 1
+            ? fill(t("securityTxt.expiresMany"), { count: file.expiresCount })
+            : (file.expires ?? t("securityTxt.expiresUnreadable")),
+      ]);
+      if (file.canonicalCount > 0) {
+        rows.set("securityTxt.canonical", [
+          t(file.canonicalMatches ? "securityTxt.canonicalMatches" : "securityTxt.canonicalOther"),
+        ]);
+      }
+      if (file.signed) rows.set("securityTxt.signed", [t("securityTxt.signedValue")]);
+    } else {
+      rows.set("securityTxt.result", [t(`securityTxt.${end.kind}`)]);
     }
   }
   if (id === "redirect" && settings.httpEntry) {

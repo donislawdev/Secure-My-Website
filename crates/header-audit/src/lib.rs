@@ -13,6 +13,9 @@ pub mod http_entry;
 pub mod import;
 pub mod page;
 pub mod pages;
+pub mod security_txt;
+
+pub use rules::reporting::{ReportSource, ReportTarget, Reporting};
 pub mod project;
 pub mod protocol;
 pub mod render;
@@ -56,7 +59,7 @@ pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 17] = [
+pub const CHECK_IDS: [&str; 19] = [
     "https",
     "hsts",
     "csp",
@@ -70,10 +73,12 @@ pub const CHECK_IDS: [&str; 17] = [
     "mixed",
     "integrity",
     "cspload",
+    "reporting",
     "cookies",
     "disclosure",
     "cache",
     "redirect",
+    "securitytxt",
 ];
 
 pub const MAX_FIELDS: usize = 128;
@@ -147,6 +152,12 @@ pub struct ObservedSettings {
     /// How much of the HTML of the page was checked, when it was read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<page::PageContent>,
+    /// Where the page asks browsers to send reports, when it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reporting: Option<Reporting>,
+    /// The site's security.txt, for an https address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub security_txt: Option<security_txt::SecurityTxt>,
     pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
@@ -348,18 +359,33 @@ pub fn inspect(
         input,
         token,
         probe_http3.then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
-        Some(&mut http_entry::probe),
+        Some(&mut host_checks),
     )
 }
 
+/// The checks that send requests of their own, once per host.
+#[derive(Clone)]
+pub(crate) struct HostChecks {
+    pub(crate) http_entry: http_entry::HttpEntry,
+    pub(crate) security_txt: security_txt::SecurityTxt,
+}
+
+/// Checks http://<host>/ and the security.txt of `origin`, an https origin.
+pub(crate) fn host_checks(origin: &Url) -> HostChecks {
+    HostChecks {
+        http_entry: http_entry::probe(origin),
+        security_txt: security_txt::probe(origin),
+    }
+}
+
 /// One audit. `probe`, when given, runs the HTTP/3 check of an origin, and
-/// `entry_check` the check of http://<host>/, so a scan can reuse one result for
+/// `entry_check` the checks of the host, so a scan can reuse one result for
 /// every address of that origin or host.
 pub(crate) fn inspect_with(
     input: &str,
     token: Option<&BearerToken>,
     mut probe: Option<&mut dyn FnMut(&str) -> protocol::Http3Probe>,
-    entry_check: Option<&mut dyn FnMut(&Url) -> http_entry::HttpEntry>,
+    entry_check: Option<&mut dyn FnMut(&Url) -> HostChecks>,
 ) -> Result<Report, InspectionFailure> {
     let mut audit = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
@@ -385,9 +411,11 @@ pub(crate) fn inspect_with(
         && let Ok(origin) = Url::parse(&audit.origin)
         && origin.scheme() == "https"
     {
-        let entry = check(&origin);
-        rules::redirect::apply(&mut audit.findings, &entry);
-        audit.settings.http_entry = Some(entry);
+        let checks = check(&origin);
+        rules::redirect::apply(&mut audit.findings, &checks.http_entry);
+        rules::securitytxt::apply(&mut audit.findings, &checks.security_txt);
+        audit.settings.http_entry = Some(checks.http_entry);
+        audit.settings.security_txt = Some(checks.security_txt);
     }
     Ok(audit)
 }

@@ -42,11 +42,12 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Seventeen checks** - HTTPS and the certificate, the redirect from http://, HSTS,
+- **Nineteen checks** - HTTPS and the certificate, the redirect from http://, HSTS,
   Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame protection,
   Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the integrity of
-  scripts from other hosts, whether the CSP blocks what the page loads, cookies, headers that name
-  your server software, and response caching. [What each one looks at](#what-it-checks).
+  scripts from other hosts, whether the CSP blocks what the page loads, violation reporting,
+  cookies, headers that name your server software, response caching, and security.txt.
+  [What each one looks at](#what-it-checks).
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
 - **Find the pages worth checking** - it reads the sitemaps of a site, or a sitemap, CSV or text
@@ -340,9 +341,11 @@ result says what it means, what could go wrong and, for a problem, what to send 
 | Mixed content | addresses in the HTML of an HTTPS page that load scripts, styles, frames, images or media, or send forms, over `http://` | a form sends over `http://`, or scripts, styles or frames load over it |
 | Integrity of external code (SRI) | scripts and stylesheets from other hosts in the HTML of the page, with their `integrity` and `crossorigin` attributes | browsers refuse one, because it has `integrity` but no `crossorigin` |
 | CSP and what the page loads | the scripts and stylesheets in the HTML of the page, compared with each Content-Security-Policy as a browser would, and the hosts they come from | the CSP blocks a script or stylesheet the page loads |
+| Violation reporting | where CSP, COOP, COEP and NEL ask browsers to send reports, and whether `Reporting-Endpoints` or the old `Report-To` gives each name an https address | a report name has no address, or only an address browsers ignore |
 | Cookies | every cookie the responses set: `Secure`, `HttpOnly`, `SameSite`, domain and lifetime | browsers reject a cookie, or a cookie can travel over plain HTTP |
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By` | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
+| security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact or no valid expiry date, or the date has passed |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read
@@ -658,6 +661,10 @@ token, and the token is never decoded, checked or refreshed.
   port 443 or to the address you entered. This request is not encrypted, so others on the network
   can see the host name and the answer. Query strings and user names in the addresses on the way
   are not saved.
+- For an `https://` address, one `GET` of `/.well-known/security.txt` on the same site, once per
+  host in a scan and never with a token. It follows redirects within that site only and reads at
+  most 32 KB. The report keeps the first five contacts and the expiry date from the file, nothing
+  else.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.

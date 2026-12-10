@@ -597,7 +597,7 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
         }
     }
     let changed = check(&second);
-    assert!(changed.contains("Checks with differences: 3 of 17"));
+    assert!(changed.contains("Checks with differences: 3 of 19"));
     assert!(!changed.contains("New warnings:"));
     // Only a side that asks for action says what to do.
     let asking = |report: &serde_json::Value| {
@@ -754,7 +754,7 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     assert!(tagged.ends_with(&tag), "{tagged}");
     assert_eq!(stdout.matches(&tag).count(), 1);
     assert!(stdout.contains(&summary(1)) && stdout.contains(&repeated));
-    assert!(stdout.contains("Checks with differences: 1 of 17"));
+    assert!(stdout.contains("Checks with differences: 1 of 19"));
     let saved = std::fs::read(current).unwrap();
     assert!(!String::from_utf8_lossy(&saved).contains("private-canary"));
 
@@ -1124,7 +1124,7 @@ fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("In order - showing 0 of 17 checks."));
+    assert!(text.contains("In order - showing 0 of 19 checks."));
     assert!(!text.contains("Warnings in the full report: 0."));
     assert!(text.contains("Warnings in the full report:"));
     assert!(!text.contains("What to do:"));
@@ -1158,10 +1158,12 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
         "pass",
         "notApplicable",
         "info",
+        "review",
+        "info",
     ]) {
         finding["status"] = status.into();
     }
-    assert_eq!(findings.len(), 17, "every finding gets a status above");
+    assert_eq!(findings.len(), 19, "every finding gets a status above");
     let bytes = scan_bytes(&report);
     std::fs::write(&path, &bytes).unwrap();
     for (argument, recorded, label) in [
@@ -1226,7 +1228,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
         assert_eq!(rows, expected);
         assert!(text.starts_with("Saved report - read only."));
         assert!(text.contains(&format!(
-            "showing {} of 17 checks. Warnings in the full report: 2.",
+            "showing {} of 19 checks. Warnings in the full report: 2.",
             rows.len()
         )));
         let asking = if asks_for_action(&recorded.into()) {
@@ -1249,7 +1251,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
     assert!(
         String::from_utf8(empty.stdout)
             .unwrap()
-            .contains("showing 0 of 17 checks. Warnings in the full report: 0.")
+            .contains("showing 0 of 19 checks. Warnings in the full report: 0.")
     );
 }
 
@@ -1457,21 +1459,21 @@ fn responses_without_a_document_keep_their_scope_in_saved_and_live_output() {
             204,
             "notApplicable",
             "detail.noDocument",
-            7,
+            8,
         ),
         (
             "HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n",
             205,
             "notApplicable",
             "detail.noDocument",
-            7,
+            8,
         ),
         (
             "HTTP/1.1 304 Not Modified\r\nContent-Type: text/html\r\nX-Content-Type-Options: nosniff\r\n\r\n",
             304,
             "review",
             "detail.notModified",
-            11,
+            12,
         ),
     ] {
         let path = directory.path().join(format!("report-{code}.json"));
@@ -1726,7 +1728,9 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
         assert!(result.stderr.is_empty());
         let text = String::from_utf8(result.stdout).unwrap();
         assert!(!text.contains("private-canary"));
-        assert!(!text.contains("report-uri"));
+        // Violation reporting names the directive and counts its addresses, but
+        // never shows them.
+        assert!(!text.contains("report-uri https"));
         if args.contains(&"--json") {
             let report: serde_json::Value = report_of(text.as_bytes());
             let findings = report["findings"].as_array().unwrap();
@@ -1831,7 +1835,7 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
                     assert_eq!(finding["detailKey"], detail, "{id}");
                 }
             } else {
-                assert_eq!(text.matches(explanation).count(), 7, "{args:?}");
+                assert_eq!(text.matches(explanation).count(), 8, "{args:?}");
                 if declaration.is_object() {
                     let expected = if args.contains(&"--markdown") {
                         ": `application/json`\n"

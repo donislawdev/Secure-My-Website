@@ -20,6 +20,8 @@ mod permissions;
 pub(crate) mod redirect;
 mod referrer;
 mod renewal;
+pub(crate) mod reporting;
+pub(crate) mod securitytxt;
 mod subresources;
 
 /// An HSTS lifetime below six months (15,768,000 seconds) is judged short.
@@ -45,6 +47,8 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "mixed" => "check.mixed",
         "integrity" => "check.integrity",
         "cspload" => "check.cspload",
+        "reporting" => "check.reporting",
+        "securitytxt" => "check.securitytxt",
         _ => "check.cors",
     };
     Finding {
@@ -186,6 +190,7 @@ pub(super) fn evaluate_response(
     // Last, because it reads a request of its own, not this response. The scan
     // replaces it once it has checked http://<host>/.
     results.push(redirect::pending(entry));
+    results.push(securitytxt::pending(entry));
     Ok(results)
 }
 
@@ -228,6 +233,7 @@ fn evaluate_policies(
         "mixed",
         "integrity",
         "cspload",
+        "reporting",
     ];
     if redirect_stopped {
         results.extend(
@@ -320,6 +326,12 @@ fn evaluate_policies(
     results.push(document.check("cspload", || {
         subresources::csp_load(page, has_policy, assessable)
     }));
+    // Reporting is set up per document, like the policies that use it.
+    let found = matches!(document, content_type::DocumentType::Html)
+        .then(|| reporting::inspect(csp_headers, response_url))
+        .flatten();
+    results.push(document.check("reporting", || reporting::evaluate(found.as_ref())));
+    settings.reporting = found;
     Ok(results)
 }
 

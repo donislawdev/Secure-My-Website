@@ -18,6 +18,11 @@ Notable changes to Secure My Website, newest first. The format follows
   address without https:// are moved straight to HTTPS on the same host. It follows redirects on
   that host only and shows where any other redirect would lead without requesting it. Nothing
   answering on port 80 is fine.
+- A new check, security.txt, reads the site's `/.well-known/security.txt` (RFC 9116) once per host
+  and tells you when it is missing, has no contact, has no valid expiry date, or has expired.
+- A new check, violation reporting, tells you when CSP, COOP, COEP or NEL ask browsers to send
+  reports to a name that has no address, or only an address browsers ignore, so the reports never
+  arrive. It also points out `report-uri` over http:// and the old `Report-To` header.
 - A new check, CSP and what the page loads, tells you whether your Content-Security-Policy blocks
   scripts or stylesheets in the HTML of the page, and whether a Content-Security-Policy-Report-Only
   policy would block them once you enforce it. It follows nonces, 'strict-dynamic' and policies

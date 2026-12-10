@@ -13,10 +13,12 @@
     "mixed",
     "integrity",
     "cspload",
+    "reporting",
     "cookies",
     "disclosure",
     "cache",
-    "redirect"
+    "redirect",
+    "securitytxt"
   ],
   "maxScanAddresses": 20,
   "reportFormats": [
@@ -35,8 +37,8 @@
       "lead": "A free check of your website's security headers, with what each finding means and what to do next.",
       "points": [
         {
-          "title": "17 checks",
-          "detail": "HSTS, CSP, cookies, CORS and 13 more"
+          "title": "19 checks",
+          "detail": "HSTS, CSP, cookies, CORS and 15 more"
         },
         {
           "title": "Up to 20 pages",
@@ -89,7 +91,7 @@
               "info",
               "notApplicable"
             ],
-            "count": 5,
+            "count": 7,
             "label": "Nothing to do"
           }
         ],
@@ -108,6 +110,8 @@
           "pass",
           "info",
           "info",
+          "notApplicable",
+          "notApplicable",
           "notApplicable",
           "notApplicable",
           "notApplicable"
@@ -138,7 +142,7 @@
             "observed": "Shared caches may give its cookie to other users"
           }
         ],
-        "more": "+ 13 more checks"
+        "more": "+ 15 more checks"
       },
       "caption": "Example headers, checked by the program's own engine."
     },
@@ -152,8 +156,8 @@
       "lead": "Darmowe sprawdzenie nagłówków bezpieczeństwa Twojej strony, z wyjaśnieniem każdego wyniku i tym, co zrobić dalej.",
       "points": [
         {
-          "title": "17 kontroli",
-          "detail": "HSTS, CSP, ciasteczka, CORS i 13 innych"
+          "title": "19 kontroli",
+          "detail": "HSTS, CSP, ciasteczka, CORS i 15 innych"
         },
         {
           "title": "Do 20 stron",
@@ -206,7 +210,7 @@
               "info",
               "notApplicable"
             ],
-            "count": 5,
+            "count": 7,
             "label": "Nic do zrobienia"
           }
         ],
@@ -225,6 +229,8 @@
           "pass",
           "info",
           "info",
+          "notApplicable",
+          "notApplicable",
           "notApplicable",
           "notApplicable",
           "notApplicable"
@@ -255,7 +261,7 @@
             "observed": "Pamięć współdzielona może oddać jej ciasteczko innym"
           }
         ],
-        "more": "+ 13 kontroli więcej"
+        "more": "+ 15 kontroli więcej"
       },
       "caption": "Przykładowe nagłówki, ocenione przez silnik programu."
     }

@@ -101,7 +101,7 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
             .filter(|f| {
                 !matches!(
                     f.id,
-                    "https" | "cookies" | "disclosure" | "cache" | "redirect"
+                    "https" | "cookies" | "disclosure" | "cache" | "redirect" | "securitytxt"
                 )
             })
             .all(|f| f.status == Status::Review)

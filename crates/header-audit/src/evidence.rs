@@ -125,6 +125,16 @@ impl ObservedSettings {
                     rows.extend(page.csp_load_rows(language));
                 }
             }
+            "reporting" => {
+                if let Some(found) = &self.reporting {
+                    rows.extend(found.display_rows(language));
+                }
+            }
+            "securitytxt" => {
+                if let Some(found) = &self.security_txt {
+                    rows.extend(found.display_rows(language));
+                }
+            }
             "https" => {
                 if let Some(cert) = &self.certificate {
                     rows.push(("cert.issued", cert.issued_utc.clone()));

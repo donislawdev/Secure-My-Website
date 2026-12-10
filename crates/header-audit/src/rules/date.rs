@@ -90,6 +90,61 @@ pub(crate) fn parse_utc(text: &str) -> Option<i64> {
     Some(days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second)
 }
 
+/// Seconds since the Unix epoch for an RFC 3339 date-time, as security.txt uses:
+/// `YYYY-MM-DDTHH:MM:SS`, an optional fraction, then `Z` or `+HH:MM`/`-HH:MM`.
+/// `T` and `Z` may be lower case. None for anything else or an impossible date.
+pub(crate) fn parse_rfc3339(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    let digits = |start: usize, count: usize| {
+        let part = bytes.get(start..start + count)?;
+        part.iter().all(u8::is_ascii_digit).then(|| number(part))
+    };
+    let expect = |at: usize, wanted: &[u8]| bytes.get(at).is_some_and(|b| wanted.contains(b));
+    let (year, month, day) = (digits(0, 4)?, digits(5, 2)?, digits(8, 2)?);
+    let (hour, minute, second) = (digits(11, 2)?, digits(14, 2)?, digits(17, 2)?);
+    if !(expect(4, b"-")
+        && expect(7, b"-")
+        && expect(10, b"Tt")
+        && expect(13, b":")
+        && expect(16, b":"))
+    {
+        return None;
+    }
+    let mut at = 19;
+    if expect(at, b".") {
+        let count = bytes[at + 1..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
+        if count == 0 {
+            return None;
+        }
+        at += 1 + count;
+    }
+    let offset = match bytes.get(at)? {
+        b'Z' | b'z' if at + 1 == bytes.len() => 0,
+        sign @ (b'+' | b'-') if at + 6 == bytes.len() && expect(at + 3, b":") => {
+            let (hours, minutes) = (digits(at + 1, 2)?, digits(at + 4, 2)?);
+            if hours > 23 || minutes > 59 {
+                return None;
+            }
+            let offset = hours * 3600 + minutes * 60;
+            if *sign == b'+' { offset } else { -offset }
+        }
+        _ => return None,
+    };
+    // RFC 3339 allows a leap second, 60, which is read as the next second.
+    if !(1..=12).contains(&month)
+        || !(1..=days_in_month(year, month)).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
+        return None;
+    }
+    Some(days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second - offset)
+}
+
 const fn is_delimiter(byte: u8) -> bool {
     matches!(byte, 0x09 | 0x20..=0x2F | 0x3B..=0x40 | 0x5B..=0x60 | 0x7B..=0x7E)
 }
@@ -157,7 +212,35 @@ const fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, parse_utc};
+    use super::{parse, parse_rfc3339, parse_utc};
+
+    #[test]
+    fn rfc3339_dates_read_with_fractions_zones_and_lower_case() {
+        for (text, expected) in [
+            ("1994-11-06T08:49:37Z", 784_111_777),
+            ("1994-11-06t08:49:37z", 784_111_777),
+            ("1994-11-06T08:49:37.123456Z", 784_111_777),
+            ("1994-11-06T10:49:37+02:00", 784_111_777),
+            ("1994-11-06T03:49:37-05:00", 784_111_777),
+            ("2021-12-31T18:37:07z", 1_640_975_827),
+        ] {
+            assert_eq!(parse_rfc3339(text), Some(expected), "{text}");
+        }
+        for text in [
+            "",
+            "1994-11-06",
+            "1994-11-06T08:49:37",
+            "1994-11-06 08:49:37Z",
+            "1994-11-06T08:49:37.Z",
+            "1994-11-06T08:49:37+0200",
+            "1994-11-06T08:49:37+24:00",
+            "1994-02-30T08:49:37Z",
+            "1994-11-06T08:49:37Zx",
+            "94-11-06T08:49:37Z",
+        ] {
+            assert_eq!(parse_rfc3339(text), None, "{text}");
+        }
+    }
 
     #[test]
     fn certificate_dates_read_only_the_fixed_form_of_a_real_date() {

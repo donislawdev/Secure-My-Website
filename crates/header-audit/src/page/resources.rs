@@ -508,7 +508,7 @@ fn checked_integrity(value: &str) -> bool {
 }
 
 /// Loopback addresses, which browsers treat as secure even over http.
-fn trustworthy(url: &Url) -> bool {
+pub(crate) fn trustworthy(url: &Url) -> bool {
     let Some(host) = url.host_str() else {
         return false;
     };

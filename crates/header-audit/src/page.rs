@@ -12,7 +12,7 @@
 
 mod resources;
 
-pub(crate) use resources::{CodeItem, CodeKind, keep};
+pub(crate) use resources::{CodeItem, CodeKind, keep, trustworthy};
 pub use resources::{
     CspLoad, ExternalCode, InsecureContent, MAX_EXAMPLES, MAX_ORIGINS, PageResource, ResourceKind,
 };

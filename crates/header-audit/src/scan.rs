@@ -335,14 +335,15 @@ pub(crate) fn run_with(
         probes.push((origin.to_owned(), result));
         result
     };
-    // One check of http://<host>/ per host. A later address of the same host reuses it.
-    let mut entries_checked: Vec<(String, crate::http_entry::HttpEntry)> = Vec::new();
+    // One check of http://<host>/ and of security.txt per host. A later address of
+    // the same host reuses them.
+    let mut entries_checked: Vec<(String, crate::HostChecks)> = Vec::new();
     let mut entry_check = |origin: &reqwest::Url| {
         let host = origin.host_str().unwrap_or_default().to_owned();
         if let Some((_, result)) = entries_checked.iter().find(|(seen, _)| *seen == host) {
             return result.clone();
         }
-        let result = crate::http_entry::probe(origin);
+        let result = crate::host_checks(origin);
         entries_checked.push((host, result.clone()));
         result
     };

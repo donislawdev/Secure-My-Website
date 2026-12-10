@@ -482,6 +482,77 @@ test("CSP load rows count, list and name origins, and only saved shapes open", (
   }
 });
 
+test("reporting and security.txt rows read the saved checks, and only saved shapes open", () => {
+  const sample = report();
+  const reporting = {
+    endpoints: ["csp"],
+    insecureEndpoints: ["old"],
+    endpointsUnreadable: false,
+    legacyGroups: ["g"],
+    targets: [
+      { source: "csp", name: "csp" },
+      { source: "coop", name: "old" },
+      { source: "nel", name: "csp" },
+    ],
+    otherTargets: 0,
+    reportUri: 2,
+    reportUriInsecure: 1,
+    truncated: false,
+  };
+  const securityTxt = {
+    address: "https://shop.test/.well-known/security.txt",
+    status: 200,
+    end: {
+      kind: "found",
+      file: {
+        bytes: 120,
+        contacts: ["mailto:security@shop.test"],
+        contactCount: 3,
+        contactsInsecure: 0,
+        expires: "2027-12-31T23:00:00Z",
+        expiresCount: 1,
+        canonicalCount: 1,
+        canonicalMatches: true,
+        signed: true,
+      },
+    },
+  };
+  const settings = { ...sample.settings, reporting, securityTxt };
+  assert.ok(isReport({ ...sample, settings }));
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = (id: string) =>
+      new Map(settingRows(id, settings as never, t).map((row) => [row.key, row.value]));
+    const targets = rows("reporting").get("reporting.targets") ?? "";
+    assert.ok(targets.includes(t("reporting.stateEndpoint")));
+    assert.ok(targets.includes(t("reporting.stateInsecure")));
+    // NEL reads only the old Report-To groups, so "csp" has no address for it.
+    assert.ok(targets.includes(t("reporting.stateMissing")));
+    const file = rows("securitytxt");
+    assert.ok(file.get("securityTxt.address")?.includes("200"));
+    assert.ok(file.get("securityTxt.contacts")?.includes("2"));
+    assert.equal(file.get("securityTxt.expires"), "2027-12-31T23:00:00Z");
+    assert.equal(file.get("securityTxt.signed"), t("securityTxt.signedValue"));
+  }
+  const brokenFile = (change: Record<string, unknown>) => ({
+    ...securityTxt,
+    end: { kind: "found", file: { ...securityTxt.end.file, ...change } },
+  });
+  for (const broken of [
+    { reporting: { ...reporting, endpoints: ["two words"] } },
+    { reporting: { ...reporting, reportUriInsecure: 3 } },
+    { reporting: { ...reporting, targets: [{ source: "hpkp", name: "a" }] } },
+    { securityTxt: { ...securityTxt, address: "http://shop.test/.well-known/security.txt" } },
+    { securityTxt: brokenFile({ contactsInsecure: 4 }) },
+    { securityTxt: brokenFile({ expires: "next year" }) },
+    { securityTxt: brokenFile({ canonicalCount: 0 }) },
+    { securityTxt: { ...securityTxt, end: { kind: "failed", key: "anything" } } },
+  ]) {
+    const value = { ...sample.settings, ...broken };
+    assert.equal(isReport({ ...sample, settings: value }), false, JSON.stringify(broken));
+  }
+});
+
 test("the transport row shows the recorded TLS version and preserves the HTTP upgrade", () => {
   const sample = report();
   assert.ok(isReport(sample));

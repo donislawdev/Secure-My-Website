@@ -94,6 +94,13 @@
       "titleKey": "check.cspload"
     },
     {
+      "detailKey": "detail.reportingNone",
+      "guidanceKey": "guidance.reportingNone",
+      "id": "reporting",
+      "status": "notApplicable",
+      "titleKey": "check.reporting"
+    },
+    {
       "detailKey": "detail.cookiesUnencrypted",
       "guidanceKey": "guidance.cookiesUnencrypted",
       "id": "cookies",
@@ -120,6 +127,13 @@
       "id": "redirect",
       "status": "pass",
       "titleKey": "check.redirect"
+    },
+    {
+      "detailKey": "detail.securityTxtNotChecked",
+      "guidanceKey": "guidance.securityTxtNotChecked",
+      "id": "securitytxt",
+      "status": "notApplicable",
+      "titleKey": "check.securitytxt"
     }
   ],
   "headerCount": 11,

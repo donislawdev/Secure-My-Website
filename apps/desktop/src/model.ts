@@ -17,10 +17,12 @@ export const checkIds = [
   "mixed",
   "integrity",
   "cspload",
+  "reporting",
   "cookies",
   "disclosure",
   "cache",
   "redirect",
+  "securitytxt",
 ] as const;
 const findingIds: readonly string[] = checkIds;
 
