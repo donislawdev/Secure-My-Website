@@ -93,7 +93,13 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
         report
             .findings
             .iter()
-            .filter(|f| !matches!(f.id, "https" | "cookies" | "disclosure" | "cache"))
+            // The redirect check reads a request of its own, not this response.
+            .filter(|f| {
+                !matches!(
+                    f.id,
+                    "https" | "cookies" | "disclosure" | "cache" | "redirect"
+                )
+            })
             .all(|f| f.status == Status::Review)
     );
     assert_eq!(

@@ -390,7 +390,8 @@ fn exported_reports_open_without_reassessing_or_reordering_findings() {
     extended["findings"][0]["unrecognized"] = json!("private-canary");
     extended["findings"].as_array_mut().unwrap().reverse();
     let parsed = parse(&extended).unwrap();
-    assert_eq!(parsed.findings[0].id, "cache");
+    // Reversed: the last check of the audit order comes first.
+    assert_eq!(parsed.findings[0].id, header_audit::CHECK_IDS[13]);
     assert!(
         !serde_json::to_string(&parsed)
             .unwrap()

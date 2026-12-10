@@ -226,10 +226,11 @@ fn a_stopped_redirect_stays_unassessed_regardless_of_content_type() {
         .unwrap();
         assert_eq!(result.len(), header_audit::CHECK_IDS.len());
         // Browsers keep cookies from a redirect, anyone can read its headers,
-        // and caches can keep it, so those checks still apply.
+        // and caches can keep it, so those checks still apply. The redirect
+        // check reads a request of its own.
         for finding in result[1..]
             .iter()
-            .filter(|f| !matches!(f.id, "cookies" | "disclosure" | "cache"))
+            .filter(|f| !matches!(f.id, "cookies" | "disclosure" | "cache" | "redirect"))
         {
             assert_eq!(finding.status, Status::Review);
             assert_eq!(finding.detail_key, "detail.redirectStopped");
@@ -319,6 +320,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
                 "cookies" => assert_eq!(f.detail_key, "detail.cookiesNone"),
                 "disclosure" => assert_eq!(f.detail_key, "detail.disclosureNone"),
                 "cache" => assert_eq!(f.detail_key, "detail.cacheNoMarker"),
+                "redirect" => assert_eq!(f.detail_key, "detail.redirectNotChecked"),
                 _ => assert_eq!(
                     (f.status, f.detail_key, f.guidance_key),
                     (Status::Review, "detail.notModified", "guidance.notModified"),
