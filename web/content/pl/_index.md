@@ -1,15 +1,15 @@
 ---
-translatedFrom: 17bb9a6be5c81b6d7d11aafc8a1f76421d9a725e
+translatedFrom: a1a7c5da1fa1c2e02d65b60d0c117d5e58cf305f
 title: Secure My Website
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa strony, z poprawkami"
-description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 9 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
+description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 15 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
 hero:
   eyebrow: Sprawdzanie nagłówków bezpieczeństwa
-  lead: "**Secure My Website** sprawdza nagłówki bezpieczeństwa Twojej strony i mówi prostymi słowami, co poprawić najpierw. Wysyła jedno zwykłe żądanie, czyta nagłówki, które mówią przeglądarce, jak chronić odwiedzających, i przy każdym problemie podaje nagłówek i wartość do wysłania."
+  lead: "**Secure My Website** sprawdza nagłówki bezpieczeństwa Twojej strony i mówi prostymi słowami, co poprawić najpierw. Wysyła kilka zwykłych żądań, czyta nagłówki i HTML, które mówią przeglądarce, jak chronić odwiedzających, i przy każdym problemie podaje nagłówek i wartość do wysłania."
 checks:
-  eyebrow: Trzynaście kontroli
+  eyebrow: Dziewiętnaście kontroli
   title: Wszystko, co jedna odpowiedź mówi o bezpieczeństwie odwiedzających
-  text: "Każda kontrola czyta odpowiedź strony, którą wpiszesz, i przekierowania po drodze do niej. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
+  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, i jej security.txt. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
   link:
     text: Co sprawdza każda kontrola
     page: /checks
@@ -58,8 +58,8 @@ promises:
   eyebrow: Ostrożny z założenia
   title: Bezpieczny dla Twoich własnych stron
   items:
-    - title: Jedno zwykłe żądanie
-      text: "Wysyła żądanie `GET`, takie jak przeglądarka, gdy ktoś otwiera stronę. Bez ładunków ataku, bez zgadywania haseł, bez szukania ukrytych stron."
+    - title: Tylko zwykłe żądania
+      text: "Wysyła żądania `GET`, takie jak przeglądarka, gdy ktoś otwiera stronę, wpisuje jej adres z http:// albo szuka jej security.txt. Bez ładunków ataku, bez zgadywania haseł, bez szukania ukrytych stron."
     - title: Certyfikaty zawsze sprawdzane
       text: "Nie ma przełącznika, który wyłącza sprawdzanie certyfikatów. Token trafia tylko do wpisanych adresów HTTPS i nigdy nie idzie za przekierowaniem."
     - title: Bez konta i telemetrii

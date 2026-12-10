@@ -54,7 +54,7 @@ A checker reads the same headers and tells you what each one means. Secure My We
 secure-my-website https://example.com/
 ```
 
-It answers with one sentence, the problems to fix first, and a result for each of [thirteen checks](/checks), each with the header to send. Because it runs locally, it reaches a staging server, `localhost` or a site in your company network, and the address goes nowhere else. It also checks [several pages at once](/docs/several-pages) and [runs in CI](/docs/ci).
+It answers with one sentence, the problems to fix first, and a result for each of [nineteen checks](/checks), each with the header to send. Because it runs locally, it reaches a staging server, `localhost` or a site in your company network, and the address goes nowhere else. It also checks [several pages at once](/docs/several-pages) and [runs in CI](/docs/ci).
 
 ## Check more than the home page
 

@@ -5,13 +5,17 @@
 # hsts. The page of a check lists all of its texts, folded, in the words of the
 # window, so a text the program gains is on the page without anybody adding it.
 #
-# A text that several checks give is listed under shared, and the page of the
-# checks shows it. A text that no check claims and that is not shared, or that
-# two checks claim, stops the build, and so does a check of the program with no
-# prefixes here.
+# When prefixes of two checks start a name, the longer one wins, so
+# detail.cspLoadBlocked belongs to cspload and not to csp. A text that several
+# checks give is listed under shared, and the pages of those checks show it,
+# whatever prefix it starts with. A text that no check claims and that is not
+# shared, or that two checks claim with prefixes of the same length, stops the
+# build, and so does a check of the program with no prefixes here.
+# tools/site-text-owners.mjs applies the same rule without Hugo.
 
 [prefixes]
-https = ["https", "cleartext"]
+https = ["https", "cleartext", "certificate"]
+redirect = ["redirect", "httpRedirect"]
 hsts = ["hsts"]
 csp = ["csp"]
 nosniff = ["nosniff"]
@@ -21,13 +25,19 @@ permissions = ["permissions"]
 cors = ["cors"]
 isolation = ["isolation"]
 legacy = ["legacy"]
+mixed = ["mixed"]
+integrity = ["integrity"]
+cspload = ["cspLoad"]
+reporting = ["reporting"]
 cookies = ["cookies"]
 disclosure = ["disclosure"]
 cache = ["cache"]
+securitytxt = ["securityTxt"]
 
 # Texts for a response a check cannot judge: a redirect the audit stopped at,
 # a response that is not a page or has no content, a 304 answer, and a
-# Content-Type nobody can read.
+# Content-Type nobody can read. Then the texts of the checks that read the HTML
+# of the page, when it was not read or only partly.
 [shared]
-detail = ["redirectStopped", "documentOnly", "noDocument", "notModified", "contentTypeUncertain"]
-guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "review"]
+detail = ["redirectStopped", "documentOnly", "noDocument", "notModified", "contentTypeUncertain", "pageNotRead", "pagePartial"]
+guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "review", "pageNotRead", "pagePartial"]

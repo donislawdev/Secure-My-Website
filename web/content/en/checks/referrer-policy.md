@@ -30,6 +30,8 @@ The address of a page can hold more than a path: a search term, an order number,
 
 A comma-separated list is allowed, so a value for older browsers can come first. Browsers use the last value they recognize, and so does the program.
 
+A page can also set its policy with `<meta name="referrer" content="…">`. Browsers then use that for the page instead of the header, and so does the program when it can read the HTML of the page. The technical details show the policy the tag sets.
+
 ## What to send
 
 ```

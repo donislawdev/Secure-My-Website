@@ -4,28 +4,35 @@
   data/checks.toml lists as shared. Takes the key of an explanation (detail.*)
   or a piece of advice (guidance.*).
 
-  A text that no check claims and that is not listed as shared, or that two
-  checks claim, stops the build, so every new text of the program finds its page
-  or says why it has none.
+  A text listed as shared belongs to no single check, whatever its name starts
+  with. Otherwise the check with the longest prefix that starts the name owns
+  it, so cspLoad wins over csp. A text that no check claims, or that two checks
+  claim with prefixes of the same length, stops the build, so every new text of
+  the program finds its page or says why it has none.
 */ -}}
 {{- $key := . }}
 {{- $parts := split $key "." }}
 {{- if ne (len $parts) 2 }}{{ errorf "%q is not the key of an explanation or a piece of advice" $key }}{{ end }}
 {{- $kind := index $parts 0 }}
 {{- $name := index $parts 1 }}
+{{- if in (index hugo.Data.checks.shared $kind) $name }}
+  {{- return "" }}
+{{- end }}
+{{- $best := 0 }}
 {{- $owners := slice }}
 {{- range $check, $prefixes := hugo.Data.checks.prefixes }}
   {{- range $prefixes }}
-    {{- if hasPrefix $name . }}{{ $owners = $owners | append $check }}{{ end }}
+    {{- if hasPrefix $name . }}
+      {{- if gt (len .) $best }}
+        {{- $best = len . }}
+        {{- $owners = slice $check }}
+      {{- else if eq (len .) $best }}
+        {{- $owners = $owners | append $check }}
+      {{- end }}
+    {{- end }}
   {{- end }}
 {{- end }}
 {{- $owners = $owners | uniq }}
-{{- if in (index hugo.Data.checks.shared $kind) $name }}
-  {{- with $owners }}
-    {{- errorf "data/checks.toml lists %s as shared, and its name starts like the texts of %s" $key (delimit . ", ") }}
-  {{- end }}
-  {{- return "" }}
-{{- end }}
 {{- if ne (len $owners) 1 }}
   {{- errorf "the program's text %s belongs to %d checks by data/checks.toml (%s). Give it to exactly one check, or list it as shared" $key (len $owners) (delimit $owners ", ") }}
 {{- end }}

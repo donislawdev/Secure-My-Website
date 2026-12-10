@@ -1,5 +1,5 @@
 ---
-translatedFrom: bc5a42d40fc100896e50e9fb65733198e7337980
+translatedFrom: ba1b3e0b2eac3219d5fa5a06047701db0f39c66a
 title: Co wysyła i co zachowuje
 seoTitle: "Czy Secure My Website jest bezpieczny? Co wysyła i zachowuje"
 description: "Co dokładnie Secure My Website wysyła do sprawdzanych witryn, co zapisuje na twoim komputerze, co ujawnia raport i jak zgłosić problem bezpieczeństwa."
@@ -8,7 +8,9 @@ lead: "Secure My Website działa na twoim komputerze i łączy się tylko z witr
 
 ## Co wysyła
 
-- Żądania `GET` do wpisanych adresów. Treść odpowiedzi nie jest czytana. Bez tokenu idzie za maksymalnie pięcioma przekierowaniami w obrębie tej samej witryny albo z `http://` na `https://` na tym samym hoście. Przekierowania na inny host albo z HTTPS z powrotem na HTTP są zgłaszane, a nie wykonywane.
+- Żądania `GET` do wpisanych adresów. Bez tokenu idzie za maksymalnie pięcioma przekierowaniami w obrębie tej samej witryny albo z `http://` na `https://` na tym samym hoście. Przekierowania na inny host albo z HTTPS z powrotem na HTTP są zgłaszane, a nie wykonywane.
+- Z ostatecznej strony czyta HTML, do 2 MB, tylko po to, żeby zobaczyć, co strona ładuje: adresy jej skryptów, stylów, obrazów, ramek i formularzy oraz jej znaczniki `<meta>`. Nie uruchamia żadnego skryptu i nie pobiera żadnego z tych adresów. Stron skompresowanych nie czyta.
+- Dla adresu `https://` jedno żądanie `GET` do `http://` tego samego hosta (port 80, ścieżka `/`) i jedno żądanie `GET` do `/.well-known/security.txt` przez HTTPS, każde raz na host w badaniu i nigdy z tokenem. Żądanie do `http://` nie jest szyfrowane, więc inni w sieci mogą zobaczyć nazwę hosta i odpowiedź.
 - Żadnych ciasteczek, JavaScriptu, ponowień ani proxy. Certyfikaty są zawsze sprawdzane i nie ma przełącznika, który to wyłącza.
 - Jedno żądanie `HEAD` do `/` przez HTTP/3, bez tokenu, tylko gdy włączysz kontrolę HTTP/3.
 - `robots.txt` i mapy witryny tej samej witryny, bez tokenu, tylko gdy poprosisz o znalezienie stron.
@@ -26,7 +28,7 @@ GitHub i Wesprzyj w górnym pasku okna otwierają stronę w przeglądarce tylko 
 
 ## Co może ujawnić raport
 
-Raport zachowuje każdy adres ze ścieżką, adres, z którego przyszła odpowiedź, nazwy z certyfikatu, hosty dozwolone przez Content-Security-Policy albo CORS, nazwy i domeny ciasteczek oraz nazwy oprogramowania z nagłówków. Razem mogą wskazać wewnętrzne hosty. Pomija część adresu po `?` albo `#`, wartości ciasteczek, wartości innych nagłówków i token, chyba że poprosisz o dołączenie tokenu. Przejrzyj raport, zanim się nim podzielisz.
+Raport zachowuje każdy adres ze ścieżką, adres, z którego przyszła odpowiedź, nazwy z certyfikatu, hosty dozwolone przez Content-Security-Policy albo CORS, nazwy i domeny ciasteczek, nazwy oprogramowania z nagłówków i ze znacznika generator strony, adresy skryptów, stylów i formularzy strony oraz pierwsze pięć kontaktów z jej security.txt. Razem mogą wskazać wewnętrzne hosty. Pomija część adresu po `?` albo `#`, wartości ciasteczek, wartości innych nagłówków i token, chyba że poprosisz o dołączenie tokenu. Przejrzyj raport, zanim się nim podzielisz.
 
 Raport HTML nie uruchamia skryptów i nic nie wczytuje po otwarciu. Jego własny Content-Security-Policy blokuje każde żądanie.
 

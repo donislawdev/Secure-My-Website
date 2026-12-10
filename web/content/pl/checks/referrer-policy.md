@@ -1,5 +1,5 @@
 ---
-translatedFrom: ed92e179ffaee43145b8547205fdb42dfaef0490
+translatedFrom: bd278eea814901d2db487bbf1a4d645a6b15e928
 title: Referrer-Policy
 linkTitle: Referrer-Policy
 seoTitle: "Sprawdzenie Referrer-Policy: co inne witryny widzą z adresów"
@@ -30,6 +30,8 @@ Adres strony może zawierać więcej niż ścieżkę: wyszukiwaną frazę, numer
 | {{< status "notApplicable" >}} | Odpowiedź nie jest stroną, tylko na przykład JSON albo obrazem. |
 
 Lista rozdzielona przecinkami jest dozwolona, więc wartość dla starszych przeglądarek może stać na początku. Przeglądarki używają ostatniej wartości, którą rozpoznają, i program też.
+
+Strona może też ustawić politykę znacznikiem `<meta name="referrer" content="…">`. Przeglądarki używają go wtedy dla tej strony zamiast nagłówka, i program też, gdy może przeczytać HTML strony. Szczegóły techniczne pokazują politykę ustawioną znacznikiem.
 
 ## Co wysłać
 

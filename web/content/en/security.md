@@ -7,7 +7,9 @@ lead: "Secure My Website runs on your machine and connects only to the sites you
 
 ## What it sends
 
-- `GET` requests to the addresses you enter. Response bodies are not read. Without a token it follows up to five redirects within the same site, or from `http://` to `https://` on the same host. Redirects to another host, or from HTTPS back to HTTP, are reported, not followed.
+- `GET` requests to the addresses you enter. Without a token it follows up to five redirects within the same site, or from `http://` to `https://` on the same host. Redirects to another host, or from HTTPS back to HTTP, are reported, not followed.
+- Of the final page, it reads the HTML, up to 2 MB, only to see what the page loads: the addresses of its scripts, styles, images, frames and forms, and its `<meta>` tags. It runs no script and loads none of those addresses. Compressed pages are not read.
+- For an `https://` address, one `GET` of `http://` of the same host (port 80, path `/`), and one `GET` of `/.well-known/security.txt` over HTTPS, each once per host in a scan and never with a token. The request to `http://` is not encrypted, so others on the network can see the host name and the answer.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
@@ -25,7 +27,7 @@ GitHub and Donate in the top bar of the window open a page in your browser only 
 
 ## What a report can reveal
 
-A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, and software names from headers. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values, the values of other headers and the token, unless you ask to include the token. Look through a report before you share it.
+A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, software names from headers and from the page's generator tag, the addresses of the scripts, styles and forms of the page, and the first five contacts in its security.txt. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values, the values of other headers and the token, unless you ask to include the token. Look through a report before you share it.
 
 The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request.
 

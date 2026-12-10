@@ -1,14 +1,14 @@
 ---
 title: Secure My Website
 seoTitle: "Security headers checker for your website, with fixes"
-description: "Check the security headers of your website: HSTS, CSP, CORS, cookies and 9 more. See what to fix first, save reports, run it in CI. Free and open source."
+description: "Check the security headers of your website: HSTS, CSP, CORS, cookies and 15 more. See what to fix first, save reports, run it in CI. Free and open source."
 hero:
   eyebrow: Security headers checker
-  lead: "**Secure My Website** checks the security headers of your website and tells you, in plain words, what to fix first. It sends one ordinary request, reads the headers that tell browsers how to protect your visitors, and names the header and the value to send for each problem."
+  lead: "**Secure My Website** checks the security headers of your website and tells you, in plain words, what to fix first. It sends a few ordinary requests, reads the headers and the HTML that tell browsers how to protect your visitors, and names the header and the value to send for each problem."
 checks:
-  eyebrow: Thirteen checks
+  eyebrow: Nineteen checks
   title: Everything one response says about your visitors' safety
-  text: "Every check reads the response of the page you enter, and the redirects on the way to it. Each result says what it means for your visitors and, for a problem, what to send instead."
+  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers and its security.txt. Each result says what it means for your visitors and, for a problem, what to send instead."
   link:
     text: What each check looks at
     page: /checks
@@ -57,8 +57,8 @@ promises:
   eyebrow: Careful by design
   title: Safe to point at your own sites
   items:
-    - title: One ordinary request
-      text: "It sends the `GET` request a browser sends when somebody opens the page. No attack payloads, no password guessing, no hunting for hidden pages."
+    - title: Ordinary requests only
+      text: "It sends the `GET` requests a browser sends when somebody opens the page, types its address with http:// or looks for its security.txt. No attack payloads, no password guessing, no hunting for hidden pages."
     - title: Certificates always verified
       text: "There is no switch to turn certificate checks off. A token goes only to the HTTPS addresses you enter and never follows a redirect."
     - title: No account, no telemetry
