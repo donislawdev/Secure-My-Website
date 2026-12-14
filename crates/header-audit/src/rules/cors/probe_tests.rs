@@ -229,10 +229,19 @@ fn answers_reach_every_report_format_and_read_back_unchanged() {
     let cors = reopened.findings.iter().find(|f| f.id == "cors").unwrap();
     assert_eq!(cors.guidance_key, "guidance.corsProbePrefix");
     for language in [Language::En, Language::Pl] {
+        // These rows carry translated labels, not keys.
+        let labels = [
+            "corsProbe.otherSite",
+            "corsProbe.null",
+            "corsProbe.prefix",
+            "corsProbe.http",
+            "corsProbe.rest",
+        ]
+        .map(|key| language.text(key));
         let rows = reopened.settings.display_rows("cors", language);
         let probe_rows: Vec<_> = rows
             .iter()
-            .filter(|(label, _)| label.starts_with("corsProbe."))
+            .filter(|(label, _)| labels.contains(&label.as_str()))
             .collect();
         assert_eq!(probe_rows.len(), 4, "{rows:?}");
         assert!(
