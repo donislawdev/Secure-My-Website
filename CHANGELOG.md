@@ -8,6 +8,11 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ### Added
 
+- Cross-origin access (CORS) now also asks each https:// address as other sites: an unrelated
+  site, `null`, a name that only starts with your host, and `http://` of the same host. It tells
+  you when the site copies any `Origin` back, lets in a look-alike name or its own `http://`
+  address, and whether it allows cookies with that. Up to four requests per address, without a
+  token or cookies, and the technical details show each answer.
 - HTTPS transport now tells you when the site's certificate is close to its expiry date. It says
   Worth a look once automatic renewal should already have replaced the certificate, and To fix when
   only days or hours are left. The limits depend on how long the certificate was issued for, so

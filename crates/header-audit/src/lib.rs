@@ -6,6 +6,7 @@ pub mod accepted;
 pub mod auth;
 pub mod certificate;
 pub mod comparison;
+pub mod cors_probe;
 pub mod evidence;
 pub mod export;
 pub mod files;
@@ -145,6 +146,10 @@ pub struct ObservedSettings {
     pub cors_requests: Option<CorsRequestLists>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cors_max_age: Option<CorsMaxAge>,
+    /// What the address answered to requests as other sites, for an https address
+    /// in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cors_probe: Option<cors_probe::CorsProbe>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
     /// What http://<host>/ answered, for an https address in a scan.
@@ -327,12 +332,12 @@ pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
 /// Performs GETs only for the supplied origin and permitted same-host upgrade.
 /// Limits here do not claim to bound allocations made inside the HTTP parser.
 pub fn audit(input: &str) -> Result<Report, AuditError> {
-    inspect_response(input, None)
+    inspect_response(input, None).map(|(report, _)| report)
 }
 
 /// Sends the token only to the exact supplied HTTPS URL. No redirects are followed.
 pub fn audit_with_bearer(input: &str, token: BearerToken) -> Result<Report, AuditError> {
-    inspect_response(input, Some(&token))
+    inspect_response(input, Some(&token)).map(|(report, _)| report)
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -364,6 +369,7 @@ pub fn inspect(
         token,
         probe_http3.then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
         Some(&mut host_checks),
+        Some(&mut cors_probe::probe),
     )
 }
 
@@ -384,14 +390,16 @@ pub(crate) fn host_checks(origin: &Url) -> HostChecks {
 
 /// One audit. `probe`, when given, runs the HTTP/3 check of an origin, and
 /// `entry_check` the checks of the host, so a scan can reuse one result for
-/// every address of that origin or host.
+/// every address of that origin or host. `cors_check` asks the address the audit
+/// ended on as other sites.
 pub(crate) fn inspect_with(
     input: &str,
     token: Option<&BearerToken>,
     mut probe: Option<&mut dyn FnMut(&str) -> protocol::Http3Probe>,
     entry_check: Option<&mut dyn FnMut(&Url) -> HostChecks>,
+    cors_check: Option<&mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
 ) -> Result<Report, InspectionFailure> {
-    let mut audit = inspect_response(input, token).map_err(|error| {
+    let (mut audit, target) = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
         if let Some(probe) = probe.as_mut()
             && matches!(
@@ -421,16 +429,25 @@ pub(crate) fn inspect_with(
         audit.settings.http_entry = Some(checks.http_entry);
         audit.settings.security_txt = Some(checks.security_txt);
     }
+    // Not after a redirect the audit did not follow: that address is not the page.
+    if let Some(check) = cors_check
+        && target.scheme() == "https"
+        && !audit.redirect_stopped
+    {
+        let probe = check(&target);
+        rules::cors::apply_probe(&mut audit.findings, &probe);
+        audit.settings.cors_probe = Some(probe);
+    }
     Ok(audit)
 }
 
-fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<Report, AuditError> {
+fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<(Report, Url), AuditError> {
     let target = parse_target(input)?;
     if token.is_some() && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
     }
     let start = Instant::now();
-    collect(
+    observe(
         target,
         token,
         client_builder(tls::config()?)
@@ -457,12 +474,24 @@ pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::Cl
         .user_agent(concat!("SecureMyWebsite/", env!("CARGO_PKG_VERSION")))
 }
 
+/// [`observe`] without the address it ended on.
+#[cfg(test)]
 fn collect(
-    mut target: Url,
+    target: Url,
     token: Option<&BearerToken>,
     client: Client,
     start: Instant,
 ) -> Result<Report, AuditError> {
+    observe(target, token, client, start).map(|(report, _)| report)
+}
+
+/// The audit of `target`, and the address it ended on.
+fn observe(
+    mut target: Url,
+    token: Option<&BearerToken>,
+    client: Client,
+    start: Instant,
+) -> Result<(Report, Url), AuditError> {
     let authentication = if token.is_some() {
         RequestAuthentication::Bearer
     } else {
@@ -553,6 +582,6 @@ fn collect(
             elapsed_ms: start.elapsed().as_millis(),
             findings,
         };
-        return Ok(report);
+        return Ok((report, target));
     }
 }

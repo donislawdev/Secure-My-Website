@@ -335,7 +335,7 @@ result says what it means, what could go wrong and, for a problem, what to send 
 | Referrer-Policy | how much of the page address other sites see, from the header or a `<meta name="referrer">` tag in the page, which replaces it | it sends the full address to other sites (`unsafe-url`, `no-referrer-when-downgrade`) |
 | Frame protection | whether other sites may show the page inside a frame | nothing stops them, or `frame-ancestors` allows any site |
 | Permissions-Policy | which browser features, such as the camera, the page restricts | never, adding one is optional |
-| Cross-origin access (CORS) | which other sites may read the response in a browser | `null` is allowed together with cookies |
+| Cross-origin access (CORS) | which other sites may read the response in a browser, and for an https:// address what it answers when another site, `null`, a look-alike name or `http://` of the same host asks | any site, `null` or a look-alike name may read it together with cookies |
 | Cross-origin isolation (COOP, COEP, CORP) | whether pages of other sites can reach this window or load this response | never, only the site team knows whether a page needs isolation |
 | Outdated headers | security headers that browsers dropped, such as `X-XSS-Protection` and `Expect-CT` | never, they do nothing in current browsers |
 | Mixed content | addresses in the HTML of an HTTPS page that load scripts, styles, frames, images or media, or send forms, over `http://` | a form sends over `http://`, or scripts, styles or frames load over it |
@@ -365,13 +365,12 @@ and MDN.
 This section is here on purpose. A tool that quietly does less than it seems to is worse than one
 that says so.
 
-- **One response per address, headers only.** It does not run JavaScript, click through the site or
+- **One page per address, without a browser.** It does not run JavaScript, click through the site or
   sign in through a browser. A header that appears only after sign-in, or a cookie a script sets, is
   not seen. For an API, a Bearer token gets the signed-in response.
 - **It reads what the site declares, not what a browser does with it.** A policy can be right on
-  paper and still break the page, or be undone by the page's own code. CORS is read from an ordinary
-  request, without an `Origin` header or a preflight. Try a change in a browser before you rely on
-  it.
+  paper and still break the page, or be undone by the page's own code. For CORS it also asks as a few
+  other sites, but sends no preflight. Try a change in a browser before you rely on it.
 - **Not a vulnerability scanner.** In order means the checked headers are set the way the guidance
   recommends. It says nothing about the code, the server or the data behind them. There is no
   overall score, on purpose.
@@ -390,8 +389,9 @@ that says so.
 
 ## Only check sites you may check
 
-Secure My Website sends the request a browser sends when somebody opens the page, one for each
-address, and reads what comes back. It does not try passwords, send attack payloads or look for
+Secure My Website sends the request a browser sends when somebody opens the page, and the few more
+listed under [What it sends and what it keeps](#what-it-sends-and-what-it-keeps), and reads what
+comes back. It does not try passwords, send attack payloads or look for
 hidden pages. Still, check your own sites or sites you have permission to check, and send a token
 only to the API it belongs to.
 
@@ -665,6 +665,12 @@ token, and the token is never decoded, checked or refreshed.
   host in a scan and never with a token. It follows redirects within that site only and reads at
   most 32 KB. The report keeps the first five contacts and the expiry date from the file, nothing
   else.
+- For an `https://` address, up to four more `GET` requests of the address the check ended on, each
+  naming another site in the `Origin` header: `https://secure-my-website.invalid`, `null`, the host
+  name followed by `.secure-my-website.invalid`, and `http://` of the same host. They carry no token
+  or cookies and follow no redirects, and only the CORS headers of the answers are read. When the
+  first one may read the response, or the site answers 429 (too many requests), the others are not
+  sent.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.

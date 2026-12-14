@@ -1,4 +1,5 @@
-//! Observed CORS declarations, without Origin probes or a browser access test.
+//! Observed CORS declarations, and in a scan of an https address the answers to
+//! requests as other sites (`cors_probe`). No preflight and no browser access test.
 
 pub(crate) mod exposure;
 #[cfg(test)]
@@ -6,6 +7,8 @@ mod exposure_tests;
 pub(crate) mod max_age;
 #[cfg(test)]
 mod max_age_tests;
+#[cfg(test)]
+mod probe_tests;
 pub(crate) mod request_lists;
 #[cfg(test)]
 mod request_lists_tests;
@@ -14,6 +17,7 @@ mod request_notes_tests;
 pub(crate) mod token_list;
 
 use super::finding;
+use crate::cors_probe::{CorsProbe, CorsResult, CorsTest};
 use crate::evidence::SettingFact;
 use crate::{Finding, Status};
 use reqwest::{Url, header::HeaderMap};
@@ -159,4 +163,61 @@ pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettin
         (_, false) => (Status::Info, "detail.corsExplicit"),
     };
     finding("cors", status, detail)
+}
+
+/// What the requests as other sites show, when one of them was let in. The most
+/// serious answer wins, and the first test at the same level.
+pub(crate) fn probe_outcome(probe: &CorsProbe) -> Option<(Status, &'static str)> {
+    probe
+        .answers
+        .iter()
+        .filter_map(|answer| {
+            let credentials = match answer.result {
+                CorsResult::Allowed { credentials, .. } => credentials,
+                CorsResult::AnySite {} => return Some((Status::Review, "detail.corsWildcard")),
+                _ => return None,
+            };
+            Some(match (answer.test, credentials) {
+                (CorsTest::OtherSite, true) => (Status::Warning, "detail.corsProbeAnyCredentials"),
+                (CorsTest::OtherSite, false) => (Status::Review, "detail.corsProbeAny"),
+                (CorsTest::Null, true) => (Status::Warning, "detail.corsNullCredentials"),
+                (CorsTest::Null, false) => (Status::Review, "detail.corsNull"),
+                (CorsTest::Prefix, true) => (Status::Warning, "detail.corsProbePrefixCredentials"),
+                (CorsTest::Prefix, false) => (Status::Review, "detail.corsProbePrefix"),
+                // Needs someone who can change the visitor's unencrypted traffic.
+                (CorsTest::Http, true) => (Status::Review, "detail.corsProbeHttpCredentials"),
+                (CorsTest::Http, false) => (Status::Info, "detail.corsProbeHttp"),
+            })
+        })
+        .fold(None, |worst, next| match worst {
+            Some(worst) if rank(worst.0) <= rank(next.0) => Some(worst),
+            _ => Some(next),
+        })
+}
+
+/// Puts the answer to the requests as other sites in place of the result without
+/// Origin when it is at least as serious. A plain * keeps the result without
+/// Origin at the same level, because that one also tells about the cookies.
+pub(crate) fn apply_probe(findings: &mut [Finding], probe: &CorsProbe) {
+    let Some((status, detail)) = probe_outcome(probe) else {
+        return;
+    };
+    if let Some(slot) = findings.iter_mut().find(|slot| slot.id == "cors") {
+        let replace = rank(status) < rank(slot.status)
+            || (rank(status) == rank(slot.status) && detail != "detail.corsWildcard");
+        if replace {
+            *slot = finding("cors", status, detail);
+        }
+    }
+}
+
+/// Most serious first.
+const fn rank(status: Status) -> u8 {
+    match status {
+        Status::Warning => 0,
+        Status::Review => 1,
+        Status::Info => 2,
+        Status::Pass => 3,
+        Status::NotApplicable => 4,
+    }
 }

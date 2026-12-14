@@ -351,7 +351,32 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 .collect(),
         )
     };
+    let cors_probe = {
+        use header_audit::cors_probe::{
+            CorsAnswer, CorsProbe, CorsResult, CorsTest, LOOK_ALIKE_SUFFIX, OTHER_SITE,
+        };
+        let failed = |test, origin: String| CorsAnswer {
+            test,
+            origin,
+            status: None,
+            result: CorsResult::Failed {
+                key: "error.headersLimit".into(),
+            },
+        };
+        CorsProbe {
+            answers: vec![
+                failed(CorsTest::OtherSite, OTHER_SITE.into()),
+                failed(CorsTest::Null, "null".into()),
+                failed(
+                    CorsTest::Prefix,
+                    format!("https://{name}{LOOK_ALIKE_SUFFIX}"),
+                ),
+                failed(CorsTest::Http, format!("http://{name}:65535")),
+            ],
+        }
+    };
     r.settings = ObservedSettings {
+        cors_probe: Some(cors_probe),
         cors_max_age: Some(header_audit::CorsMaxAge::Seconds(u64::MAX.to_string())),
         cors_requests: Some(header_audit::CorsRequestLists {
             methods: request_names(),
@@ -454,6 +479,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert_eq!(reopened.settings.isolation, r.settings.isolation);
             assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
             assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
+            assert_eq!(reopened.settings.cors_probe, r.settings.cors_probe);
             assert_eq!(
                 reopened.settings.permission_policies,
                 r.settings.permission_policies

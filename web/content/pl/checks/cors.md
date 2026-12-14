@@ -1,9 +1,9 @@
 ---
-translatedFrom: 98bf4ffb02b6ff54c05716696a7910ac15cad9cd
+translatedFrom: 48ec9dd2f26210686f23021f9dc2489039849e6e
 title: Dostęp między originami (CORS)
 linkTitle: CORS
 seoTitle: "Sprawdzenie CORS: Access-Control-Allow-Origin wyjaśniony"
-description: "Sprawdź, które inne witryny mogą odczytać odpowiedź w przeglądarce: Access-Control-Allow-Origin, *, null i Access-Control-Allow-Credentials wyjaśnione."
+description: "Sprawdź, które inne witryny mogą odczytać odpowiedź w przeglądarce: Access-Control-Allow-Origin, odsyłany Origin, null i poświadczenia wyjaśnione."
 check: cors
 headers: ["Access-Control-Allow-Origin", "Access-Control-Allow-Credentials"]
 lead: "Domyślnie strona jednej witryny nie może odczytać odpowiedzi innej. Nagłówki CORS luzują tę regułę dla witryn, które wymienisz. Poluzowane za bardzo pozwalają dowolnej witrynie odczytać dane zalogowanego odwiedzającego."
@@ -22,6 +22,9 @@ Odwiedzający zalogowany na twojej witrynie ma jej ciasteczka. Jeśli twoje API 
 | Wynik | Kiedy |
 |---|---|
 | {{< status "warning" >}} | `Access-Control-Allow-Origin: null` razem z `Access-Control-Allow-Credentials: true`. Każda witryna może otworzyć ramkę w piaskownicy z originem `null` i odczytać odpowiedź z ciasteczkami odwiedzającego. |
+| {{< status "warning" >}} | Witryna odsyła każdy `Origin` albo wpuszcza podobną nazwę, taką jak `https://example.com.other.test`, i pozwala na poświadczenia. Każda witryna albo każdy, kto utworzy taką nazwę, może odczytać odpowiedź z ciasteczkami odwiedzającego. |
+| {{< status "review" >}} | Witryna odsyła każdy `Origin` albo wpuszcza podobną nazwę, bez poświadczeń. |
+| {{< status "review" >}} | `http://` tego samego hosta może odczytać odpowiedź z poświadczeniami. Może to wykorzystać ktoś, kto potrafi zmieniać nieszyfrowany ruch. |
 | {{< status "review" >}} | `*`: każda witryna może odczytać odpowiedź, bez ciasteczek. W porządku dla danych publicznych, nie dla prywatnych. |
 | {{< status "review" >}} | `*` razem z poświadczeniami. Przeglądarki odrzucają to połączenie, więc ustawienie to najpewniej pomyłka. |
 | {{< status "review" >}} | `null` bez poświadczeń. Tę wartość dzieli wiele niepowiązanych stron. |
@@ -29,12 +32,26 @@ Odwiedzający zalogowany na twojej witrynie ma jej ciasteczka. Jeśli twoje API 
 | {{< status "review" >}} | Nagłówek CORS jest powtórzony albo nie da się go odczytać, `Access-Control-Allow-Origin` zawiera listę albo `Access-Control-Allow-Credentials` nie ma dokładnie wartości `true`. |
 | {{< status "info" >}} | Nie ma `Access-Control-Allow-Origin`, więc żadna inna witryna nie może odczytać odpowiedzi. Bezpieczne ustawienie domyślne dla większości stron. |
 | {{< status "info" >}} | Jedna wymieniona witryna może odczytać odpowiedź, bez ciasteczek. |
+| {{< status "info" >}} | `http://` tego samego hosta może odczytać odpowiedź, bez ciasteczek. |
 
 Szczegóły techniczne pokazują też `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers`, `Access-Control-Expose-Headers` i `Access-Control-Max-Age`, gdy odpowiedź je wysyła.
 
+## Jak pyta
+
+Dla adresu https:// program wysyła do czterech dodatkowych żądań na adres, na którym skończyło się sprawdzenie, każde z innym nagłówkiem `Origin`:
+
+| Origin | Co wykrywa |
+|---|---|
+| `https://secure-my-website.invalid` | serwer, który odsyła każdy `Origin`. Ta nazwa nie może istnieć, więc nie wpuszcza to żadnej prawdziwej witryny. |
+| `null` | serwer, który ufa ramkom w piaskownicy i plikom lokalnym. |
+| `https://<twój host>.secure-my-website.invalid` | sprawdzenie, które porównuje tylko początek nazwy. |
+| `http://<twój host>` | serwer, który ufa własnemu nieszyfrowanemu adresowi. |
+
+Nie niosą tokenu ani ciasteczek i nie idą za przekierowaniami. Gdy pierwsze może odczytać odpowiedź albo witryna odpowie 429 (za dużo żądań), pozostałych program nie wysyła. Szczegóły techniczne pokazują każdą odpowiedź z jej kodem HTTP.
+
 ## Granica, którą warto znać
 
-Program wysyła zwykłe żądanie, bez nagłówka `Origin` i bez żądania wstępnego. Serwer, który odpowiada nagłówkami CORS tylko wtedy, gdy żądanie niesie `Origin`, albo który odsyła z powrotem `Origin` odwiedzającego, wygląda tu jak witryna bez CORS. Żeby sprawdzić ten przypadek, wyślij samodzielnie żądanie z `Origin: https://attacker.example` i przyjrzyj się odpowiedzi.
+Program nie wysyła żądania wstępnego (`OPTIONS`) i nie uruchamia skryptu innej witryny. Serwer może inaczej odpowiedzieć na żądanie wstępne albo sprawdzać nazwy w sposób, do którego te cztery żądania nie sięgają, na przykład nazwę, która tylko kończy się twoją domeną. Wypróbuj zmianę w przeglądarce, zanim na niej polegasz.
 
 ## Co wysłać
 

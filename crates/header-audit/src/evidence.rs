@@ -196,6 +196,9 @@ impl ObservedSettings {
             if let Some(lists) = &self.cors_requests {
                 rows.extend(lists.rows(language));
             }
+            if let Some(probe) = &self.cors_probe {
+                rows.extend(probe.display_rows(language));
+            }
         }
         rows
     }

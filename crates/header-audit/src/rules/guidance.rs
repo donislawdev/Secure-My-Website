@@ -78,6 +78,11 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         }
         "detail.corsWildcardCredentials" => "guidance.corsWildcardCredentials",
         "detail.corsNull" | "detail.corsNullCredentials" => "guidance.corsNull",
+        "detail.corsProbeAny" | "detail.corsProbeAnyCredentials" => "guidance.corsProbeAny",
+        "detail.corsProbePrefix" | "detail.corsProbePrefixCredentials" => {
+            "guidance.corsProbePrefix"
+        }
+        "detail.corsProbeHttp" | "detail.corsProbeHttpCredentials" => "guidance.corsProbeHttp",
         "detail.cookiesNone" => "guidance.cookiesNone",
         "detail.cookiesRejected" => "guidance.cookiesRejected",
         "detail.cookiesUnencrypted" => "guidance.cookiesUnencrypted",

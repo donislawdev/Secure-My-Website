@@ -7,7 +7,9 @@
       "detail.certificateEndsSoon",
       "detail.redirectMissing",
       "detail.cacheShared",
-      "detail.corsNullCredentials"
+      "detail.corsNullCredentials",
+      "detail.corsProbeAnyCredentials",
+      "detail.corsProbePrefixCredentials"
     ],
     "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
@@ -41,7 +43,8 @@
       "detail.cacheBrowser",
       "detail.cacheSharedCopy",
       "detail.corsNull",
-      "detail.corsExplicitCredentials"
+      "detail.corsExplicitCredentials",
+      "detail.corsProbeHttpCredentials"
     ],
     "5": [
       "detail.nosniffMissing",
@@ -64,6 +67,8 @@
       "detail.corsWildcard",
       "detail.corsWildcardCredentials",
       "detail.corsCredentialsInvalid",
+      "detail.corsProbeAny",
+      "detail.corsProbePrefix",
       "detail.permissionsAnyOrigin",
       "detail.disclosureVersion",
       "detail.legacyXss",
@@ -153,6 +158,7 @@
       "detail.corsMissing",
       "detail.corsExplicit",
       "detail.corsCredentialsWithoutOrigin",
+      "detail.corsProbeHttp",
       "detail.isolationIsolated",
       "detail.isolationOpener",
       "detail.isolationOpenerDefault",

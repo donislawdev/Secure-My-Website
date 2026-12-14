@@ -6,6 +6,8 @@ import en from "../../../resources/en.json" with { type: "json" };
 import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExposure.ts";
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
+import { isCorsProbe, corsProbeRows, type CorsProbe } from "./corsProbe.ts";
+import { isWebOrigin } from "./webOrigin.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
 import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
@@ -103,6 +105,8 @@ export interface ObservedSettings {
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
   corsMaxAge?: CorsMaxAge | null;
+  /** Recorded for an https address in a scan. */
+  corsProbe?: CorsProbe | null;
   contentType?: DeclaredContentType | null;
   facts: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
@@ -284,6 +288,12 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.corsUncertain":
     case "detail.corsOriginUnassessed":
     case "detail.corsCredentialsWithoutOrigin":
+    case "detail.corsProbeAny":
+    case "detail.corsProbeAnyCredentials":
+    case "detail.corsProbePrefix":
+    case "detail.corsProbePrefixCredentials":
+    case "detail.corsProbeHttp":
+    case "detail.corsProbeHttpCredentials":
     case "detail.framingCspDeny":
     case "detail.framingCspSelf":
     case "detail.framingCspSources":
@@ -738,15 +748,6 @@ function isCertificate(value: unknown): boolean {
   );
 }
 
-function isWebOrigin(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
-  } catch {
-    return false;
-  }
-}
-
 /** Permissions and CORS request lists have structured fields, never facts. */
 function isStructuredLabel(label: string) {
   return (
@@ -765,6 +766,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.corsExposure == null || isCorsExposure(s.corsExposure)) &&
     (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
     (s.corsMaxAge == null || isCorsMaxAge(s.corsMaxAge)) &&
+    (s.corsProbe == null || isCorsProbe(s.corsProbe)) &&
     (s.contentType == null || isDeclaredContentType(s.contentType)) &&
     (s.cookies === undefined || isCookieInventory(s.cookies)) &&
     (s.disclosure === undefined || isDisclosureInventory(s.disclosure)) &&
@@ -1055,6 +1057,7 @@ export function settingRows(id: string, settings: ObservedSettings, t: (key: str
   if (id === "cors" && settings.corsExposure)
     rows.push(...corsExposureRows(settings.corsExposure, t));
   if (id === "cors" && settings.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
+  if (id === "cors" && settings.corsProbe) rows.push(...corsProbeRows(settings.corsProbe, t));
   if (id === "csp" && settings.csp) rows.push(...cspRows(settings.csp, t));
   if (id === "cookies" && settings.cookies) rows.push(...cookieRows(settings.cookies, t));
   if (id === "disclosure" && settings.disclosure)

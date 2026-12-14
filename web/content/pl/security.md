@@ -1,5 +1,5 @@
 ---
-translatedFrom: ba1b3e0b2eac3219d5fa5a06047701db0f39c66a
+translatedFrom: 3473ae6a3b706277c833625510c90d2c8ccc9cbf
 title: Co wysyła i co zachowuje
 seoTitle: "Czy Secure My Website jest bezpieczny? Co wysyła i zachowuje"
 description: "Co dokładnie Secure My Website wysyła do sprawdzanych witryn, co zapisuje na twoim komputerze, co ujawnia raport i jak zgłosić problem bezpieczeństwa."
@@ -11,6 +11,7 @@ lead: "Secure My Website działa na twoim komputerze i łączy się tylko z witr
 - Żądania `GET` do wpisanych adresów. Bez tokenu idzie za maksymalnie pięcioma przekierowaniami w obrębie tej samej witryny albo z `http://` na `https://` na tym samym hoście. Przekierowania na inny host albo z HTTPS z powrotem na HTTP są zgłaszane, a nie wykonywane.
 - Z ostatecznej strony czyta HTML, do 2 MB, tylko po to, żeby zobaczyć, co strona ładuje: adresy jej skryptów, stylów, obrazów, ramek i formularzy oraz jej znaczniki `<meta>`. Nie uruchamia żadnego skryptu i nie pobiera żadnego z tych adresów. Stron skompresowanych nie czyta.
 - Dla adresu `https://` jedno żądanie `GET` do `http://` tego samego hosta (port 80, ścieżka `/`) i jedno żądanie `GET` do `/.well-known/security.txt` przez HTTPS, każde raz na host w badaniu i nigdy z tokenem. Żądanie do `http://` nie jest szyfrowane, więc inni w sieci mogą zobaczyć nazwę hosta i odpowiedź.
+- Dla adresu `https://` do czterech dodatkowych żądań `GET` na adres, na którym skończyło się sprawdzenie, każde z inną witryną w nagłówku `Origin`, żeby zobaczyć, które witryny mogą odczytać odpowiedź: `https://secure-my-website.invalid`, `null`, nazwa hosta z dopiskiem `.secure-my-website.invalid` i `http://` tego samego hosta. Nigdy z tokenem, bez przekierowań, a z odpowiedzi czyta tylko nagłówki CORS. Gdy pierwsze może odczytać odpowiedź albo witryna odpowie 429 (za dużo żądań), pozostałych nie wysyła.
 - Żadnych ciasteczek, JavaScriptu, ponowień ani proxy. Certyfikaty są zawsze sprawdzane i nie ma przełącznika, który to wyłącza.
 - Jedno żądanie `HEAD` do `/` przez HTTP/3, bez tokenu, tylko gdy włączysz kontrolę HTTP/3.
 - `robots.txt` i mapy witryny tej samej witryny, bez tokenu, tylko gdy poprosisz o znalezienie stron.

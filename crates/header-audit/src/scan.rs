@@ -359,7 +359,14 @@ pub(crate) fn run_with(
             progress(index);
             let probe: Option<&mut dyn FnMut(&str) -> Http3Probe> =
                 if probe_http3 { Some(&mut probe) } else { None };
-            match crate::inspect_with(request, token, probe, Some(&mut entry_check)) {
+            // Asked for every address: two pages of one site can answer differently.
+            match crate::inspect_with(
+                request,
+                token,
+                probe,
+                Some(&mut entry_check),
+                Some(&mut crate::cors_probe::probe),
+            ) {
                 Ok(report) => ScanOutcome::Report(Box::new(report)),
                 Err(failure) => ScanOutcome::Failure(failure),
             }
