@@ -67,7 +67,7 @@ fn example_report(text: &str) -> Report {
                 status: 200,
             },
         ],
-        end: HttpEntryEnd::Page,
+        end: HttpEntryEnd::Page {},
     };
     rules::redirect::apply(&mut findings, &entry);
     settings.http_entry = Some(entry);

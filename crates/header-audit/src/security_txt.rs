@@ -38,12 +38,14 @@ pub enum SecurityTxtEnd {
     Found {
         file: SecurityFile,
     },
+    // Empty braces, not unit variants: in a tagged enum serde skips the extra
+    // fields of a unit variant even with deny_unknown_fields.
     /// The last response was not 2xx.
-    Missing,
+    Missing {},
     /// A 2xx answer that is not UTF-8 text/plain, such as a web page.
-    NotText,
+    NotText {},
     /// Larger than 32 KiB, more than 1000 lines or a field over 2048 bytes.
-    TooLarge,
+    TooLarge {},
     /// A redirect out of the origin, not followed.
     OtherAddress {
         location: String,
@@ -119,7 +121,7 @@ fn walk(mut target: Url, status: &mut Option<u16>) -> Result<SecurityTxtEnd, Aud
         *status = Some(code);
         if matches!(code, 301 | 302 | 303 | 307 | 308) {
             let Some(next) = redirect_destination(&target, response.headers())? else {
-                return Ok(SecurityTxtEnd::Missing);
+                return Ok(SecurityTxtEnd::Missing {});
             };
             if shown(&next).len() > MAX_ADDRESS_BYTES {
                 return Err(AuditError::RedirectInvalid);
@@ -139,10 +141,10 @@ fn walk(mut target: Url, status: &mut Option<u16>) -> Result<SecurityTxtEnd, Aud
             continue;
         }
         if !(200..300).contains(&code) {
-            return Ok(SecurityTxtEnd::Missing);
+            return Ok(SecurityTxtEnd::Missing {});
         }
         if !plain_text(response.headers()) {
-            return Ok(SecurityTxtEnd::NotText);
+            return Ok(SecurityTxtEnd::NotText {});
         }
         let mut bytes = Vec::new();
         response
@@ -184,17 +186,17 @@ fn plain_text(headers: &http::HeaderMap) -> bool {
 
 fn read_file(bytes: &[u8], retrieved: &Url) -> SecurityTxtEnd {
     if bytes.len() > MAX_FILE_BYTES {
-        return SecurityTxtEnd::TooLarge;
+        return SecurityTxtEnd::TooLarge {};
     }
     let Ok(text) = std::str::from_utf8(bytes) else {
-        return SecurityTxtEnd::NotText;
+        return SecurityTxtEnd::NotText {};
     };
     let lines: Vec<&str> = text
         .split('\n')
         .map(|line| line.strip_suffix('\r').unwrap_or(line))
         .collect();
     if lines.len() > MAX_LINES || lines.iter().any(|line| line.len() > MAX_FIELD_BYTES) {
-        return SecurityTxtEnd::TooLarge;
+        return SecurityTxtEnd::TooLarge {};
     }
     let mut file = SecurityFile {
         bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX),
@@ -294,21 +296,21 @@ impl SecurityTxt {
                 rows.push(("securityTxt.result", language.text(key).to_owned()));
                 return rows;
             }
-            SecurityTxtEnd::Missing => {
+            SecurityTxtEnd::Missing {} => {
                 rows.push((
                     "securityTxt.result",
                     language.text("securityTxt.missing").to_owned(),
                 ));
                 return rows;
             }
-            SecurityTxtEnd::NotText => {
+            SecurityTxtEnd::NotText {} => {
                 rows.push((
                     "securityTxt.result",
                     language.text("securityTxt.notText").to_owned(),
                 ));
                 return rows;
             }
-            SecurityTxtEnd::TooLarge => {
+            SecurityTxtEnd::TooLarge {} => {
                 rows.push((
                     "securityTxt.result",
                     language.text("securityTxt.tooLarge").to_owned(),
@@ -365,7 +367,9 @@ impl SecurityTxt {
             SecurityTxtEnd::Failed { key } => {
                 !key.is_empty() && key.len() <= 64 && key.bytes().all(|b| b.is_ascii_graphic())
             }
-            SecurityTxtEnd::Missing | SecurityTxtEnd::NotText | SecurityTxtEnd::TooLarge => true,
+            SecurityTxtEnd::Missing {}
+            | SecurityTxtEnd::NotText {}
+            | SecurityTxtEnd::TooLarge {} => true,
         };
         end && saved_address(&self.address)
             && Url::parse(&self.address).is_ok_and(|url| url.scheme() == "https")
@@ -397,6 +401,24 @@ mod tests {
         match read_file(text.as_bytes(), &url) {
             SecurityTxtEnd::Found { file } => file,
             other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_end_without_fields_is_written_bare_and_refuses_extra_fields() {
+        for (end, kind) in [
+            (SecurityTxtEnd::Missing {}, "missing"),
+            (SecurityTxtEnd::NotText {}, "notText"),
+            (SecurityTxtEnd::TooLarge {}, "tooLarge"),
+        ] {
+            let bare = format!(r#"{{"kind":"{kind}"}}"#);
+            assert_eq!(serde_json::to_string(&end).unwrap(), bare);
+            assert_eq!(serde_json::from_str::<SecurityTxtEnd>(&bare).unwrap(), end);
+            let extra = format!(r#"{{"kind":"{kind}","extra":1}}"#);
+            assert!(
+                serde_json::from_str::<SecurityTxtEnd>(&extra).is_err(),
+                "{extra}"
+            );
         }
     }
 
@@ -434,14 +456,20 @@ mod tests {
     fn oversized_and_binary_files_are_not_read() {
         let url = Url::parse("https://shop.test/.well-known/security.txt").unwrap();
         let large = vec![b'#'; MAX_FILE_BYTES + 1];
-        assert_eq!(read_file(&large, &url), SecurityTxtEnd::TooLarge);
+        assert_eq!(read_file(&large, &url), SecurityTxtEnd::TooLarge {});
         let lines = "#\n".repeat(1001);
-        assert_eq!(read_file(lines.as_bytes(), &url), SecurityTxtEnd::TooLarge);
+        assert_eq!(
+            read_file(lines.as_bytes(), &url),
+            SecurityTxtEnd::TooLarge {}
+        );
         let long = format!("Contact: mailto:{}@shop.test\n", "a".repeat(2100));
-        assert_eq!(read_file(long.as_bytes(), &url), SecurityTxtEnd::TooLarge);
+        assert_eq!(
+            read_file(long.as_bytes(), &url),
+            SecurityTxtEnd::TooLarge {}
+        );
         assert_eq!(
             read_file(&[0xFF, 0xFE, 0x00], &url),
-            SecurityTxtEnd::NotText
+            SecurityTxtEnd::NotText {}
         );
     }
 
@@ -488,12 +516,12 @@ mod tests {
         }));
         assert_eq!(
             (missing.status, missing.end),
-            (Some(404), SecurityTxtEnd::Missing)
+            (Some(404), SecurityTxtEnd::Missing {})
         );
         let page = fetch(server(|_, _| {
             response("200 OK", "text/html", "<html></html>")
         }));
-        assert_eq!(page.end, SecurityTxtEnd::NotText);
+        assert_eq!(page.end, SecurityTxtEnd::NotText {});
         let moved = fetch(server(|path, port| {
             if path == "/.well-known/security.txt" {
                 format!(

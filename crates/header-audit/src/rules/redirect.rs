@@ -90,12 +90,12 @@ fn assess(entry: &HttpEntry) -> (Status, &'static str) {
     let last_plain = sequence.last().is_some_and(|url| url.scheme() == "http");
     match (&entry.end, reached) {
         (HttpEntryEnd::Failed { .. }, _) => (Status::Review, "detail.redirectBroken"),
-        (HttpEntryEnd::Page, None) if last_plain => (Status::Warning, "detail.redirectMissing"),
+        (HttpEntryEnd::Page {}, None) if last_plain => (Status::Warning, "detail.redirectMissing"),
         (_, Some(0)) => (Status::Pass, "detail.redirect"),
         (_, Some(_)) => (Status::Review, "detail.redirectLate"),
         (HttpEntryEnd::OtherAddress { .. }, None) => (Status::Review, "detail.redirectOtherHost"),
         // Only a saved check can end on a page of another https host.
-        (HttpEntryEnd::Page, None) => (Status::Review, "detail.redirectBroken"),
+        (HttpEntryEnd::Page {}, None) => (Status::Review, "detail.redirectBroken"),
     }
 }
 
@@ -120,7 +120,7 @@ mod tests {
     fn page(list: &[(&str, u16)]) -> HttpEntry {
         HttpEntry {
             steps: steps(list),
-            end: HttpEntryEnd::Page,
+            end: HttpEntryEnd::Page {},
         }
     }
 

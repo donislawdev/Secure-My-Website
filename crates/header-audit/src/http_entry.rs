@@ -35,8 +35,10 @@ pub struct HttpStep {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
 pub enum HttpEntryEnd {
+    // Empty braces, not a unit variant: in a tagged enum serde skips the extra
+    // fields of a unit variant even with deny_unknown_fields.
     /// The last step is a response whose redirect, if any, was not followed.
-    Page,
+    Page {},
     /// The last step redirects to an address the scan does not contact.
     OtherAddress { location: String },
     /// The check stopped with this error key.
@@ -110,10 +112,10 @@ fn walk(
             status,
         });
         if !matches!(status, 301 | 302 | 303 | 307 | 308) {
-            return Ok(HttpEntryEnd::Page);
+            return Ok(HttpEntryEnd::Page {});
         }
         let Some(next) = redirect_destination(&target, response.headers())? else {
-            return Ok(HttpEntryEnd::Page);
+            return Ok(HttpEntryEnd::Page {});
         };
         if shown(&next).len() > MAX_ADDRESS_BYTES {
             return Err(AuditError::RedirectInvalid);
@@ -169,7 +171,7 @@ impl HttpEntry {
             rows.push(("redirect.steps", steps));
         }
         match &self.end {
-            HttpEntryEnd::Page => {}
+            HttpEntryEnd::Page {} => {}
             HttpEntryEnd::OtherAddress { location } => {
                 rows.push(("redirect.notFollowed", location.clone()));
             }
@@ -188,7 +190,7 @@ impl HttpEntry {
                 .iter()
                 .all(|step| saved_address(&step.address) && (100..=999).contains(&step.status))
             && match &self.end {
-                HttpEntryEnd::Page => !self.steps.is_empty(),
+                HttpEntryEnd::Page {} => !self.steps.is_empty(),
                 HttpEntryEnd::OtherAddress { location } => {
                     !self.steps.is_empty() && saved_address(location)
                 }
@@ -237,6 +239,17 @@ mod tests {
     }
 
     #[test]
+    fn a_page_end_is_written_bare_and_refuses_extra_fields() {
+        let bare = r#"{"kind":"page"}"#;
+        assert_eq!(serde_json::to_string(&HttpEntryEnd::Page {}).unwrap(), bare);
+        assert_eq!(
+            serde_json::from_str::<HttpEntryEnd>(bare).unwrap(),
+            HttpEntryEnd::Page {}
+        );
+        assert!(serde_json::from_str::<HttpEntryEnd>(r#"{"kind":"page","extra":1}"#).is_err());
+    }
+
+    #[test]
     fn a_page_without_a_redirect_ends_the_check() {
         let start = server(|_, _| PAGE.to_owned());
         let entry = follow(start.clone(), &audited());
@@ -247,7 +260,7 @@ mod tests {
                 status: 200
             }]
         );
-        assert_eq!(entry.end, HttpEntryEnd::Page);
+        assert_eq!(entry.end, HttpEntryEnd::Page {});
         assert!(entry.valid());
     }
 
@@ -264,7 +277,7 @@ mod tests {
             .map(|step| step.address.as_str())
             .collect();
         assert_eq!(addresses, [start.to_string(), format!("{start}en/")]);
-        assert_eq!(entry.end, HttpEntryEnd::Page);
+        assert_eq!(entry.end, HttpEntryEnd::Page {});
         assert!(
             !serde_json::to_string(&entry)
                 .unwrap()
@@ -342,7 +355,7 @@ mod tests {
         };
         let page = |steps| HttpEntry {
             steps,
-            end: HttpEntryEnd::Page,
+            end: HttpEntryEnd::Page {},
         };
         for broken in [
             page(Vec::new()),

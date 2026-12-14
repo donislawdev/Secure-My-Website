@@ -32,9 +32,9 @@ pub(crate) fn apply(findings: &mut [Finding], found: &SecurityTxt) {
 fn assess(found: &SecurityTxt, now: i64) -> (Status, &'static str) {
     let file = match &found.end {
         SecurityTxtEnd::Found { file } => file,
-        SecurityTxtEnd::Missing => return (Status::Review, "detail.securityTxtMissing"),
-        SecurityTxtEnd::NotText => return (Status::Review, "detail.securityTxtNotText"),
-        SecurityTxtEnd::TooLarge => return (Status::Review, "detail.securityTxtTooLarge"),
+        SecurityTxtEnd::Missing {} => return (Status::Review, "detail.securityTxtMissing"),
+        SecurityTxtEnd::NotText {} => return (Status::Review, "detail.securityTxtNotText"),
+        SecurityTxtEnd::TooLarge {} => return (Status::Review, "detail.securityTxtTooLarge"),
         SecurityTxtEnd::OtherAddress { .. } => {
             return (Status::Review, "detail.securityTxtOtherHost");
         }
@@ -133,17 +133,17 @@ mod tests {
                 "detail.securityTxtLongExpiry",
             ),
             (
-                SecurityTxtEnd::Missing,
+                SecurityTxtEnd::Missing {},
                 Status::Review,
                 "detail.securityTxtMissing",
             ),
             (
-                SecurityTxtEnd::NotText,
+                SecurityTxtEnd::NotText {},
                 Status::Review,
                 "detail.securityTxtNotText",
             ),
             (
-                SecurityTxtEnd::TooLarge,
+                SecurityTxtEnd::TooLarge {},
                 Status::Review,
                 "detail.securityTxtTooLarge",
             ),
