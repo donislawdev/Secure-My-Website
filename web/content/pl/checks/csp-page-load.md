@@ -1,8 +1,8 @@
 ---
-translatedFrom: 94b8fc8af02be764017520ff2e0c3752ec2fc53c
+translatedFrom: e984fcd561f658fe58c9ef090c65bbf1d719fe1a
 title: CSP a to, co ładuje strona
 linkTitle: CSP a ładowanie strony
-seoTitle: "Czy moje CSP zepsuje stronę? Porównanie ze skryptami strony"
+seoTitle: "Czy moje CSP zepsuje stronę? Sprawdź, co strona ładuje"
 description: "Sprawdź, czy Content-Security-Policy blokuje skrypty albo style, które ładuje sama strona, i czy polityka Report-Only zablokuje je po wymuszeniu."
 check: cspload
 headers: ["Content-Security-Policy", "Content-Security-Policy-Report-Only"]

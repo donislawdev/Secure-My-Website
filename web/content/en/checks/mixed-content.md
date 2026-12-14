@@ -1,8 +1,8 @@
 ---
 title: Mixed content
 linkTitle: Mixed content
-seoTitle: "Mixed content check: http:// scripts, images and forms on HTTPS"
-description: "Check whether an HTTPS page loads scripts, stylesheets, frames, images or sends forms over plain http://, which browsers block or which leaks what visitors type."
+seoTitle: "Mixed content: http:// scripts, images and forms on HTTPS"
+description: "Check whether an HTTPS page loads scripts, stylesheets, frames or images or sends forms over http://, which browsers block or which leaks what visitors type."
 check: mixed
 headers: []
 lead: "An HTTPS page is only as private as the least protected thing it loads. One http:// script or form undoes the encryption of the rest."

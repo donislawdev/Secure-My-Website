@@ -1,8 +1,8 @@
 ---
-translatedFrom: 6df1eebdffc034babf1fa42400f0c10360167a0a
+translatedFrom: 0c79375d03743ceb4a276b2ef0e475b4ce9e47fc
 title: Zgłaszanie naruszeń
 linkTitle: Zgłaszanie naruszeń
-seoTitle: "Sprawdzenie raportowania CSP: report-to, Reporting-Endpoints i Report-To"
+seoTitle: "Sprawdzenie zgłoszeń CSP: report-to i Reporting-Endpoints"
 description: "Sprawdź, czy zgłoszenia, o które CSP, COOP, COEP, Integrity-Policy i NEL proszą przeglądarki, mają adres https, czy przepadają bez śladu."
 check: reporting
 headers: ["Reporting-Endpoints", "Report-To", "NEL"]

@@ -1,7 +1,7 @@
 ---
 title: CSP and what the page loads
 linkTitle: CSP and page load
-seoTitle: "Will my CSP break my site? Check it against the page's scripts"
+seoTitle: "Will my CSP break my site? Check what the page loads"
 description: "Check whether your Content-Security-Policy blocks scripts or stylesheets the page itself loads, and whether a Report-Only policy would block them once enforced."
 check: cspload
 headers: ["Content-Security-Policy", "Content-Security-Policy-Report-Only"]

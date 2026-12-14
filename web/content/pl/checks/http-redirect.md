@@ -2,7 +2,7 @@
 translatedFrom: 3ea72c1c26b84215edc8042b95bb510d0678bdc8
 title: Przekierowanie z HTTP na HTTPS
 linkTitle: Przekierowanie z HTTP na HTTPS
-seoTitle: "Sprawdzenie przekierowania z HTTP na HTTPS: port 80 i pierwszy krok"
+seoTitle: "Przekierowanie z HTTP na HTTPS: port 80 i pierwszy krok"
 description: "Sprawdź, co robi http:// Twojej strony: czy port 80 od razu przenosi odwiedzających na HTTPS na tym samym hoście, czy podaje stronę bez szyfrowania."
 check: redirect
 headers: ["Location"]

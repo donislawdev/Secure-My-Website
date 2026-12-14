@@ -1,7 +1,7 @@
 ---
 title: Integrity of external code (SRI)
 linkTitle: Subresource Integrity
-seoTitle: "Subresource Integrity check: integrity, crossorigin and Integrity-Policy"
+seoTitle: "Subresource Integrity check: integrity and Integrity-Policy"
 description: "Check whether scripts and stylesheets from other hosts carry an integrity hash with crossorigin, and what Integrity-Policy would block on the page."
 check: integrity
 headers: ["Integrity-Policy", "Integrity-Policy-Report-Only"]

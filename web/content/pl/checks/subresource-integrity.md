@@ -1,8 +1,8 @@
 ---
-translatedFrom: f734470dcaf1865012f68625229c3997b33f17ea
+translatedFrom: 20cb47ca0b0a8b1a15ff111cac5d65e384ab211d
 title: Integralność zewnętrznego kodu (SRI)
 linkTitle: Subresource Integrity
-seoTitle: "Sprawdzenie Subresource Integrity: integrity, crossorigin i Integrity-Policy"
+seoTitle: "Sprawdzenie SRI: integrity, crossorigin i Integrity-Policy"
 description: "Sprawdź, czy skrypty i style z innych hostów mają hash integrity z crossorigin oraz co zablokowałaby na stronie polityka Integrity-Policy."
 check: integrity
 headers: ["Integrity-Policy", "Integrity-Policy-Report-Only"]

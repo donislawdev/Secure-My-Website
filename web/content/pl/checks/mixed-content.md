@@ -1,9 +1,9 @@
 ---
-translatedFrom: e78c3c2aaeb50931d932cb07eb868698d9401b49
+translatedFrom: d3f7fc4bd4af9f87bbcd79249ee9a473bfafafbf
 title: Treść mieszana
 linkTitle: Treść mieszana
-seoTitle: "Sprawdzenie treści mieszanej: skrypty, obrazy i formularze przez http://"
-description: "Sprawdź, czy strona HTTPS ładuje skrypty, style, ramki albo obrazy lub wysyła formularze przez zwykłe http://, co przeglądarka blokuje albo co zdradza wpisane dane."
+seoTitle: "Treść mieszana: skrypty, obrazy i formularze przez http://"
+description: "Sprawdź, czy strona HTTPS ładuje skrypty, style, ramki albo obrazy lub wysyła formularze przez http://, co przeglądarka blokuje albo co zdradza wpisane dane."
 check: mixed
 headers: []
 lead: "Strona HTTPS jest tak prywatna, jak najsłabiej chroniona rzecz, którą ładuje. Jeden skrypt albo formularz przez http:// przekreśla szyfrowanie całej reszty."

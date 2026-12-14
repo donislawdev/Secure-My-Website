@@ -1,7 +1,7 @@
 ---
 title: Violation reporting
 linkTitle: Violation reporting
-seoTitle: "CSP reporting check: report-to, Reporting-Endpoints and Report-To"
+seoTitle: "CSP reporting check: report-to and Reporting-Endpoints"
 description: "Check whether the reports your CSP, COOP, COEP, Integrity-Policy and NEL ask browsers to send have an https address to go to, or are silently dropped."
 check: reporting
 headers: ["Reporting-Endpoints", "Report-To", "NEL"]
