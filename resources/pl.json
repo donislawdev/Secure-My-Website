@@ -659,7 +659,7 @@
   "detail.reportingUriOnly": "CSP wysyła zgłoszenia tylko przez report-uri. To nadal działa, ale zastępuje je report-to z Reporting-Endpoints.",
   "detail.reporting": "Każde zgłoszenie, o które proszą nagłówki, ma adres https. Nie sprawdzano, czy ten adres przyjmuje zgłoszenia.",
   "detail.reportingNone": "Strona nie prosi przeglądarek o wysyłanie zgłoszeń. To nieobowiązkowe.",
-  "detail.securityTxtNoContact": "Plik security.txt nie ma pola Contact, którego wymaga RFC 9116. Ktoś, kto znajdzie podatność, nie dowie się, jak Ci o niej powiedzieć.",
+  "detail.securityTxtNoContact": "Plik security.txt nie ma pola Contact, którego wymaga RFC 9116. Programy czytające ten plik nie znajdą sposobu zgłoszenia podatności, nawet jeśli inna linia go podaje.",
   "detail.securityTxtNoExpires": "Plik security.txt nie ma pola Expires z poprawną datą albo ma więcej niż jedno. RFC 9116 wymaga dokładnie jednego, żeby czytający wiedział, czy plik jest aktualny.",
   "detail.securityTxtExpired": "Data Expires w security.txt minęła, więc sam plik mówi, że jego kontaktów nie należy już używać.",
   "detail.securityTxtMissing": "Strona nie ma security.txt. Ten plik mówi osobom, które znajdą podatność, jak Ci ją zgłosić.",

@@ -659,7 +659,7 @@
   "detail.reportingUriOnly": "The CSP sends reports only with report-uri. It still works, but report-to with Reporting-Endpoints is replacing it.",
   "detail.reporting": "Every report the headers ask for has an https address to go to. Whether that address accepts reports was not checked.",
   "detail.reportingNone": "The page does not ask browsers to send reports. That is optional.",
-  "detail.securityTxtNoContact": "The security.txt file has no Contact field, which RFC 9116 requires. Someone who finds a vulnerability does not learn how to tell you.",
+  "detail.securityTxtNoContact": "The security.txt file has no Contact field, which RFC 9116 requires. Programs that read the file find no way to report a vulnerability to you, even if another line names one.",
   "detail.securityTxtNoExpires": "The security.txt file has no Expires field with a valid date, or has more than one. RFC 9116 requires exactly one, so readers can tell whether the file is current.",
   "detail.securityTxtExpired": "The Expires date in security.txt has passed, so the file itself says its contacts should no longer be used.",
   "detail.securityTxtMissing": "The site has no security.txt. The file tells people who find a vulnerability how to report it to you.",
