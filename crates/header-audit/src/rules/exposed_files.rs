@@ -3,8 +3,14 @@
 use super::{finding, rank};
 use crate::{
     Finding, Status,
-    exposed_files::{ExposedFiles, FILES, FileKind, FileResult, listed},
+    exposed_files::{ExposedFiles, FILES, FileKind, FileResult, PageResult, listed},
 };
+
+/// A debug page, at the missing page or on the list.
+const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 2);
+
+/// The default error page names the server with its version.
+const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 6);
 
 /// Before the files were asked for, or when the scan did not ask for them.
 pub(super) fn pending() -> Finding {
@@ -23,21 +29,28 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
     }
 }
 
-/// The most serious file found: passwords before a repository before a log
-/// before server details. Without a file found, whether every file was asked and
-/// answered.
+/// The most serious thing found: passwords before a repository before a debug
+/// page before a log before server details. Without anything found, whether the
+/// missing page and every file were asked and answered.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
+    let page = match files.missing_page.result {
+        PageResult::Debug { .. } => Some(DEBUG),
+        PageResult::ServerVersion { .. } => Some(SERVER_VERSION),
+        _ => None,
+    };
     let found = files
         .answers
         .iter()
         .filter(|answer| answer.result == FileResult::Found {})
         .filter_map(|answer| listed(&answer.path))
         .map(|file| meaning(file.kind))
+        .chain(page)
         .min_by_key(|&(status, _, order)| (rank(status), order));
     if let Some((status, detail, _)) = found {
         return (status, detail);
     }
-    let complete = files.answers.len() == FILES.len()
+    let complete = files.missing_page.result == PageResult::Other {}
+        && files.answers.len() == FILES.len()
         && files
             .answers
             .iter()
@@ -66,11 +79,12 @@ const fn meaning(kind: FileKind) -> (Status, &'static str, u8) {
         GitHead | GitConfig | HgRequires | SvnDb => {
             (Status::Warning, "detail.exposedFilesRepository", 1)
         }
-        PhpErrorLog | LaravelLog => (Status::Warning, "detail.exposedFilesLog", 2),
+        IgnitionHealthCheck | WerkzeugConsole => DEBUG,
+        PhpErrorLog | LaravelLog => (Status::Warning, "detail.exposedFilesLog", 3),
         ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv | DockerCompose | WebXml => {
-            (Status::Warning, "detail.exposedFilesServerInfo", 3)
+            (Status::Warning, "detail.exposedFilesServerInfo", 4)
         }
-        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 4),
+        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 5),
     }
 }
 
@@ -78,7 +92,19 @@ const fn meaning(kind: FileKind) -> (Status, &'static str, u8) {
 mod tests {
     use super::outcome;
     use crate::Status;
-    use crate::exposed_files::{ExposedFiles, FILES, FileAnswer, FileResult};
+    use crate::exposed_files::{
+        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, MissingPage, PageResult,
+        ServerSoftware,
+    };
+
+    fn missing(result: PageResult) -> MissingPage {
+        let status = match result {
+            PageResult::RateLimited {} => Some(429),
+            PageResult::Failed { .. } => None,
+            _ => Some(404),
+        };
+        MissingPage { status, result }
+    }
 
     fn answers(found: &[&str], last: Option<FileResult>, count: usize) -> ExposedFiles {
         for path in found {
@@ -110,6 +136,7 @@ mod tests {
         }
         ExposedFiles {
             origin: "https://shop.test".into(),
+            missing_page: missing(PageResult::Other {}),
             answers,
         }
     }
@@ -120,6 +147,7 @@ mod tests {
         let repository = (Status::Warning, "detail.exposedFilesRepository");
         let log = (Status::Warning, "detail.exposedFilesLog");
         let server = (Status::Warning, "detail.exposedFilesServerInfo");
+        let debug = (Status::Warning, "detail.exposedFilesDebug");
         let cases: &[(&[&str], (Status, &str))] = &[
             (&[], (Status::Pass, "detail.exposedFiles")),
             (&["/.env"], secrets),
@@ -136,6 +164,9 @@ mod tests {
             (&["/error_log"], log),
             (&["/storage/logs/laravel.log"], log),
             (&["/info.php"], server),
+            (&["/console"], debug),
+            (&["/_ignition/health-check", "/error_log"], debug),
+            (&["/_ignition/health-check", "/.git/HEAD"], repository),
             (&["/docker-compose.yml"], server),
             (
                 &["/.DS_Store"],
@@ -157,14 +188,81 @@ mod tests {
     }
 
     #[test]
+    fn the_missing_page_counts_with_the_files() {
+        let debug = (Status::Warning, "detail.exposedFilesDebug");
+        let version = (Status::Review, "detail.exposedFilesServerVersion");
+        let cases: &[(&[&str], PageResult, (Status, &str))] = &[
+            (
+                &[],
+                PageResult::Debug {
+                    page: DebugPage::Django,
+                },
+                debug,
+            ),
+            (
+                &[],
+                PageResult::ServerVersion {
+                    server: ServerSoftware::Nginx,
+                },
+                version,
+            ),
+            // A debug page outranks a log, and a file with passwords outranks it.
+            (
+                &["/error_log"],
+                PageResult::Debug {
+                    page: DebugPage::Vite,
+                },
+                debug,
+            ),
+            (
+                &["/.env"],
+                PageResult::Debug {
+                    page: DebugPage::Rails,
+                },
+                (Status::Warning, "detail.exposedFilesSecrets"),
+            ),
+            // A version is worth a look, below any warning and after .DS_Store.
+            (
+                &["/phpinfo.php"],
+                PageResult::ServerVersion {
+                    server: ServerSoftware::Apache,
+                },
+                (Status::Warning, "detail.exposedFilesServerInfo"),
+            ),
+            (
+                &["/.DS_Store"],
+                PageResult::ServerVersion {
+                    server: ServerSoftware::Tomcat,
+                },
+                (Status::Review, "detail.exposedFilesFolderIndex"),
+            ),
+        ];
+        for (found, page, expected) in cases {
+            let mut files = answers(found, None, FILES.len());
+            files.missing_page = missing(page.clone());
+            assert!(files.valid(), "{page:?}");
+            assert_eq!(outcome(&files), *expected, "{found:?} {page:?}");
+        }
+    }
+
+    #[test]
     fn a_list_cut_short_is_never_a_pass() {
         let failed = || FileResult::Failed {
             key: "error.timeout".into(),
         };
+        let failed_page = || PageResult::Failed {
+            key: "error.timeout".into(),
+        };
+        let mut stopped_first = answers(&[], None, 0);
+        stopped_first.missing_page = missing(PageResult::RateLimited {});
+        let mut failed_first = answers(&[], None, 0);
+        failed_first.missing_page = missing(failed_page());
         for files in [
             answers(&[], Some(FileResult::RateLimited {}), 3),
             answers(&[], Some(failed()), 1),
             answers(&[], Some(failed()), FILES.len()),
+            stopped_first,
+            failed_first,
         ] {
             assert!(files.valid());
             assert_eq!(

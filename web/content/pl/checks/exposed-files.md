@@ -1,5 +1,5 @@
 ---
-translatedFrom: b5a0783a5d7f63100ed7171a36eb46a797261aff
+translatedFrom: 2f4d86bd03ce79896d35eb00b3c6ae88780a1bd4
 title: Odsłonięte pliki
 linkTitle: Odsłonięte pliki
 seoTitle: "Odsłonięte pliki: /.env, /.git i phpinfo na Twojej stronie"
@@ -15,21 +15,32 @@ sources:
   - "[Symfony: Profiler](https://symfony.com/doc/current/profiler.html)"
   - "[Laravel: Deployment](https://laravel.com/docs/12.x/deployment)"
   - "[WordPress: Debugging in WordPress](https://developer.wordpress.org/advanced-administration/debug/debug-wordpress/)"
+  - "[Django: DEBUG](https://docs.djangoproject.com/en/stable/ref/settings/#debug)"
+  - "[Symfony: How to Customize Error Pages](https://symfony.com/doc/current/controller/error_pages.html)"
+  - "[Rails: Configuring Rails Applications](https://guides.rubyonrails.org/configuring.html)"
+  - "[Laravel: Debug Mode](https://laravel.com/docs/12.x/configuration#debug-mode)"
+  - "[Werkzeug: Debugging Applications](https://werkzeug.palletsprojects.com/en/stable/debug/)"
+  - "[Vite: Deploying a Static Site](https://vite.dev/guide/static-deploy)"
+  - "[nginx: server_tokens](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens)"
+  - "[Apache: ServerSignature](https://httpd.apache.org/docs/2.4/mod/core.html#serversignature)"
+  - "[Tomcat: Error Report Valve](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Error_Report_Valve)"
 ---
 
 ## Co to jest
 
 Serwer WWW publikuje folder i każdy, kto zna nazwę pliku, może pobrać wszystko, co w nim zostało. Niektóre nazwy zna każdy: pliki `.env` z hasłami i kluczami, folder `.git` repozytorium, `.htpasswd` ze skrótami haseł, kopia `wp-config.php`, `configuration.php` albo `settings.php` zostawiona przez edytor, klucze AWS albo SSH, dzienniki błędów PHP i Laravela oraz strony takie jak profiler Symfony, `phpinfo.php` albo punkty końcowe aplikacji Spring Boot. Automatyczne skanery pytają o nie każdą stronę, na którą trafią.
 
+Strona zostawiona w trybie debugowania jest tak samo otwarta. Jej strona błędu jest przeznaczona dla programistów i pokazuje każdemu odwiedzającemu kod, ustawienia i adresy aplikacji, a niektóre narzędzia debugowania, na przykład konsola Werkzeug, uruchamiają kod na serwerze. Domyślna strona błędu serwera może też podać jego oprogramowanie i wersję.
+
 ## Co sprawdza program
 
 Tylko po włączeniu: w oknie zaznacz {{< program "exposedFiles.option" >}} przy {{< program "check.exposedfiles" >}}, a w wierszu poleceń dodaj `--exposed-files`. Ta opcja nigdy nie zapisuje się w projekcie, więc zapisane badanie nie uruchomi jej samo.
 
-Raz na każdą stronę badania program pyta o te ścieżki ({{< fact "exposedFiles" >}}), w tej kolejności, najpierw pliki, w których najczęściej zostają hasła:
+Raz na każdą witrynę badania program najpierw pyta o stronę, której nigdzie nie ma, `{{< fact "exposedFilesMissingPage" >}}`, i patrzy na stronę błędu, którą dostanie: stronę debugowania Django, Symfony albo Rails, stronę serwera deweloperskiego Vite albo domyślną stronę błędu nginx, Apache, Apache Tomcat lub ASP.NET z numerem wersji. Czyta tę stronę niezależnie od kodu odpowiedzi, bo strona debugowania zwykle przychodzi z 404. Potem pyta o te ścieżki ({{< fact "exposedFiles" >}}), w tej kolejności, najpierw pliki, w których najczęściej zostają hasła:
 
 {{< fact-list "exposedFiles" >}}
 
-Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD` albo `DB_PASSWORD` w kopii `wp-config.php`, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, nigdy ich treść. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o pozostałe pliki nie pyta, a wynik to mówi.
+Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD` albo `DB_PASSWORD` w kopii `wp-config.php`, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, i nazwę rozpoznanej strony debugowania albo serwera, nigdy ich treść ani numer wersji. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o pozostałe pliki nie pyta, a wynik to mówi.
 
 Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na jakiś czas zablokować Twój adres. Włączaj tylko dla stron, które możesz testować.
 
@@ -37,10 +48,10 @@ Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na ja
 
 | Wynik | Kiedy |
 |---|---|
-| {{< status "warning" >}} | Da się pobrać plik albo stronę z hasłami lub kluczami, na przykład `.env`, kopię ustawień WordPressa, Joomli albo Drupala, klucz SSH albo profiler Symfony, pliki repozytorium Git, Mercurial albo Subversion, dziennik błędów albo stronę lub plik ze szczegółami serwera, na przykład `phpinfo.php` albo `docker-compose.yml`. |
-| {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. |
+| {{< status "warning" >}} | Da się pobrać plik albo stronę z hasłami lub kluczami, na przykład `.env`, kopię ustawień WordPressa, Joomli albo Drupala, klucz SSH albo profiler Symfony, pliki repozytorium Git, Mercurial albo Subversion, dziennik błędów albo stronę lub plik ze szczegółami serwera, na przykład `phpinfo.php` albo `docker-compose.yml`, albo stronę debugowania, na przykład stronę błędu Django, Symfony albo Rails ze szczegółami, konsolę Werkzeug albo kontrolę stanu Laravel Ignition. |
+| {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. Albo strona błędu podaje serwer i jego wersję, na przykład `nginx/1.27.3`. |
 | {{< status "info" >}} | Żadnego pliku z listy nie dało się pobrać, ale nie o każdy program zapytał, bo strona poprosiła o zwolnienie albo przestała odpowiadać. |
-| {{< status "pass" >}} | Żadnego pliku z listy ({{< fact "exposedFiles" >}}) nie dało się pobrać. Pliki o innych nazwach nadal mogą być dostępne. |
+| {{< status "pass" >}} | Żadnego pliku z listy ({{< fact "exposedFiles" >}}) nie dało się pobrać, a strona, której nie ma, nie pokazała strony debugowania ani wersji serwera. Pliki o innych nazwach nadal mogą być dostępne. |
 | {{< status "notApplicable" >}} | Szukanie odsłoniętych plików nie było włączone w tym badaniu. |
 
 ## Co zrobić
@@ -76,3 +87,7 @@ Dopuść `/server-status` i `/server-info` tylko z własnych adresów, usuń `ph
 ```properties
 management.endpoints.web.exposure.include=health
 ```
+
+Wyłącz tryb debugowania na każdym publicznym serwerze: w Django ustaw `DEBUG = False`, w Symfony `APP_ENV=prod` i `APP_DEBUG=0`, w Rails uruchom środowisko `production`, w Laravelu `APP_DEBUG=false`, a we Flasku nie uruchamiaj debugera Werkzeug. Nigdy nie wystawiaj serwera deweloperskiego Vite do sieci, publikuj folder, który zapisuje `vite build`.
+
+Usuń wersję ze stron błędu: w nginx ustaw `server_tokens off`, w Apache `ServerSignature Off` albo `ServerTokens Prod`, w Tomcacie `showServerInfo="false"` w Error Report Valve, a w ASP.NET użyj własnych stron błędu. Samo ukrycie wersji niczego nie naprawia, więc aktualizuj też serwer.

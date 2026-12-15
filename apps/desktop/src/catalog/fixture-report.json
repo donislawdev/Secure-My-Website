@@ -396,6 +396,13 @@
     },
     "exposedFiles": {
       "origin": "http://staging.shop.example.test:8080",
+      "missingPage": {
+        "status": 404,
+        "result": {
+          "kind": "debug",
+          "page": "django"
+        }
+      },
       "answers": [
         {
           "path": "/.env",

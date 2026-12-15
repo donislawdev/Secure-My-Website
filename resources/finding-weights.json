@@ -11,6 +11,7 @@
       "detail.corsProbeAnyCredentials",
       "detail.corsProbePrefixCredentials",
       "detail.exposedFilesRepository",
+      "detail.exposedFilesDebug",
       "detail.exposedFilesLog"
     ],
     "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
@@ -73,6 +74,7 @@
       "detail.corsProbePrefix",
       "detail.permissionsAnyOrigin",
       "detail.disclosureVersion",
+      "detail.exposedFilesServerVersion",
       "detail.legacyXss",
       "detail.isolationIgnored"
     ],

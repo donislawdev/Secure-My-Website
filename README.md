@@ -324,7 +324,8 @@ something actually gets worse.
 
 Every check reads the response of the page you entered, and the redirects on the way to it. The
 HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host, and
-looking for exposed files, which you turn on for a scan, asks each site for a fixed list of files.
+looking for exposed files, which you turn on for a scan, asks each site for a page that does not
+exist and for a fixed list of files.
 Each result
 says what it means, what could go wrong and, for a problem, what to send instead.
 
@@ -349,7 +350,7 @@ says what it means, what could go wrong and, for a problem, what to send instead
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
-| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, error logs and debug pages, without keeping what is in them | a file with passwords or keys, a code repository, an error log, or a page with server details can be downloaded |
+| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, error logs and debug pages, and whether the error page shows debug mode or the server version, without keeping what is in them | a file with passwords or keys, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read
@@ -681,13 +682,14 @@ token, and the token is never decoded, checked or refreshed.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
-- Only when you turn on looking for exposed files, one `GET` for each file of a fixed list, such as
-  `/.env`, `/.git/HEAD` and `/wp-config.php~`, once for each site the scan ends on and never with a
-  token or cookies. `--dry-run --exposed-files` prints the list. It follows no redirects and reads at
-  most 8 KB of each answer to compare it with what that file looks like, then drops it. For Spring
-  Boot it asks for the list of endpoints, never for the memory dump itself. The report keeps only
-  which files could be downloaded, never what is in them. After a 429 answer or a request that gets
-  no answer, the rest are not asked. A project file never turns it on.
+- Only when you turn on looking for exposed files, one `GET` for a page that does not exist, then
+  one for each file of a fixed list, such as `/.env`, `/.git/HEAD` and `/wp-config.php~`, once for
+  each site the scan ends on and never with a token or cookies. `--dry-run --exposed-files` prints
+  the list. It follows no redirects and reads at most 8 KB of each answer to compare it with what
+  that page or file looks like, then drops it. For Spring Boot it asks for the list of endpoints,
+  never for the memory dump itself. The report keeps only which files could be downloaded and which
+  debug page or server the error page is, never what is in them. After a 429 answer or a request
+  that gets no answer, the rest are not asked. A project file never turns it on.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
 - No telemetry, no update check, no account and no scan history.
 - Files only when you save a report, a project or a list of addresses, plus a small `settings.json`

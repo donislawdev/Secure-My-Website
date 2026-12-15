@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evidenceNote, isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
-import { EXPOSED_FILES } from "./exposedFiles.ts";
+import { EXPOSED_FILE_REQUESTS, EXPOSED_FILES, MISSING_PAGE } from "./exposedFiles.ts";
 import { checkIds, type Finding } from "./model.ts";
+import { fill } from "./i18n.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/exposed-files.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -58,6 +59,8 @@ test("the list of files is the one the engine sends, and the check is the last o
   assert.deepEqual(paths.slice(0, 3), ["/.env", "/.git/HEAD", "/.git/config"]);
   assert.equal(paths.at(-1), "/.DS_Store");
   assert.equal(new Set(paths).size, paths.length);
+  assert.ok(MISSING_PAGE.startsWith("/") && !paths.includes(MISSING_PAGE));
+  assert.equal(EXPOSED_FILE_REQUESTS, paths.length + 1);
   assert.ok(!paths.includes("/actuator/heapdump"));
   for (const { found } of EXPOSED_FILES) {
     assert.ok(Object.hasOwn(en, found) && Object.hasOwn(pl, found), found);
@@ -72,23 +75,25 @@ test("exposed-file rows show files found one by one and the rest by answer in bo
       return (dictionary as Record<string, string>)[key]!;
     };
     const status = (key: string, code: number) => t(key).replace("{status}", String(code));
+    const page = (key: string, code: number, values: Record<string, string> = {}) =>
+      fill(t(key), { path: MISSING_PAGE, status: code, ...values });
 
     const rows = settingRows("exposedfiles", settingsOf("two files found"), t);
     const others = EXPOSED_FILES.map((f) => f.path).filter(
       (path) => path !== "/.git/HEAD" && path !== "/.DS_Store",
     );
     assert.deepEqual(
-      rows.map((r) => [r.label, r.value.startsWith("/") ? r.value : ""]),
+      rows.map((r) => [r.label, r.label.startsWith("/") ? "" : r.value]),
       [
-        [t("exposedFiles.origin"), ""],
+        [t("exposedFiles.origin"), "https://shop.test"],
+        [t("exposedFiles.missingPage"), page("exposedFiles.missingPageOther", 404)],
         ["/.git/HEAD", ""],
         ["/.DS_Store", ""],
         [status("exposedFiles.notFound", 404), others.join(", ")],
       ],
     );
-    assert.equal(rows[0]!.value, "https://shop.test");
-    assert.ok(rows[1]!.value.includes(t("exposedFiles.foundGitHead")), rows[1]!.value);
-    assert.ok(rows[2]!.value.includes("206"), rows[2]!.value);
+    assert.ok(rows[2]!.value.includes(t("exposedFiles.foundGitHead")), rows[2]!.value);
+    assert.ok(rows[3]!.value.includes("206"), rows[3]!.value);
     assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
     assert.equal(evidenceNote("exposedfiles", rows.length), "exposedFiles.scope");
 
@@ -107,18 +112,50 @@ test("exposed-file rows show files found one by one and the rest by answer in bo
       cut.map((r) => r.label),
       [
         t("exposedFiles.origin"),
+        t("exposedFiles.missingPage"),
         status("exposedFiles.notFound", 404),
         "/.git/config",
         t("exposedFiles.rest"),
       ],
     );
-    assert.equal(cut[1]!.value, "/.env, /.git/HEAD");
+    assert.equal(cut[2]!.value, "/.env, /.git/HEAD");
     assert.ok(
       cut.at(-1)!.value.startsWith("/wp-config.php.bak, /wp-config.php~"),
       cut.at(-1)!.value,
     );
     assert.ok(cut.at(-1)!.value.includes("429"), cut.at(-1)!.value);
-    for (const r of [...rows, ...more, ...cut]) assert.ok(!r.value.includes("{"), r.value);
+
+    // What the page that does not exist showed, and a list it ended.
+    const pageRow = (name: string) =>
+      settingRows("exposedfiles", settingsOf(name), t).find(
+        (r) => r.key === "exposedFiles.missingPage",
+      )!.value;
+    assert.equal(
+      pageRow("a debug page at the missing page"),
+      page("exposedFiles.missingPageDebug", 404, { what: t("exposedFiles.debugDjango") }),
+    );
+    assert.equal(
+      pageRow("a server version on the error page"),
+      page("exposedFiles.missingPageVersion", 404, { server: t("exposedFiles.serverNginx") }),
+    );
+    assert.equal(
+      pageRow("a page that does not exist answered like a page"),
+      page("exposedFiles.missingPageAnswered", 200),
+    );
+    const stopped = settingRows(
+      "exposedfiles",
+      settingsOf("a rate limit on the missing page ends the list"),
+      t,
+    );
+    assert.deepEqual(
+      stopped.map((r) => r.label),
+      [t("exposedFiles.origin"), t("exposedFiles.missingPage"), t("exposedFiles.rest")],
+    );
+    assert.equal(stopped[1]!.value, status("exposedFiles.rateLimited", 429));
+    assert.ok(stopped[2]!.value.startsWith("/.env, /.git/HEAD"), stopped[2]!.value);
+    assert.ok(stopped[2]!.value.includes("429"), stopped[2]!.value);
+    for (const r of [...rows, ...more, ...cut, ...stopped])
+      assert.ok(!r.value.includes("{"), r.value);
   }
   assert.equal(evidenceNote("exposedfiles", 0), undefined);
 });
@@ -127,9 +164,11 @@ test("every result of the check has a state, text and next step in both language
   const details = [
     ["exposedFilesSecrets", "state.present"],
     ["exposedFilesRepository", "state.present"],
+    ["exposedFilesDebug", "state.present"],
     ["exposedFilesLog", "state.present"],
     ["exposedFilesServerInfo", "state.present"],
     ["exposedFilesFolderIndex", "state.present"],
+    ["exposedFilesServerVersion", "state.present"],
     ["exposedFiles", "state.absent"],
     ["exposedFilesIncomplete", "state.unknown"],
     ["exposedFilesOff", "state.off"],

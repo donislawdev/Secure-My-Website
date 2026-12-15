@@ -3,11 +3,33 @@ import { isWebOrigin } from "./webOrigin.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 import list from "../../../resources/exposed-files.json" with { type: "json" };
 
-/**
- * The files asked for, in the order they are sent, with the text that says what a
- * found file is. Written from FILES in exposed_files.rs by a Rust test.
- */
-export const EXPOSED_FILES: readonly { path: string; found: string }[] = list;
+// Written from exposed_files.rs by a Rust test, so the window asks about nothing
+// the engine does not.
+
+/** The address asked first, which no site has, so its answer is the error page. */
+export const MISSING_PAGE: string = list.missingPage;
+
+/** The files asked for, in the order they are sent, with the text that says what a found file is. */
+export const EXPOSED_FILES: readonly { path: string; found: string }[] = list.files;
+
+/** The most requests one site gets: the missing page, then each file. */
+export const EXPOSED_FILE_REQUESTS = EXPOSED_FILES.length + 1;
+
+/** The text of each debug page and server, by the name the report writes. */
+const DEBUG_PAGES: Readonly<Record<string, string>> = list.debugPages;
+const SERVERS: Readonly<Record<string, string>> = list.servers;
+
+export type PageResult =
+  | { kind: "debug"; page: string }
+  | { kind: "serverVersion"; server: string }
+  | { kind: "other" }
+  | { kind: "rateLimited" }
+  | { kind: "failed"; key: string };
+
+export interface MissingPage {
+  status: number | null;
+  result: PageResult;
+}
 
 export type FileResult =
   | { kind: "found" }
@@ -21,14 +43,56 @@ export interface FileAnswer {
   result: FileResult;
 }
 
-/** Which files of the origin the audit ended on could be downloaded. */
+/** What the error page of the origin the audit ended on is, and which files could be downloaded. */
 export interface ExposedFiles {
   origin: string;
+  missingPage: MissingPage;
   answers: FileAnswer[];
 }
 
 function hasOnly(value: object, keys: readonly string[]) {
   return Object.keys(value).every((key) => keys.includes(key));
+}
+
+const isErrorKey = (key: unknown) =>
+  typeof key === "string" && key.startsWith("error.") && Object.hasOwn(en, key);
+
+function isPageResult(value: unknown): value is PageResult {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  switch (r.kind) {
+    case "debug":
+      return (
+        hasOnly(r, ["kind", "page"]) &&
+        typeof r.page === "string" &&
+        Object.hasOwn(DEBUG_PAGES, r.page)
+      );
+    case "serverVersion":
+      return (
+        hasOnly(r, ["kind", "server"]) &&
+        typeof r.server === "string" &&
+        Object.hasOwn(SERVERS, r.server)
+      );
+    case "other":
+    case "rateLimited":
+      return hasOnly(r, ["kind"]);
+    case "failed":
+      return hasOnly(r, ["kind", "key"]) && isErrorKey(r.key);
+    default:
+      return false;
+  }
+}
+
+/** Mirrors MissingPage::valid in Rust. */
+function isMissingPage(value: unknown): value is MissingPage {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const p = value as Record<string, unknown>;
+  if (!hasOnly(p, ["status", "result"]) || !isPageResult(p.result)) return false;
+  const status = p.status;
+  if (p.result.kind === "failed") return status === null;
+  if (typeof status !== "number" || !Number.isInteger(status)) return false;
+  if (p.result.kind === "rateLimited") return status === 429;
+  return status >= 100 && status <= 599 && status !== 429;
 }
 
 function isResult(value: unknown): value is FileResult {
@@ -40,18 +104,14 @@ function isResult(value: unknown): value is FileResult {
     case "rateLimited":
       return hasOnly(r, ["kind"]);
     case "failed":
-      return (
-        hasOnly(r, ["kind", "key"]) &&
-        typeof r.key === "string" &&
-        r.key.startsWith("error.") &&
-        Object.hasOwn(en, r.key)
-      );
+      return hasOnly(r, ["kind", "key"]) && isErrorKey(r.key);
     default:
       return false;
   }
 }
 
-const ends = (result: FileResult) => result.kind === "rateLimited" || result.kind === "failed";
+const ends = (result: FileResult | PageResult) =>
+  result.kind === "rateLimited" || result.kind === "failed";
 
 function isAnswer(value: unknown, path: string): value is FileAnswer {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -77,10 +137,17 @@ export function isExposedFiles(value: unknown): value is ExposedFiles {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const f = value as Record<string, unknown>;
   if (
-    !hasOnly(f, ["origin", "answers"]) ||
+    !hasOnly(f, ["origin", "missingPage", "answers"]) ||
     typeof f.origin !== "string" ||
     !isWebOrigin(f.origin) ||
-    !Array.isArray(f.answers) ||
+    !isMissingPage(f.missingPage) ||
+    !Array.isArray(f.answers)
+  ) {
+    return false;
+  }
+  // A 429 or a failed request at the missing page ends the list before the files.
+  if (ends(f.missingPage.result)) return f.answers.length === 0;
+  if (
     f.answers.length === 0 ||
     f.answers.length > EXPOSED_FILES.length ||
     !f.answers.every((answer, index) => isAnswer(answer, EXPOSED_FILES[index]!.path))
@@ -105,14 +172,49 @@ interface Row {
   value: string;
 }
 
+/** What the missing page showed. Mirrors missing_page_text in Rust. */
+function missingPageText({ status, result }: MissingPage, t: (key: string) => string) {
+  const values = { path: MISSING_PAGE, status: status ?? "" };
+  switch (result.kind) {
+    case "debug":
+      return fill(t("exposedFiles.missingPageDebug"), {
+        ...values,
+        what: t(DEBUG_PAGES[result.page]!),
+      });
+    case "serverVersion":
+      return fill(t("exposedFiles.missingPageVersion"), {
+        ...values,
+        server: t(SERVERS[result.server]!),
+      });
+    case "other":
+      return fill(
+        t(
+          status !== null && status >= 200 && status <= 299
+            ? "exposedFiles.missingPageAnswered"
+            : "exposedFiles.missingPageOther",
+        ),
+        values,
+      );
+    case "rateLimited":
+      return fill(t("exposedFiles.rateLimited"), values);
+    case "failed":
+      return fill(t("exposedFiles.failed"), { reason: t(result.key) });
+  }
+}
+
 /**
- * The origin, a row for each file found, a row for the other files of each
- * answer, the answer that ended the list, then a row for the files not asked.
- * Mirrors display_rows in Rust.
+ * The origin, what the missing page showed, a row for each file found, a row for
+ * the other files of each answer, the answer that ended the list, then a row for
+ * the files not asked. Mirrors display_rows in Rust.
  */
 export function exposedFileRows(files: ExposedFiles, t: (key: string) => string) {
   const rows: Row[] = [
     { key: "exposedFiles.origin", label: t("exposedFiles.origin"), value: files.origin },
+    {
+      key: "exposedFiles.missingPage",
+      label: t("exposedFiles.missingPage"),
+      value: missingPageText(files.missingPage, t),
+    },
   ];
   const groups = new Map<string, string[]>();
   let ending: Row | undefined;
@@ -154,13 +256,11 @@ export function exposedFileRows(files: ExposedFiles, t: (key: string) => string)
     rows.push({ key: `exposedFiles.group:${label}`, label, value: paths.join(", ") });
   }
   if (ending) rows.push(ending);
-  const last = files.answers.at(-1);
-  if (last && files.answers.length < EXPOSED_FILES.length) {
+  if (files.answers.length < EXPOSED_FILES.length) {
     const paths = EXPOSED_FILES.slice(files.answers.length).map((file) => file.path);
+    const ended = (files.answers.at(-1) ?? files.missingPage).result;
     const reason =
-      last.result.kind === "rateLimited"
-        ? "exposedFiles.restRateLimited"
-        : "exposedFiles.restFailed";
+      ended.kind === "rateLimited" ? "exposedFiles.restRateLimited" : "exposedFiles.restFailed";
     rows.push({
       key: "exposedFiles.rest",
       label: t("exposedFiles.rest"),

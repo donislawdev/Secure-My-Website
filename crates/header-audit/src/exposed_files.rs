@@ -1,11 +1,13 @@
-//! Requests for files that should never be public, such as /.git/HEAD and /.env.
-//! Sent only when the user turns them on for a scan.
+//! Requests for files that should never be public, such as /.git/HEAD and /.env,
+//! and for a page that does not exist, to see whether its error page is a debug
+//! page or names the server version. Sent only when the user turns them on.
 //!
-//! One GET per file of a fixed list, to the origin the audit ended on, without a
-//! token or cookies and without following redirects. At most `MAX_READ_BYTES` of
-//! each body are read, compared with what that file looks like, wiped and dropped.
-//! The report keeps which files answered with their contents, never the contents.
-//! A 429 or a request that failed ends the list for that origin.
+//! One GET for [`MISSING_PAGE`], then one per file of a fixed list, to the origin
+//! the audit ended on, without a token or cookies and without following
+//! redirects. At most `MAX_READ_BYTES` of each body are read, compared with what
+//! that page or file looks like, wiped and dropped. The report keeps which page
+//! or file was recognized, never the contents. A 429 or a request that failed
+//! ends the list for that origin.
 //!
 //! [`FILES`] is the one list. A test writes it to resources/exposed-files.json,
 //! which the desktop app reads, so the window cannot ask about other paths.
@@ -23,6 +25,11 @@ use zeroize::Zeroize;
 
 /// The most of one body that is read. Every signature sits near the start.
 pub const MAX_READ_BYTES: usize = 8 * 1024;
+
+/// The address asked first. No site has it, so the answer is the error page of
+/// the site. It names this program, so the owner of the site can tell from the
+/// log who asked.
+pub const MISSING_PAGE: &str = "/secure-my-website-no-such-page";
 
 /// The time all the files of one origin may take together. Each request also
 /// stops at the deadline of one request.
@@ -91,6 +98,8 @@ pub const FILES: &[ExposedFile] = {
         file("/error_log", PhpErrorLog),
         file("/wp-content/debug.log", PhpErrorLog),
         file("/storage/logs/laravel.log", LaravelLog),
+        file("/_ignition/health-check", IgnitionHealthCheck),
+        file("/console", WerkzeugConsole),
         file("/_profiler/phpinfo", SymfonyProfiler),
         file("/elmah.axd", Elmah),
         file("/trace.axd", AspNetTrace),
@@ -139,6 +148,8 @@ pub enum FileKind {
     SvnDb,
     PhpErrorLog,
     LaravelLog,
+    IgnitionHealthCheck,
+    WerkzeugConsole,
     SymfonyProfiler,
     Elmah,
     AspNetTrace,
@@ -178,6 +189,8 @@ impl FileKind {
             Self::SvnDb => "exposedFiles.foundSvnDb",
             Self::PhpErrorLog => "exposedFiles.foundPhpErrorLog",
             Self::LaravelLog => "exposedFiles.foundLaravelLog",
+            Self::IgnitionHealthCheck => "exposedFiles.foundIgnition",
+            Self::WerkzeugConsole => "exposedFiles.foundWerkzeugConsole",
             Self::SymfonyProfiler => "exposedFiles.foundSymfonyProfiler",
             Self::Elmah => "exposedFiles.foundElmah",
             Self::AspNetTrace => "exposedFiles.foundAspNetTrace",
@@ -259,6 +272,13 @@ impl FileKind {
             Self::SvnDb => bytes.starts_with(b"SQLite format 3\0"),
             Self::PhpErrorLog => text().is_some_and(php_error_log),
             Self::LaravelLog => text().is_some_and(laravel_log),
+            // Laravel answers this route only when debug mode lets Ignition run
+            // its fixes.
+            Self::IgnitionHealthCheck => plain() && json_key(bytes, b"can_execute_commands"),
+            // The page of the console the Werkzeug debugger serves at /console.
+            Self::WerkzeugConsole => {
+                contains(bytes, b"<title>Console // Werkzeug Debugger</title>")
+            }
             // The profiler shows phpinfo() at this address.
             Self::SymfonyProfiler | Self::Phpinfo => phpinfo(bytes),
             // The heading of the ELMAH error log page, in ELMAH 1 and 2.
@@ -298,9 +318,147 @@ impl FileKind {
 pub struct ExposedFiles {
     /// The origin asked, which can differ from the address entered.
     pub origin: String,
+    /// The answer to [`MISSING_PAGE`], asked first.
+    pub missing_page: MissingPage,
     /// One answer for each file asked, in list order. Shorter than the list when a
-    /// 429 or a failed request ended it.
+    /// 429 or a failed request ended it, and empty when the missing page did.
     pub answers: Vec<FileAnswer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MissingPage {
+    /// The HTTP status, when a response came.
+    pub status: Option<u16>,
+    pub result: PageResult,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
+pub enum PageResult {
+    /// A page that shows the inside of the application to developers.
+    Debug { page: DebugPage },
+    /// The default error page of the server, with its version.
+    ServerVersion { server: ServerSoftware },
+    /// Any other answer: an error page, a redirect, or a page shown for every
+    /// address.
+    Other {},
+    /// 429: the site asked to slow down. Nothing more is sent to it.
+    RateLimited {},
+    /// No usable response. Nothing more is sent to the origin.
+    Failed { key: String },
+}
+
+/// A debug page recognized at an address that does not exist.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DebugPage {
+    Django,
+    Symfony,
+    Rails,
+    Vite,
+}
+
+impl DebugPage {
+    pub const ALL: [Self; 4] = [Self::Django, Self::Symfony, Self::Rails, Self::Vite];
+
+    /// The text that says what the page is.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Django => "exposedFiles.debugDjango",
+            Self::Symfony => "exposedFiles.debugSymfony",
+            Self::Rails => "exposedFiles.debugRails",
+            Self::Vite => "exposedFiles.debugVite",
+        }
+    }
+
+    /// Whether the start of a body is this page. Each mark sits in the first few
+    /// KB, ahead of the styles and lists that follow it.
+    fn matches(self, bytes: &[u8]) -> bool {
+        match self {
+            // technical_404.html, written only with DEBUG = True.
+            Self::Django => {
+                contains(bytes, b"<meta name=\"robots\" content=\"NONE,NOARCHIVE\">")
+                    && contains(bytes, b"<title>Page not found at ")
+                    && contains(bytes, b"Request Method:</th>")
+            }
+            Self::Symfony => symfony_exception(bytes),
+            // The layout of every page Rails shows developers instead of an error.
+            Self::Rails => contains(bytes, b"<title>Action Controller: Exception caught</title>"),
+            // The development server puts its client first in <head>. A built site
+            // never loads it.
+            Self::Vite => contains(bytes, b"/@vite/client\"></script>"),
+        }
+    }
+}
+
+/// A server whose default error page was recognized with its version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ServerSoftware {
+    Nginx,
+    Apache,
+    Tomcat,
+    AspNet,
+}
+
+impl ServerSoftware {
+    pub const ALL: [Self; 4] = [Self::Nginx, Self::Apache, Self::Tomcat, Self::AspNet];
+
+    /// The name of the server.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Nginx => "exposedFiles.serverNginx",
+            Self::Apache => "exposedFiles.serverApache",
+            Self::Tomcat => "exposedFiles.serverTomcat",
+            Self::AspNet => "exposedFiles.serverAspNet",
+        }
+    }
+
+    /// Whether a body is the default error page of this server with its version.
+    /// Without a version, which is how these servers can be set up, it is not.
+    fn version_shown(self, bytes: &[u8]) -> bool {
+        match self {
+            // The last line nginx writes when server_tokens is on.
+            Self::Nginx => version_after(bytes, b"<center>nginx/"),
+            // The signature Apache writes when ServerSignature is on, with the
+            // version when ServerTokens allows it.
+            Self::Apache => {
+                version_after(bytes, b"<address>Apache/") && contains(bytes, b" Server at ")
+            }
+            // The ErrorReportValve with showServerInfo, which is on by default.
+            Self::Tomcat => version_after(bytes, b"<h3>Apache Tomcat/"),
+            // The version line of the English error page. Language packs
+            // translate it.
+            Self::AspNet => {
+                contains(bytes, b"Microsoft .NET Framework Version:")
+                    && contains(bytes, b"ASP.NET Version:")
+            }
+        }
+    }
+}
+
+impl PageResult {
+    /// Whether nothing more is sent after this answer.
+    const fn ends(&self) -> bool {
+        matches!(self, Self::RateLimited {} | Self::Failed { .. })
+    }
+}
+
+impl MissingPage {
+    fn valid(&self) -> bool {
+        match (&self.result, self.status) {
+            (PageResult::Failed { key }, None) => {
+                crate::text::resource_key(key, "error.").is_some()
+            }
+            (PageResult::RateLimited {}, Some(code)) => code == 429,
+            (
+                PageResult::Debug { .. } | PageResult::ServerVersion { .. } | PageResult::Other {},
+                Some(code),
+            ) => (100..=599).contains(&code) && code != 429,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -336,20 +494,21 @@ impl FileResult {
     }
 }
 
-/// Asks the origin of `target`, the address the audit ended on, for each file.
+/// Asks the origin of `target`, the address the audit ended on, for the missing
+/// page, then for each file.
 pub(crate) fn probe(target: &Url) -> ExposedFiles {
     let origin = target.origin().ascii_serialization();
     match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
         Ok(client) => ask_all(&client, &origin),
         Err(error) => ExposedFiles {
             origin,
-            answers: vec![FileAnswer {
-                path: FILES[0].path.to_owned(),
+            missing_page: MissingPage {
                 status: None,
-                result: FileResult::Failed {
+                result: PageResult::Failed {
                     key: error.key().to_owned(),
                 },
-            }],
+            },
+            answers: Vec::new(),
         },
     }
 }
@@ -357,8 +516,9 @@ pub(crate) fn probe(target: &Url) -> ExposedFiles {
 /// [`probe`] with any client and origin, so tests can use a local port.
 fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
     let started = Instant::now();
+    let missing_page = ask_missing_page(client, origin, started);
     let mut answers = Vec::new();
-    for file in FILES {
+    for file in FILES.iter().take_while(|_| !missing_page.result.ends()) {
         let (status, result) = match ask(client, origin, file, started) {
             Ok((status, result)) => (Some(status), result),
             Err(error) => (
@@ -380,7 +540,52 @@ fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
     }
     ExposedFiles {
         origin: origin.to_owned(),
+        missing_page,
         answers,
+    }
+}
+
+/// The error page: a debug page, a server named with its version, or neither.
+/// The start of the body is read whatever the status, since a debug page is
+/// usually a 404.
+fn ask_missing_page(client: &Client, origin: &str, started: Instant) -> MissingPage {
+    match request(
+        client,
+        origin,
+        MISSING_PAGE,
+        started,
+        |status| status != 429,
+        |bytes, _, _| recognize(bytes),
+    ) {
+        Ok((429, _)) => MissingPage {
+            status: Some(429),
+            result: PageResult::RateLimited {},
+        },
+        Ok((status, result)) => MissingPage {
+            status: Some(status),
+            result: result.unwrap_or(PageResult::Other {}),
+        },
+        Err(error) => MissingPage {
+            status: None,
+            result: PageResult::Failed {
+                key: error.key().to_owned(),
+            },
+        },
+    }
+}
+
+/// What the start of the error page is. A debug page wins over a version, since
+/// a server in front of a debug page can sign it too.
+fn recognize(bytes: &[u8]) -> PageResult {
+    if let Some(page) = DebugPage::ALL.into_iter().find(|page| page.matches(bytes)) {
+        PageResult::Debug { page }
+    } else if let Some(server) = ServerSoftware::ALL
+        .into_iter()
+        .find(|server| server.version_shown(bytes))
+    {
+        PageResult::ServerVersion { server }
+    } else {
+        PageResult::Other {}
     }
 }
 
@@ -390,13 +595,39 @@ fn ask(
     file: &ExposedFile,
     started: Instant,
 ) -> Result<(u16, FileResult), AuditError> {
+    let (status, found) = request(
+        client,
+        origin,
+        file.path,
+        started,
+        |status| (200..300).contains(&status),
+        |bytes, complete, headers| file.kind.matches(bytes, complete, headers),
+    )?;
+    let result = match (status, found) {
+        (429, _) => FileResult::RateLimited {},
+        (_, Some(true)) => FileResult::Found {},
+        _ => FileResult::NotFound {},
+    };
+    Ok((status, result))
+}
+
+/// One GET of `path` within the budget: the status and, for a status `read_body`
+/// accepts, what `check` makes of the start of the body. `check` is told whether
+/// the body ended within the bytes it gets.
+fn request<T>(
+    client: &Client,
+    origin: &str,
+    path: &str,
+    started: Instant,
+    read_body: impl Fn(u16) -> bool,
+    check: impl FnOnce(&[u8], bool, &HeaderMap) -> T,
+) -> Result<(u16, Option<T>), AuditError> {
     let remaining = BUDGET
         .checked_sub(started.elapsed())
         .filter(|d| !d.is_zero())
         .ok_or(AuditError::Timeout)?
         .min(DEADLINE);
-    let address =
-        Url::parse(&format!("{origin}{}", file.path)).map_err(|_| AuditError::InvalidUrl)?;
+    let address = Url::parse(&format!("{origin}{path}")).map_err(|_| AuditError::InvalidUrl)?;
     let response = client
         .get(address)
         .timeout(remaining)
@@ -405,32 +636,27 @@ fn ask(
         .map_err(transport_error)?;
     validate_headers(response.headers())?;
     let status = response.status().as_u16();
-    if status == 429 {
-        return Ok((status, FileResult::RateLimited {}));
-    }
-    if !(200..300).contains(&status) {
-        return Ok((status, FileResult::NotFound {}));
+    if !read_body(status) {
+        return Ok((status, None));
     }
     let headers = response.headers().clone();
     let mut bytes = Vec::with_capacity(MAX_READ_BYTES + 1);
     let read = response
         .take(MAX_READ_BYTES as u64 + 1)
         .read_to_end(&mut bytes);
-    let found = read.is_ok() && {
+    let checked = read.is_ok().then(|| {
         let complete = bytes.len() <= MAX_READ_BYTES;
-        let start = &bytes[..bytes.len().min(MAX_READ_BYTES)];
-        file.kind.matches(start, complete, &headers)
-    };
+        check(
+            &bytes[..bytes.len().min(MAX_READ_BYTES)],
+            complete,
+            &headers,
+        )
+    });
     // The body can hold secrets of the site. Wiping this copy does not reach the
     // buffers of the HTTP stack, but keeps it out of freed memory here.
     bytes.zeroize();
     read.map_err(|_| AuditError::Timeout)?;
-    let result = if found {
-        FileResult::Found {}
-    } else {
-        FileResult::NotFound {}
-    };
-    Ok((status, result))
+    Ok((status, checked))
 }
 
 /// A Content-Type of text/html, which no file on the list is served as except the
@@ -463,6 +689,43 @@ fn json_key(bytes: &[u8], name: &[u8]) -> bool {
                 .find(|b| !b.is_ascii_whitespace())
                 == Some(&b':')
         })
+}
+
+/// `start` followed by a digit: a name with its version, such as nginx/1.27.0.
+fn version_after(bytes: &[u8], start: &[u8]) -> bool {
+    bytes
+        .windows(start.len() + 1)
+        .any(|window| window.starts_with(start) && window[start.len()].is_ascii_digit())
+}
+
+/// The page Symfony shows in debug mode. It starts with a comment that repeats
+/// its title, the message and the status, such as `<!-- No route found for "GET
+/// https://shop.test/x" (404 Not Found) -->`, then the doctype.
+fn symfony_exception(bytes: &[u8]) -> bool {
+    let mut lines = bytes
+        .split(|b| *b == b'\n')
+        .map(|line| line.strip_suffix(b"\r").unwrap_or(line));
+    let (Some(first), Some(second)) = (lines.next(), lines.next()) else {
+        return false;
+    };
+    let Some(message) = first
+        .strip_prefix(b"<!-- ")
+        .and_then(|line| line.strip_suffix(b" -->"))
+    else {
+        return false;
+    };
+    let status = message
+        .strip_suffix(b")")
+        .and_then(|rest| rest.rsplit(|b| *b == b'(').next())
+        .is_some_and(|note| {
+            note.len() > 4 && note[..3].iter().all(u8::is_ascii_digit) && note[3] == b' '
+        });
+    status
+        && second.eq_ignore_ascii_case(b"<!DOCTYPE html>")
+        && contains(
+            bytes,
+            &[&b"<title>"[..], message, &b"</title>"[..]].concat(),
+        )
 }
 
 /// The page phpinfo() writes, whose title ends in "phpinfo()".
@@ -777,10 +1040,16 @@ impl ExposedFiles {
             crate::text::fill(language.text(key), &values.iter().cloned().collect())
         };
         let status = |answer: &FileAnswer| answer.status.map(|s| s.to_string()).unwrap_or_default();
-        let mut rows = vec![(
-            language.text("exposedFiles.origin").to_owned(),
-            self.origin.clone(),
-        )];
+        let mut rows = vec![
+            (
+                language.text("exposedFiles.origin").to_owned(),
+                self.origin.clone(),
+            ),
+            (
+                language.text("exposedFiles.missingPage").to_owned(),
+                self.missing_page_text(language),
+            ),
+        ];
         let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
         let mut ending = None;
         for answer in &self.answers {
@@ -834,12 +1103,15 @@ impl ExposedFiles {
                 .map(|(label, paths)| (label, paths.join(", "))),
         );
         rows.extend(ending);
-        if let Some(last) = self.answers.last()
-            && self.answers.len() < FILES.len()
-        {
-            let key = match last.result {
-                FileResult::RateLimited {} => "exposedFiles.restRateLimited",
-                _ => "exposedFiles.restFailed",
+        if self.answers.len() < FILES.len() {
+            let rate_limited = match self.answers.last() {
+                Some(last) => last.result == FileResult::RateLimited {},
+                None => self.missing_page.result == PageResult::RateLimited {},
+            };
+            let key = if rate_limited {
+                "exposedFiles.restRateLimited"
+            } else {
+                "exposedFiles.restFailed"
             };
             let paths: Vec<_> = FILES[self.answers.len()..]
                 .iter()
@@ -853,12 +1125,49 @@ impl ExposedFiles {
         rows
     }
 
-    /// Answers this program can write: a web origin, the files in list order from
-    /// the first, and nothing after a 429 or a failed request.
+    /// What the missing page showed, as the value of its row.
+    fn missing_page_text(&self, language: Language) -> String {
+        let page = &self.missing_page;
+        let status = page.status.map(|s| s.to_string()).unwrap_or_default();
+        let fill = |key: &str, values: &[(&str, String)]| {
+            let mut values: std::collections::BTreeMap<_, _> = values.iter().cloned().collect();
+            values.insert("path", MISSING_PAGE.to_owned());
+            values.insert("status", status.clone());
+            crate::text::fill(language.text(key), &values)
+        };
+        match &page.result {
+            PageResult::Debug { page } => fill(
+                "exposedFiles.missingPageDebug",
+                &[("what", language.text(page.key()).to_owned())],
+            ),
+            PageResult::ServerVersion { server } => fill(
+                "exposedFiles.missingPageVersion",
+                &[("server", language.text(server.key()).to_owned())],
+            ),
+            PageResult::Other {} if page.status.is_some_and(|s| (200..300).contains(&s)) => {
+                fill("exposedFiles.missingPageAnswered", &[])
+            }
+            PageResult::Other {} => fill("exposedFiles.missingPageOther", &[]),
+            PageResult::RateLimited {} => fill("exposedFiles.rateLimited", &[]),
+            PageResult::Failed { key } => fill(
+                "exposedFiles.failed",
+                &[("reason", language.text(key).to_owned())],
+            ),
+        }
+    }
+
+    /// Answers this program can write: a web origin, the missing page, then the
+    /// files in list order from the first, and nothing after a 429 or a failed
+    /// request.
     pub(crate) fn valid(&self) -> bool {
         let complete = self.answers.len() == FILES.len();
-        crate::rules::cors::supported_origin(&self.origin)
-            && !self.answers.is_empty()
+        if !crate::rules::cors::supported_origin(&self.origin) || !self.missing_page.valid() {
+            return false;
+        }
+        if self.missing_page.result.ends() {
+            return self.answers.is_empty();
+        }
+        !self.answers.is_empty()
             && self.answers.len() <= FILES.len()
             && self
                 .answers

@@ -14,7 +14,7 @@ import { languages, translator } from "../i18n.ts";
 import { checkIds, type Report } from "../model.ts";
 import { maxScanAddresses } from "../scan.ts";
 import { reportFormats } from "../exportFormats.ts";
-import { EXPOSED_FILES } from "../exposedFiles.ts";
+import { EXPOSED_FILES, MISSING_PAGE } from "../exposedFiles.ts";
 import { exampleReport, socialPreview } from "../social/content.ts";
 
 const root = new URL("../../../../", import.meta.url);
@@ -27,6 +27,7 @@ function siteFacts(report: Report) {
     maxScanAddresses,
     reportFormats,
     exposedFiles: EXPOSED_FILES.map((file) => file.path),
+    exposedFilesMissingPage: MISSING_PAGE,
     example: Object.fromEntries(
       languages.map((language) => [language, socialPreview(report, translator(language))]),
     ),

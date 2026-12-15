@@ -2679,9 +2679,12 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
 
 #[test]
 fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept() {
-    use header_audit::exposed_files::{FILES, FileKind};
+    use header_audit::exposed_files::{FILES, FileKind, MISSING_PAGE};
     let t = header_audit::text::english;
-    let paths: Vec<_> = FILES.iter().map(|file| file.path).collect();
+    // The page that does not exist first, then the files.
+    let paths: Vec<_> = std::iter::once(MISSING_PAGE)
+        .chain(FILES.iter().map(|file| file.path))
+        .collect();
     let (code, stdout, _) = cli(&["https://a.test/", "--exposed-files", "--dry-run"]);
     assert_eq!(code, Some(0));
     assert!(
@@ -2706,8 +2709,14 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
     assert!(stdout.contains(&paths.join(", ")), "{stdout}");
 
     let not_found = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-    let (address, worker) = serve_site(|_| {
-        let mut responses = vec![http_ok("text/html", "<p>shop</p>")];
+    // A debug page is usually a 404, so its body is read too.
+    let rails = "<title>Action Controller: Exception caught</title>";
+    let debug_page = format!(
+        "HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{rails}",
+        rails.len()
+    );
+    let (address, worker) = serve_site(move |_| {
+        let mut responses = vec![http_ok("text/html", "<p>shop</p>"), debug_page];
         responses.extend(FILES.iter().map(|file| match file.kind {
             FileKind::GitHead => http_ok("text/plain", "ref: refs/heads/main\n"),
             _ => not_found.to_owned(),
@@ -2720,10 +2729,14 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
         .chain(paths.iter().map(|path| format!("GET {path} HTTP/1.1")))
         .collect();
     assert_eq!(worker.join().unwrap(), expected);
-    assert!(!stdout.contains("refs/heads"));
+    assert!(!stdout.contains("refs/heads") && !stdout.contains("Action Controller"));
     let report = report_of(stdout.as_bytes());
     let files = &report["settings"]["exposedFiles"];
     assert_eq!(files["origin"], address.as_str());
+    assert_eq!(
+        files["missingPage"],
+        serde_json::json!({"status": 404, "result": {"kind": "debug", "page": "rails"}})
+    );
     let head = files["answers"]
         .as_array()
         .unwrap()

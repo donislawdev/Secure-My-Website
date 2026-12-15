@@ -14,21 +14,32 @@ sources:
   - "[Symfony: Profiler](https://symfony.com/doc/current/profiler.html)"
   - "[Laravel: Deployment](https://laravel.com/docs/12.x/deployment)"
   - "[WordPress: Debugging in WordPress](https://developer.wordpress.org/advanced-administration/debug/debug-wordpress/)"
+  - "[Django: DEBUG](https://docs.djangoproject.com/en/stable/ref/settings/#debug)"
+  - "[Symfony: How to Customize Error Pages](https://symfony.com/doc/current/controller/error_pages.html)"
+  - "[Rails: Configuring Rails Applications](https://guides.rubyonrails.org/configuring.html)"
+  - "[Laravel: Debug Mode](https://laravel.com/docs/12.x/configuration#debug-mode)"
+  - "[Werkzeug: Debugging Applications](https://werkzeug.palletsprojects.com/en/stable/debug/)"
+  - "[Vite: Deploying a Static Site](https://vite.dev/guide/static-deploy)"
+  - "[nginx: server_tokens](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens)"
+  - "[Apache: ServerSignature](https://httpd.apache.org/docs/2.4/mod/core.html#serversignature)"
+  - "[Tomcat: Error Report Valve](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Error_Report_Valve)"
 ---
 
 ## What it is
 
 A web server publishes a folder, and anything left in it can be downloaded by anyone who knows its name. Some names are known to everybody: `.env` files with passwords and keys, the `.git` folder of a repository, `.htpasswd` with password hashes, a copy of `wp-config.php`, `configuration.php` or `settings.php` an editor left behind, keys for AWS or SSH, error logs of PHP and Laravel, and pages such as the Symfony profiler, `phpinfo.php` or the endpoints of a Spring Boot application. Automated scanners ask every site they find for them.
 
+A site left in debug mode is just as open. Its error page is meant for developers and shows the code, settings and addresses of the application to every visitor, and some debug tools, such as the Werkzeug console, run code on the server. A default error page of the server can also name its software and version.
+
 ## What the program looks at
 
 Only when you turn it on: in the window, tick {{< program "exposedFiles.option" >}} next to {{< program "check.exposedfiles" >}}, and on the command line add `--exposed-files`. It is never saved in a project, so a saved scan does not start it on its own.
 
-Once for each site of the scan, the program asks for these {{< fact "exposedFiles" >}} paths, in this order, the files most often left with passwords first:
+Once for each site of the scan, the program first asks for a page no site has, `{{< fact "exposedFilesMissingPage" >}}`, and looks at the error page it gets: the debug page of Django, Symfony or Rails, a page of the Vite development server, or the default error page of nginx, Apache, Apache Tomcat or ASP.NET with a version number. It reads that page whatever its status, because a debug page usually comes with 404. Then it asks for these {{< fact "exposedFiles" >}} paths, in this order, the files most often left with passwords first:
 
 {{< fact-list "exposedFiles" >}}
 
-Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD` or `DB_PASSWORD` in a copy of `wp-config.php`, so a page your site shows for every address does not count. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded, never what is in them. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
+Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD` or `DB_PASSWORD` in a copy of `wp-config.php`, so a page your site shows for every address does not count. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded and the name of the debug page or server it recognized, never what is in them and never the version number. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
 
 Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
 
@@ -36,10 +47,10 @@ Attackers ask for the same files, so the security tools of a site may block your
 
 | Result | When |
 |---|---|
-| {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`. |
-| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. |
+| {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
+| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. |
 | {{< status "info" >}} | No file on the list could be downloaded, but not every file was asked, because the site asked to slow down or stopped answering. |
-| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded. Files with other names can still be exposed. |
+| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, and the page that does not exist showed no debug page or server version. Files with other names can still be exposed. |
 | {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |
 
 ## What to do
@@ -75,3 +86,7 @@ Allow `/server-status` and `/server-info` only from your own addresses, delete `
 ```properties
 management.endpoints.web.exposure.include=health
 ```
+
+Turn debug mode off on every public server: in Django set `DEBUG = False`, in Symfony `APP_ENV=prod` and `APP_DEBUG=0`, in Rails run the `production` environment, in Laravel `APP_DEBUG=false`, and in Flask do not run the Werkzeug debugger. Never put the Vite development server online, publish the folder `vite build` writes instead.
+
+Leave the version off error pages: in nginx set `server_tokens off`, in Apache `ServerSignature Off` or `ServerTokens Prod`, in Tomcat `showServerInfo="false"` on the Error Report Valve, and in ASP.NET use error pages of your own. Hiding the version fixes nothing by itself, so keep the server up to date too.
