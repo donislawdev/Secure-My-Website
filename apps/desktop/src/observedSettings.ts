@@ -7,6 +7,7 @@ import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExpos
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isCorsProbe, corsProbeRows, type CorsProbe } from "./corsProbe.ts";
+import { exposedFileRows, isExposedFiles, type ExposedFiles } from "./exposedFiles.ts";
 import { isWebOrigin } from "./webOrigin.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
@@ -107,6 +108,8 @@ export interface ObservedSettings {
   corsMaxAge?: CorsMaxAge | null;
   /** Recorded for an https address in a scan. */
   corsProbe?: CorsProbe | null;
+  /** Recorded when the scan was asked to look for exposed files. */
+  exposedFiles?: ExposedFiles | null;
   contentType?: DeclaredContentType | null;
   facts: { labelKey: string; valueKey: string }[];
   hsts: HstsSettings | null;
@@ -180,6 +183,17 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.securityTxtNotChecked":
     case "detail.securityTxtEnteredHttp":
       return "state.skipped";
+    case "detail.exposedFilesSecrets":
+    case "detail.exposedFilesRepository":
+    case "detail.exposedFilesServerInfo":
+    case "detail.exposedFilesFolderIndex":
+      return "state.present";
+    case "detail.exposedFiles":
+      return "state.absent";
+    case "detail.exposedFilesIncomplete":
+      return "state.unknown";
+    case "detail.exposedFilesOff":
+      return "state.off";
     case "detail.mixedHttpPage":
     case "detail.pageNotRead":
       return "state.skipped";
@@ -767,6 +781,7 @@ export function isObservedSettings(value: unknown): value is ObservedSettings {
     (s.corsRequests == null || isCorsRequestLists(s.corsRequests)) &&
     (s.corsMaxAge == null || isCorsMaxAge(s.corsMaxAge)) &&
     (s.corsProbe == null || isCorsProbe(s.corsProbe)) &&
+    (s.exposedFiles == null || isExposedFiles(s.exposedFiles)) &&
     (s.contentType == null || isDeclaredContentType(s.contentType)) &&
     (s.cookies === undefined || isCookieInventory(s.cookies)) &&
     (s.disclosure === undefined || isDisclosureInventory(s.disclosure)) &&
@@ -1058,6 +1073,8 @@ export function settingRows(id: string, settings: ObservedSettings, t: (key: str
     rows.push(...corsExposureRows(settings.corsExposure, t));
   if (id === "cors" && settings.corsMaxAge) rows.push(...corsMaxAgeRows(settings.corsMaxAge, t));
   if (id === "cors" && settings.corsProbe) rows.push(...corsProbeRows(settings.corsProbe, t));
+  if (id === "exposedfiles" && settings.exposedFiles)
+    rows.push(...exposedFileRows(settings.exposedFiles, t));
   if (id === "csp" && settings.csp) rows.push(...cspRows(settings.csp, t));
   if (id === "cookies" && settings.cookies) rows.push(...cookieRows(settings.cookies, t));
   if (id === "disclosure" && settings.disclosure)
@@ -1073,6 +1090,8 @@ export function evidenceNote(id: string, rows: number): string | undefined {
   switch (id) {
     case "cors":
       return rows > 0 ? "finding.corsDeclarations" : undefined;
+    case "exposedfiles":
+      return rows > 0 ? "exposedFiles.scope" : undefined;
     case "cookies":
       return "cookie.scope";
     case "disclosure":

@@ -1,15 +1,15 @@
 ---
-translatedFrom: a1a7c5da1fa1c2e02d65b60d0c117d5e58cf305f
+translatedFrom: 12367fe80ad74f126b538c78de95b7e41b479433
 title: Secure My Website
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa strony, z poprawkami"
-description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 15 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
+description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 16 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
 hero:
   eyebrow: Sprawdzanie nagłówków bezpieczeństwa
   lead: "**Secure My Website** sprawdza nagłówki bezpieczeństwa Twojej strony i mówi prostymi słowami, co poprawić najpierw. Wysyła kilka zwykłych żądań, czyta nagłówki i HTML, które mówią przeglądarce, jak chronić odwiedzających, i przy każdym problemie podaje nagłówek i wartość do wysłania."
 checks:
-  eyebrow: Dziewiętnaście kontroli
+  eyebrow: Dwadzieścia kontroli
   title: Wszystko, co jedna odpowiedź mówi o bezpieczeństwie odwiedzających
-  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, i jej security.txt. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
+  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i, po włączeniu, czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
   link:
     text: Co sprawdza każda kontrola
     page: /checks

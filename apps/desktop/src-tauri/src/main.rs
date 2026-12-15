@@ -8,7 +8,7 @@ use header_audit::{
     export::{ReportFormat, save_scan, save_scan_with_token},
     pages::{self, PageChoice, PagesError},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
-    scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
+    scan::{self, Progress, ScanFailure, ScanOptions, ScanPlan, ScanRun},
     text::Language,
 };
 use state::ApplicationState;
@@ -24,6 +24,7 @@ async fn audit_scan(
     urls: Vec<String>,
     bearer_token: Option<String>,
     probe_http3: Option<bool>,
+    exposed_files: Option<bool>,
     on_progress: Channel<Progress>,
     state: State<'_, ApplicationState>,
 ) -> Result<ScanRun, ScanFailure> {
@@ -40,7 +41,10 @@ async fn audit_scan(
         let scan = scan::run(
             &plan,
             token.as_ref(),
-            probe_http3.unwrap_or(false),
+            ScanOptions {
+                probe_http3: probe_http3.unwrap_or(false),
+                exposed_files: exposed_files.unwrap_or(false),
+            },
             state.stop_flag(),
             |index| {
                 // Progress is a convenience. A closed window must not stop the scan.

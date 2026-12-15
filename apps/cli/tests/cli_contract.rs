@@ -597,7 +597,7 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
         }
     }
     let changed = check(&second);
-    assert!(changed.contains("Checks with differences: 3 of 19"));
+    assert!(changed.contains("Checks with differences: 3 of 20"));
     assert!(!changed.contains("New warnings:"));
     // Only a side that asks for action says what to do.
     let asking = |report: &serde_json::Value| {
@@ -754,7 +754,7 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     assert!(tagged.ends_with(&tag), "{tagged}");
     assert_eq!(stdout.matches(&tag).count(), 1);
     assert!(stdout.contains(&summary(1)) && stdout.contains(&repeated));
-    assert!(stdout.contains("Checks with differences: 1 of 19"));
+    assert!(stdout.contains("Checks with differences: 1 of 20"));
     let saved = std::fs::read(current).unwrap();
     assert!(!String::from_utf8_lossy(&saved).contains("private-canary"));
 
@@ -1124,7 +1124,7 @@ fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("In order - showing 0 of 19 checks."));
+    assert!(text.contains("In order - showing 0 of 20 checks."));
     assert!(!text.contains("Warnings in the full report: 0."));
     assert!(text.contains("Warnings in the full report:"));
     assert!(!text.contains("What to do:"));
@@ -1141,6 +1141,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
     let findings = report["findings"].as_array_mut().unwrap();
     findings.reverse();
     for (finding, status) in findings.iter_mut().zip([
+        "notApplicable",
         "pass",
         "review",
         "info",
@@ -1163,7 +1164,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
     ]) {
         finding["status"] = status.into();
     }
-    assert_eq!(findings.len(), 19, "every finding gets a status above");
+    assert_eq!(findings.len(), 20, "every finding gets a status above");
     let bytes = scan_bytes(&report);
     std::fs::write(&path, &bytes).unwrap();
     for (argument, recorded, label) in [
@@ -1228,7 +1229,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
         assert_eq!(rows, expected);
         assert!(text.starts_with("Saved report - read only."));
         assert!(text.contains(&format!(
-            "showing {} of 19 checks. Warnings in the full report: 2.",
+            "showing {} of 20 checks. Warnings in the full report: 2.",
             rows.len()
         )));
         let asking = if asks_for_action(&recorded.into()) {
@@ -1251,7 +1252,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
     assert!(
         String::from_utf8(empty.stdout)
             .unwrap()
-            .contains("showing 0 of 19 checks. Warnings in the full report: 0.")
+            .contains("showing 0 of 20 checks. Warnings in the full report: 0.")
     );
 }
 
@@ -2657,6 +2658,14 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
         ],
         vec!["--report", project_arg, "--project", project_arg],
         vec!["--project", "--json"],
+        // Looking for exposed files is turned on for each run and never saved.
+        vec![
+            "https://a.test/",
+            "--exposed-files",
+            "--save-project",
+            other.to_str().unwrap(),
+        ],
+        vec!["--report", project_arg, "--exposed-files"],
     ] {
         let (code, _, stderr) = cli(&args);
         assert_eq!(
@@ -2666,6 +2675,78 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
         );
     }
     assert!(!other.exists());
+}
+
+#[test]
+fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept() {
+    use header_audit::exposed_files::ExposedFile;
+    let t = header_audit::text::english;
+    let paths: Vec<_> = ExposedFile::ALL.iter().map(|file| file.path()).collect();
+    let (code, stdout, _) = cli(&["https://a.test/", "--exposed-files", "--dry-run"]);
+    assert_eq!(code, Some(0));
+    assert!(
+        stdout.contains(&t("exposedFiles.dryRun").replace("{paths}", &paths.join(", "))),
+        "{stdout}"
+    );
+    // Also allowed with a project, which never saves it.
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("scan.json");
+    std::fs::write(
+        &project,
+        r#"{"schemaVersion":1,"addresses":["https://a.test/"],"authentication":"none"}"#,
+    )
+    .unwrap();
+    let (code, stdout, _) = cli(&[
+        "--project",
+        project.to_str().unwrap(),
+        "--exposed-files",
+        "--dry-run",
+    ]);
+    assert_eq!(code, Some(0));
+    assert!(stdout.contains(&paths.join(", ")), "{stdout}");
+
+    let not_found = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let (address, worker) = serve_site(|_| {
+        let mut responses = vec![http_ok("text/html", "<p>shop</p>")];
+        responses.extend(ExposedFile::ALL.iter().map(|file| match file {
+            ExposedFile::GitHead => http_ok("text/plain", "ref: refs/heads/main\n"),
+            _ => not_found.to_owned(),
+        }));
+        responses
+    });
+    let (code, stdout, stderr) = cli(&[&format!("{address}/"), "--exposed-files", "--json"]);
+    assert_eq!(code, Some(1), "{stderr}");
+    let expected: Vec<_> = std::iter::once("GET / HTTP/1.1".to_owned())
+        .chain(paths.iter().map(|path| format!("GET {path} HTTP/1.1")))
+        .collect();
+    assert_eq!(worker.join().unwrap(), expected);
+    assert!(!stdout.contains("refs/heads"));
+    let report = report_of(stdout.as_bytes());
+    let files = &report["settings"]["exposedFiles"];
+    assert_eq!(files["origin"], address.as_str());
+    assert_eq!(files["answers"][1]["result"]["kind"], "found");
+    assert_eq!(files["answers"].as_array().map(Vec::len), Some(9));
+    let finding = |report: &serde_json::Value| {
+        report["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == "exposedfiles")
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(
+        finding(&report)["detailKey"],
+        "detail.exposedFilesRepository"
+    );
+
+    // Without the option nothing is asked and the result says it was off.
+    let (address, worker) = serve_site(|_| vec![http_ok("text/html", "<p>shop</p>")]);
+    let (_, stdout, _) = cli(&[&format!("{address}/"), "--json"]);
+    assert_eq!(worker.join().unwrap(), ["GET / HTTP/1.1"]);
+    let report = report_of(stdout.as_bytes());
+    assert!(report["settings"].get("exposedFiles").is_none());
+    assert_eq!(finding(&report)["detailKey"], "detail.exposedFilesOff");
 }
 
 /// Serves one response per connection, in order, from responses built once the

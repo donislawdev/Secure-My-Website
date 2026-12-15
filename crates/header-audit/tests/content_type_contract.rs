@@ -240,7 +240,7 @@ fn a_stopped_redirect_stays_unassessed_regardless_of_content_type() {
         for finding in result[1..].iter().filter(|f| {
             !matches!(
                 f.id,
-                "cookies" | "disclosure" | "cache" | "redirect" | "securitytxt"
+                "cookies" | "disclosure" | "cache" | "redirect" | "securitytxt" | "exposedfiles"
             )
         }) {
             assert_eq!(finding.status, Status::Review);
@@ -333,6 +333,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
                 "cache" => assert_eq!(f.detail_key, "detail.cacheNoMarker"),
                 "redirect" => assert_eq!(f.detail_key, "detail.redirectNotChecked"),
                 "securitytxt" => assert_eq!(f.detail_key, "detail.securityTxtNotChecked"),
+                "exposedfiles" => assert_eq!(f.detail_key, "detail.exposedFilesOff"),
                 _ => assert_eq!(
                     (f.status, f.detail_key, f.guidance_key),
                     (Status::Review, "detail.notModified", "guidance.notModified"),

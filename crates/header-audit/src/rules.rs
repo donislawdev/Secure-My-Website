@@ -12,6 +12,7 @@ pub(crate) mod cors;
 pub(crate) mod csp;
 pub(crate) mod date;
 pub(crate) mod disclosure;
+pub(crate) mod exposed_files;
 mod framing;
 mod guidance;
 pub(crate) mod integrity_policy;
@@ -29,6 +30,17 @@ mod subresources;
 const HSTS_MIN_SECONDS: u64 = 15_768_000;
 /// The shortest lifetime the HSTS preload list accepts, one year.
 const PRELOAD_MIN_SECONDS: u64 = 31_536_000;
+
+/// Most serious first.
+const fn rank(status: Status) -> u8 {
+    match status {
+        Status::Warning => 0,
+        Status::Review => 1,
+        Status::Info => 2,
+        Status::Pass => 3,
+        Status::NotApplicable => 4,
+    }
+}
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
     let title_key = match id {
@@ -50,6 +62,7 @@ fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Findin
         "cspload" => "check.cspload",
         "reporting" => "check.reporting",
         "securitytxt" => "check.securitytxt",
+        "exposedfiles" => "check.exposedfiles",
         _ => "check.cors",
     };
     Finding {
@@ -195,6 +208,8 @@ pub(super) fn evaluate_response(
     // replaces it once it has checked http://<host>/.
     results.push(redirect::pending(entry));
     results.push(securitytxt::pending(entry));
+    // Only when the scan asks for them, which replaces this.
+    results.push(exposed_files::pending());
     Ok(results)
 }
 

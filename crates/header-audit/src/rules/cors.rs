@@ -16,7 +16,7 @@ mod request_lists_tests;
 mod request_notes_tests;
 pub(crate) mod token_list;
 
-use super::finding;
+use super::{finding, rank};
 use crate::cors_probe::{CorsProbe, CorsResult, CorsTest};
 use crate::evidence::SettingFact;
 use crate::{Finding, Status};
@@ -208,16 +208,5 @@ pub(crate) fn apply_probe(findings: &mut [Finding], probe: &CorsProbe) {
         if replace {
             *slot = finding("cors", status, detail);
         }
-    }
-}
-
-/// Most serious first.
-const fn rank(status: Status) -> u8 {
-    match status {
-        Status::Warning => 0,
-        Status::Review => 1,
-        Status::Info => 2,
-        Status::Pass => 3,
-        Status::NotApplicable => 4,
     }
 }

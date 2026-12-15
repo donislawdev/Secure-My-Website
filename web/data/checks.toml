@@ -33,6 +33,7 @@ cookies = ["cookies"]
 disclosure = ["disclosure"]
 cache = ["cache"]
 securitytxt = ["securityTxt"]
+exposedfiles = ["exposedFiles"]
 
 # Texts for a response a check cannot judge: a redirect the audit stopped at,
 # a response that is not a page or has no content, a 304 answer, and a

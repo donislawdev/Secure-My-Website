@@ -107,7 +107,7 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
         for f in stopped.iter().skip(1).filter(|f| {
             !matches!(
                 f.id,
-                "cookies" | "disclosure" | "cache" | "redirect" | "securitytxt"
+                "cookies" | "disclosure" | "cache" | "redirect" | "securitytxt" | "exposedfiles"
             )
         }) {
             check(&stopped, f.id, Status::Review, "guidance.redirect");

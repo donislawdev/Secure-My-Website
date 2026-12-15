@@ -44,6 +44,10 @@ export function InspectPanel({
   const disabled = audit.busy || project.busy || locked;
   const bearer = audit.authentication === "bearer";
   const help = (text: string) => <Hint label={t("hint.more")}>{text}</Hint>;
+  const requestNote = [
+    t(bearer ? "auth.requestNote" : "app.requestNote"),
+    ...(audit.exposedFiles ? [t("exposedFiles.requestNote")] : []),
+  ].join(" ");
   return (
     <Panel
       title={t("inspect.title")}
@@ -119,6 +123,20 @@ export function InspectPanel({
               onChange={audit.setProbeHttp3}
             />
           </FormRow>
+          <FormRow
+            label={t("check.exposedfiles")}
+            help={help(t("exposedFiles.optionHelp"))}
+            hint={audit.exposedFiles ? t("exposedFiles.optionHint") : undefined}
+            hintId="exposed-files-hint"
+          >
+            <Checkbox
+              checked={audit.exposedFiles}
+              disabled={disabled}
+              label={t("exposedFiles.option")}
+              describedBy={audit.exposedFiles ? "exposed-files-hint" : undefined}
+              onChange={audit.setExposedFiles}
+            />
+          </FormRow>
           <FormRow label={t("accepted.title")} help={help(t("accepted.hint"))}>
             <AcceptedList
               list={accepted.list}
@@ -138,7 +156,7 @@ export function InspectPanel({
             </FormRow>
           )}
         </FormGrid>
-        <ActionBar note={t(bearer ? "auth.requestNote" : "app.requestNote")} noteId="target-note">
+        <ActionBar note={requestNote} noteId="target-note">
           <Button
             type="submit"
             variant="primary"

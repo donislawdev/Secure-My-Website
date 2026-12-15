@@ -2,18 +2,20 @@
   "serious": 20,
   "startWith": 3,
   "weights": {
-    "100": ["detail.cleartext"],
+    "100": ["detail.cleartext", "detail.exposedFilesSecrets"],
     "50": [
       "detail.certificateEndsSoon",
       "detail.redirectMissing",
       "detail.cacheShared",
       "detail.corsNullCredentials",
       "detail.corsProbeAnyCredentials",
-      "detail.corsProbePrefixCredentials"
+      "detail.corsProbePrefixCredentials",
+      "detail.exposedFilesRepository"
     ],
     "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],
     "20": [
+      "detail.exposedFilesServerInfo",
       "detail.integrityPolicyBlocks",
       "detail.cspLoadBlocked",
       "detail.mixedActive",
@@ -79,6 +81,7 @@
       "detail.reportingLegacy",
       "detail.securityTxtMissing",
       "detail.securityTxtNoExpires",
+      "detail.exposedFilesFolderIndex",
       "detail.securityTxtNotText",
       "detail.securityTxtTooLarge",
       "detail.securityTxtOtherHost",
@@ -115,6 +118,9 @@
       "detail.securityTxt",
       "detail.securityTxtNotChecked",
       "detail.securityTxtEnteredHttp",
+      "detail.exposedFilesIncomplete",
+      "detail.exposedFiles",
+      "detail.exposedFilesOff",
       "detail.cspLoadUncertain",
       "detail.cspLoadUnassessed",
       "detail.cspLoadNone",

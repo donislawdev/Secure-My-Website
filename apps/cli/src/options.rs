@@ -23,6 +23,9 @@ pub struct Options {
     pub bearer_stdin: bool,
     pub include_token: bool,
     pub probe_http3: bool,
+    /// Ask each origin for files that should never be public. Turned on for each
+    /// run, never saved in a project.
+    pub exposed_files: bool,
     pub targets: Vec<String>,
 }
 
@@ -45,6 +48,8 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
             options.dry_run = true;
         } else if arg == "--probe-http3" && !options.probe_http3 {
             options.probe_http3 = true;
+        } else if arg == "--exposed-files" && !options.exposed_files {
+            options.exposed_files = true;
         } else if arg == "--bearer-stdin" && !options.bearer_stdin {
             options.bearer_stdin = true;
         } else if arg == "--status" && options.status_filter.is_none() {
@@ -147,6 +152,7 @@ impl Options {
                     || self.save_project_path.is_some()
                     || self.bearer_stdin
                     || self.probe_http3
+                    || self.exposed_files
                     || self.format.is_some()
                     || self.dry_run,
             );
@@ -171,16 +177,19 @@ impl Options {
                     || self.dry_run
                     || self.bearer_stdin
                     || self.include_token
-                    || self.probe_http3,
+                    || self.probe_http3
+                    || self.exposed_files,
             );
         }
         // A project carries its own HTTP/3 setting.
         fail(self.project_path.is_some() && self.probe_http3)?;
         if self.save_project_path.is_some() {
             // Saving a project audits nothing and writes no report. Found pages are
-            // searched first, which may send requests for sitemaps.
+            // searched first, which may send requests for sitemaps. A project never
+            // turns on requests for exposed files, so the option would do nothing.
             return fail(
                 self.project_path.is_some()
+                    || self.exposed_files
                     || self.format.is_some()
                     || self.output_path.is_some()
                     || self.baseline_path.is_some()

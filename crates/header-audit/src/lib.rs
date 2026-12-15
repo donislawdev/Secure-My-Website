@@ -9,6 +9,7 @@ pub mod comparison;
 pub mod cors_probe;
 pub mod evidence;
 pub mod export;
+pub mod exposed_files;
 pub mod files;
 pub mod http_entry;
 pub mod import;
@@ -61,7 +62,7 @@ pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
 
 /// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 19] = [
+pub const CHECK_IDS: [&str; 20] = [
     "https",
     "hsts",
     "csp",
@@ -81,6 +82,7 @@ pub const CHECK_IDS: [&str; 19] = [
     "cache",
     "redirect",
     "securitytxt",
+    "exposedfiles",
 ];
 
 pub const MAX_FIELDS: usize = 128;
@@ -150,6 +152,10 @@ pub struct ObservedSettings {
     /// in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cors_probe: Option<cors_probe::CorsProbe>,
+    /// What the origin the audit ended on answered when asked for files that
+    /// should never be public. Only when the scan was asked to look for them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exposed_files: Option<exposed_files::ExposedFiles>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
     /// What http://<host>/ answered, for an https address in a scan.
@@ -367,10 +373,27 @@ pub fn inspect(
     inspect_with(
         input,
         token,
-        probe_http3.then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
-        Some(&mut host_checks),
-        Some(&mut cors_probe::probe),
+        Probes {
+            http3: probe_http3
+                .then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
+            host: Some(&mut host_checks),
+            cors: Some(&mut cors_probe::probe),
+            exposed_files: None,
+        },
     )
+}
+
+/// The requests an audit sends besides its own, each when given. A scan supplies
+/// them so it can reuse one result for every address of an origin or host.
+pub(crate) struct Probes<'a> {
+    /// The HTTP/3 check of an origin.
+    pub(crate) http3: Option<&'a mut dyn FnMut(&str) -> protocol::Http3Probe>,
+    /// The checks of an https host.
+    pub(crate) host: Option<&'a mut dyn FnMut(&Url) -> HostChecks>,
+    /// Asks the https address the audit ended on as other sites.
+    pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
+    /// Asks the origin the audit ended on for files that should not be public.
+    pub(crate) exposed_files: Option<&'a mut dyn FnMut(&Url) -> exposed_files::ExposedFiles>,
 }
 
 /// The checks that send requests of their own, once per host.
@@ -388,17 +411,18 @@ pub(crate) fn host_checks(origin: &Url) -> HostChecks {
     }
 }
 
-/// One audit. `probe`, when given, runs the HTTP/3 check of an origin, and
-/// `entry_check` the checks of the host, so a scan can reuse one result for
-/// every address of that origin or host. `cors_check` asks the address the audit
-/// ended on as other sites.
+/// One audit, with the other requests of `probes`.
 pub(crate) fn inspect_with(
     input: &str,
     token: Option<&BearerToken>,
-    mut probe: Option<&mut dyn FnMut(&str) -> protocol::Http3Probe>,
-    entry_check: Option<&mut dyn FnMut(&Url) -> HostChecks>,
-    cors_check: Option<&mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
+    probes: Probes<'_>,
 ) -> Result<Report, InspectionFailure> {
+    let Probes {
+        http3: mut probe,
+        host: entry_check,
+        cors: cors_check,
+        exposed_files,
+    } = probes;
     let (mut audit, target) = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
         if let Some(probe) = probe.as_mut()
@@ -437,6 +461,13 @@ pub(crate) fn inspect_with(
         let probe = check(&target);
         rules::cors::apply_probe(&mut audit.findings, &probe);
         audit.settings.cors_probe = Some(probe);
+    }
+    // Also over http:// and after a redirect the audit did not follow: the files
+    // belong to the origin that answered, not to the page.
+    if let Some(check) = exposed_files {
+        let files = check(&target);
+        rules::exposed_files::apply(&mut audit.findings, &files);
+        audit.settings.exposed_files = Some(files);
     }
     Ok(audit)
 }

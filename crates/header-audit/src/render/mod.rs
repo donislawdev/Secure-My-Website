@@ -345,6 +345,7 @@ pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'s
         "cspload" if !rows.is_empty() => Some("cspLoad.scope"),
         "reporting" if !rows.is_empty() => Some("reporting.scope"),
         "securitytxt" if !rows.is_empty() => Some("securityTxt.scope"),
+        "exposedfiles" if !rows.is_empty() => Some("exposedFiles.scope"),
         "cookies" => Some("cookie.scope"),
         "disclosure" => Some("disclosure.scope"),
         "cache" => Some("cache.scope"),

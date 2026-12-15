@@ -383,12 +383,70 @@
       }
     },
     "isolation": {
-      "opener": { "value": "same-origin" },
+      "opener": {
+        "value": "same-origin"
+      },
       "openerReportOnly": "unrecognized",
-      "embedder": { "value": "require-corp" },
+      "embedder": {
+        "value": "require-corp"
+      },
       "embedderReportOnly": "missing",
       "resource": "repeated",
       "secureContext": false
+    },
+    "exposedFiles": {
+      "origin": "http://staging.shop.example.test:8080",
+      "answers": [
+        {
+          "file": "env",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "gitHead",
+          "status": 200,
+          "result": {
+            "kind": "found"
+          }
+        },
+        {
+          "file": "gitConfig",
+          "status": 200,
+          "result": {
+            "kind": "found"
+          }
+        },
+        {
+          "file": "htpasswd",
+          "status": 403,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "hgRequires",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "svnDb",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "serverStatus",
+          "status": 429,
+          "result": {
+            "kind": "rateLimited"
+          }
+        }
+      ]
     }
   },
   "httpVersion": "HTTP/1.1",
@@ -472,6 +530,34 @@
       "guidanceKey": "guidance.legacy"
     },
     {
+      "id": "mixed",
+      "status": "notApplicable",
+      "titleKey": "check.mixed",
+      "detailKey": "detail.mixedHttpPage",
+      "guidanceKey": "guidance.https"
+    },
+    {
+      "id": "integrity",
+      "status": "notApplicable",
+      "titleKey": "check.integrity",
+      "detailKey": "detail.pageNotRead",
+      "guidanceKey": "guidance.pageNotRead"
+    },
+    {
+      "id": "cspload",
+      "status": "notApplicable",
+      "titleKey": "check.cspload",
+      "detailKey": "detail.pageNotRead",
+      "guidanceKey": "guidance.pageNotRead"
+    },
+    {
+      "id": "reporting",
+      "status": "notApplicable",
+      "titleKey": "check.reporting",
+      "detailKey": "detail.reportingNone",
+      "guidanceKey": "guidance.reportingNone"
+    },
+    {
       "id": "cookies",
       "status": "warning",
       "titleKey": "check.cookies",
@@ -491,6 +577,27 @@
       "titleKey": "check.cache",
       "detailKey": "detail.cacheCookieCopy",
       "guidanceKey": "guidance.cacheCookie"
+    },
+    {
+      "id": "redirect",
+      "status": "notApplicable",
+      "titleKey": "check.redirect",
+      "detailKey": "detail.redirectEnteredHttp",
+      "guidanceKey": "guidance.httpsAfterHttp"
+    },
+    {
+      "id": "securitytxt",
+      "status": "notApplicable",
+      "titleKey": "check.securitytxt",
+      "detailKey": "detail.securityTxtEnteredHttp",
+      "guidanceKey": "guidance.securityTxtEnteredHttp"
+    },
+    {
+      "id": "exposedfiles",
+      "status": "warning",
+      "titleKey": "check.exposedfiles",
+      "detailKey": "detail.exposedFilesRepository",
+      "guidanceKey": "guidance.exposedFilesRepository"
     }
   ]
 }

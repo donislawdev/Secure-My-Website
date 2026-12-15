@@ -16,6 +16,7 @@ import "./accepted.test.ts";
 import "./cspSelection.test.ts";
 import "./corsMaxAge.test.ts";
 import "./corsProbe.test.ts";
+import "./exposedFiles.test.ts";
 import "./cspDuplicates.test.ts";
 import "./cspNone.test.ts";
 import "./cspInline.test.ts";

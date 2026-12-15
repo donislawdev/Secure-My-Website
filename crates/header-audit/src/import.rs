@@ -109,6 +109,7 @@ struct InputSettings {
     cors_requests: Option<crate::CorsRequestLists>,
     cors_max_age: Option<crate::CorsMaxAge>,
     cors_probe: Option<crate::cors_probe::CorsProbe>,
+    exposed_files: Option<crate::exposed_files::ExposedFiles>,
     facts: Vec<InputFact>,
     hsts: Option<ObservedHsts>,
     nosniff: Option<String>,
@@ -155,6 +156,10 @@ impl InputSettings {
                 .is_some_and(|declared| !declared.valid())
             || self.cors_max_age.as_ref().is_some_and(|age| !age.valid())
             || self.cors_probe.as_ref().is_some_and(|probe| !probe.valid())
+            || self
+                .exposed_files
+                .as_ref()
+                .is_some_and(|files| !files.valid())
             || self
                 .cors_exposure
                 .as_ref()
@@ -231,6 +236,7 @@ impl InputSettings {
             cors_requests: self.cors_requests,
             cors_max_age: self.cors_max_age,
             cors_probe: self.cors_probe,
+            exposed_files: self.exposed_files,
             content_type: self.content_type,
             hsts: self.hsts,
             nosniff: select(

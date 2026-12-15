@@ -301,24 +301,37 @@ pub(crate) fn address(url: &Url) -> String {
 pub fn run(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
-    probe_http3: bool,
+    options: ScanOptions,
     stop: &AtomicBool,
     progress: impl FnMut(usize),
 ) -> ScanRun {
     run_with(
         plan,
         token,
-        probe_http3.then_some(protocol::probe_origin),
+        options.probe_http3.then_some(protocol::probe_origin),
+        options.exposed_files.then_some(crate::exposed_files::probe),
         stop,
         progress,
     )
 }
 
-/// [`run`] with the HTTP/3 check supplied by the caller.
+/// The requests a scan sends only when asked. Each has a switch of its own, so
+/// a new one never starts in a scan that was set up before it existed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScanOptions {
+    /// Checks HTTP/3 on each origin.
+    pub probe_http3: bool,
+    /// Asks each origin for files that should never be public.
+    pub exposed_files: bool,
+}
+
+/// [`run`] with the HTTP/3 check and the request for exposed files supplied by
+/// the caller.
 pub(crate) fn run_with(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
     mut check: Option<impl FnMut(&str) -> Http3Probe>,
+    mut files_check: Option<impl FnMut(&reqwest::Url) -> crate::exposed_files::ExposedFiles>,
     stop: &AtomicBool,
     mut progress: impl FnMut(usize),
 ) -> ScanRun {
@@ -347,6 +360,20 @@ pub(crate) fn run_with(
         entries_checked.push((host, result.clone()));
         result
     };
+    // One request per file and origin. A later address of the same origin reuses
+    // the answers.
+    let mut files_probe = files_check.as_mut().map(|check| {
+        let mut asked: Vec<(String, crate::exposed_files::ExposedFiles)> = Vec::new();
+        move |target: &reqwest::Url| {
+            let origin = target.origin().ascii_serialization();
+            if let Some((_, result)) = asked.iter().find(|(seen, _)| *seen == origin) {
+                return result.clone();
+            }
+            let result = check(target);
+            asked.push((origin, result.clone()));
+            result
+        }
+    });
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
     let mut entries = Vec::with_capacity(plan.requests.len());
@@ -363,9 +390,14 @@ pub(crate) fn run_with(
             match crate::inspect_with(
                 request,
                 token,
-                probe,
-                Some(&mut entry_check),
-                Some(&mut crate::cors_probe::probe),
+                crate::Probes {
+                    http3: probe,
+                    host: Some(&mut entry_check),
+                    cors: Some(&mut crate::cors_probe::probe),
+                    exposed_files: files_probe.as_mut().map(|probe| {
+                        probe as &mut dyn FnMut(&reqwest::Url) -> crate::exposed_files::ExposedFiles
+                    }),
+                },
             ) {
                 Ok(report) => ScanOutcome::Report(Box::new(report)),
                 Err(failure) => ScanOutcome::Failure(failure),

@@ -44,6 +44,13 @@ impl ObservedSettings {
                 .map(|legacy| legacy.display_rows(language))
                 .unwrap_or_default();
         }
+        if check == "exposedfiles" {
+            return self
+                .exposed_files
+                .as_ref()
+                .map(|files| files.display_rows(language))
+                .unwrap_or_default();
+        }
         let mut rows: Vec<_> = self
             .rows(check, language)
             .into_iter()

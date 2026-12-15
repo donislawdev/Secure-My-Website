@@ -338,6 +338,8 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     canSubmit: true,
     probeHttp3: false,
     setProbeHttp3: noop,
+    exposedFiles: false,
+    setExposedFiles: noop,
     authentication: "none",
     changeAuthentication: noop,
     tokenInput: { current: null },
@@ -1265,6 +1267,22 @@ export default function Catalog() {
           accepted={sceneAccepted()}
           project={sceneProject()}
           audit={sceneAudit({})}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: looking for exposed files turned on" t={t} language={language}>
+        <AuditScreen
+          pages={scenePages()}
+          accepted={sceneAccepted()}
+          project={sceneProject()}
+          audit={sceneAudit({
+            targets: rowsOf(scanOf(liveReport)),
+            probeHttp3: true,
+            exposedFiles: true,
+          })}
           language={language}
           exporting={false}
           onExportBusy={noop}

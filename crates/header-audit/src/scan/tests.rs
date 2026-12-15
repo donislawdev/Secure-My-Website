@@ -172,9 +172,13 @@ fn a_list_file_must_be_a_readable_file_within_the_limit() {
 fn a_stopped_scan_records_every_address_it_did_not_request() {
     let plan = plan(&["https://shop.test/a", "https://shop.test/b"]).unwrap();
     let mut called = Vec::new();
-    let scan = run(&plan, None, false, &AtomicBool::new(true), |i| {
-        called.push(i)
-    });
+    let scan = run(
+        &plan,
+        None,
+        ScanOptions::default(),
+        &AtomicBool::new(true),
+        |i| called.push(i),
+    );
     assert!(called.is_empty());
     assert_eq!(scan.failures(), 2);
     for (entry, address) in scan.entries.iter().zip(plan.addresses()) {
@@ -188,9 +192,13 @@ fn a_token_the_plan_did_not_check_is_never_sent() {
     let token = BearerToken::new("test-only".into()).unwrap();
     for (bearer, token) in [(false, Some(&token)), (true, None)] {
         let plan = ScanPlan::new(&["https://api.test/a"], bearer).unwrap();
-        let scan = run(&plan, token, false, &AtomicBool::new(false), |_| {
-            panic!("no address may be requested")
-        });
+        let scan = run(
+            &plan,
+            token,
+            ScanOptions::default(),
+            &AtomicBool::new(false),
+            |_| panic!("no address may be requested"),
+        );
         assert_eq!(scan.entries[0].failure().unwrap().key, "error.tokenInput");
     }
 }
@@ -223,6 +231,7 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
             assert!(probed == origin || probed == other, "{probed}");
             Http3Probe::Unconfirmed
         }),
+        None::<fn(&reqwest::Url) -> crate::exposed_files::ExposedFiles>,
         &AtomicBool::new(false),
         |i| seen.push(i),
     );
@@ -316,10 +325,22 @@ fn the_window_learns_which_address_failed_and_which_one_is_being_checked() {
         serde_json::json!({"position": 2, "total": 2, "address": "https://shop.test/b"})
     );
     // Only a scan of one address turns its failure into the result.
-    let stopped = run(&planned, None, false, &AtomicBool::new(true), |_| {});
+    let stopped = run(
+        &planned,
+        None,
+        ScanOptions::default(),
+        &AtomicBool::new(true),
+        |_| {},
+    );
     assert!(stopped.only_failure().is_none());
     let one = plan(&["https://shop.test/"]).unwrap();
-    let stopped = run(&one, None, false, &AtomicBool::new(true), |_| {});
+    let stopped = run(
+        &one,
+        None,
+        ScanOptions::default(),
+        &AtomicBool::new(true),
+        |_| {},
+    );
     assert_eq!(stopped.only_failure().unwrap().key, "error.scanStopped");
 }
 

@@ -1,0 +1,55 @@
+---
+title: Exposed files
+linkTitle: Exposed files
+seoTitle: "Exposed files check: /.env, /.git and phpinfo on your site"
+description: "Find out whether /.env, the .git folder, .htpasswd, phpinfo.php or other files that should never be public can be downloaded from your site."
+check: exposedfiles
+headers: ["/.env", "/.git/HEAD", "/phpinfo.php"]
+lead: "A file left in the published folder, such as .env or the .git folder, hands your passwords or your source code to anyone who asks for it by name."
+sources:
+  - "[OWASP Web Security Testing Guide: Review Old Backup and Unreferenced Files](https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/04-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/)"
+  - "[Git: repository layout](https://git-scm.com/docs/gitrepository-layout)"
+  - "[Apache: mod_status](https://httpd.apache.org/docs/2.4/mod/mod_status.html)"
+---
+
+## What it is
+
+A web server publishes a folder, and anything left in it can be downloaded by anyone who knows its name. Some names are known to everybody: `.env` files with passwords and keys, the `.git` folder of a repository, `.htpasswd` with password hashes, the Apache status page and `phpinfo.php`. Automated scanners ask every site they find for them.
+
+## What the program looks at
+
+Only when you turn it on: in the window, tick {{< program "exposedFiles.option" >}} next to {{< program "check.exposedfiles" >}}, and on the command line add `--exposed-files`. It is never saved in a project, so a saved scan does not start it on its own.
+
+Once for each site of the scan, the program asks for these nine paths, in this order: `/.env`, `/.git/HEAD`, `/.git/config`, `/.htpasswd`, `/.hg/requires`, `/.svn/wc.db`, `/server-status`, `/phpinfo.php` and `/.DS_Store`. Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD`, so a page your site shows for every address does not count. The report keeps only which files could be downloaded, never what is in them. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
+
+Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
+
+## What the program says
+
+| Result | When |
+|---|---|
+| {{< status "warning" >}} | `/.env` or `/.htpasswd` can be downloaded, or files of a Git, Mercurial or Subversion repository, or the Apache status page or `phpinfo.php`. |
+| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. |
+| {{< status "info" >}} | No file on the list could be downloaded, but not every file was asked, because the site asked to slow down or stopped answering. |
+| {{< status "pass" >}} | None of the nine files could be downloaded. Files with other names can still be exposed. |
+| {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |
+
+## What to do
+
+Publish only what the site needs: build or copy it into a folder of its own, without `.git`, `.env` and other working files. Then deny every path that starts with a dot, except `/.well-known/`, which security.txt and certificates use. In nginx:
+
+```nginx
+location ~ /\.(?!well-known/) {
+    deny all;
+}
+```
+
+In Apache:
+
+```apache
+<LocationMatch "/\.(?!well-known/)">
+    Require all denied
+</LocationMatch>
+```
+
+If a file with passwords or keys could be downloaded, change every password and key in it. Removing the file does not undo a copy someone already made. Allow `/server-status` only from your own addresses, and delete `phpinfo.php` from the server.

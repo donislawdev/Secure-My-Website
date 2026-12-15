@@ -42,11 +42,12 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Nineteen checks** - HTTPS and the certificate, the redirect from http://, HSTS,
+- **Twenty checks** - HTTPS and the certificate, the redirect from http://, HSTS,
   Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame protection,
   Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the integrity of
   scripts from other hosts, whether the CSP blocks what the page loads, violation reporting,
-  cookies, headers that name your server software, response caching, and security.txt.
+  cookies, headers that name your server software, response caching, security.txt, and, when you
+  turn it on, files that should never be public, such as `/.env` and `/.git/HEAD`.
   [What each one looks at](#what-it-checks).
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
@@ -322,8 +323,9 @@ something actually gets worse.
 ## What it checks
 
 Every check reads the response of the page you entered, and the redirects on the way to it. The
-HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host. Each
-result says what it means, what could go wrong and, for a problem, what to send instead.
+HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host, and
+looking for exposed files, which you turn on for a scan, asks each site for nine files. Each result
+says what it means, what could go wrong and, for a problem, what to send instead.
 
 | Check | What it looks at | To fix when |
 |---|---|---|
@@ -346,6 +348,7 @@ result says what it means, what could go wrong and, for a problem, what to send 
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
+| Exposed files | only when you turn it on, whether `/.env`, `/.git/HEAD`, `/.git/config`, `/.htpasswd`, `/.hg/requires`, `/.svn/wc.db`, `/server-status`, `/phpinfo.php` and `/.DS_Store` can be downloaded from each site, without keeping what is in them | a file with passwords or keys, a code repository, or the server status or phpinfo page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read
@@ -372,8 +375,9 @@ that says so.
   paper and still break the page, or be undone by the page's own code. For CORS it also asks as a few
   other sites, but sends no preflight. Try a change in a browser before you rely on it.
 - **Not a vulnerability scanner.** In order means the checked headers are set the way the guidance
-  recommends. It says nothing about the code, the server or the data behind them. There is no
-  overall score, on purpose.
+  recommends. It says nothing about the code, the server or the data behind them. Looking for
+  exposed files asks for nine well-known names only, so it cannot tell you that nothing else is
+  exposed. There is no overall score, on purpose.
 - **Each page can send different headers.** An error page, a login page or a page behind another CDN
   rule may differ from the home page. Check the pages that matter, or let **Find pages** suggest them.
 - **Up to 20 addresses in one scan.** It is a sample, not a crawl.
@@ -391,9 +395,11 @@ that says so.
 
 Secure My Website sends the request a browser sends when somebody opens the page, and the few more
 listed under [What it sends and what it keeps](#what-it-sends-and-what-it-keeps), and reads what
-comes back. It does not try passwords, send attack payloads or look for
-hidden pages. Still, check your own sites or sites you have permission to check, and send a token
-only to the API it belongs to.
+comes back. It does not try passwords or send attack payloads, and it looks for files that should
+not be public only when you turn that on, and then for nine well-known names. Still, check your own
+sites or sites you have permission to check, and send a token only to the API it belongs to.
+Attackers look for the same files, so the security tools of a site may block your address for a
+while when you look for them.
 
 ## Your report can name private hosts
 
@@ -674,6 +680,13 @@ token, and the token is never decoded, checked or refreshed.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
+- Only when you turn on looking for exposed files, one `GET` for each of `/.env`, `/.git/HEAD`,
+  `/.git/config`, `/.htpasswd`, `/.hg/requires`, `/.svn/wc.db`, `/server-status`, `/phpinfo.php`
+  and `/.DS_Store`, in this order, once for each site the scan ends on and never with a token or cookies. It follows no
+  redirects and reads at most 8 KB of each answer to compare it with what that file looks like, then
+  drops it. The report keeps only which files could be downloaded, never what is in them. After a
+  429 answer or a request that gets no answer, the rest are not asked. A project file never turns
+  it on.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
 - No telemetry, no update check, no account and no scan history.
 - Files only when you save a report, a project or a list of addresses, plus a small `settings.json`

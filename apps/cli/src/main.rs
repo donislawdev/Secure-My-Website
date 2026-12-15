@@ -7,12 +7,13 @@ use header_audit::{
     accepted::{self, AcceptedWarnings, Judge},
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
+    exposed_files::ExposedFile,
     pages::{self, FoundPages, PagesError},
     project::{self, ProjectError, SaveMode, ScanProject},
     render::terminal::{
         ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
     },
-    scan::{self, ListedAddress, PlanError, ScanPlan, ScanRun},
+    scan::{self, ListedAddress, PlanError, ScanOptions, ScanPlan, ScanRun},
     text::{Language, english as t},
 };
 use options::Options;
@@ -57,6 +58,7 @@ fn run() -> Result<u8, &'static str> {
         bearer_stdin,
         include_token,
         probe_http3,
+        exposed_files,
         targets,
     } = options::parse(&args)?;
     if let Some(path) = report_path {
@@ -201,6 +203,10 @@ fn run() -> Result<u8, &'static str> {
         if probe_http3 {
             line(t("protocol.probeHelp"))?;
         }
+        if exposed_files {
+            let paths: Vec<_> = ExposedFile::ALL.iter().map(|file| file.path()).collect();
+            line(&t("exposedFiles.dryRun").replace("{paths}", &paths.join(", ")))?;
+        }
         if include_token {
             line(t("export.includeToken"))?;
         }
@@ -227,7 +233,10 @@ fn run() -> Result<u8, &'static str> {
     let scan = scan::run(
         &plan,
         token.as_ref(),
-        probe_http3,
+        ScanOptions {
+            probe_http3,
+            exposed_files,
+        },
         &AtomicBool::new(false),
         |index| {
             // One line per address on stderr, so a long scan shows where it is.

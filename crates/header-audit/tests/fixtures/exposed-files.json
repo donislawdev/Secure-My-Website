@@ -1,0 +1,656 @@
+[
+  {
+    "name": "every file answered without its contents",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "two files found",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 200, "result": {"kind": "found"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 206, "result": {"kind": "found"}}
+      ]
+    }
+  },
+  {
+    "name": "a page shown for every address",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 200, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 200, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a redirect, a refusal and an error page",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 302, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 403, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 500, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a rate limit ends the list",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 429, "result": {"kind": "rateLimited"}}
+      ]
+    }
+  },
+  {
+    "name": "a rate limit on the first file",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 429, "result": {"kind": "rateLimited"}}
+      ]
+    }
+  },
+  {
+    "name": "the first request failed",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": null, "result": {"kind": "failed", "key": "error.connection"}}
+      ]
+    }
+  },
+  {
+    "name": "the last request failed",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
+      ]
+    }
+  },
+  {
+    "name": "a file found, then a failed request",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 200, "result": {"kind": "found"}},
+        {"file": "gitHead", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
+      ]
+    }
+  },
+  {
+    "name": "http origin with a port",
+    "valid": true,
+    "files": {
+      "origin": "http://127.0.0.1:8080",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "IPv6 origin",
+    "valid": true,
+    "files": {
+      "origin": "https://[::1]:8443",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "no answers",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+      ]
+    }
+  },
+  {
+    "name": "no origin",
+    "valid": false,
+    "files": {
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "origin with a path",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test/admin",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "origin with a trailing slash",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test/",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "origin of another scheme",
+    "valid": false,
+    "files": {
+      "origin": "ftp://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "origin with a default port written out",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test:443",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "files out of order",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a list that does not start at the first file",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a file asked twice",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a list cut short without a reason",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an answer after a rate limit",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 429, "result": {"kind": "rateLimited"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an answer after a failed request",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": null, "result": {"kind": "failed", "key": "error.connection"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "found with a 404",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "found"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "found with a redirect",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 301, "result": {"kind": "found"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "found without a status",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": null, "result": {"kind": "found"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "not found with a 429",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 429, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "not found with a status out of range",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 600, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "not found without a status",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": null, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "rate limited with a 503",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 503, "result": {"kind": "rateLimited"}}
+      ]
+    }
+  },
+  {
+    "name": "a failed request with a status",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 500, "result": {"kind": "failed", "key": "error.connection"}}
+      ]
+    }
+  },
+  {
+    "name": "a failed request with a key that is not an error",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": null, "result": {"kind": "failed", "key": "detail.exposedFiles"}}
+      ]
+    }
+  },
+  {
+    "name": "a failed request with an unknown error",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": null, "result": {"kind": "failed", "key": "error.madeUp"}}
+      ]
+    }
+  },
+  {
+    "name": "an extra field in a result without fields",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound", "status": 404}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an extra field in a file found",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 200, "result": {"kind": "found", "contents": "APP_KEY=secret"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an extra field in a rate limit",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 429, "result": {"kind": "rateLimited", "after": 60}}
+      ]
+    }
+  },
+  {
+    "name": "an extra field in an answer",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}, "size": 12},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an extra field next to the answers",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ],
+      "contents": "APP_KEY=secret"
+    }
+  },
+  {
+    "name": "an unknown file",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitIndex", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an unknown result",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "env", "status": 404, "result": {"kind": "blocked"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path instead of a file name",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"file": "/.env", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
+        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  }
+]

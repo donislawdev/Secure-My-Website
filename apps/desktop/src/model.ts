@@ -23,6 +23,7 @@ export const checkIds = [
   "cache",
   "redirect",
   "securitytxt",
+  "exposedfiles",
 ] as const;
 const findingIds: readonly string[] = checkIds;
 

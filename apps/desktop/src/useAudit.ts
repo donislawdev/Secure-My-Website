@@ -29,6 +29,8 @@ export function useAudit(exporting: boolean) {
   const [targets, setTargets] = useState<AddressRow[]>(rows.initial);
   const [pasteTruncated, setPasteTruncated] = useState(false);
   const [probeHttp3, setProbeHttp3] = useState(false);
+  // Turned on for each run, never saved, and off again when a project fills the form.
+  const [exposedFiles, setExposedFiles] = useState(false);
   const [authentication, setAuthentication] = useState<Authentication>("none");
   const tokenInput = useRef<HTMLInputElement>(null);
   const active = useRef(false);
@@ -87,6 +89,7 @@ export function useAudit(exporting: boolean) {
         urls: sent.map((row) => row.url),
         bearerToken,
         probeHttp3,
+        exposedFiles,
         onProgress,
       });
       bearerToken = null;
@@ -158,6 +161,7 @@ export function useAudit(exporting: boolean) {
     setPasteTruncated(false);
     setAuthentication(project.authentication);
     setProbeHttp3(project.probeHttp3);
+    setExposedFiles(false);
     setErrorPosition(null);
   }
 
@@ -200,6 +204,8 @@ export function useAudit(exporting: boolean) {
     markInvalid: setErrorPosition,
     probeHttp3,
     setProbeHttp3,
+    exposedFiles,
+    setExposedFiles,
     authentication,
     changeAuthentication,
     tokenInput,

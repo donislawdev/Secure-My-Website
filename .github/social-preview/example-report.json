@@ -134,6 +134,13 @@
       "id": "securitytxt",
       "status": "notApplicable",
       "titleKey": "check.securitytxt"
+    },
+    {
+      "detailKey": "detail.exposedFilesOff",
+      "guidanceKey": "guidance.exposedFilesOff",
+      "id": "exposedfiles",
+      "status": "notApplicable",
+      "titleKey": "check.exposedfiles"
     }
   ],
   "headerCount": 11,

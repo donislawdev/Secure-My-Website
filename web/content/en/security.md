@@ -13,10 +13,11 @@ lead: "Secure My Website runs on your machine and connects only to the sites you
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each naming another site in the `Origin` header, to see which sites may read the response: `https://secure-my-website.invalid`, `null`, the host name followed by `.secure-my-website.invalid`, and `http://` of the same host. Never with a token, no redirects followed, and only the CORS headers of the answers are read. When the first one may read the response, or the site answers 429 (too many requests), the others are not sent.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
+- Only when you turn on [looking for exposed files](/checks/exposed-files), one `GET` for each of nine files that should never be public, such as `/.env` and `/.git/HEAD`, once for each site of the scan. Never with a token or cookies, no redirects followed, and at most 8 KB of each answer is read and then dropped. The report keeps only which files could be downloaded, never what is in them. After a 429 answer or a request with no answer, the rest are not asked. A project file never turns it on.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
 - A [Bearer token](/docs/bearer-token) only to the HTTPS addresses you entered, never after a redirect.
 
-It does not try passwords, send attack payloads or look for hidden pages. Still, check your own sites or sites you have permission to check, and send a token only to the API it belongs to.
+It does not try passwords or send attack payloads, and it looks for files that should not be public only when you turn that on, and then for nine well-known names. Attackers look for the same files, so the security tools of a site may block your address for a while. Still, check your own sites or sites you have permission to check, and send a token only to the API it belongs to.
 
 ## What it keeps
 
