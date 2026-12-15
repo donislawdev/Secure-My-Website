@@ -1,0 +1,22 @@
+# Rendered by .github/scripts/feeds.py - do not edit the rendered copy.
+#
+# The package DOWNLOADS the release archive instead of carrying it: the archive
+# is the same file, checksum and all, that the release page publishes, and a
+# package with no binaries inside owes the moderators no VERIFICATION.txt.
+# Chocolatey puts a shim for the program on PATH and takes the folder and the
+# shim away again at uninstall.
+#
+# Windows PowerShell 5.1 is what Chocolatey runs package scripts with, so this
+# file is ASCII and uses no PowerShell 7 syntax.
+$ErrorActionPreference = 'Stop'
+$toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
+
+Install-ChocolateyZipPackage `
+    -PackageName $env:ChocolateyPackageName `
+    -Url64bit '{{CLI_ZIP_URL}}' `
+    -Checksum64 '{{CLI_ZIP_SHA256}}' `
+    -ChecksumType64 'sha256' `
+    -UnzipLocation $toolsDir
+
+Write-Host ''
+Write-Host 'Type {{CLI_COMMAND}} --help to see the options.'
