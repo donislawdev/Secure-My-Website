@@ -309,7 +309,9 @@ pub fn run(
         plan,
         token,
         options.probe_http3.then_some(protocol::probe_origin),
-        options.exposed_files.then_some(crate::exposed_files::probe),
+        options
+            .exposed_files
+            .then_some(crate::exposed_files::ask_list),
         stop,
         progress,
     )
@@ -321,17 +323,18 @@ pub fn run(
 pub struct ScanOptions {
     /// Checks HTTP/3 on each origin.
     pub probe_http3: bool,
-    /// Asks each origin for files that should never be public.
+    /// Asks each origin, and the first folder of each address, for files that
+    /// should never be public.
     pub exposed_files: bool,
 }
 
-/// [`run`] with the HTTP/3 check and the request for exposed files supplied by
-/// the caller.
+/// [`run`] with the HTTP/3 check and the requests for exposed files under one
+/// base address supplied by the caller.
 pub(crate) fn run_with(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
     mut check: Option<impl FnMut(&str) -> Http3Probe>,
-    mut files_check: Option<impl FnMut(&reqwest::Url) -> crate::exposed_files::ExposedFiles>,
+    files_check: Option<impl FnMut(&str) -> crate::exposed_files::List>,
     stop: &AtomicBool,
     mut progress: impl FnMut(usize),
 ) -> ScanRun {
@@ -360,20 +363,12 @@ pub(crate) fn run_with(
         entries_checked.push((host, result.clone()));
         result
     };
-    // One request per file and origin. A later address of the same origin reuses
-    // the answers.
-    let mut files_probe = files_check.as_mut().map(|check| {
-        let mut asked: Vec<(String, crate::exposed_files::ExposedFiles)> = Vec::new();
-        move |target: &reqwest::Url| {
-            let origin = target.origin().ascii_serialization();
-            if let Some((_, result)) = asked.iter().find(|(seen, _)| *seen == origin) {
-                return result.clone();
-            }
-            let result = check(target);
-            asked.push((origin, result.clone()));
-            result
-        }
-    });
+    // One request per file, origin and folder. A later address of the same origin
+    // or folder reuses the answers.
+    let mut files_lists = files_check.map(crate::exposed_files::Lists::new);
+    let mut files_probe = files_lists
+        .as_mut()
+        .map(|lists| move |target: &reqwest::Url| lists.for_address(target));
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
     let mut entries = Vec::with_capacity(plan.requests.len());

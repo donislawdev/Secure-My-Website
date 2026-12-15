@@ -3,7 +3,7 @@
 use super::{finding, rank};
 use crate::{
     Finding, Status,
-    exposed_files::{ExposedFiles, FILES, FileKind, FileResult, PageResult, listed},
+    exposed_files::{ExposedFiles, FileKind, FileResult, Folder, PageResult, listed},
 };
 
 /// A debug page, at the missing page or on the list.
@@ -29,33 +29,36 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
     }
 }
 
-/// The most serious thing found: passwords before a repository before a debug
-/// page before a log before server details. Without anything found, whether the
-/// missing page and every file were asked and answered.
+/// The most serious thing found at the origin or in the folder: passwords before
+/// a repository before a debug page before a log before server details. Without
+/// anything found, whether the missing page and every file were asked and
+/// answered in both places.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
-    let page = match files.missing_page.result {
-        PageResult::Debug { .. } => Some(DEBUG),
-        PageResult::ServerVersion { .. } => Some(SERVER_VERSION),
-        _ => None,
-    };
     let found = files
-        .answers
-        .iter()
-        .filter(|answer| answer.result == FileResult::Found {})
-        .filter_map(|answer| listed(&answer.path))
-        .map(|file| meaning(file.kind))
-        .chain(page)
+        .lists()
+        .flat_map(|list| {
+            let page = match list.missing_page.result {
+                PageResult::Debug { .. } => Some(DEBUG),
+                PageResult::ServerVersion { .. } => Some(SERVER_VERSION),
+                _ => None,
+            };
+            list.answers
+                .iter()
+                .filter(|answer| answer.result == FileResult::Found {})
+                .filter_map(|answer| listed(&answer.path))
+                .map(|file| meaning(file.kind))
+                .chain(page)
+        })
         .min_by_key(|&(status, _, order)| (rank(status), order));
     if let Some((status, detail, _)) = found {
         return (status, detail);
     }
-    let complete = files.missing_page.result == PageResult::Other {}
-        && files.answers.len() == FILES.len()
-        && files
-            .answers
-            .iter()
-            .all(|answer| answer.result == FileResult::NotFound {});
-    if complete {
+    // A folder not asked leaves the result open, like a file not asked.
+    let folder_asked = !matches!(
+        files.folder,
+        Some(Folder::OverLimit { .. } | Folder::Stopped { .. })
+    );
+    if folder_asked && files.lists().all(|list| list.clean()) {
         (Status::Pass, "detail.exposedFiles")
     } else {
         (Status::Info, "detail.exposedFilesIncomplete")
@@ -93,7 +96,7 @@ mod tests {
     use super::outcome;
     use crate::Status;
     use crate::exposed_files::{
-        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, MissingPage, PageResult,
+        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, Folder, MissingPage, PageResult,
         ServerSoftware,
     };
 
@@ -138,6 +141,52 @@ mod tests {
             origin: "https://shop.test".into(),
             missing_page: missing(PageResult::Other {}),
             answers,
+            folder: None,
+        }
+    }
+
+    /// The answers at the origin and the same files found in the folder /app/.
+    fn in_folder(found: &[&str], page: PageResult) -> ExposedFiles {
+        let folder = answers(found, None, FILES.len());
+        ExposedFiles {
+            folder: Some(Folder::Asked {
+                path: "/app/".into(),
+                missing_page: missing(page),
+                answers: folder.answers,
+            }),
+            ..answers(&[], None, FILES.len())
+        }
+    }
+
+    #[test]
+    fn what_the_folder_shows_counts_with_the_origin() {
+        let other = || PageResult::Other {};
+        let mut origin_log = in_folder(&["/.env"], other());
+        origin_log.answers = answers(&["/error_log"], None, FILES.len()).answers;
+        let cases = [
+            (
+                in_folder(&[], other()),
+                (Status::Pass, "detail.exposedFiles"),
+            ),
+            (
+                in_folder(&["/.git/HEAD"], other()),
+                (Status::Warning, "detail.exposedFilesRepository"),
+            ),
+            (
+                in_folder(
+                    &[],
+                    PageResult::Debug {
+                        page: DebugPage::Symfony,
+                    },
+                ),
+                (Status::Warning, "detail.exposedFilesDebug"),
+            ),
+            // Passwords in the folder outrank a log at the origin.
+            (origin_log, (Status::Warning, "detail.exposedFilesSecrets")),
+        ];
+        for (files, expected) in cases {
+            assert!(files.valid(), "{files:?}");
+            assert_eq!(outcome(&files), expected, "{files:?}");
         }
     }
 
@@ -263,6 +312,18 @@ mod tests {
             answers(&[], Some(failed()), FILES.len()),
             stopped_first,
             failed_first,
+            ExposedFiles {
+                folder: Some(Folder::OverLimit {
+                    path: "/app/".into(),
+                }),
+                ..answers(&[], None, FILES.len())
+            },
+            ExposedFiles {
+                folder: Some(Folder::Stopped {
+                    path: "/app/".into(),
+                }),
+                ..answers(&[], None, FILES.len())
+            },
         ] {
             assert!(files.valid());
             assert_eq!(

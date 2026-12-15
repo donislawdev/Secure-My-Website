@@ -3,11 +3,12 @@
 //! page or names the server version. Sent only when the user turns them on.
 //!
 //! One GET for [`MISSING_PAGE`], then one per file of a fixed list, to the origin
-//! the audit ended on, without a token or cookies and without following
-//! redirects. At most `MAX_READ_BYTES` of each body are read, compared with what
-//! that page or file looks like, wiped and dropped. The report keeps which page
-//! or file was recognized, never the contents. A 429 or a request that failed
-//! ends the list for that origin.
+//! the audit ended on and then to the first folder of its address, such as /app/,
+//! without a token or cookies and without following redirects. At most
+//! `MAX_READ_BYTES` of each body are read, compared with what that page or file
+//! looks like, wiped and dropped. The report keeps which page or file was
+//! recognized, never the contents. A 429 or a request that failed ends the list,
+//! and no folder of that origin is asked after it.
 //!
 //! [`FILES`] is the one list. A test writes it to resources/exposed-files.json,
 //! which the desktop app reads, so the window cannot ask about other paths.
@@ -31,8 +32,12 @@ pub const MAX_READ_BYTES: usize = 8 * 1024;
 /// log who asked.
 pub const MISSING_PAGE: &str = "/secure-my-website-no-such-page";
 
-/// The time all the files of one origin may take together. Each request also
-/// stops at the deadline of one request.
+/// The most folders of one origin asked in one scan. Each costs as many requests
+/// as the origin itself.
+pub const MAX_FOLDERS: usize = 3;
+
+/// The time all the files of one origin, or of one folder, may take together.
+/// Each request also stops at the deadline of one request.
 const BUDGET: Duration = Duration::from_secs(60);
 
 /// One file asked for: where it is and what it is.
@@ -323,6 +328,203 @@ pub struct ExposedFiles {
     /// One answer for each file asked, in list order. Shorter than the list when a
     /// 429 or a failed request ended it, and empty when the missing page did.
     pub answers: Vec<FileAnswer>,
+    /// The first folder of the address, when it has one. Absent, never null.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_folder"
+    )]
+    pub folder: Option<Folder>,
+}
+
+fn deserialize_folder<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Folder>, D::Error> {
+    Folder::deserialize(deserializer).map(Some)
+}
+
+/// The first folder of the address, such as /app/ for /app/page, where an
+/// application can be published apart from the rest of the site.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind",
+    deny_unknown_fields
+)]
+pub enum Folder {
+    /// The missing page and the files, asked in the folder.
+    Asked {
+        path: String,
+        missing_page: MissingPage,
+        answers: Vec<FileAnswer>,
+    },
+    /// Not asked: the scan already asked [`MAX_FOLDERS`] folders of the origin.
+    OverLimit { path: String },
+    /// Not asked: a 429 or a failed request ended the list of the origin, or of
+    /// a folder of it asked before, so the site gets no more requests.
+    Stopped { path: String },
+}
+
+impl Folder {
+    pub fn path(&self) -> &str {
+        match self {
+            Self::Asked { path, .. } | Self::OverLimit { path } | Self::Stopped { path } => path,
+        }
+    }
+}
+
+/// The answers of one place, the origin or one of its folders.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct List {
+    pub missing_page: MissingPage,
+    pub answers: Vec<FileAnswer>,
+}
+
+impl List {
+    /// Whether a 429 or a failed request ended the list.
+    fn ended(&self) -> bool {
+        ListRef {
+            base: "",
+            missing_page: &self.missing_page,
+            answers: &self.answers,
+        }
+        .ended()
+    }
+}
+
+/// One list as it is kept in the report.
+#[derive(Clone, Copy)]
+pub(crate) struct ListRef<'a> {
+    /// Put before each path: empty at the origin, /app in the folder /app/.
+    pub base: &'a str,
+    pub missing_page: &'a MissingPage,
+    pub answers: &'a [FileAnswer],
+}
+
+impl ListRef<'_> {
+    /// Whether a 429 or a failed request ended the list, also at its last file.
+    fn ended(self) -> bool {
+        self.missing_page.result.ends()
+            || self.answers.last().is_some_and(|last| last.result.ends())
+    }
+
+    /// Whether the missing page and every file were asked and none was found.
+    pub(crate) fn clean(self) -> bool {
+        self.missing_page.result == PageResult::Other {}
+            && self.answers.len() == FILES.len()
+            && self
+                .answers
+                .iter()
+                .all(|answer| answer.result == FileResult::NotFound {})
+    }
+
+    /// The missing page, then the files in list order from the first, and nothing
+    /// after a 429 or a failed request.
+    fn valid(self) -> bool {
+        if !self.missing_page.valid() {
+            return false;
+        }
+        if self.missing_page.result.ends() {
+            return self.answers.is_empty();
+        }
+        !self.answers.is_empty()
+            && self.answers.len() <= FILES.len()
+            && self
+                .answers
+                .iter()
+                .zip(FILES)
+                .all(|(answer, file)| answer.path == file.path && answer.valid())
+            && self.answers[..self.answers.len() - 1]
+                .iter()
+                .all(|answer| !answer.result.ends())
+            && (self.answers.len() == FILES.len()
+                || self.answers.last().is_some_and(|last| last.result.ends()))
+    }
+}
+
+/// The first folder of `target`, such as /app/ for /app/page and for /app/, as
+/// the address writes it. None for /, /app and /index.php.
+pub(crate) fn first_folder(target: &Url) -> Option<String> {
+    let mut segments = target.path_segments()?;
+    let first = segments.next()?;
+    // A folder is followed by something, even by an empty name as in /app/.
+    segments.next()?;
+    (!first.is_empty()).then(|| format!("/{first}/"))
+}
+
+/// A folder as [`first_folder`] writes it: one segment, as a parsed address
+/// writes it.
+fn valid_folder(path: &str) -> bool {
+    Url::parse(&format!("https://folder.invalid{path}"))
+        .is_ok_and(|url| url.path() == path && first_folder(&url).as_deref() == Some(path))
+}
+
+/// The answers of one scan, so each origin and each folder is asked once. A later
+/// address of the same origin or folder reuses them.
+pub(crate) struct Lists<F> {
+    /// Asks the missing page and the files under a base address, such as
+    /// https://shop.test or https://shop.test/app.
+    ask: F,
+    origins: Vec<(String, List)>,
+    folders: Vec<(String, String, List)>,
+}
+
+impl<F: FnMut(&str) -> List> Lists<F> {
+    pub(crate) const fn new(ask: F) -> Self {
+        Self {
+            ask,
+            origins: Vec::new(),
+            folders: Vec::new(),
+        }
+    }
+
+    /// The answers for the address an audit ended on: its origin, then the first
+    /// folder of its address. A folder asked before keeps its answers. After a
+    /// list of the origin ended, no new folder is asked.
+    pub(crate) fn for_address(&mut self, target: &Url) -> ExposedFiles {
+        let origin = target.origin().ascii_serialization();
+        let root = match self.origins.iter().find(|(seen, _)| *seen == origin) {
+            Some((_, list)) => list.clone(),
+            None => {
+                let list = (self.ask)(&origin);
+                self.origins.push((origin.clone(), list.clone()));
+                list
+            }
+        };
+        let folder = first_folder(target).map(|path| {
+            let asked = |path: String, list: List| Folder::Asked {
+                path,
+                missing_page: list.missing_page,
+                answers: list.answers,
+            };
+            let seen: Vec<_> = self
+                .folders
+                .iter()
+                .filter(|(of, _, _)| *of == origin)
+                .map(|(_, folder, list)| (folder, list))
+                .collect();
+            if let Some((_, list)) = seen.iter().find(|(folder, _)| **folder == path) {
+                return asked(path, (*list).clone());
+            }
+            if root.ended() || seen.iter().any(|(_, list)| list.ended()) {
+                return Folder::Stopped { path };
+            }
+            if seen.len() >= MAX_FOLDERS {
+                return Folder::OverLimit { path };
+            }
+            let list = (self.ask)(&format!("{origin}{}", path.trim_end_matches('/')));
+            self.folders
+                .push((origin.clone(), path.clone(), list.clone()));
+            asked(path, list)
+        });
+        ExposedFiles {
+            origin,
+            missing_page: root.missing_page,
+            answers: root.answers,
+            folder,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -494,14 +696,12 @@ impl FileResult {
     }
 }
 
-/// Asks the origin of `target`, the address the audit ended on, for the missing
-/// page, then for each file.
-pub(crate) fn probe(target: &Url) -> ExposedFiles {
-    let origin = target.origin().ascii_serialization();
+/// Asks `base`, an origin such as https://shop.test or a folder of it such as
+/// https://shop.test/app, for the missing page, then for each file.
+pub(crate) fn ask_list(base: &str) -> List {
     match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
-        Ok(client) => ask_all(&client, &origin),
-        Err(error) => ExposedFiles {
-            origin,
+        Ok(client) => ask_all(&client, base),
+        Err(error) => List {
             missing_page: MissingPage {
                 status: None,
                 result: PageResult::Failed {
@@ -513,13 +713,13 @@ pub(crate) fn probe(target: &Url) -> ExposedFiles {
     }
 }
 
-/// [`probe`] with any client and origin, so tests can use a local port.
-fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
+/// [`ask_list`] with any client, so tests can use a local port.
+fn ask_all(client: &Client, base: &str) -> List {
     let started = Instant::now();
-    let missing_page = ask_missing_page(client, origin, started);
+    let missing_page = ask_missing_page(client, base, started);
     let mut answers = Vec::new();
     for file in FILES.iter().take_while(|_| !missing_page.result.ends()) {
-        let (status, result) = match ask(client, origin, file, started) {
+        let (status, result) = match ask(client, base, file, started) {
             Ok((status, result)) => (Some(status), result),
             Err(error) => (
                 None,
@@ -538,8 +738,7 @@ fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
             break;
         }
     }
-    ExposedFiles {
-        origin: origin.to_owned(),
+    List {
         missing_page,
         answers,
     }
@@ -548,10 +747,10 @@ fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
 /// The error page: a debug page, a server named with its version, or neither.
 /// The start of the body is read whatever the status, since a debug page is
 /// usually a 404.
-fn ask_missing_page(client: &Client, origin: &str, started: Instant) -> MissingPage {
+fn ask_missing_page(client: &Client, base: &str, started: Instant) -> MissingPage {
     match request(
         client,
-        origin,
+        base,
         MISSING_PAGE,
         started,
         |status| status != 429,
@@ -591,13 +790,13 @@ fn recognize(bytes: &[u8]) -> PageResult {
 
 fn ask(
     client: &Client,
-    origin: &str,
+    base: &str,
     file: &ExposedFile,
     started: Instant,
 ) -> Result<(u16, FileResult), AuditError> {
     let (status, found) = request(
         client,
-        origin,
+        base,
         file.path,
         started,
         |status| (200..300).contains(&status),
@@ -611,12 +810,12 @@ fn ask(
     Ok((status, result))
 }
 
-/// One GET of `path` within the budget: the status and, for a status `read_body`
+/// One GET of `path` under `base` within the budget: the status and, for a status `read_body`
 /// accepts, what `check` makes of the start of the body. `check` is told whether
 /// the body ended within the bytes it gets.
 fn request<T>(
     client: &Client,
-    origin: &str,
+    base: &str,
     path: &str,
     started: Instant,
     read_body: impl Fn(u16) -> bool,
@@ -627,7 +826,7 @@ fn request<T>(
         .filter(|d| !d.is_zero())
         .ok_or(AuditError::Timeout)?
         .min(DEADLINE);
-    let address = Url::parse(&format!("{origin}{path}")).map_err(|_| AuditError::InvalidUrl)?;
+    let address = Url::parse(&format!("{base}{path}")).map_err(|_| AuditError::InvalidUrl)?;
     let response = client
         .get(address)
         .timeout(remaining)
@@ -1032,39 +1231,116 @@ fn docker_compose(text: &str) -> bool {
 }
 
 impl ExposedFiles {
-    /// The origin, a row for each file found, a row for the other files of each
-    /// answer, the answer that ended the list, then a row for the files not asked.
-    /// Files are grouped by answer, so a list of many files stays short to read.
-    pub(crate) fn display_rows(&self, language: Language) -> Vec<(String, String)> {
-        let fill = |key: &str, values: &[(&str, String)]| {
-            crate::text::fill(language.text(key), &values.iter().cloned().collect())
+    /// The list of the origin, then the list of the folder when it was asked.
+    pub(crate) fn lists(&self) -> impl Iterator<Item = ListRef<'_>> {
+        let folder = match &self.folder {
+            Some(Folder::Asked {
+                path,
+                missing_page,
+                answers,
+            }) => Some(ListRef {
+                base: path.trim_end_matches('/'),
+                missing_page,
+                answers,
+            }),
+            _ => None,
         };
+        std::iter::once(ListRef {
+            base: "",
+            missing_page: &self.missing_page,
+            answers: &self.answers,
+        })
+        .chain(folder)
+    }
+
+    /// The origin and the rows of its list, then the folder and the rows of its
+    /// list. Each list shows what the missing page showed, a row for each file
+    /// found, a row for the other files of each answer, the answer that ended it
+    /// and the files not asked. Files are grouped by answer, so a list of many
+    /// files stays short to read.
+    pub(crate) fn display_rows(&self, language: Language) -> Vec<(String, String)> {
+        let mut rows = vec![(
+            language.text("exposedFiles.origin").to_owned(),
+            self.origin.clone(),
+        )];
+        let mut lists = self.lists();
+        if let Some(root) = lists.next() {
+            root.push_rows(language, &mut rows);
+        }
+        if let Some(folder) = &self.folder {
+            let path = ("path", folder.path().to_owned());
+            let value = match folder {
+                Folder::Asked { .. } => fill(language, "exposedFiles.folderAsked", [path]),
+                Folder::OverLimit { .. } => fill(
+                    language,
+                    "exposedFiles.folderOverLimit",
+                    [path, ("count", MAX_FOLDERS.to_string())],
+                ),
+                Folder::Stopped { .. } => fill(language, "exposedFiles.folderStopped", [path]),
+            };
+            rows.push((language.text("exposedFiles.folder").to_owned(), value));
+        }
+        for folder in lists {
+            folder.push_rows(language, &mut rows);
+        }
+        rows
+    }
+
+    /// Answers this program can write: a web origin, its list, then a folder of
+    /// one segment. Once the list of the origin ended, the folder is stopped. A
+    /// folder asked before in the scan can stop it as well, so a stopped folder
+    /// may follow a complete list.
+    pub(crate) fn valid(&self) -> bool {
+        let root = ListRef {
+            base: "",
+            missing_page: &self.missing_page,
+            answers: &self.answers,
+        };
+        if !crate::rules::cors::supported_origin(&self.origin) || !root.valid() {
+            return false;
+        }
+        let Some(folder) = &self.folder else {
+            return true;
+        };
+        valid_folder(folder.path())
+            && match folder {
+                Folder::Asked { .. } => {
+                    !root.ended() && self.lists().nth(1).is_some_and(ListRef::valid)
+                }
+                Folder::OverLimit { .. } => !root.ended(),
+                Folder::Stopped { .. } => true,
+            }
+    }
+}
+
+/// A text with its values filled in.
+fn fill<const N: usize>(language: Language, key: &str, values: [(&str, String); N]) -> String {
+    crate::text::fill(language.text(key), &values.into_iter().collect())
+}
+
+impl ListRef<'_> {
+    fn push_rows(self, language: Language, rows: &mut Vec<(String, String)>) {
+        let base = self.base;
         let status = |answer: &FileAnswer| answer.status.map(|s| s.to_string()).unwrap_or_default();
-        let mut rows = vec![
-            (
-                language.text("exposedFiles.origin").to_owned(),
-                self.origin.clone(),
-            ),
-            (
-                language.text("exposedFiles.missingPage").to_owned(),
-                self.missing_page_text(language),
-            ),
-        ];
-        let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
+        rows.push((
+            language.text("exposedFiles.missingPage").to_owned(),
+            self.missing_page_text(language),
+        ));
+        let mut groups: Vec<(String, Vec<String>)> = Vec::new();
         let mut ending = None;
-        for answer in &self.answers {
+        for answer in self.answers {
+            let path = format!("{base}{}", answer.path);
             match &answer.result {
                 FileResult::Found {} => {
                     let what = listed(&answer.path)
                         .map(|file| language.text(file.kind.found_key()).to_owned())
                         .unwrap_or_default();
-                    rows.push((
-                        answer.path.clone(),
-                        fill(
-                            "exposedFiles.found",
-                            &[("what", what), ("status", status(answer))],
-                        ),
-                    ));
+                    let value = fill(
+                        language,
+                        "exposedFiles.found",
+                        [("what", what), ("status", status(answer))],
+                    );
+                    rows.push((path, value));
                 }
                 FileResult::NotFound {} => {
                     // A 2xx answer that is not the file, such as a page shown for
@@ -1074,26 +1350,27 @@ impl ExposedFiles {
                     } else {
                         "exposedFiles.notFound"
                     };
-                    let label = fill(key, &[("status", status(answer))]);
+                    let label = fill(language, key, [("status", status(answer))]);
                     match groups.iter_mut().find(|(seen, _)| *seen == label) {
-                        Some((_, paths)) => paths.push(&answer.path),
-                        None => groups.push((label, vec![&answer.path])),
+                        Some((_, paths)) => paths.push(path),
+                        None => groups.push((label, vec![path])),
                     }
                 }
                 FileResult::RateLimited {} => {
-                    ending = Some((
-                        answer.path.clone(),
-                        fill("exposedFiles.rateLimited", &[("status", status(answer))]),
-                    ));
+                    let value = fill(
+                        language,
+                        "exposedFiles.rateLimited",
+                        [("status", status(answer))],
+                    );
+                    ending = Some((path, value));
                 }
                 FileResult::Failed { key } => {
-                    ending = Some((
-                        answer.path.clone(),
-                        fill(
-                            "exposedFiles.failed",
-                            &[("reason", language.text(key).to_owned())],
-                        ),
-                    ));
+                    let value = fill(
+                        language,
+                        "exposedFiles.failed",
+                        [("reason", language.text(key).to_owned())],
+                    );
+                    ending = Some((path, value));
                 }
             }
         }
@@ -1115,69 +1392,49 @@ impl ExposedFiles {
             };
             let paths: Vec<_> = FILES[self.answers.len()..]
                 .iter()
-                .map(|file| file.path)
+                .map(|file| format!("{base}{}", file.path))
                 .collect();
             rows.push((
                 language.text("exposedFiles.rest").to_owned(),
-                fill(key, &[("paths", paths.join(", "))]),
+                fill(language, key, [("paths", paths.join(", "))]),
             ));
         }
-        rows
     }
 
     /// What the missing page showed, as the value of its row.
-    fn missing_page_text(&self, language: Language) -> String {
-        let page = &self.missing_page;
-        let status = page.status.map(|s| s.to_string()).unwrap_or_default();
-        let fill = |key: &str, values: &[(&str, String)]| {
-            let mut values: std::collections::BTreeMap<_, _> = values.iter().cloned().collect();
-            values.insert("path", MISSING_PAGE.to_owned());
-            values.insert("status", status.clone());
-            crate::text::fill(language.text(key), &values)
-        };
+    fn missing_page_text(self, language: Language) -> String {
+        let page = self.missing_page;
+        let path = ("path", format!("{}{MISSING_PAGE}", self.base));
+        let status = (
+            "status",
+            page.status.map(|s| s.to_string()).unwrap_or_default(),
+        );
         match &page.result {
             PageResult::Debug { page } => fill(
+                language,
                 "exposedFiles.missingPageDebug",
-                &[("what", language.text(page.key()).to_owned())],
+                [path, status, ("what", language.text(page.key()).to_owned())],
             ),
             PageResult::ServerVersion { server } => fill(
+                language,
                 "exposedFiles.missingPageVersion",
-                &[("server", language.text(server.key()).to_owned())],
+                [
+                    path,
+                    status,
+                    ("server", language.text(server.key()).to_owned()),
+                ],
             ),
             PageResult::Other {} if page.status.is_some_and(|s| (200..300).contains(&s)) => {
-                fill("exposedFiles.missingPageAnswered", &[])
+                fill(language, "exposedFiles.missingPageAnswered", [path, status])
             }
-            PageResult::Other {} => fill("exposedFiles.missingPageOther", &[]),
-            PageResult::RateLimited {} => fill("exposedFiles.rateLimited", &[]),
+            PageResult::Other {} => fill(language, "exposedFiles.missingPageOther", [path, status]),
+            PageResult::RateLimited {} => fill(language, "exposedFiles.rateLimited", [status]),
             PageResult::Failed { key } => fill(
+                language,
                 "exposedFiles.failed",
-                &[("reason", language.text(key).to_owned())],
+                [("reason", language.text(key).to_owned())],
             ),
         }
-    }
-
-    /// Answers this program can write: a web origin, the missing page, then the
-    /// files in list order from the first, and nothing after a 429 or a failed
-    /// request.
-    pub(crate) fn valid(&self) -> bool {
-        let complete = self.answers.len() == FILES.len();
-        if !crate::rules::cors::supported_origin(&self.origin) || !self.missing_page.valid() {
-            return false;
-        }
-        if self.missing_page.result.ends() {
-            return self.answers.is_empty();
-        }
-        !self.answers.is_empty()
-            && self.answers.len() <= FILES.len()
-            && self
-                .answers
-                .iter()
-                .zip(FILES)
-                .all(|(answer, file)| answer.path == file.path && answer.valid())
-            && self.answers[..self.answers.len() - 1]
-                .iter()
-                .all(|answer| !answer.result.ends())
-            && (complete || self.answers.last().is_some_and(|last| last.result.ends()))
     }
 }
 

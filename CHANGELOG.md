@@ -9,11 +9,11 @@ Notable changes to Secure My Website, newest first. The format follows
 ### Added
 
 - A twentieth check, Exposed files, which you turn on for a scan: in the window under Exposed
-  files, or with `--exposed-files` on the command line. It asks each site for well-known files
-  that should never be public, such as `/.env`, `/.git/HEAD`, copies of CMS settings and error
-  logs, and tells you which can be downloaded. It also tells you when a page that does not exist
-  shows debug mode or the server version. It keeps only what it found, never what is in it, and is
-  never saved in a project. Use it only on sites you may test.
+  files, or with `--exposed-files`. It asks each site and the first folder of each address for
+  well-known files that should never be public, such as `/.env`, `/.git/HEAD`, copies of CMS
+  settings and error logs, and says which can be downloaded. It also tells you when a page that
+  does not exist shows debug mode or the server version. It keeps only what it found, never the
+  contents, and is never saved in a project. Use it only on sites you may test.
 - Cross-origin access (CORS) now also asks each https:// address as other sites: an unrelated
   site, `null`, a name that only starts with your host, and `http://` of the same host. It tells
   you when the site copies any `Origin` back, lets in a look-alike name or its own `http://`

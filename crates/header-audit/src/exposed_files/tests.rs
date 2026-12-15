@@ -1,8 +1,9 @@
 use super::{
-    DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, MAX_READ_BYTES, MISSING_PAGE,
-    MissingPage, PageResult, ServerSoftware, ask_all, recognize,
+    DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, Folder, List, Lists,
+    MAX_FOLDERS, MAX_READ_BYTES, MISSING_PAGE, MissingPage, PageResult, ServerSoftware, ask_all,
+    first_folder, recognize, valid_folder,
 };
-use reqwest::header::HeaderMap;
+use reqwest::{Url, header::HeaderMap};
 use std::io::{Read, Write};
 
 fn content_type(value: &str) -> HeaderMap {
@@ -537,6 +538,16 @@ fn response(status: &str, extra: &str, body: &[u8]) -> Vec<u8> {
     bytes
 }
 
+/// The answers of an origin without a folder, as an audit keeps them.
+fn at_origin(origin: &str, list: List) -> ExposedFiles {
+    ExposedFiles {
+        origin: origin.to_owned(),
+        missing_page: list.missing_page,
+        answers: list.answers,
+        folder: None,
+    }
+}
+
 /// The missing page, then the first `count` files.
 fn paths(count: usize) -> Vec<String> {
     std::iter::once(MISSING_PAGE)
@@ -558,7 +569,7 @@ fn every_file_is_asked_once_in_order_and_only_its_contents_count() {
         ),
         _ => response("404 Not Found", "", b"missing"),
     });
-    let files = ask_all(&client(), &origin);
+    let files = at_origin(&origin, ask_all(&client(), &origin));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(FILES.len()));
     assert_eq!(files.origin, origin);
     assert_eq!(
@@ -592,7 +603,7 @@ fn a_large_file_is_read_only_up_to_the_limit() {
         "/.env" => response("200 OK", "", "SECRET=1\n".repeat(200_000).as_bytes()),
         _ => response("404 Not Found", "", b""),
     });
-    let files = ask_all(&client(), &origin);
+    let files = at_origin(&origin, ask_all(&client(), &origin));
     assert_eq!(files.answers[0].result, FileResult::Found {});
     assert_eq!(files.answers.len(), FILES.len());
 }
@@ -603,7 +614,7 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
         "/.git/config" => response("429 Too Many Requests", "Retry-After: 60\r\n", b""),
         _ => response("404 Not Found", "", b""),
     });
-    let files = ask_all(&client(), &origin);
+    let files = at_origin(&origin, ask_all(&client(), &origin));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(3));
     assert_eq!(files.answers.len(), 3);
     assert_eq!(files.answers[2].result, FileResult::RateLimited {});
@@ -613,7 +624,7 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let files = ask_all(&client(), &origin);
+    let files = at_origin(&origin, ask_all(&client(), &origin));
     assert_eq!(
         files.missing_page,
         MissingPage {
@@ -637,7 +648,7 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
         ),
         _ => response("404 Not Found", "", b""),
     });
-    let files = ask_all(&client(), &origin);
+    let files = at_origin(&origin, ask_all(&client(), &origin));
     assert_eq!(
         files.missing_page.result,
         PageResult::Debug {
@@ -647,12 +658,169 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
     assert_eq!(files.answers.len(), FILES.len());
 
     let (origin, asked) = server(|_| response("429 Too Many Requests", "", b""));
-    let files = ask_all(&client(), &origin);
+    let files = at_origin(&origin, ask_all(&client(), &origin));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(0));
     assert_eq!(files.missing_page.status, Some(429));
     assert_eq!(files.missing_page.result, PageResult::RateLimited {});
     assert!(files.answers.is_empty());
     assert!(files.valid());
+}
+
+#[test]
+fn a_folder_is_asked_with_the_same_paths_under_it() {
+    let (origin, asked) = server(|path| match path {
+        "/app/.git/HEAD" => response("200 OK", "", b"ref: refs/heads/main\n"),
+        _ => response("404 Not Found", "", b""),
+    });
+    let list = ask_all(&client(), &format!("{origin}/app"));
+    let expected: Vec<_> = paths(FILES.len())
+        .into_iter()
+        .map(|path| format!("/app{path}"))
+        .collect();
+    assert_eq!(asked.try_iter().collect::<Vec<_>>(), expected);
+    // The answers keep the paths of the list, and the rows put the folder first.
+    assert_eq!(list.answers[1].path, "/.git/HEAD");
+    assert_eq!(list.answers[1].result, FileResult::Found {});
+}
+
+/// A list where nothing was found, and one a 429 ended at the missing page.
+fn clean() -> List {
+    List {
+        missing_page: MissingPage {
+            status: Some(404),
+            result: PageResult::Other {},
+        },
+        answers: FILES
+            .iter()
+            .map(|file| FileAnswer {
+                path: file.path.to_owned(),
+                status: Some(404),
+                result: FileResult::NotFound {},
+            })
+            .collect(),
+    }
+}
+
+fn slowed() -> List {
+    List {
+        missing_page: MissingPage {
+            status: Some(429),
+            result: PageResult::RateLimited {},
+        },
+        answers: Vec::new(),
+    }
+}
+
+#[test]
+fn the_folder_is_the_first_folder_of_the_address() {
+    for (address, folder) in [
+        ("https://shop.test/", None),
+        ("https://shop.test/app", None),
+        ("https://shop.test/index.php?next=/app/", None),
+        ("https://shop.test//app/", None),
+        ("https://shop.test/app/", Some("/app/")),
+        ("https://shop.test/app/page?id=1#top", Some("/app/")),
+        // An application is published under its first folder, not under a route.
+        ("https://shop.test/blog/2024/01/post", Some("/blog/")),
+        ("https://shop.test/a/../b/c", Some("/b/")),
+        (
+            "https://shop.test/sklep w%C3%B3z/x",
+            Some("/sklep%20w%C3%B3z/"),
+        ),
+    ] {
+        let url = Url::parse(address).unwrap();
+        assert_eq!(first_folder(&url).as_deref(), folder, "{address}");
+        assert!(folder.is_none_or(valid_folder), "{address}");
+    }
+    for path in [
+        "",
+        "/",
+        "//",
+        "/app",
+        "app/",
+        "/a/b/",
+        "/./",
+        "/../",
+        "/a b/",
+        "/a?/",
+        "/a#/",
+        "/app/?x=1",
+    ] {
+        assert!(!valid_folder(path), "{path:?}");
+    }
+}
+
+#[test]
+fn each_origin_and_folder_is_asked_once_and_folders_have_a_limit() {
+    let mut asked = Vec::new();
+    let mut lists = Lists::new(|base: &str| {
+        asked.push(base.to_owned());
+        if base == "https://slow.test" || base == "https://late.test/b" {
+            slowed()
+        } else {
+            clean()
+        }
+    });
+    let mut folder_of = |address: &str| {
+        let files = lists.for_address(&Url::parse(address).unwrap());
+        assert!(files.valid(), "{address}");
+        files.folder
+    };
+    let asked_in = |path: &str, list: List| {
+        Some(Folder::Asked {
+            path: path.into(),
+            missing_page: list.missing_page,
+            answers: list.answers,
+        })
+    };
+    let stopped = |path: &str| Some(Folder::Stopped { path: path.into() });
+    assert_eq!(folder_of("https://shop.test/"), None);
+    assert_eq!(
+        folder_of("https://shop.test/app/page"),
+        asked_in("/app/", clean())
+    );
+    assert_eq!(
+        folder_of("https://shop.test/app/other"),
+        asked_in("/app/", clean())
+    );
+    assert_eq!(folder_of("https://shop.test/b/x"), asked_in("/b/", clean()));
+    assert_eq!(folder_of("https://shop.test/c/"), asked_in("/c/", clean()));
+    assert_eq!(
+        folder_of("https://shop.test/d/x"),
+        Some(Folder::OverLimit { path: "/d/".into() })
+    );
+    // Answers already asked stay, and another origin has a limit of its own.
+    assert_eq!(
+        folder_of("https://shop.test/app/"),
+        asked_in("/app/", clean())
+    );
+    assert_eq!(folder_of("https://blog.test/d/x"), asked_in("/d/", clean()));
+    // A site that asked to slow down, at the origin or in a folder, gets no more
+    // requests, and a folder asked before keeps its answers.
+    assert_eq!(folder_of("https://slow.test/app/"), stopped("/app/"));
+    assert_eq!(folder_of("https://late.test/a/x"), asked_in("/a/", clean()));
+    assert_eq!(
+        folder_of("https://late.test/b/x"),
+        asked_in("/b/", slowed())
+    );
+    assert_eq!(folder_of("https://late.test/c/x"), stopped("/c/"));
+    assert_eq!(folder_of("https://late.test/a/y"), asked_in("/a/", clean()));
+    assert_eq!(
+        asked,
+        [
+            "https://shop.test",
+            "https://shop.test/app",
+            "https://shop.test/b",
+            "https://shop.test/c",
+            "https://blog.test",
+            "https://blog.test/d",
+            "https://slow.test",
+            "https://late.test",
+            "https://late.test/a",
+            "https://late.test/b",
+        ]
+    );
+    assert_eq!(MAX_FOLDERS, 3);
 }
 
 #[test]
@@ -679,6 +847,7 @@ fn rows_show_files_found_one_by_one_and_the_rest_by_answer() {
             answer("/wp-config.php~", Some(404), FileResult::NotFound {}),
             answer("/.env.local", Some(429), FileResult::RateLimited {}),
         ],
+        folder: None,
     };
     assert!(files.valid());
     let language = crate::text::Language::En;
@@ -788,6 +957,74 @@ fn rows_show_files_found_one_by_one_and_the_rest_by_answer() {
     assert!(rows[2].1.contains("429"), "{}", rows[2].1);
 }
 
+#[test]
+fn the_rows_of_the_folder_follow_the_rows_of_the_origin() {
+    let language = crate::text::Language::En;
+    let text = |key: &str| language.text(key).to_owned();
+    let mut list = clean();
+    list.answers[1].status = Some(200);
+    list.answers[1].result = FileResult::Found {};
+    list.answers.truncate(3);
+    list.answers[2].status = Some(429);
+    list.answers[2].result = FileResult::RateLimited {};
+    let mut files = at_origin("https://shop.test", clean());
+    files.folder = Some(Folder::Asked {
+        path: "/app/".into(),
+        missing_page: list.missing_page,
+        answers: list.answers,
+    });
+    assert!(files.valid());
+    let rows = files.display_rows(language);
+    let labels: Vec<_> = rows.iter().map(|(label, _)| label.as_str()).collect();
+    let not_found = text("exposedFiles.notFound").replace("{status}", "404");
+    assert_eq!(
+        labels,
+        [
+            text("exposedFiles.origin").as_str(),
+            &text("exposedFiles.missingPage"),
+            &not_found,
+            &text("exposedFiles.folder"),
+            &text("exposedFiles.missingPage"),
+            "/app/.git/HEAD",
+            &not_found,
+            "/app/.git/config",
+            &text("exposedFiles.rest"),
+        ]
+    );
+    assert!(rows[3].1.starts_with("/app/"), "{}", rows[3].1);
+    assert!(
+        rows[4]
+            .1
+            .starts_with("/app/secure-my-website-no-such-page "),
+        "{}",
+        rows[4].1
+    );
+    assert_eq!(rows[6].1, "/app/.env");
+    assert!(
+        rows[8].1.starts_with("/app/wp-config.php.bak, "),
+        "{}",
+        rows[8].1
+    );
+    assert!(!rows[8].1.contains(", /.env"), "{}", rows[8].1);
+
+    // A folder not asked says why, and has no rows of its own.
+    files.folder = Some(Folder::OverLimit {
+        path: "/app/".into(),
+    });
+    assert!(files.valid());
+    let rows = files.display_rows(language);
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    assert!(
+        rows[3].1.contains(&MAX_FOLDERS.to_string()),
+        "{}",
+        rows[3].1
+    );
+    assert!(
+        rows.iter().all(|(_, value)| !value.contains('{')),
+        "{rows:?}"
+    );
+}
+
 /// The paths are public names, asked once each, and each kind has its text.
 #[test]
 fn every_file_on_the_list_is_a_plain_path_with_a_text() {
@@ -837,6 +1074,7 @@ fn the_list_the_window_reads_is_this_list() {
         missing_page: &'static str,
         debug_pages: serde_json::Map<String, serde_json::Value>,
         servers: serde_json::Map<String, serde_json::Value>,
+        max_folders: usize,
         files: Vec<Listed>,
     }
     // Each name as the report writes it, with its text.
@@ -852,6 +1090,7 @@ fn the_list_the_window_reads_is_this_list() {
             .into_iter()
             .map(|server| named(serde_json::to_value(server).unwrap(), server.key()))
             .collect(),
+        max_folders: MAX_FOLDERS,
         files: FILES
             .iter()
             .map(|file| Listed {
@@ -903,13 +1142,21 @@ fn only_answers_this_probe_can_produce_are_read_back() {
 }
 
 /// A case as the program writes it. "every" is the answer of each file of the
-/// list and "except" the answers of named paths, so the cases hold when the list
-/// grows. The desktop model test expands them the same way.
+/// list and "except" the answers of named paths, at the origin and in the folder,
+/// so the cases hold when the list grows. The desktop model test expands them the
+/// same way.
 fn expand(files: &serde_json::Value) -> serde_json::Value {
     let mut files = files.clone();
-    let Some(object) = files.as_object_mut() else {
-        return files;
-    };
+    if let Some(object) = files.as_object_mut() {
+        expand_list(object);
+        if let Some(folder) = object.get_mut("folder").and_then(|f| f.as_object_mut()) {
+            expand_list(folder);
+        }
+    }
+    files
+}
+
+fn expand_list(object: &mut serde_json::Map<String, serde_json::Value>) {
     if let Some(every) = object.remove("every") {
         let except = object
             .remove("except")
@@ -937,5 +1184,4 @@ fn expand(files: &serde_json::Value) -> serde_json::Value {
             .collect();
         object.insert("answers".into(), serde_json::Value::Array(answers));
     }
-    files
 }

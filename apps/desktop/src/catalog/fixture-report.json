@@ -705,7 +705,8 @@
             "kind": "rateLimited"
           }
         }
-      ]
+      ],
+      "folder": { "kind": "stopped", "path": "/app/" }
     }
   },
   "httpVersion": "HTTP/1.1",

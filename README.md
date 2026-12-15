@@ -324,8 +324,8 @@ something actually gets worse.
 
 Every check reads the response of the page you entered, and the redirects on the way to it. The
 HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host, and
-looking for exposed files, which you turn on for a scan, asks each site for a page that does not
-exist and for a fixed list of files.
+looking for exposed files, which you turn on for a scan, asks each site and the first folder of
+each address for a page that does not exist and for a fixed list of files.
 Each result
 says what it means, what could go wrong and, for a problem, what to send instead.
 
@@ -684,8 +684,9 @@ token, and the token is never decoded, checked or refreshed.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
 - Only when you turn on looking for exposed files, one `GET` for a page that does not exist, then
   one for each file of a fixed list, such as `/.env`, `/.git/HEAD` and `/wp-config.php~`, once for
-  each site the scan ends on and never with a token or cookies. `--dry-run --exposed-files` prints
-  the list. It follows no redirects and reads at most 8 KB of each answer to compare it with what
+  each site the scan ends on, then the same in the first folder of each address, such as `/app/`,
+  in at most 3 folders of a site, never with a token or cookies. `--dry-run --exposed-files`
+  prints the list. It follows no redirects and reads at most 8 KB of each answer to compare it with what
   that page or file looks like, then drops it. For Spring Boot it asks for the list of endpoints,
   never for the memory dump itself. The report keeps only which files could be downloaded and which
   debug page or server the error page is, never what is in them. After a 429 answer or a request

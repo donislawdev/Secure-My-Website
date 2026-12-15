@@ -12,6 +12,7 @@
     "nginx": "exposedFiles.serverNginx",
     "tomcat": "exposedFiles.serverTomcat"
   },
+  "maxFolders": 3,
   "files": [
     {
       "path": "/.env",

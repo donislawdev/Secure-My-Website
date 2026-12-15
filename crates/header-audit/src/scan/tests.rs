@@ -231,7 +231,7 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
             assert!(probed == origin || probed == other, "{probed}");
             Http3Probe::Unconfirmed
         }),
-        None::<fn(&reqwest::Url) -> crate::exposed_files::ExposedFiles>,
+        None::<fn(&str) -> crate::exposed_files::List>,
         &AtomicBool::new(false),
         |i| seen.push(i),
     );

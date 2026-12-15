@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evidenceNote, isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
-import { EXPOSED_FILE_REQUESTS, EXPOSED_FILES, MISSING_PAGE } from "./exposedFiles.ts";
+import { EXPOSED_FILE_REQUESTS, EXPOSED_FILES, MAX_FOLDERS, MISSING_PAGE } from "./exposedFiles.ts";
 import { checkIds, type Finding } from "./model.ts";
 import { fill } from "./i18n.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/exposed-files.json" with { type: "json" };
@@ -17,8 +17,15 @@ const wrap = (exposedFiles: unknown) => ({
 });
 
 /** A fixture case as the program writes it: "every" and "except" stand for the
- * answer of each file of the list. Mirrors expand in the Rust test. */
+ * answer of each file of the list, at the origin and in the folder. Mirrors
+ * expand in the Rust test. */
 function expand(files: unknown): unknown {
+  const list = expandList(files);
+  if (typeof list !== "object" || list === null || !("folder" in list)) return list;
+  return { ...list, folder: expandList(list.folder) };
+}
+
+function expandList(files: unknown): unknown {
   if (typeof files !== "object" || files === null || !("every" in files)) return files;
   const {
     every,
@@ -61,6 +68,7 @@ test("the list of files is the one the engine sends, and the check is the last o
   assert.equal(new Set(paths).size, paths.length);
   assert.ok(MISSING_PAGE.startsWith("/") && !paths.includes(MISSING_PAGE));
   assert.equal(EXPOSED_FILE_REQUESTS, paths.length + 1);
+  assert.equal(MAX_FOLDERS, 3);
   assert.ok(!paths.includes("/actuator/heapdump"));
   for (const { found } of EXPOSED_FILES) {
     assert.ok(Object.hasOwn(en, found) && Object.hasOwn(pl, found), found);
@@ -158,6 +166,62 @@ test("exposed-file rows show files found one by one and the rest by answer in bo
       assert.ok(!r.value.includes("{"), r.value);
   }
   assert.equal(evidenceNote("exposedfiles", 0), undefined);
+});
+
+test("the rows of the folder follow the rows of the origin with the folder in each path", () => {
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => {
+      assert.ok(Object.hasOwn(dictionary, key), key);
+      return (dictionary as Record<string, string>)[key]!;
+    };
+    const rows = settingRows("exposedfiles", settingsOf("a file found in the folder"), t);
+    const notFound = t("exposedFiles.notFound").replace("{status}", "404");
+    assert.deepEqual(
+      rows.map((r) => r.label),
+      [
+        t("exposedFiles.origin"),
+        t("exposedFiles.missingPage"),
+        notFound,
+        t("exposedFiles.folder"),
+        t("exposedFiles.missingPage"),
+        "/app/.git/HEAD",
+        notFound,
+      ],
+    );
+    assert.equal(rows[3]!.value, fill(t("exposedFiles.folderAsked"), { path: "/app/" }));
+    assert.ok(rows[4]!.value.includes(`/app${MISSING_PAGE}`), rows[4]!.value);
+    assert.ok(rows[6]!.value.startsWith("/app/.env, /app/.git/config"), rows[6]!.value);
+    assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+
+    const debug = settingRows("exposedfiles", settingsOf("a debug page in the folder"), t);
+    assert.ok(debug[4]!.value.includes(t("exposedFiles.debugSymfony")), debug[4]!.value);
+
+    const cut = settingRows(
+      "exposedfiles",
+      settingsOf("a folder whose list a rate limit ended"),
+      t,
+    );
+    assert.deepEqual(
+      cut.slice(3).map((r) => r.label),
+      [t("exposedFiles.folder"), t("exposedFiles.missingPage"), t("exposedFiles.rest")],
+    );
+    assert.ok(cut.at(-1)!.value.startsWith("/app/.env, /app/.git/HEAD"), cut.at(-1)!.value);
+
+    const over = settingRows("exposedfiles", settingsOf("a folder over the limit"), t);
+    assert.equal(over.length, 4);
+    assert.equal(
+      over[3]!.value,
+      fill(t("exposedFiles.folderOverLimit"), { path: "/shop/", count: MAX_FOLDERS }),
+    );
+    const ended = settingRows(
+      "exposedfiles",
+      settingsOf("a folder not asked after a rate limit"),
+      t,
+    );
+    assert.equal(ended.at(-1)!.value, fill(t("exposedFiles.folderStopped"), { path: "/app/" }));
+    for (const r of [...rows, ...debug, ...cut, ...over, ...ended])
+      assert.ok(!r.value.includes("{"), r.value);
+  }
 });
 
 test("every result of the check has a state, text and next step in both languages", () => {

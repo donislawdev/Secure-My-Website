@@ -703,5 +703,269 @@
       "every": {"status": 404, "result": {"kind": "notFound"}},
       "except": []
     }
+  },
+  {
+    "name": "a folder asked as well",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "a file found in the folder",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": [{"path": "/.git/HEAD", "status": 200, "result": {"kind": "found"}}]}
+    }
+  },
+  {
+    "name": "a debug page in the folder",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 500, "result": {"kind": "debug", "page": "symfony"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "a folder whose list a rate limit ended",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 429, "result": {"kind": "rateLimited"}}, "answers": []}
+    }
+  },
+  {
+    "name": "a folder with encoded characters",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/sklep%20w%C3%B3z/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "a folder over the limit",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "overLimit", "path": "/shop/"}
+    }
+  },
+  {
+    "name": "a folder not asked after a rate limit",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 429, "result": {"kind": "rateLimited"}},
+      "answers": [],
+      "folder": {"kind": "stopped", "path": "/app/"}
+    }
+  },
+  {
+    "name": "a folder not asked after a rate limit in another folder",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "stopped", "path": "/app/"}
+    }
+  },
+  {
+    "name": "a folder not asked after a rate limit at the last file",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.DS_Store", "status": 429, "result": {"kind": "rateLimited"}}
+      ],
+      "folder": {"kind": "stopped", "path": "/app/"}
+    }
+  },
+  {
+    "name": "a folder asked after a rate limit at the last file",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.DS_Store", "status": 429, "result": {"kind": "rateLimited"}}
+      ],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "a folder asked after a rate limit",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 429, "result": {"kind": "rateLimited"}},
+      "answers": [],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "a folder over the limit after a rate limit",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 429, "result": {"kind": "rateLimited"}},
+      "answers": [],
+      "folder": {"kind": "overLimit", "path": "/app/"}
+    }
+  },
+  {
+    "name": "a folder of the old kind rootEnded",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 429, "result": {"kind": "rateLimited"}},
+      "answers": [],
+      "folder": {"kind": "rootEnded", "path": "/app/"}
+    }
+  },
+  {
+    "name": "a folder of two levels",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/admin/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "the root as a folder",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "a folder without its last slash",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "overLimit", "path": "/app"}
+    }
+  },
+  {
+    "name": "a folder with a space",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "overLimit", "path": "/a b/"}
+    }
+  },
+  {
+    "name": "a folder with a query",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "overLimit", "path": "/app/?x=1"}
+    }
+  },
+  {
+    "name": "a folder without a path",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "overLimit"}
+    }
+  },
+  {
+    "name": "a folder with an extra field",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "overLimit", "path": "/app/", "limit": 3}
+    }
+  },
+  {
+    "name": "an unknown kind of folder",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "skipped", "path": "/app/"}
+    }
+  },
+  {
+    "name": "a folder of null",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": null
+    }
+  },
+  {
+    "name": "a folder whose list does not start at the first file",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "answers": [{"path": "/.git/HEAD", "status": 404, "result": {"kind": "notFound"}}]}
+    }
+  },
+  {
+    "name": "a folder without its missing page",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "folder": {"kind": "asked", "path": "/app/", "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
   }
 ]

@@ -89,6 +89,7 @@
     "/.DS_Store"
   ],
   "exposedFilesMissingPage": "/secure-my-website-no-such-page",
+  "exposedFilesMaxFolders": 3,
   "example": {
     "en": {
       "name": "Secure My Website",

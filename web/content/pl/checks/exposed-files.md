@@ -1,5 +1,5 @@
 ---
-translatedFrom: 2f4d86bd03ce79896d35eb00b3c6ae88780a1bd4
+translatedFrom: c38cd2a6d1c8a0edefdb495206c3dd5e4291a186
 title: Odsłonięte pliki
 linkTitle: Odsłonięte pliki
 seoTitle: "Odsłonięte pliki: /.env, /.git i phpinfo na Twojej stronie"
@@ -42,6 +42,8 @@ Raz na każdą witrynę badania program najpierw pyta o stronę, której nigdzie
 
 Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD` albo `DB_PASSWORD` w kopii `wp-config.php`, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, i nazwę rozpoznanej strony debugowania albo serwera, nigdy ich treść ani numer wersji. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o pozostałe pliki nie pyta, a wynik to mówi.
 
+Potem pyta o to samo w pierwszym folderze każdego adresu, bo aplikację często publikuje się w osobnym folderze. Dla `https://example.com/app/strona` to `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` i reszta listy. Pierwszym folderem `/blog/2024/01/wpis` jest `/blog/`, a adres bez folderu, na przykład `/` albo `/index.php`, nie dodaje żadnego. O każdy folder pyta raz, najwyżej o {{< fact "exposedFilesMaxFolders" >}} foldery jednej witryny w jednym badaniu. O folder ponad ten limit i o każdy folder po prośbie witryny o zwolnienie nie pyta, a wynik to mówi.
+
 Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na jakiś czas zablokować Twój adres. Włączaj tylko dla stron, które możesz testować.
 
 ## Co mówi program
@@ -50,8 +52,8 @@ Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na ja
 |---|---|
 | {{< status "warning" >}} | Da się pobrać plik albo stronę z hasłami lub kluczami, na przykład `.env`, kopię ustawień WordPressa, Joomli albo Drupala, klucz SSH albo profiler Symfony, pliki repozytorium Git, Mercurial albo Subversion, dziennik błędów albo stronę lub plik ze szczegółami serwera, na przykład `phpinfo.php` albo `docker-compose.yml`, albo stronę debugowania, na przykład stronę błędu Django, Symfony albo Rails ze szczegółami, konsolę Werkzeug albo kontrolę stanu Laravel Ignition. |
 | {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. Albo strona błędu podaje serwer i jego wersję, na przykład `nginx/1.27.3`. |
-| {{< status "info" >}} | Żadnego pliku z listy nie dało się pobrać, ale nie o każdy program zapytał, bo strona poprosiła o zwolnienie albo przestała odpowiadać. |
-| {{< status "pass" >}} | Żadnego pliku z listy ({{< fact "exposedFiles" >}}) nie dało się pobrać, a strona, której nie ma, nie pokazała strony debugowania ani wersji serwera. Pliki o innych nazwach nadal mogą być dostępne. |
+| {{< status "info" >}} | Żadnego pliku z listy nie dało się pobrać, ale nie o każdy plik albo folder program zapytał, bo strona poprosiła o zwolnienie albo przestała odpowiadać, albo badanie doszło do limitu folderów. |
+| {{< status "pass" >}} | Żadnego pliku z listy ({{< fact "exposedFiles" >}}) nie dało się pobrać ani z witryny, ani z pierwszego folderu adresu, a strona, której nie ma, nie pokazała strony debugowania ani wersji serwera. Pliki o innych nazwach nadal mogą być dostępne. |
 | {{< status "notApplicable" >}} | Szukanie odsłoniętych plików nie było włączone w tym badaniu. |
 
 ## Co zrobić

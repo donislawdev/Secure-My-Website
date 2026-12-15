@@ -41,6 +41,8 @@ Once for each site of the scan, the program first asks for a page no site has, `
 
 Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD` or `DB_PASSWORD` in a copy of `wp-config.php`, so a page your site shows for every address does not count. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded and the name of the debug page or server it recognized, never what is in them and never the version number. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
 
+Then it asks the same in the first folder of each address, because an application is often published in a folder of its own. For `https://example.com/app/page` that is `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` and the rest of the list. The first folder of `/blog/2024/01/post` is `/blog/`, and an address without a folder, such as `/` or `/index.php`, adds none. Each folder is asked once, at most {{< fact "exposedFilesMaxFolders" >}} folders of one site in one scan. A folder over that limit, or any folder after the site asked to slow down, is not asked, and the result says so.
+
 Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
 
 ## What the program says
@@ -49,8 +51,8 @@ Attackers ask for the same files, so the security tools of a site may block your
 |---|---|
 | {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
 | {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. |
-| {{< status "info" >}} | No file on the list could be downloaded, but not every file was asked, because the site asked to slow down or stopped answering. |
-| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, and the page that does not exist showed no debug page or server version. Files with other names can still be exposed. |
+| {{< status "info" >}} | No file on the list could be downloaded, but not every file or folder was asked, because the site asked to slow down or stopped answering, or the scan reached its limit of folders. |
+| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, and the page that does not exist showed no debug page or server version. Files with other names can still be exposed. |
 | {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |
 
 ## What to do
