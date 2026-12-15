@@ -98,11 +98,15 @@
         "HTTPS is on.",
         "What about the rest?"
       ],
-      "lead": "A free check of your website's security headers, with what each finding means and what to do next.",
+      "lead": "A free check of your website's security, with what each finding means and what to do next.",
       "points": [
         {
           "title": "20 checks",
           "detail": "HSTS, CSP, cookies, CORS and 16 more"
+        },
+        {
+          "title": "Exposed files",
+          "detail": ".env, .git, backups and debug pages"
         },
         {
           "title": "Up to 20 pages",
@@ -218,11 +222,15 @@
         "HTTPS działa.",
         "A cała reszta?"
       ],
-      "lead": "Darmowe sprawdzenie nagłówków bezpieczeństwa Twojej strony, z wyjaśnieniem każdego wyniku i tym, co zrobić dalej.",
+      "lead": "Darmowe sprawdzenie bezpieczeństwa Twojej strony, z wyjaśnieniem każdego wyniku i tym, co zrobić dalej.",
       "points": [
         {
           "title": "20 kontroli",
           "detail": "HSTS, CSP, ciasteczka, CORS i 16 innych"
+        },
+        {
+          "title": "Odsłonięte pliki",
+          "detail": ".env, .git, kopie zapasowe i strony debugowania"
         },
         {
           "title": "Do 20 stron",

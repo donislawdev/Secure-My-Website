@@ -99,6 +99,7 @@
   --width-toc: 13rem;
   --width-menu: 12rem;
   --width-fact-column: 12rem;
+  --width-point: 11rem;
   --height-header: 3.75rem;
   --height-bar: 0.5rem;
   --gutter: 1rem;
@@ -778,8 +779,7 @@ h3 {
 
 @media (min-width: 40rem) {
   .grid.two,
-  .grid.three,
-  .grid.four {
+  .grid.three {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -788,10 +788,12 @@ h3 {
   .grid.three {
     grid-template-columns: repeat(3, 1fr);
   }
+}
 
-  .grid.four {
-    grid-template-columns: repeat(4, 1fr);
-  }
+/* As many columns as fit, so the points of the home page stay in one row on a
+   wide screen whatever their number. */
+.grid.points {
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--width-point), 100%), 1fr));
 }
 
 .card {

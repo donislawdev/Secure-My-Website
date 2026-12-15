@@ -1,6 +1,6 @@
 {{- /*
   The home page. Its words are the front matter of content/<language>/_index.md.
-  What it shows of the program comes from the program: the headline, the four
+  What it shows of the program comes from the program: the headline, the
   points and the example result from data/facts/program.json, which a test holds
   to the program (apps/desktop/src/site/facts.test.ts), and the name and the
   purpose of every check from the program's texts, in the program's order.
@@ -35,7 +35,7 @@
 
 <section class="section">
   <div class="container">
-    <div class="grid four">
+    <div class="grid points">
       {{- range $card.points }}
       <div class="point"><strong>{{ .title }}</strong><span>{{ .detail }}</span></div>
       {{- end }}
