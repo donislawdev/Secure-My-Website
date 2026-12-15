@@ -49,8 +49,9 @@ To bring the picture up to date, from the root of the repository:
 | On the picture | Comes from |
 |---|---|
 | Secure My Website, the peanut | `app.name` in `resources/en.json` and `resources/brand-mark.svg` |
-| The headline, the lead and the words of the four points | the `social.*` keys in `resources/en.json` |
-| 13 checks, and the 9 more after the four named ones | the list of checks, `checkIds` in `apps/desktop/src/model.ts` |
+| The headline, the lead and the words of the five points | the `social.*` keys in `resources/en.json` |
+| The number of checks, and how many more there are after the four named ones | the list of checks, `checkIds` in `apps/desktop/src/model.ts` |
+| Exposed files | the name of the check, `check.exposedfiles` in `resources/en.json` |
 | Up to 20 pages | the address limit of a scan, `maxScanAddresses` in `apps/desktop/src/scan.ts` |
 | HTML, Markdown and JSON | the formats a report can be saved in, `reportFormats` in `apps/desktop/src/exportFormats.ts` |
 | Windows, macOS, Linux | `social.platforms` in `resources/en.json`. It has to name exactly the systems of the current release. |

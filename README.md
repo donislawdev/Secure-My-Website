@@ -1,4 +1,4 @@
-# Secure My Website 🥜 - check the security headers of your website and find out what to fix first
+# Secure My Website 🥜 - check the security headers and settings of your website and find out what to fix first
 <p align="center">
   <b>Follow me:</b>
   &nbsp
@@ -21,12 +21,14 @@
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange)
 [![Website](https://img.shields.io/badge/website-securemywebsite.donislawdev.com-e4573f)](https://securemywebsite.donislawdev.com/)
 
-**Secure My Website** checks the security headers of a website and tells you, in plain words, what
-to fix first. It is a desktop app and a command line for QA engineers, web developers and small
-teams. Type the address of a page. It sends one ordinary request, the kind a browser sends, and reads
-the headers that tell browsers how to protect your visitors: HTTPS and HSTS, Content-Security-Policy,
-frame protection, cookies, CORS and seven more. One sentence then says whether the page is in order,
-and up to three problems come first, each with the header to send and a value to start from.
+**Secure My Website** checks the security headers and settings of a website and tells you, in plain
+words, what to fix first. It is a desktop app and a command line for QA engineers, web developers
+and small teams. Type the address of a page. It asks for the page the way a browser does and reads
+what tells browsers how to protect your visitors: HTTPS and the certificate, HSTS,
+Content-Security-Policy, frame protection, cookies, CORS and thirteen more. When you turn it on, it
+also looks for files that should never be public, such as a `.env` file, a `.git` folder or a debug
+page. One sentence then says whether the page is in order, and up to three problems come first,
+each with what to change and a value to start from.
 
 It runs on your machine. It reaches your staging server, a site on localhost or one inside your
 company network as easily as a public site, and the addresses you check go nowhere else.
@@ -42,13 +44,16 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Twenty checks** - HTTPS and the certificate, the redirect from http://, HSTS,
-  Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame protection,
-  Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the integrity of
-  scripts from other hosts, whether the CSP blocks what the page loads, violation reporting,
-  cookies, headers that name your server software, response caching, security.txt, and, when you
-  turn it on, files that should never be public, such as `/.env` and `/.git/HEAD`.
+- **Twenty checks** - HTTPS and the certificate, with a warning before it expires, the redirect
+  from http://, HSTS, Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame
+  protection, Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the
+  integrity of scripts from other hosts, whether the CSP blocks what the page loads, violation
+  reporting, cookies, headers that name your server software, response caching, security.txt, and,
+  when you turn it on, files that should never be public, such as `/.env` and `/.git/HEAD`.
   [What each one looks at](#what-it-checks).
+- **Find files left in public, when you ask** - `.env` files, Git folders, copies of the WordPress,
+  Joomla or Drupal settings, keys, error logs and debug pages, at the site and in the first folder
+  of each address, such as `/app/`. It keeps only what it found, never what is in it.
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
 - **Find the pages worth checking** - it reads the sitemaps of a site, or a sitemap, CSV or text
@@ -307,8 +312,9 @@ so a job never passes on part of the list. [Exit codes](#exit-codes) has the who
 Security headers are a short list, and most of them are one line in the configuration of a server.
 They are still easy to get wrong without noticing: a Content-Security-Policy that looks strict but
 lets an injected script run, HSTS on the home page but not on the page a redirect lands on, a cookie
-without `Secure` set by a login page nobody checks. The browser says nothing, and the site works
-either way.
+without `Secure` set by a login page nobody checks. The same goes for a file left in the published
+folder: a `.env` with passwords or a `.git` folder answers anyone who asks for it by name. The
+browser says nothing, and the site works either way.
 
 Header scanners on the web answer with a grade for one public page. A grade does not say what to
 send, a web page cannot reach a staging server or a site on localhost, and every address you check
@@ -350,7 +356,7 @@ says what it means, what could go wrong and, for a problem, what to send instead
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
-| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, error logs and debug pages, and whether the error page shows debug mode or the server version, without keeping what is in them | a file with passwords or keys, a code repository, an error log, a page with server details or a debug page can be downloaded |
+| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, error logs and debug pages, and whether the error page shows debug mode or the server version, without keeping what is in them | a file with passwords or keys, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read
@@ -430,7 +436,9 @@ browser only when you select them.
 ### Does it change anything on my site?
 
 No. It sends `GET` requests, one `HEAD` request when you turn on the HTTP/3 check, and reads
-`robots.txt` and the sitemaps when you ask it to find pages.
+`robots.txt` and the sitemaps when you ask it to find pages. Looking for exposed files sends `GET`
+requests too, and never asks for anything that makes the server do heavy work, such as a memory
+dump.
 
 ### Can it check a site on localhost or in my company network?
 

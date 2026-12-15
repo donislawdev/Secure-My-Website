@@ -64,6 +64,7 @@ export function socialPreview(report: Report, t: Translate): SocialPreview {
         title: fill(t("social.checks"), { count: checkIds.length }),
         detail: fill(t("social.checksDetail"), { more: checkIds.length - namedChecks }),
       },
+      { title: t("check.exposedfiles"), detail: t("social.exposedFilesDetail") },
       {
         title: fill(t("social.pages"), { count: maxScanAddresses }),
         detail: t("social.pagesDetail"),
