@@ -185,6 +185,50 @@
       "found": "exposedFiles.foundSvnDb"
     },
     {
+      "path": "/backup.sql",
+      "found": "exposedFiles.foundSqlDump"
+    },
+    {
+      "path": "/dump.sql",
+      "found": "exposedFiles.foundSqlDump"
+    },
+    {
+      "path": "/database.sql",
+      "found": "exposedFiles.foundSqlDump"
+    },
+    {
+      "path": "/db.sql",
+      "found": "exposedFiles.foundSqlDump"
+    },
+    {
+      "path": "/backup.sql.gz",
+      "found": "exposedFiles.foundSqlDumpGz"
+    },
+    {
+      "path": "/db.sqlite3",
+      "found": "exposedFiles.foundSqlite"
+    },
+    {
+      "path": "/database/database.sqlite",
+      "found": "exposedFiles.foundSqlite"
+    },
+    {
+      "path": "/backup.zip",
+      "found": "exposedFiles.foundZip"
+    },
+    {
+      "path": "/site.zip",
+      "found": "exposedFiles.foundZip"
+    },
+    {
+      "path": "/www.zip",
+      "found": "exposedFiles.foundZip"
+    },
+    {
+      "path": "/backup.tar.gz",
+      "found": "exposedFiles.foundTarGz"
+    },
+    {
       "path": "/error_log",
       "found": "exposedFiles.foundPhpErrorLog"
     },

@@ -7,14 +7,14 @@ use crate::{
 };
 
 /// A debug page, at the missing page or on the list.
-const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 2);
+const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 3);
 
 /// The default error page names the server with its version.
-const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 6);
+const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 7);
 
 /// A path the user added answers unlike the page that does not exist. Without a
 /// signature, only the user can tell what it serves.
-const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 7);
+const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 8);
 
 /// Before the files were asked for, or when the scan did not ask for them.
 pub(super) fn pending() -> Finding {
@@ -34,8 +34,8 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
 }
 
 /// The most serious thing found at the origin or in the folder: passwords before
-/// a repository before a debug page before a log before server details, and a
-/// path the user added last. Without
+/// a copy of the database before a repository before a debug page before a log
+/// before server details, and a path the user added last. Without
 /// anything found, whether the missing page and every file were asked and
 /// answered in both places.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
@@ -88,15 +88,20 @@ const fn meaning(kind: FileKind) -> (Status, &'static str, u8) {
         | SymfonyProfiler | Elmah | AspNetTrace | Actuator => {
             (Status::Warning, "detail.exposedFilesSecrets", 0)
         }
+        // The data of the users, often with their password hashes, or the code
+        // and settings of the site.
+        SqlDump | SqlDumpGz | SqliteDatabase | ZipArchive | TarGzArchive => {
+            (Status::Warning, "detail.exposedFilesData", 1)
+        }
         GitHead | GitConfig | HgRequires | SvnDb => {
-            (Status::Warning, "detail.exposedFilesRepository", 1)
+            (Status::Warning, "detail.exposedFilesRepository", 2)
         }
         IgnitionHealthCheck | WerkzeugConsole => DEBUG,
-        PhpErrorLog | LaravelLog => (Status::Warning, "detail.exposedFilesLog", 3),
+        PhpErrorLog | LaravelLog => (Status::Warning, "detail.exposedFilesLog", 4),
         ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv | DockerCompose | WebXml => {
-            (Status::Warning, "detail.exposedFilesServerInfo", 4)
+            (Status::Warning, "detail.exposedFilesServerInfo", 5)
         }
-        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 5),
+        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 6),
     }
 }
 
@@ -207,6 +212,7 @@ mod tests {
         let log = (Status::Warning, "detail.exposedFilesLog");
         let server = (Status::Warning, "detail.exposedFilesServerInfo");
         let debug = (Status::Warning, "detail.exposedFilesDebug");
+        let data = (Status::Warning, "detail.exposedFilesData");
         let cases: &[(&[&str], (Status, &str))] = &[
             (&[], (Status::Pass, "detail.exposedFiles")),
             (&["/.env"], secrets),
@@ -220,6 +226,12 @@ mod tests {
             (&["/_profiler/phpinfo"], secrets),
             (&["/actuator/env"], server),
             (&["/.git/HEAD", "/.svn/wc.db"], repository),
+            (&["/backup.sql"], data),
+            (&["/db.sqlite3"], data),
+            (&["/backup.tar.gz"], data),
+            // A copy of the database outranks a repository, and passwords outrank it.
+            (&["/.git/config", "/backup.zip"], data),
+            (&["/dump.sql", "/.env"], secrets),
             (&["/error_log"], log),
             (&["/storage/logs/laravel.log"], log),
             (&["/info.php"], server),

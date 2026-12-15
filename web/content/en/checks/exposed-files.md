@@ -2,7 +2,7 @@
 title: Exposed files
 linkTitle: Exposed files
 seoTitle: "Exposed files check: /.env, /.git and phpinfo on your site"
-description: "Find out whether /.env, the .git folder, copies of WordPress, Joomla or Drupal settings, error logs or other files that should never be public can be read."
+description: "Find out whether /.env, the .git folder, a database dump, a backup archive, error logs or other files that should never be public can be read."
 check: exposedfiles
 headers: ["/.env", "/.git/HEAD", "/wp-config.php~"]
 lead: "A file left in the published folder, such as .env, the .git folder or a backup copy of the settings, hands your passwords or your source code to anyone who asks for it by name."
@@ -13,6 +13,9 @@ sources:
   - "[Spring Boot: Actuator endpoints](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html)"
   - "[Symfony: Profiler](https://symfony.com/doc/current/profiler.html)"
   - "[Laravel: Deployment](https://laravel.com/docs/12.x/deployment)"
+  - "[MySQL: mysqldump](https://dev.mysql.com/doc/refman/8.4/en/mysqldump.html)"
+  - "[PostgreSQL: pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html)"
+  - "[Django: DATABASES](https://docs.djangoproject.com/en/stable/ref/settings/#databases)"
   - "[WordPress: Debugging in WordPress](https://developer.wordpress.org/advanced-administration/debug/debug-wordpress/)"
   - "[Django: DEBUG](https://docs.djangoproject.com/en/stable/ref/settings/#debug)"
   - "[Symfony: How to Customize Error Pages](https://symfony.com/doc/current/controller/error_pages.html)"
@@ -27,7 +30,7 @@ sources:
 
 ## What it is
 
-A web server publishes a folder, and anything left in it can be downloaded by anyone who knows its name. Some names are known to everybody: `.env` files with passwords and keys, the `.git` folder of a repository, `.htpasswd` with password hashes, a copy of `wp-config.php`, `configuration.php` or `settings.php` an editor left behind, keys for AWS or SSH, error logs of PHP and Laravel, and pages such as the Symfony profiler, `phpinfo.php` or the endpoints of a Spring Boot application. Automated scanners ask every site they find for them.
+A web server publishes a folder, and anything left in it can be downloaded by anyone who knows its name. Some names are known to everybody: `.env` files with passwords and keys, the `.git` folder of a repository, `.htpasswd` with password hashes, a copy of `wp-config.php`, `configuration.php` or `settings.php` an editor left behind, keys for AWS or SSH, dumps of the database such as `backup.sql`, archives of the whole site such as `backup.zip`, the SQLite database of a Django or Laravel project, error logs of PHP and Laravel, and pages such as the Symfony profiler, `phpinfo.php` or the endpoints of a Spring Boot application. Automated scanners ask every site they find for them.
 
 A site left in debug mode is just as open. Its error page is meant for developers and shows the code, settings and addresses of the application to every visitor, and some debug tools, such as the Werkzeug console, run code on the server. A default error page of the server can also name its software and version.
 
@@ -39,11 +42,11 @@ Once for each site of the scan, the program first asks for a page no site has, `
 
 {{< fact-list "exposedFiles" >}}
 
-Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD` or `DB_PASSWORD` in a copy of `wp-config.php`, so a page your site shows for every address does not count. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded and the name of the debug page or server it recognized, never what is in them and never the version number. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
+Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD` or `DB_PASSWORD` in a copy of `wp-config.php`, so a page your site shows for every address does not count. A compressed copy, such as `backup.sql.gz` or `backup.tar.gz`, counts only when what it holds is a database dump or an archive, which the program unpacks from those first 8 KB. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded and the name of the debug page or server it recognized, never what is in them and never the version number. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
 
 Then it asks the same in the first folder of each address, because an application is often published in a folder of its own. For `https://example.com/app/page` that is `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` and the rest of the list. The first folder of `/blog/2024/01/post` is `/blog/`, and an address without a folder, such as `/` or `/index.php`, adds none. Each folder is asked once, at most {{< fact "exposedFilesMaxFolders" >}} folders of one site in one scan. A folder over that limit, or any folder after the site asked to slow down, is not asked, and the result says so.
 
-You can add paths of your own, such as `/backup.zip` or `/old-site/`, one per line in a UTF-8 text file: in the window, under {{< program "exposedFiles.option" >}}, choose {{< program "exposedFiles.ownOpen" >}}, and on the command line add `--exposed-files-from` with the file. Up to {{< fact "exposedFilesMaxOwnPaths" >}} paths, each from `/`, asked once for each site after the list and never in a folder. The program cannot know what such a file looks like, so a path counts when the site sends it and the answer differs from the page that does not exist in status, type or size. Open it to see what it is. A path already on the list, one with `?`, `#`, `..` or a backslash, and the memory dump of Spring Boot are refused before anything is sent, with the line of the file.
+You can add paths of your own, such as an archive named after your domain, `/example.com.zip`, or `/old-site/`, one per line in a UTF-8 text file: in the window, under {{< program "exposedFiles.option" >}}, choose {{< program "exposedFiles.ownOpen" >}}, and on the command line add `--exposed-files-from` with the file. Up to {{< fact "exposedFilesMaxOwnPaths" >}} paths, each from `/`, asked once for each site after the list and never in a folder. The program cannot know what such a file looks like, so a path counts when the site sends it and the answer differs from the page that does not exist in status, type or size. Open it to see what it is. A path already on the list, one with `?`, `#`, `..` or a backslash, and the memory dump of Spring Boot are refused before anything is sent, with the line of the file.
 
 Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
 
@@ -51,7 +54,7 @@ Attackers ask for the same files, so the security tools of a site may block your
 
 | Result | When |
 |---|---|
-| {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
+| {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or a database, a dump of one or an archive of the site, such as `backup.sql`, `db.sqlite3` or `backup.zip`, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
 | {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. |
 | {{< status "info" >}} | No file on the list could be downloaded, but not every file or folder was asked, because the site asked to slow down or stopped answering, or the scan reached its limit of folders. |
 | {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, and the page that does not exist showed no debug page or server version. Files with other names can still be exposed. |
@@ -82,6 +85,8 @@ In Apache:
 ```
 
 If a file with passwords or keys could be downloaded, change every password and key in it. Removing the file does not undo a copy someone already made.
+
+Keep backups and dumps of the database outside the published folder, and point the web server of a Django or Laravel site at its static or `public` folder, never at the project folder with its database. If a database could be downloaded, it held the data of your users: change the passwords and keys in it and check whether you must tell those people.
 
 Write logs outside the published folder: in WordPress set `WP_DEBUG_LOG` to a path outside the site or turn it off, and in PHP set `error_log` the same way. A Laravel or Symfony application publishes only its `public` folder, never the project folder, and the Symfony profiler is never turned on in production.
 

@@ -22,6 +22,10 @@ fn signatures_tell_each_file_from_pages_that_answer_every_address() {
         b"<!doctype html><html><head><title>Shop</title></head><body>Not found</body></html>";
     let sha1 = b"3f786850e387550fdab836ed7e6dc881de23001b\n";
     let sha256 = b"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b\n";
+    let sql_gz = gzip(MYSQL_DUMP);
+    let tar_gz = gzip(&tar_block("backup/index.php"));
+    // A page sent with Content-Encoding gzip is gzip too.
+    let page_gz = gzip(page);
     let cases: &[(FileKind, &[u8], &str, bool)] = &[
         (Env, b"APP_KEY=base64:abc\nDB_PASSWORD=secret\n", "text/plain", true),
         (Env, b"\xef\xbb\xbf# local\r\nexport API_TOKEN = x\r\n\r\nDEBUG=\r\n", "", true),
@@ -58,6 +62,48 @@ fn signatures_tell_each_file_from_pages_that_answer_every_address() {
         (HgRequires, b"Store\n", "", false),
         (SvnDb, b"SQLite format 3\0\x10\0\x01\x01", "", true),
         (SvnDb, b"SQLite format 3 ", "", false),
+        // Each dump as its tool writes its first lines (mysqldump.cc, the
+        // mysqldump of MariaDB, pg_backup_archiver.c, ExportSql.php of phpMyAdmin).
+        (SqlDump, MYSQL_DUMP, "application/sql", true),
+        (
+            SqlDump,
+            b"/*M!999999\\- enable the sandbox mode */ \n-- MariaDB dump 10.19-11.4.4-MariaDB, for Linux (x86_64)\n",
+            "",
+            true,
+        ),
+        (SqlDump, b"--\n-- PostgreSQL database dump\n--\n\n", "text/plain", true),
+        (SqlDump, b"-- phpMyAdmin SQL Dump\n-- version 5.2.2\n", "", true),
+        (
+            SqlDump,
+            b"<?xml version=\"1.0\"?>\n<mysqldump xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n",
+            "text/xml",
+            true,
+        ),
+        // mysqldump --compact writes no comment.
+        (SqlDump, b"/*!40101 SET NAMES utf8mb4 */;\nCREATE TABLE `users` (\n", "", true),
+        (SqlDump, b"  insert into users values (1);\n", "", true),
+        (SqlDump, MYSQL_DUMP, "text/html", false),
+        (SqlDump, b"SELECT 1;\nCREATE TABLES\n", "", false),
+        (SqlDump, b"How to read a CREATE TABLE statement\n", "", false),
+        (SqlDump, b"Insert into the form the code we sent you.\n", "text/plain", false),
+        (SqlDump, b"See the -- MySQL dump -- header of a backup.\n", "text/plain", false),
+        (SqlDump, b"\xef\xbb\xbfCREATE TABLE users (id int);\n", "", true),
+        (SqlDump, page, "text/plain", false),
+        (SqlDumpGz, &sql_gz, "application/gzip", true),
+        (SqlDumpGz, &page_gz, "text/html", false),
+        (SqlDumpGz, &tar_gz, "", false),
+        (SqlDumpGz, MYSQL_DUMP, "", false),
+        (SqliteDatabase, b"SQLite format 3\0\x10\0\x01\x01", "", true),
+        (SqliteDatabase, b"SQLite format 2\0", "", false),
+        (ZipArchive, b"PK\x03\x04\x14\0\0\0\x08\0", "application/zip", true),
+        (ZipArchive, b"PK\x07\x08PK\x03\x04\x14\0", "", true),
+        // An archive with no file in it.
+        (ZipArchive, b"PK\x05\x06\0\0\0\0\0\0\0\0", "", false),
+        (ZipArchive, b"PK\x07\x08\0\0", "", false),
+        (TarGzArchive, &tar_gz, "application/gzip", true),
+        (TarGzArchive, &sql_gz, "", false),
+        (TarGzArchive, &page_gz, "", false),
+        (TarGzArchive, b"\x1f\x8b\x08\0not deflate", "", false),
         (ServerStatus, b"<html><head>\n<title>Apache Status</title>\n</head>", "", true),
         (ServerStatus, b"<body><h1>Apache Server Status for shop.test (via 10.0.0.1)</h1>", "", true),
         (ServerStatus, page, "", false),
@@ -352,6 +398,54 @@ fn signatures_tell_each_file_from_pages_that_answer_every_address() {
             "{file:?}"
         );
     }
+}
+
+/// The first lines mysqldump writes, as client/mysqldump.cc prints them.
+const MYSQL_DUMP: &[u8] = b"-- MySQL dump 10.13  Distrib 8.4.3, for Linux (x86_64)\n--\n-- Host: localhost    Database: shop\n";
+
+fn gzip(bytes: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(bytes).unwrap();
+    encoder.finish().unwrap()
+}
+
+/// The first block of a tar archive: the name, then "ustar" at byte 257, as
+/// POSIX pax lays out the header.
+fn tar_block(name: &str) -> Vec<u8> {
+    let mut block = vec![0; 512];
+    block[..name.len()].copy_from_slice(name.as_bytes());
+    block[257..265].copy_from_slice(b"ustar\x0000");
+    block
+}
+
+#[test]
+fn a_compressed_copy_is_judged_by_what_it_holds_even_when_the_read_cuts_it() {
+    // Text that compresses poorly, so the first bytes of the gzip body hold only
+    // the start of it.
+    let mut dump = MYSQL_DUMP.to_vec();
+    for row in 0..4000_u32 {
+        dump.extend(
+            format!(
+                "INSERT INTO t VALUES ({}, '{:x}');\n",
+                row,
+                row.wrapping_mul(2_654_435_761)
+            )
+            .bytes(),
+        );
+    }
+    let body = gzip(&dump);
+    assert!(body.len() > MAX_READ_BYTES, "{}", body.len());
+    let cut = &body[..MAX_READ_BYTES];
+    let none = HeaderMap::new();
+    assert!(FileKind::SqlDumpGz.matches(cut, false, &none));
+    // Only the gzip header and nothing it holds.
+    assert!(!FileKind::SqlDumpGz.matches(&body[..12], false, &none));
+    // Canary: the same check on what is not gzip takes nothing.
+    assert!(!FileKind::SqlDumpGz.matches(&dump[..MAX_READ_BYTES], false, &none));
+    let tar = gzip(&[tar_block("site/"), dump].concat());
+    assert!(tar.len() > MAX_READ_BYTES, "{}", tar.len());
+    assert!(FileKind::TarGzArchive.matches(&tar[..MAX_READ_BYTES], false, &none));
 }
 
 /// The error pages as each framework and server writes them, from their source.
@@ -1222,11 +1316,11 @@ fn with_own(origin: &str, own: &[String], list: List) -> ExposedFiles {
 fn paths_of_the_user_are_asked_after_the_list_and_count_when_they_answer_unlike_the_missing_page() {
     // The page that does not exist is a 404, so any 2xx counts.
     let (origin, asked) = server(|path| match path {
-        "/backup.zip" => response("200 OK", "Content-Type: application/zip\r\n", b"PK"),
+        "/backup-2024.zip" => response("200 OK", "Content-Type: application/zip\r\n", b"PK"),
         "/admin/" => response("301 Moved Permanently", "Location: /login\r\n", b""),
         _ => response("404 Not Found", "", b"missing"),
     });
-    let added = own(&["/backup.zip", "/admin/", "/old%20site.tar"]);
+    let added = own(&["/backup-2024.zip", "/admin/", "/old%20site.tar"]);
     let files = with_own(&origin, &added, ask_all(&client(), &origin, &added));
     let mut expected = paths(FILES.len());
     expected.extend(added.iter().cloned());
@@ -1239,13 +1333,13 @@ fn paths_of_the_user_are_asked_after_the_list_and_count_when_they_answer_unlike_
     assert_eq!(
         results,
         [
-            ("/backup.zip", Some(200), FileResult::Found {}),
+            ("/backup-2024.zip", Some(200), FileResult::Found {}),
             ("/admin/", Some(301), FileResult::NotFound {}),
             ("/old%20site.tar", Some(404), FileResult::NotFound {}),
         ]
     );
     let rows = files.display_rows(crate::text::Language::En);
-    assert!(rows.iter().any(|(label, value)| label == "/backup.zip"
+    assert!(rows.iter().any(|(label, value)| label == "/backup-2024.zip"
         && value.contains("200")
         && value.contains("page that does not exist")));
     assert!(
@@ -1262,7 +1356,7 @@ fn a_site_that_answers_every_address_alike_hides_no_path_of_the_user() {
         let nonce: u32 = rand_like(path);
         let body = format!("<html><p>Nothing at {path}</p><i>{nonce:08x}</i></html>");
         match path {
-            "/backup.zip" => response("200 OK", "Content-Type: application/zip\r\n", b"PK"),
+            "/backup-2024.zip" => response("200 OK", "Content-Type: application/zip\r\n", b"PK"),
             "/notes.txt" => response(
                 "200 OK",
                 "Content-Type: text/html\r\n",
@@ -1277,7 +1371,7 @@ fn a_site_that_answers_every_address_alike_hides_no_path_of_the_user() {
         }
     });
     let added = own(&[
-        "/backup.zip",
+        "/backup-2024.zip",
         "/notes.txt",
         "/data.json",
         "/a-much-longer-path-than-the-others/x.html",
@@ -1291,7 +1385,7 @@ fn a_site_that_answers_every_address_alike_hides_no_path_of_the_user() {
         .collect();
     // Another type, another size or another status counts. The same page with
     // another address in it does not.
-    assert_eq!(found, ["/backup.zip", "/notes.txt", "/data.json"]);
+    assert_eq!(found, ["/backup-2024.zip", "/notes.txt", "/data.json"]);
 }
 
 /// A number that differs between paths but has the same width when written.
@@ -1322,7 +1416,7 @@ fn a_rate_limit_among_the_paths_of_the_user_ends_the_list() {
 #[test]
 fn an_origin_asks_the_paths_of_the_user_and_its_folder_does_not() {
     let mut asked = Vec::new();
-    let added = OwnPaths::new(&own(&["/backup.zip"])).unwrap();
+    let added = OwnPaths::new(&own(&["/backup-2024.zip"])).unwrap();
     let mut lists = Lists::new(
         |base: &str, own: &[String]| {
             asked.push((base.to_owned(), own.to_vec()));
@@ -1339,12 +1433,15 @@ fn an_origin_asks_the_paths_of_the_user_and_its_folder_does_not() {
     let files = lists.for_address(&Url::parse("https://shop.test/app/page").unwrap());
     drop(lists);
     assert!(files.valid());
-    assert_eq!(files.own_paths.as_deref(), Some(&own(&["/backup.zip"])[..]));
+    assert_eq!(
+        files.own_paths.as_deref(),
+        Some(&own(&["/backup-2024.zip"])[..])
+    );
     assert!(files.lists().all(ListRef::clean));
     assert_eq!(
         asked,
         [
-            ("https://shop.test".to_owned(), own(&["/backup.zip"])),
+            ("https://shop.test".to_owned(), own(&["/backup-2024.zip"])),
             ("https://shop.test/app".to_owned(), Vec::new()),
         ]
     );

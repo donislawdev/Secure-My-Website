@@ -184,6 +184,7 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.securityTxtEnteredHttp":
       return "state.skipped";
     case "detail.exposedFilesSecrets":
+    case "detail.exposedFilesData":
     case "detail.exposedFilesRepository":
     case "detail.exposedFilesLog":
     case "detail.exposedFilesDebug":

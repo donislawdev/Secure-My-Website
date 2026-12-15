@@ -607,7 +607,11 @@ const ownPathsStates: [string, OwnPathsState, boolean][] = [
     { kind: "error", error: { key, line: 1204, first: 17 } },
     false,
   ]),
-  ["disabled", { kind: "loaded", choice: { fileName: "paths.txt", paths: ["/backup.zip"] } }, true],
+  [
+    "disabled",
+    { kind: "loaded", choice: { fileName: "paths.txt", paths: ["/backup-2024.zip"] } },
+    true,
+  ],
 ];
 
 /** Every line the form can show about project files, with the longest values. */

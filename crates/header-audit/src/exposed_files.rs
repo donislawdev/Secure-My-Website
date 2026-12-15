@@ -41,9 +41,10 @@ pub const MISSING_PAGE: &str = "/secure-my-website-no-such-page";
 /// as the origin itself.
 pub const MAX_FOLDERS: usize = 3;
 
-/// The time all the files of one origin, or of one folder, may take together.
-/// Each request also stops at the deadline of one request.
-const BUDGET: Duration = Duration::from_secs(60);
+/// The time all the files of one origin, or of one folder, may take together:
+/// about a second for each path on the list. Each request also stops at the
+/// deadline of one request.
+const BUDGET: Duration = Duration::from_secs(75);
 
 /// The time each path the user added adds to the budget of the origin.
 const PER_OWN_PATH: Duration = Duration::from_secs(1);
@@ -107,6 +108,20 @@ pub const FILES: &[ExposedFile] = {
         file("/.vscode/sftp.json", VscodeSftp),
         file("/.hg/requires", HgRequires),
         file("/.svn/wc.db", SvnDb),
+        // Copies of the database and of the site, at the names people give them.
+        file("/backup.sql", SqlDump),
+        file("/dump.sql", SqlDump),
+        file("/database.sql", SqlDump),
+        file("/db.sql", SqlDump),
+        file("/backup.sql.gz", SqlDumpGz),
+        // Where Django and Laravel keep an SQLite database by default, published
+        // when the folder of the project is the folder of the site.
+        file("/db.sqlite3", SqliteDatabase),
+        file("/database/database.sqlite", SqliteDatabase),
+        file("/backup.zip", ZipArchive),
+        file("/site.zip", ZipArchive),
+        file("/www.zip", ZipArchive),
+        file("/backup.tar.gz", TarGzArchive),
         // cPanel writes the PHP error log of a folder into the folder itself.
         file("/error_log", PhpErrorLog),
         file("/wp-content/debug.log", PhpErrorLog),
@@ -159,6 +174,11 @@ pub enum FileKind {
     VscodeSftp,
     HgRequires,
     SvnDb,
+    SqlDump,
+    SqlDumpGz,
+    SqliteDatabase,
+    ZipArchive,
+    TarGzArchive,
     PhpErrorLog,
     LaravelLog,
     IgnitionHealthCheck,
@@ -200,6 +220,11 @@ impl FileKind {
             Self::SftpConfig | Self::VscodeSftp => "exposedFiles.foundSftp",
             Self::HgRequires => "exposedFiles.foundHgRequires",
             Self::SvnDb => "exposedFiles.foundSvnDb",
+            Self::SqlDump => "exposedFiles.foundSqlDump",
+            Self::SqlDumpGz => "exposedFiles.foundSqlDumpGz",
+            Self::SqliteDatabase => "exposedFiles.foundSqlite",
+            Self::ZipArchive => "exposedFiles.foundZip",
+            Self::TarGzArchive => "exposedFiles.foundTarGz",
             Self::PhpErrorLog => "exposedFiles.foundPhpErrorLog",
             Self::LaravelLog => "exposedFiles.foundLaravelLog",
             Self::IgnitionHealthCheck => "exposedFiles.foundIgnition",
@@ -282,7 +307,20 @@ impl FileKind {
             }
             Self::HgRequires => text().is_some_and(hg_requires),
             // The SQLite header string, NUL included, and .svn/wc.db is SQLite.
-            Self::SvnDb => bytes.starts_with(b"SQLite format 3\0"),
+            Self::SvnDb | Self::SqliteDatabase => bytes.starts_with(SQLITE),
+            Self::SqlDump => plain() && sql_dump(bytes),
+            Self::SqlDumpGz => gunzipped(bytes, sql_dump),
+            // The signature of a local file header, after the marker a split
+            // archive starts with (PKWARE APPNOTE 4.3.7 and 8.5.3). An archive
+            // with no file starts with the end of the directory instead.
+            Self::ZipArchive => {
+                bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x07\x08PK\x03\x04")
+            }
+            // The magic of a ustar header, at byte 257 of the first block (POSIX
+            // pax). GNU tar writes "ustar  " and others "ustar" and a NUL.
+            Self::TarGzArchive => gunzipped(bytes, |inner| {
+                inner.get(257..262) == Some(b"ustar".as_slice())
+            }),
             Self::PhpErrorLog => text().is_some_and(php_error_log),
             Self::LaravelLog => text().is_some_and(laravel_log),
             // Laravel answers this route only when debug mode lets Ignition run
@@ -1041,6 +1079,54 @@ fn html(headers: &HeaderMap) -> bool {
             .split(|b| *b == b';')
             .next()
             .is_some_and(|media| media.trim_ascii().eq_ignore_ascii_case(b"text/html"))
+    })
+}
+
+/// The header of an SQLite database file, NUL included.
+const SQLITE: &[u8] = b"SQLite format 3\0";
+
+/// The first bytes of a gzip file with deflate in it (RFC 1952 2.3.1).
+const GZIP: &[u8] = &[0x1f, 0x8b, 0x08];
+
+/// Whether `bytes` are gzip and what they hold passes `check`. Only the start is
+/// decoded, at most [`MAX_READ_BYTES`], and a body cut by the read limit keeps
+/// what came before the cut. A page sent with Content-Encoding gzip is gzip too,
+/// so the check is on what is inside, never on the gzip header alone.
+fn gunzipped(bytes: &[u8], check: impl FnOnce(&[u8]) -> bool) -> bool {
+    if !bytes.starts_with(GZIP) {
+        return false;
+    }
+    let mut inner = Vec::with_capacity(MAX_READ_BYTES);
+    // An error ends the stream where the body was cut. What was decoded stays.
+    let _ = flate2::read::GzDecoder::new(bytes)
+        .take(MAX_READ_BYTES as u64)
+        .read_to_end(&mut inner);
+    let found = check(&inner);
+    inner.zeroize();
+    found
+}
+
+/// A database dump in SQL: a line that starts as mysqldump, mariadb-dump,
+/// pg_dump or phpMyAdmin start their dumps, which MariaDB puts after a line of its
+/// own, or as the XML of mysqldump does. Without them, as with --compact, a line
+/// that makes or fills a table, in capitals as the tools write it or in lower
+/// case, never as a sentence would.
+fn sql_dump(bytes: &[u8]) -> bool {
+    const STARTS: [&[u8]; 9] = [
+        b"-- MySQL dump ",
+        b"-- MariaDB dump ",
+        b"-- PostgreSQL database dump",
+        b"-- phpMyAdmin SQL Dump",
+        b"<mysqldump ",
+        b"CREATE TABLE ",
+        b"INSERT INTO ",
+        b"create table ",
+        b"insert into ",
+    ];
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    bytes.split(|b| *b == b'\n').any(|line| {
+        let line = line.trim_ascii_start();
+        STARTS.iter().any(|start| line.starts_with(start))
     })
 }
 

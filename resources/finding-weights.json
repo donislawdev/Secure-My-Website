@@ -2,7 +2,7 @@
   "serious": 20,
   "startWith": 3,
   "weights": {
-    "100": ["detail.cleartext", "detail.exposedFilesSecrets"],
+    "100": ["detail.cleartext", "detail.exposedFilesSecrets", "detail.exposedFilesData"],
     "50": [
       "detail.certificateEndsSoon",
       "detail.redirectMissing",

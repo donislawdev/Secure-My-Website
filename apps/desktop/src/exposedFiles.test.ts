@@ -245,7 +245,7 @@ test("the paths of the user follow the list, with a row of their own", () => {
         t("exposedFiles.origin"),
         t("exposedFiles.missingPage"),
         t("exposedFiles.own"),
-        "/backup.zip",
+        "/backup-2024.zip",
       ],
     );
     assert.equal(rows[2]!.value, fill(t("exposedFiles.ownAsked"), { count: 2 }));
@@ -260,7 +260,7 @@ test("the paths of the user follow the list, with a row of their own", () => {
     );
     const rest = cut.find((r) => r.label === t("exposedFiles.rest"))!;
     assert.ok(
-      rest.value.includes(`${EXPOSED_FILES.at(-1)!.path}, /backup.zip, /old%20site/`),
+      rest.value.includes(`${EXPOSED_FILES.at(-1)!.path}, /backup-2024.zip, /old%20site/`),
       rest.value,
     );
     assert.equal(new Set(cut.map((r) => r.key)).size, cut.length);
@@ -270,6 +270,7 @@ test("the paths of the user follow the list, with a row of their own", () => {
 test("every result of the check has a state, text and next step in both languages", () => {
   const details = [
     ["exposedFilesSecrets", "state.present"],
+    ["exposedFilesData", "state.present"],
     ["exposedFilesRepository", "state.present"],
     ["exposedFilesDebug", "state.present"],
     ["exposedFilesLog", "state.present"],

@@ -2774,7 +2774,7 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
     let t = header_audit::text::english;
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("paths.txt");
-    std::fs::write(&file, "# backups\n/backup.zip\n/old site/\n").unwrap();
+    std::fs::write(&file, "# backups\n/backup-2024.zip\n/old site/\n").unwrap();
     let file_arg = file.to_str().unwrap();
     // The option turns the files on, and the dry run names the paths as sent.
     let (code, stdout, _) = cli(&[
@@ -2786,13 +2786,14 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
     assert_eq!(code, Some(0));
     assert!(stdout.contains(MISSING_PAGE), "{stdout}");
     assert!(
-        stdout
-            .contains(&t("exposedFiles.dryRunOwn").replace("{paths}", "/backup.zip, /old%20site/")),
+        stdout.contains(
+            &t("exposedFiles.dryRunOwn").replace("{paths}", "/backup-2024.zip, /old%20site/")
+        ),
         "{stdout}"
     );
     // A wrong line is named, and nothing is sent.
     let wrong = directory.path().join("wrong.txt");
-    std::fs::write(&wrong, "/backup.zip\n/.env\n").unwrap();
+    std::fs::write(&wrong, "/backup-2024.zip\n/.env\n").unwrap();
     let (code, stdout, stderr) = cli(&[
         "https://a.test/",
         "--exposed-files-from",
@@ -2849,7 +2850,7 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
     let expected: Vec<_> = ["/", MISSING_PAGE]
         .into_iter()
         .chain(FILES.iter().map(|file| file.path))
-        .chain(["/backup.zip", "/old%20site/"])
+        .chain(["/backup-2024.zip", "/old%20site/"])
         .map(|path| format!("GET {path} HTTP/1.1"))
         .collect();
     assert_eq!(worker.join().unwrap(), expected, "{stderr}");
@@ -2858,7 +2859,7 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
     let files = &report["settings"]["exposedFiles"];
     assert_eq!(
         files["ownPaths"],
-        serde_json::json!(["/backup.zip", "/old%20site/"])
+        serde_json::json!(["/backup-2024.zip", "/old%20site/"])
     );
     assert_eq!(files["answers"][FILES.len()]["result"]["kind"], "found");
     let finding = report["findings"]

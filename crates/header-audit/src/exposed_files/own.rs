@@ -259,9 +259,9 @@ mod tests {
     #[test]
     fn a_file_of_paths_is_read_as_a_list_of_addresses_is() {
         assert_eq!(
-            parsed("\u{feff}# backups\r\n\r\n  /backup.zip  \n/old site/ä.tar\n/admin/\n"),
+            parsed("\u{feff}# backups\r\n\r\n  /backup-2024.zip  \n/old site/ä.tar\n/admin/\n"),
             Ok(vec![
-                "/backup.zip".to_owned(),
+                "/backup-2024.zip".to_owned(),
                 "/old%20site/%C3%A4.tar".to_owned(),
                 "/admin/".to_owned(),
             ])
@@ -289,7 +289,7 @@ mod tests {
         // Short as typed, too long once each space is written as %20.
         let encoded_long = format!("/a{}b", " ".repeat(MAX_OWN_PATH_BYTES / 3));
         for (text, expected) in [
-            ("backup.zip", at(1, "error.ownPathsInvalid")),
+            ("backup-2024.zip", at(1, "error.ownPathsInvalid")),
             ("# x\n//cdn.test/a", at(2, "error.ownPathsInvalid")),
             ("/a?x=1", at(1, "error.ownPathsInvalid")),
             ("/a#top", at(1, "error.ownPathsInvalid")),
@@ -363,7 +363,7 @@ mod tests {
     fn a_saved_list_is_what_the_parser_writes() {
         let saved =
             |paths: &[&str]| valid_list(&paths.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>());
-        assert!(saved(&["/backup.zip", "/old%20site/"]));
+        assert!(saved(&["/backup-2024.zip", "/old%20site/"]));
         for paths in [
             &[][..],
             &["/a b"][..],

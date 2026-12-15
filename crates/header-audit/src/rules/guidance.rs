@@ -56,6 +56,7 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.securityTxtNotChecked" => "guidance.securityTxtNotChecked",
         "detail.securityTxtEnteredHttp" => "guidance.securityTxtEnteredHttp",
         "detail.exposedFilesSecrets" => "guidance.exposedFilesSecrets",
+        "detail.exposedFilesData" => "guidance.exposedFilesData",
         "detail.exposedFilesRepository" => "guidance.exposedFilesRepository",
         "detail.exposedFilesLog" => "guidance.exposedFilesLog",
         "detail.exposedFilesDebug" => "guidance.exposedFilesDebug",
