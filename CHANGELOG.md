@@ -18,6 +18,10 @@ Notable changes to Secure My Website, newest first. The format follows
   with Add paths from a file, or with `--exposed-files-from FILE`. Up to 100 paths, each asked once
   for each site after the list. A path counts when the site sends it and the answer differs from a
   page that does not exist, so open it to see what it is.
+- Exposed files also asks up to five folders each page loads files from, such as `/assets/js/`,
+  whether they show a list of their files. A folder that does is Worth a look, because anyone can
+  open each file on the list, including copies no page links to. The report keeps the folder, never
+  the names on the list.
 - Cross-origin access (CORS) now also asks each https:// address as other sites: an unrelated
   site, `null`, a name that only starts with your host, and `http://` of the same host. It tells
   you when the site copies any `Origin` back, lets in a look-alike name or its own `http://`

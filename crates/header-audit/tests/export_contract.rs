@@ -190,11 +190,13 @@ fn largest_disclosure_inventory() -> header_audit::DisclosureInventory {
     }
 }
 
-/// Every file found at the origin and in a long folder, and the most paths of the
-/// user at their longest, each found.
+/// Every file found at the origin and in a long folder, the most paths of the
+/// user at their longest, each found, and the most folders of the page's files at
+/// their longest, each a listing.
 fn largest_exposed_files(origin: &str) -> header_audit::exposed_files::ExposedFiles {
     use header_audit::exposed_files::{
-        ExposedFiles, FILES, FileAnswer, FileResult, Folder, MissingPage, PageResult,
+        ExposedFiles, FILES, FileAnswer, FileResult, Folder, ListingAnswer, ListingResult,
+        Listings, MAX_LISTING_FOLDERS, MAX_LISTING_PATH_BYTES, MissingPage, PageResult,
         own::{MAX_OWN_PATH_BYTES, MAX_OWN_PATHS},
     };
     let found = |path: &str| FileAnswer {
@@ -225,6 +227,16 @@ fn largest_exposed_files(origin: &str) -> header_audit::exposed_files::ExposedFi
             missing_page,
             answers: files,
         }),
+        listings: Listings::Asked {
+            folders: (0..MAX_LISTING_FOLDERS)
+                .map(|index| ListingAnswer {
+                    path: format!("/{index}{}/", "l".repeat(MAX_LISTING_PATH_BYTES - 3)),
+                    status: Some(200),
+                    result: ListingResult::Listing {},
+                })
+                .collect(),
+            more: true,
+        },
     }
 }
 
@@ -1031,7 +1043,7 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
     assert!(!page.contains("<script>"));
     assert!(page.contains("&lt;script&gt;bad&lt;/script&gt;"));
     for (format, limit) in [
-        (ReportFormat::Json, 262_144),
+        (ReportFormat::Json, 524_288),
         (ReportFormat::Markdown, 524_288),
         (ReportFormat::Html, 1_048_576),
     ] {
@@ -1051,7 +1063,7 @@ fn oversized_token_exports_publish_nothing_for_either_format() {
     r.authentication = RequestAuthentication::Bearer;
     let token = BearerToken::new("fixture_token".into()).unwrap();
     for (format, limit) in [
-        (ReportFormat::Json, 262_144),
+        (ReportFormat::Json, 524_288),
         (ReportFormat::Markdown, 524_288),
         (ReportFormat::Html, 1_048_576),
     ] {

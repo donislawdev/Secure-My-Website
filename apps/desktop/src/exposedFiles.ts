@@ -18,6 +18,10 @@ export const EXPOSED_FILE_REQUESTS = EXPOSED_FILES.length + 1;
 /** The most folders of one site asked in one scan. */
 export const MAX_FOLDERS: number = list.maxFolders;
 
+/** The most folders of the files of one page asked whether they list their files. */
+export const MAX_LISTING_FOLDERS: number = list.maxListingFolders;
+const MAX_LISTING_PATH_BYTES: number = list.maxListingPathBytes;
+
 /** The most paths a user can add, and the longest one as an address writes it. */
 export const MAX_OWN_PATHS: number = list.maxOwnPaths;
 const MAX_OWN_PATH_BYTES: number = list.maxOwnPathBytes;
@@ -56,9 +60,28 @@ export type Folder =
   | { kind: "overLimit"; path: string }
   | { kind: "stopped"; path: string };
 
+export type ListingResult =
+  | { kind: "listing" }
+  | { kind: "notListing" }
+  | { kind: "rateLimited" }
+  | { kind: "failed"; key: string }
+  | { kind: "stopped" };
+
+/** One folder the page loads files from, such as /assets/js/, and its answer. */
+export interface ListingAnswer {
+  path: string;
+  status: number | null;
+  result: ListingResult;
+}
+
+/** Whether the folders the page loads files from show a list of their files. */
+export type Listings =
+  { kind: "pageNotRead" } | { kind: "asked"; folders: ListingAnswer[]; more: boolean };
+
 /**
  * What the error page of the origin the audit ended on is and which files could be
- * downloaded, then the same in the first folder of the address.
+ * downloaded, then the same in the first folder of the address, then whether the
+ * folders the page loads files from list them.
  */
 export interface ExposedFiles {
   origin: string;
@@ -68,6 +91,7 @@ export interface ExposedFiles {
   /** The paths the user added, asked at the origin only. */
   ownPaths?: string[];
   folder?: Folder;
+  listings: Listings;
 }
 
 /** The answers of one place: the origin, or a folder with its path without the last slash as base. */
@@ -290,19 +314,112 @@ function isFolder(value: unknown, originEnded: boolean): value is Folder {
   }
 }
 
+/** A folder of the files of a page: from the root to a slash, not the root, as a parsed address writes it. Mirrors valid_listing_folder in Rust. */
+function isListingFolderPath(path: unknown): path is string {
+  if (
+    typeof path !== "string" ||
+    path.length < 2 ||
+    path.length > MAX_LISTING_PATH_BYTES ||
+    !path.startsWith("/") ||
+    !path.endsWith("/")
+  ) {
+    return false;
+  }
+  try {
+    const url = new URL(`https://folder.invalid${path}`);
+    return url.pathname === path && url.search === "" && url.hash === "";
+  } catch {
+    return false;
+  }
+}
+
+function isListingResult(value: unknown): value is ListingResult {
+  if (!isObject(value)) return false;
+  switch (value.kind) {
+    case "listing":
+    case "notListing":
+    case "rateLimited":
+    case "stopped":
+      return hasOnly(value, ["kind"]);
+    case "failed":
+      return hasOnly(value, ["kind", "key"]) && isErrorKey(value.key);
+    default:
+      return false;
+  }
+}
+
+/** Mirrors ListingAnswer::valid in Rust. */
+function isListingAnswer(value: unknown): value is ListingAnswer {
+  if (
+    !isObject(value) ||
+    !hasOnly(value, ["path", "status", "result"]) ||
+    !isListingFolderPath(value.path) ||
+    !isListingResult(value.result)
+  ) {
+    return false;
+  }
+  const status = value.status;
+  const kind = value.result.kind;
+  if (kind === "failed" || kind === "stopped") return status === null;
+  if (typeof status !== "number" || !Number.isInteger(status)) return false;
+  switch (kind) {
+    case "listing":
+      return status >= 200 && status <= 299;
+    case "rateLimited":
+      return status === 429;
+    case "notListing":
+      return status >= 100 && status <= 599 && status !== 429;
+  }
+}
+
+/** At most MAX_LISTING_FOLDERS folders, each once. A folder asked for an earlier address keeps its answer, so a stopped folder can come before an asked one. Mirrors Listings::valid in Rust. */
+function isListings(value: unknown): value is Listings {
+  if (!isObject(value)) return false;
+  switch (value.kind) {
+    case "pageNotRead":
+      return hasOnly(value, ["kind"]);
+    case "asked": {
+      const { folders, more } = value;
+      if (
+        !hasOnly(value, ["kind", "folders", "more"]) ||
+        typeof more !== "boolean" ||
+        !Array.isArray(folders) ||
+        folders.length > MAX_LISTING_FOLDERS ||
+        !folders.every(isListingAnswer)
+      ) {
+        return false;
+      }
+      return new Set(folders.map((answer: ListingAnswer) => answer.path)).size === folders.length;
+    }
+    default:
+      return false;
+  }
+}
+
 /** Answers the audit can produce. Mirrors ExposedFiles::valid in Rust. */
 export function isExposedFiles(value: unknown): value is ExposedFiles {
   if (
     !isObject(value) ||
-    !hasOnly(value, ["origin", "missingPage", "answers", "ownPaths", "folder"]) ||
+    !hasOnly(value, ["origin", "missingPage", "answers", "ownPaths", "folder", "listings"]) ||
     typeof value.origin !== "string" ||
     !isWebOrigin(value.origin) ||
+    !isListings(value.listings) ||
     (Object.hasOwn(value, "ownPaths") && !isOwnPaths(value.ownPaths)) ||
     !isList(value.missingPage, value.answers, (value.ownPaths as string[] | undefined) ?? [])
   ) {
     return false;
   }
   const originEnded = ended(value.missingPage as MissingPage, value.answers as FileAnswer[]);
+  // The origin is asked first for each address, so once its list ended no folder
+  // of a page was asked, now or for an earlier address.
+  const listings = value.listings as Listings;
+  if (
+    originEnded &&
+    listings.kind === "asked" &&
+    listings.folders.some((answer) => answer.result.kind !== "stopped")
+  ) {
+    return false;
+  }
   return !Object.hasOwn(value, "folder") || isFolder(value.folder, originEnded);
 }
 
@@ -466,8 +583,81 @@ function folderText(folder: Folder, t: (key: string) => string) {
 }
 
 /**
- * The origin and the rows of its list, then the folder and the rows of its list.
- * Mirrors display_rows in Rust.
+ * What the page loads files from, a row for each folder that shows a list of its
+ * files, a row for the other folders of each answer, the answers that ended the
+ * requests, the folders not asked and whether there are more. Mirrors
+ * Listings::push_rows in Rust.
+ */
+function listingRows(listings: Listings, t: (key: string) => string): Row[] {
+  const head = { key: "exposedFiles.listings", label: t("exposedFiles.listings") };
+  if (listings.kind === "pageNotRead") {
+    return [{ ...head, value: t("exposedFiles.listingsNotRead") }];
+  }
+  const { folders, more } = listings;
+  const rows: Row[] = [
+    {
+      ...head,
+      value:
+        folders.length === 0 && !more
+          ? t("exposedFiles.listingsNone")
+          : fill(t("exposedFiles.listingsAsked"), { count: folders.length }),
+    },
+  ];
+  const groups = new Map<string, string[]>();
+  const endings: Row[] = [];
+  const stopped: string[] = [];
+  for (const answer of folders) {
+    const { path, result } = answer;
+    const status = answer.status ?? "";
+    const key = `exposedFiles.listing:${path}`;
+    switch (result.kind) {
+      case "listing":
+        rows.push({ key, label: path, value: fill(t("exposedFiles.listingFound"), { status }) });
+        break;
+      case "notListing": {
+        const label = fill(t("exposedFiles.listingNot"), { status });
+        groups.set(label, [...(groups.get(label) ?? []), path]);
+        break;
+      }
+      case "rateLimited":
+        endings.push({ key, label: path, value: fill(t("exposedFiles.rateLimited"), { status }) });
+        break;
+      case "failed":
+        endings.push({
+          key,
+          label: path,
+          value: fill(t("exposedFiles.failed"), { reason: t(result.key) }),
+        });
+        break;
+      case "stopped":
+        stopped.push(path);
+        break;
+    }
+  }
+  for (const [label, paths] of groups) {
+    rows.push({ key: `exposedFiles.listingGroup:${label}`, label, value: paths.join(", ") });
+  }
+  rows.push(...endings);
+  if (stopped.length > 0) {
+    rows.push({
+      key: "exposedFiles.listingsStopped",
+      label: t("exposedFiles.listingsStopped"),
+      value: fill(t("exposedFiles.listingsStoppedPaths"), { paths: stopped.join(", ") }),
+    });
+  }
+  if (more) {
+    rows.push({
+      key: "exposedFiles.listingsMore",
+      label: t("exposedFiles.listingsMore"),
+      value: fill(t("exposedFiles.listingsMoreText"), { count: MAX_LISTING_FOLDERS }),
+    });
+  }
+  return rows;
+}
+
+/**
+ * The origin and the rows of its list, then the folder and the rows of its list,
+ * then the folders the page loads files from. Mirrors display_rows in Rust.
  */
 export function exposedFileRows(files: ExposedFiles, t: (key: string) => string) {
   const [root, folderList] = lists(files);
@@ -483,6 +673,7 @@ export function exposedFileRows(files: ExposedFiles, t: (key: string) => string)
     });
   }
   if (folderList) rows.push(...listRows(folderList, t));
+  rows.push(...listingRows(files.listings, t));
   return rows;
 }
 

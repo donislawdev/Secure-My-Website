@@ -11,6 +11,7 @@ import permissionFeatures from "../../../resources/permission-features.json" wit
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 import cspHostCases from "../../../crates/header-audit/tests/fixtures/csp-host-sources.json" with { type: "json" };
+import catalogFixture from "./catalog/fixture-report.json" with { type: "json" };
 import "./project.test.ts";
 import "./accepted.test.ts";
 import "./cspSelection.test.ts";
@@ -1078,4 +1079,20 @@ test("imported reports cannot carry duplicate findings, arbitrary text or unsafe
     isReport({ ...report(), authentication: "bearer", origin: "http://example.test" }),
     false,
   );
+});
+
+test("the component catalogue's sample is a report the window reads", () => {
+  // The catalogue refuses to open on a sample the model rejects, so a change to a
+  // format, such as a longer list of exposed files, must change the sample too.
+  assert.ok(isReport(catalogFixture));
+  // Canary: the same sample with one answer of exposed files dropped is refused.
+  const { exposedFiles, ...settings } = catalogFixture.settings;
+  const cut = {
+    ...catalogFixture,
+    settings: {
+      ...settings,
+      exposedFiles: { ...exposedFiles, answers: exposedFiles.answers.slice(1) },
+    },
+  };
+  assert.ok(!isReport(cut));
 });

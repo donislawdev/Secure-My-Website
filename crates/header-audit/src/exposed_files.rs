@@ -49,6 +49,17 @@ const BUDGET: Duration = Duration::from_secs(75);
 /// The time each path the user added adds to the budget of the origin.
 const PER_OWN_PATH: Duration = Duration::from_secs(1);
 
+/// The most folders of the files of one page asked whether they show a list of
+/// their files. Each costs one request.
+pub const MAX_LISTING_FOLDERS: usize = 5;
+
+/// The longest folder of the files of a page: as long as an address may be. A
+/// longer one is left out.
+pub const MAX_LISTING_PATH_BYTES: usize = crate::http_entry::MAX_ADDRESS_BYTES;
+
+/// The time the folders of one address may take together: about a second each.
+const LISTING_BUDGET: Duration = Duration::from_secs(5);
+
 /// One file asked for: where it is and what it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExposedFile {
@@ -389,6 +400,8 @@ pub struct ExposedFiles {
         deserialize_with = "deserialize_folder"
     )]
     pub folder: Option<Folder>,
+    /// Whether the folders the page loads files from show a list of their files.
+    pub listings: Listings,
 }
 
 fn deserialize_own_paths<'de, D: serde::Deserializer<'de>>(
@@ -431,6 +444,70 @@ impl Folder {
         match self {
             Self::Asked { path, .. } | Self::OverLimit { path } | Self::Stopped { path } => path,
         }
+    }
+}
+
+/// The folders of the files the audited page loads, chosen for one address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PageFolders {
+    /// The page was not read, so its files are not known.
+    NotRead,
+    /// At most [`MAX_LISTING_FOLDERS`] folders, and whether the page loads files
+    /// from more.
+    Read { folders: Vec<String>, more: bool },
+}
+
+/// Whether the folders the page loads files from show a list of their files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind",
+    deny_unknown_fields
+)]
+pub enum Listings {
+    /// The page was not read, so the folders of its files are not known.
+    PageNotRead {},
+    /// The folders chosen, in the order chosen, at most [`MAX_LISTING_FOLDERS`].
+    /// Empty when the page loads no file from a folder of its origin.
+    Asked {
+        folders: Vec<ListingAnswer>,
+        /// The page loads files from other folders of its origin, not asked.
+        more: bool,
+    },
+}
+
+/// The answer of one folder asked whether it shows a list of its files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ListingAnswer {
+    /// The folder, such as /assets/js/, as a parsed address writes it.
+    pub path: String,
+    /// The HTTP status, when a response came.
+    pub status: Option<u16>,
+    pub result: ListingResult,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
+pub enum ListingResult {
+    /// A 2xx answer whose start is a list of the files of the folder.
+    Listing {},
+    /// Any other answer: an error, a redirect, or a page that is no list.
+    NotListing {},
+    /// 429: the site asked to slow down. Nothing more is sent to it.
+    RateLimited {},
+    /// No usable response. Nothing more is sent to the origin.
+    Failed { key: String },
+    /// Not asked: a 429 or a failed request ended the requests to the origin
+    /// before it.
+    Stopped {},
+}
+
+impl ListingResult {
+    /// Whether nothing more is sent after this answer.
+    const fn ends(&self) -> bool {
+        matches!(self, Self::RateLimited {} | Self::Failed { .. })
     }
 }
 
@@ -538,30 +615,58 @@ fn valid_folder(path: &str) -> bool {
 
 /// The answers of one scan, so each origin and each folder is asked once. A later
 /// address of the same origin or folder reuses them.
-pub(crate) struct Lists<F> {
+pub(crate) struct Lists<F, G> {
     /// Asks the missing page, the files and the given paths of the user under a
     /// base address, such as https://shop.test or https://shop.test/app.
     ask: F,
+    /// Asks folders of an origin, in order, whether they show a list of their
+    /// files, as [`ask_listings`] does.
+    ask_listings: G,
     /// Asked at each origin, never in a folder.
     own: OwnPaths,
     origins: Vec<(String, List)>,
     folders: Vec<(String, String, List)>,
+    /// The folders asked for a list of their files, with their origin.
+    listings: Vec<(String, ListingAnswer)>,
 }
 
-impl<F: FnMut(&str, &[String]) -> List> Lists<F> {
-    pub(crate) const fn new(ask: F, own: OwnPaths) -> Self {
+impl<F, G> Lists<F, G>
+where
+    F: FnMut(&str, &[String]) -> List,
+    G: FnMut(&str, &[String]) -> Vec<ListingAnswer>,
+{
+    pub(crate) const fn new(ask: F, ask_listings: G, own: OwnPaths) -> Self {
         Self {
             ask,
+            ask_listings,
             own,
             origins: Vec::new(),
             folders: Vec::new(),
+            listings: Vec::new(),
         }
     }
 
-    /// The answers for the address an audit ended on: its origin, then the first
-    /// folder of its address. A folder asked before keeps its answers. After a
-    /// list of the origin ended, no new folder is asked.
-    pub(crate) fn for_address(&mut self, target: &Url) -> ExposedFiles {
+    /// Whether a 429 or a failed request ended a list of the origin or of one of
+    /// its folders, or a folder asked for a list of its files.
+    fn ended(&self, origin: &str) -> bool {
+        self.origins
+            .iter()
+            .any(|(seen, list)| seen == origin && list.ended())
+            || self
+                .folders
+                .iter()
+                .any(|(of, _, list)| of == origin && list.ended())
+            || self
+                .listings
+                .iter()
+                .any(|(of, answer)| of == origin && answer.result.ends())
+    }
+
+    /// The answers for the address an audit ended on: its origin, the first
+    /// folder of its address, then the folders its page loads files from. A
+    /// folder asked before keeps its answers. Once a request to the origin ended,
+    /// no new folder is asked.
+    pub(crate) fn for_address(&mut self, target: &Url, page: &PageFolders) -> ExposedFiles {
         let origin = target.origin().ascii_serialization();
         let root = match self.origins.iter().find(|(seen, _)| *seen == origin) {
             Some((_, list)) => list.clone(),
@@ -586,10 +691,11 @@ impl<F: FnMut(&str, &[String]) -> List> Lists<F> {
             if let Some((_, list)) = seen.iter().find(|(folder, _)| **folder == path) {
                 return asked(path, (*list).clone());
             }
-            if root.ended() || seen.iter().any(|(_, list)| list.ended()) {
+            let count = seen.len();
+            if self.ended(&origin) {
                 return Folder::Stopped { path };
             }
-            if seen.len() >= MAX_FOLDERS {
+            if count >= MAX_FOLDERS {
                 return Folder::OverLimit { path };
             }
             let list = (self.ask)(&format!("{origin}{}", path.trim_end_matches('/')), &[]);
@@ -597,12 +703,58 @@ impl<F: FnMut(&str, &[String]) -> List> Lists<F> {
                 .push((origin.clone(), path.clone(), list.clone()));
             asked(path, list)
         });
+        let listings = self.listings_for(&origin, page);
         ExposedFiles {
             origin,
             missing_page: root.missing_page,
             answers: root.answers,
             own_paths: (!self.own.is_empty()).then(|| self.own.as_slice().to_vec()),
             folder,
+            listings,
+        }
+    }
+
+    /// The folders the page loads files from. A folder asked before keeps its
+    /// answer, the others are asked together unless a request to the origin
+    /// ended. A folder without an answer is recorded as stopped.
+    fn listings_for(&mut self, origin: &str, page: &PageFolders) -> Listings {
+        let PageFolders::Read { folders, more } = page else {
+            return Listings::PageNotRead {};
+        };
+        let known = |listings: &[(String, ListingAnswer)], path: &str| {
+            listings
+                .iter()
+                .find(|(of, answer)| of == origin && answer.path == path)
+                .map(|(_, answer)| answer.clone())
+        };
+        let new: Vec<String> = folders
+            .iter()
+            .filter(|path| known(&self.listings, path).is_none())
+            .cloned()
+            .collect();
+        if !new.is_empty() && !self.ended(origin) {
+            for answer in (self.ask_listings)(origin, &new) {
+                if new.contains(&answer.path)
+                    && answer.result != (ListingResult::Stopped {})
+                    && known(&self.listings, &answer.path).is_none()
+                {
+                    self.listings.push((origin.to_owned(), answer));
+                }
+            }
+        }
+        let folders = folders
+            .iter()
+            .map(|path| {
+                known(&self.listings, path).unwrap_or_else(|| ListingAnswer {
+                    path: path.clone(),
+                    status: None,
+                    result: ListingResult::Stopped {},
+                })
+            })
+            .collect();
+        Listings::Asked {
+            folders,
+            more: *more,
         }
     }
 }
@@ -891,9 +1043,13 @@ impl Budget {
     /// [`BUDGET`], and [`PER_OWN_PATH`] more for each path the user added.
     fn for_list(own: usize) -> Self {
         let own = u32::try_from(own).unwrap_or(u32::MAX);
+        Self::new(BUDGET.saturating_add(PER_OWN_PATH.saturating_mul(own)))
+    }
+
+    fn new(total: Duration) -> Self {
         Self {
             started: Instant::now(),
-            total: BUDGET.saturating_add(PER_OWN_PATH.saturating_mul(own)),
+            total,
         }
     }
 
@@ -976,6 +1132,121 @@ fn recognize(bytes: &[u8]) -> PageResult {
     } else {
         PageResult::Other {}
     }
+}
+
+/// Asks each folder under `origin`, such as https://shop.test, whether it shows a
+/// list of its files, in order and within [`LISTING_BUDGET`]. After a 429 or a
+/// failed request the rest are not asked.
+pub(crate) fn ask_listings(origin: &str, folders: &[String]) -> Vec<ListingAnswer> {
+    match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
+        Ok(client) => ask_folders(&client, origin, folders),
+        Err(error) => in_turn(folders, |_| {
+            (
+                None,
+                ListingResult::Failed {
+                    key: error.key().to_owned(),
+                },
+            )
+        }),
+    }
+}
+
+/// [`ask_listings`] with any client, so tests can use a local port.
+fn ask_folders(client: &Client, origin: &str, folders: &[String]) -> Vec<ListingAnswer> {
+    let budget = Budget::new(LISTING_BUDGET);
+    in_turn(folders, |path| ask_listing(client, origin, path, budget))
+}
+
+/// The answer of each folder from `ask`, and stopped after one that ends.
+fn in_turn(
+    folders: &[String],
+    mut ask: impl FnMut(&str) -> (Option<u16>, ListingResult),
+) -> Vec<ListingAnswer> {
+    let mut ended = false;
+    folders
+        .iter()
+        .map(|path| {
+            let (status, result) = if ended {
+                (None, ListingResult::Stopped {})
+            } else {
+                ask(path)
+            };
+            ended |= result.ends();
+            ListingAnswer {
+                path: path.clone(),
+                status,
+                result,
+            }
+        })
+        .collect()
+}
+
+fn ask_listing(
+    client: &Client,
+    origin: &str,
+    path: &str,
+    budget: Budget,
+) -> (Option<u16>, ListingResult) {
+    match request(
+        client,
+        origin,
+        path,
+        budget,
+        |status| (200..300).contains(&status),
+        |bytes, _, headers| folder_listing(bytes, headers),
+    ) {
+        Ok((429, _)) => (Some(429), ListingResult::RateLimited {}),
+        Ok((status, Some(true))) => (Some(status), ListingResult::Listing {}),
+        Ok((status, _)) => (Some(status), ListingResult::NotListing {}),
+        Err(error) => (
+            None,
+            ListingResult::Failed {
+                key: error.key().to_owned(),
+            },
+        ),
+    }
+}
+
+/// Titles web servers give the list of the files of a folder, followed by the
+/// path of the folder: Apache mod_autoindex, nginx autoindex, lighttpd
+/// mod_dirlisting, ASP.NET Core and Node http-server write "Index of", Python
+/// http.server "Directory listing for", Tomcat in English "Directory Listing
+/// For [", Express serve-index "listing directory".
+const LISTING_TITLES: [&[u8]; 4] = [
+    b"<title>Index of /",
+    b"<title>Directory listing for /",
+    b"<title>Directory Listing For [/",
+    b"<title>listing directory /",
+];
+
+/// The start of the list Go net/http writes from 1.23 on, and the line it adds
+/// after it in later versions. Before 1.23 the list starts at <pre>.
+const GO_HEAD: &[u8] =
+    b"<!doctype html>\n<meta name=\"viewport\" content=\"width=device-width\">\n";
+const GO_COLOR_SCHEME: &[u8] = b"<meta name=\"color-scheme\" content=\"light dark\">\n";
+
+/// Whether the start of an answer is a list of the files of a folder, as a web
+/// server writes it. Every such list is served as text/html.
+fn folder_listing(bytes: &[u8], headers: &HeaderMap) -> bool {
+    if !html(headers) {
+        return false;
+    }
+    // Jetty writes "Directory: " in the title and the heading. The title alone
+    // could be any page about a directory.
+    let jetty = contains(bytes, b"<title>Directory: /")
+        && contains(bytes, b"<h1 class=\"title\">Directory: /");
+    LISTING_TITLES.iter().any(|title| contains(bytes, title)) || jetty || go_listing(bytes)
+}
+
+/// A list as Go writes it, from the first byte: <pre>, then a link to the first
+/// file, or the end of the list of an empty folder.
+fn go_listing(bytes: &[u8]) -> bool {
+    let rest = match bytes.strip_prefix(GO_HEAD) {
+        Some(rest) => rest.strip_prefix(GO_COLOR_SCHEME).unwrap_or(rest),
+        None => bytes,
+    };
+    rest.strip_prefix(b"<pre>\n")
+        .is_some_and(|rest| rest.starts_with(b"<a href=\"") || rest.starts_with(b"</pre>"))
 }
 
 fn ask(
@@ -1549,6 +1820,7 @@ impl ExposedFiles {
         for folder in lists {
             folder.push_rows(language, &mut rows);
         }
+        self.listings.push_rows(language, &mut rows);
         rows
     }
 
@@ -1564,6 +1836,18 @@ impl ExposedFiles {
                 .as_deref()
                 .is_some_and(|own| !own::valid_list(own))
             || !root.valid()
+        {
+            return false;
+        }
+        // The origin is asked first for each address, so once its list ended no
+        // folder of a page was asked, now or for an earlier address.
+        if !self.listings.valid()
+            || (root.ended()
+                && self
+                    .listings
+                    .answers()
+                    .iter()
+                    .any(|answer| answer.result != ListingResult::Stopped {}))
         {
             return false;
         }
@@ -1584,6 +1868,163 @@ impl ExposedFiles {
 /// A text with its values filled in.
 fn fill<const N: usize>(language: Language, key: &str, values: [(&str, String); N]) -> String {
     crate::text::fill(language.text(key), &values.into_iter().collect())
+}
+
+impl Listings {
+    /// The folders asked, empty when the page was not read.
+    pub(crate) fn answers(&self) -> &[ListingAnswer] {
+        match self {
+            Self::PageNotRead {} => &[],
+            Self::Asked { folders, .. } => folders,
+        }
+    }
+
+    /// Whether every folder asked answered with no list of its files. True when
+    /// none was asked: the files of the page are a sample, like the list of files.
+    pub(crate) fn clean(&self) -> bool {
+        self.answers()
+            .iter()
+            .all(|answer| answer.result == ListingResult::NotListing {})
+    }
+
+    /// What the page loads files from, a row for each folder that shows a list of
+    /// its files, a row for the other folders of each answer, the answers that
+    /// ended the requests, the folders not asked and whether there are more.
+    fn push_rows(&self, language: Language, rows: &mut Vec<(String, String)>) {
+        let label = language.text("exposedFiles.listings").to_owned();
+        let Self::Asked { folders, more } = self else {
+            rows.push((
+                label,
+                language.text("exposedFiles.listingsNotRead").to_owned(),
+            ));
+            return;
+        };
+        let value = if folders.is_empty() && !more {
+            language.text("exposedFiles.listingsNone").to_owned()
+        } else {
+            fill(
+                language,
+                "exposedFiles.listingsAsked",
+                [("count", folders.len().to_string())],
+            )
+        };
+        rows.push((label, value));
+        let status = |answer: &ListingAnswer| {
+            answer
+                .status
+                .map(|status| status.to_string())
+                .unwrap_or_default()
+        };
+        let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
+        let mut endings = Vec::new();
+        let mut stopped = Vec::new();
+        for answer in folders {
+            let path = answer.path.as_str();
+            match &answer.result {
+                ListingResult::Listing {} => rows.push((
+                    path.to_owned(),
+                    fill(
+                        language,
+                        "exposedFiles.listingFound",
+                        [("status", status(answer))],
+                    ),
+                )),
+                ListingResult::NotListing {} => {
+                    let label = fill(
+                        language,
+                        "exposedFiles.listingNot",
+                        [("status", status(answer))],
+                    );
+                    match groups.iter_mut().find(|(seen, _)| *seen == label) {
+                        Some((_, paths)) => paths.push(path),
+                        None => groups.push((label, vec![path])),
+                    }
+                }
+                ListingResult::RateLimited {} => endings.push((
+                    path.to_owned(),
+                    fill(
+                        language,
+                        "exposedFiles.rateLimited",
+                        [("status", status(answer))],
+                    ),
+                )),
+                ListingResult::Failed { key } => endings.push((
+                    path.to_owned(),
+                    fill(
+                        language,
+                        "exposedFiles.failed",
+                        [("reason", language.text(key).to_owned())],
+                    ),
+                )),
+                ListingResult::Stopped {} => stopped.push(path),
+            }
+        }
+        rows.extend(
+            groups
+                .into_iter()
+                .map(|(label, paths)| (label, paths.join(", "))),
+        );
+        rows.extend(endings);
+        if !stopped.is_empty() {
+            rows.push((
+                language.text("exposedFiles.listingsStopped").to_owned(),
+                fill(
+                    language,
+                    "exposedFiles.listingsStoppedPaths",
+                    [("paths", stopped.join(", "))],
+                ),
+            ));
+        }
+        if *more {
+            rows.push((
+                language.text("exposedFiles.listingsMore").to_owned(),
+                fill(
+                    language,
+                    "exposedFiles.listingsMoreText",
+                    [("count", MAX_LISTING_FOLDERS.to_string())],
+                ),
+            ));
+        }
+    }
+
+    /// Answers this program can write: at most [`MAX_LISTING_FOLDERS`] folders,
+    /// each once. A folder asked for an earlier address keeps its answer, so a
+    /// stopped folder can come before an asked one.
+    fn valid(&self) -> bool {
+        let folders = self.answers();
+        folders.len() <= MAX_LISTING_FOLDERS
+            && folders.iter().enumerate().all(|(at, answer)| {
+                answer.valid() && !folders[..at].iter().any(|seen| seen.path == answer.path)
+            })
+    }
+}
+
+impl ListingAnswer {
+    fn valid(&self) -> bool {
+        valid_listing_folder(&self.path)
+            && match (&self.result, self.status) {
+                (ListingResult::Listing {}, Some(code)) => (200..300).contains(&code),
+                (ListingResult::NotListing {}, Some(code)) => {
+                    (100..=599).contains(&code) && code != 429
+                }
+                (ListingResult::RateLimited {}, Some(code)) => code == 429,
+                (ListingResult::Failed { key }, None) => {
+                    crate::text::resource_key(key, "error.").is_some()
+                }
+                (ListingResult::Stopped {}, None) => true,
+                _ => false,
+            }
+    }
+}
+
+/// A folder of the files of a page as the collector writes it: from the root to
+/// a slash, not the root, as a parsed address writes it.
+fn valid_listing_folder(path: &str) -> bool {
+    path.len() <= MAX_LISTING_PATH_BYTES
+        && path.len() > 1
+        && path.starts_with('/')
+        && path.ends_with('/')
+        && Url::parse(&format!("https://folder.invalid{path}")).is_ok_and(|url| url.path() == path)
 }
 
 impl ListRef<'_> {

@@ -393,8 +393,13 @@ pub(crate) struct Probes<'a> {
     /// Asks the https address the audit ended on as other sites.
     pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
     /// Asks the origin the audit ended on for files that should not be public.
-    pub(crate) exposed_files: Option<&'a mut dyn FnMut(&Url) -> exposed_files::ExposedFiles>,
+    pub(crate) exposed_files: Option<&'a mut ExposedFilesProbe<'a>>,
 }
+
+/// Asks the origin of an address for exposed files, and the folders its page
+/// loads files from whether they list them.
+pub(crate) type ExposedFilesProbe<'a> =
+    dyn FnMut(&Url, &exposed_files::PageFolders) -> exposed_files::ExposedFiles + 'a;
 
 /// The checks that send requests of their own, once per host.
 #[derive(Clone)]
@@ -465,7 +470,14 @@ pub(crate) fn inspect_with(
     // Also over http:// and after a redirect the audit did not follow: the files
     // belong to the origin that answered, not to the page.
     if let Some(check) = exposed_files {
-        let files = check(&target);
+        let folders = match &audit.settings.page {
+            Some(page) if page.end != page::PageEnd::Unreadable => {
+                let (folders, more) = page.folders.chosen(exposed_files::MAX_LISTING_FOLDERS);
+                exposed_files::PageFolders::Read { folders, more }
+            }
+            _ => exposed_files::PageFolders::NotRead,
+        };
+        let files = check(&target, &folders);
         rules::exposed_files::apply(&mut audit.findings, &files);
         audit.settings.exposed_files = Some(files);
     }

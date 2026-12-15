@@ -18,6 +18,7 @@ import {
   EXPOSED_FILE_REQUESTS,
   EXPOSED_FILES,
   MAX_FOLDERS,
+  MAX_LISTING_FOLDERS,
   MAX_OWN_PATHS,
 } from "../exposedFiles.ts";
 import "./inspect.css";
@@ -62,6 +63,7 @@ export function InspectPanel({
           fill(t("exposedFiles.requestNote"), {
             count: EXPOSED_FILE_REQUESTS,
             folders: MAX_FOLDERS,
+            listings: MAX_LISTING_FOLDERS,
           }),
         ]
       : []),
@@ -150,6 +152,7 @@ export function InspectPanel({
               fill(t("exposedFiles.optionHelp"), {
                 count: EXPOSED_FILES.length,
                 folders: MAX_FOLDERS,
+                listings: MAX_LISTING_FOLDERS,
               }),
             )}
             hint={audit.exposedFiles ? t("exposedFiles.optionHint") : undefined}

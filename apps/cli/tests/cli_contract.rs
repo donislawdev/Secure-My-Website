@@ -2691,6 +2691,10 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
         stdout.contains(&t("exposedFiles.dryRun").replace("{paths}", &paths.join(", "))),
         "{stdout}"
     );
+    assert!(
+        stdout.contains(&t("exposedFiles.dryRunListings").replace("{count}", "5")),
+        "{stdout}"
+    );
     // Also allowed with a project, which never saves it.
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path().join("scan.json");
@@ -2870,6 +2874,56 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
         .cloned()
         .unwrap();
     assert_eq!(finding["detailKey"], "detail.exposedFilesOwn");
+    assert_eq!(finding["status"], "review");
+}
+
+#[test]
+fn the_folders_the_page_loads_files_from_are_asked_after_the_files() {
+    use header_audit::exposed_files::{FILES, MISSING_PAGE};
+    // Scripts are chosen before images, each folder once, and a file of another
+    // site or of the root has no folder to ask.
+    let page = r#"<img src="/uploads/2026/a.png"><script src="/assets/app.js"></script>
+        <script src="/assets/vendor.js"></script><img src="https://cdn.test/x/b.png">
+        <link rel="icon" href="/favicon.ico">"#;
+    let not_found = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let (address, worker) = serve_site(move |_| {
+        let mut responses = vec![http_ok("text/html", page)];
+        responses.extend((0..=FILES.len()).map(|_| not_found.to_owned()));
+        responses.push(not_found.to_owned());
+        responses.push(http_ok(
+            "text/html",
+            "<html><head><title>Index of /uploads/2026/</title></head>",
+        ));
+        responses
+    });
+    let (_, stdout, stderr) = cli(&[&format!("{address}/"), "--exposed-files", "--json"]);
+    let expected: Vec<_> = ["/", MISSING_PAGE]
+        .into_iter()
+        .chain(FILES.iter().map(|file| file.path))
+        .chain(["/assets/", "/uploads/2026/"])
+        .map(|path| format!("GET {path} HTTP/1.1"))
+        .collect();
+    assert_eq!(worker.join().unwrap(), expected, "{stderr}");
+    let report = report_of(stdout.as_bytes());
+    assert_eq!(
+        report["settings"]["exposedFiles"]["listings"],
+        serde_json::json!({
+            "kind": "asked",
+            "folders": [
+                {"path": "/assets/", "status": 404, "result": {"kind": "notListing"}},
+                {"path": "/uploads/2026/", "status": 200, "result": {"kind": "listing"}}
+            ],
+            "more": false
+        })
+    );
+    let finding = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "exposedfiles")
+        .cloned()
+        .unwrap();
+    assert_eq!(finding["detailKey"], "detail.exposedFilesListing");
     assert_eq!(finding["status"], "review");
 }
 

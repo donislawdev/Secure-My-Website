@@ -53,7 +53,8 @@ wonders whether their site sends HSTS finds out it exists.
   [What each one looks at](#what-it-checks).
 - **Find files left in public, when you ask** - `.env` files, Git folders, copies of the WordPress,
   Joomla or Drupal settings, keys, error logs and debug pages, at the site and in the first folder
-  of each address, such as `/app/`. It keeps only what it found, never what is in it.
+  of each address, such as `/app/`, and folders that list their files. It keeps only what it found,
+  never what is in it.
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
 - **Find the pages worth checking** - it reads the sitemaps of a site, or a sitemap, CSV or text
@@ -331,7 +332,8 @@ something actually gets worse.
 Every check reads the response of the page you entered, and the redirects on the way to it. The
 HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host, and
 looking for exposed files, which you turn on for a scan, asks each site and the first folder of
-each address for a page that does not exist and for a fixed list of files.
+each address for a page that does not exist and for a fixed list of files, and asks the folders the
+page loads files from whether they list them.
 Each result
 says what it means, what could go wrong and, for a problem, what to send instead.
 
@@ -356,7 +358,7 @@ says what it means, what could go wrong and, for a problem, what to send instead
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
-| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs and debug pages, and whether the error page shows debug mode or the server version, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
+| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs and debug pages, whether the error page shows debug mode or the server version, and whether the folders the page loads files from show a list of their files, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read
@@ -700,7 +702,9 @@ token, and the token is never decoded, checked or refreshed.
   debug page or server the error page is, never what is in them. After a 429 answer or a request
   that gets no answer, the rest are not asked. A project file never turns it on. With
   `--exposed-files-from FILE`, or **Add paths from a file** in the window, it also asks each site
-  for up to 100 paths of your own after the list, never in a folder.
+  for up to 100 paths of your own after the list, never in a folder. Last, one `GET` for each of at
+  most 5 folders each page loads files from, such as `/assets/js/`, to see whether it shows a list
+  of its files. The report keeps the folder, never the names on the list.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
 - No telemetry, no update check, no account and no scan history.
 - Files only when you save a report, a project or a list of addresses, plus a small `settings.json`

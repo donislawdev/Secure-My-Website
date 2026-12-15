@@ -5,6 +5,7 @@
 //! per list, without query, fragment or user name, so a page with a million
 //! images costs a few counters. Nothing is requested.
 
+use super::folders::Folders;
 use crate::http_entry::{MAX_ADDRESS_BYTES, saved_address, shown};
 use html5ever::tokenizer::Tag;
 use reqwest::Url;
@@ -222,6 +223,7 @@ pub(crate) struct Collector {
     inline: Option<(CodeItem, bool)>,
     referrer: Option<&'static str>,
     generator: Option<String>,
+    folders: Folders,
 }
 
 /// Referrer policies a meta element can set, after the HTML standard maps the
@@ -271,6 +273,7 @@ pub(crate) struct Collected {
     pub(crate) referrer: Option<&'static str>,
     /// The content of the first `<meta name="generator">`, cut to 512 bytes.
     pub(crate) generator: Option<String>,
+    pub(crate) folders: Folders,
 }
 
 impl Collector {
@@ -286,6 +289,7 @@ impl Collector {
             inline: None,
             referrer: None,
             generator: None,
+            folders: Folders::default(),
         }
     }
 
@@ -299,6 +303,7 @@ impl Collector {
             code_more: self.code_more,
             referrer: self.referrer,
             generator: self.generator,
+            folders: self.folders,
         }
     }
 
@@ -456,7 +461,7 @@ impl Collector {
 
     fn load(&mut self, kind: ResourceKind, value: Option<&str>) {
         if let Some(url) = value.and_then(|value| self.resolve(value)) {
-            self.insecure_use(kind, &url);
+            self.used(kind, &url);
         }
     }
 
@@ -475,7 +480,7 @@ impl Collector {
             let (address, after) = rest.split_at(end);
             let trimmed = address.trim_end_matches(',');
             if let Some(url) = self.resolve(trimmed) {
-                self.insecure_use(ResourceKind::Image, &url);
+                self.used(ResourceKind::Image, &url);
             }
             rest = if trimmed.len() < address.len() {
                 after
@@ -483,6 +488,12 @@ impl Collector {
                 after.find(',').map_or("", |comma| &after[comma + 1..])
             };
         }
+    }
+
+    /// A file the page loads, or a form it sends.
+    fn used(&mut self, kind: ResourceKind, url: &Url) {
+        self.insecure_use(kind, url);
+        self.folders.record(kind, url, &self.page);
     }
 
     fn insecure_use(&mut self, kind: ResourceKind, url: &Url) {
@@ -517,7 +528,7 @@ impl Collector {
         cors: bool,
     ) -> Option<Url> {
         let url = self.resolve(value)?;
-        self.insecure_use(kind, &url);
+        self.used(kind, &url);
         if url.origin() == self.page.origin() {
             return Some(url);
         }

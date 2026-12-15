@@ -16,7 +16,7 @@ use std::path::Path;
 
 /// The budget of one address in a saved scan. It grows with the report so the
 /// largest audit still saves.
-pub const MAX_REPORT_BYTES: usize = 262_144;
+pub const MAX_REPORT_BYTES: usize = 524_288;
 /// A saved scan with every address at its budget.
 pub const MAX_IMPORT_BYTES: usize = MAX_REPORT_BYTES * MAX_SCAN_ADDRESSES;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;

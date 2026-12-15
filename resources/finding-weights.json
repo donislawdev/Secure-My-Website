@@ -75,6 +75,7 @@
       "detail.permissionsAnyOrigin",
       "detail.disclosureVersion",
       "detail.exposedFilesServerVersion",
+      "detail.exposedFilesListing",
       "detail.legacyXss",
       "detail.isolationIgnored"
     ],

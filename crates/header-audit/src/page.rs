@@ -10,6 +10,7 @@
 //! saved. Of the resources the page loads, `resources` keeps counts and a few
 //! addresses without query strings.
 
+pub(crate) mod folders;
 mod resources;
 
 pub(crate) use resources::{CodeItem, CodeKind, keep, trustworthy};
@@ -70,6 +71,10 @@ pub struct PageContent {
     /// Their content attributes, for the CSP check only. Never saved.
     #[serde(skip)]
     pub(crate) meta_values: Vec<String>,
+    /// The folders of the site the page loads files from, for the exposed files
+    /// check, which saves the folders it asks. Never saved here.
+    #[serde(skip)]
+    pub(crate) folders: folders::Folders,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +104,7 @@ impl PageContent {
             referrer_meta: None,
             generator: None,
             meta_values: Vec::new(),
+            folders: folders::Folders::default(),
         }
     }
 
@@ -357,6 +363,7 @@ fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageConte
         referrer_meta: collected.referrer.map(str::to_owned),
         generator: collected.generator,
         meta_values,
+        folders: collected.folders,
     }
 }
 

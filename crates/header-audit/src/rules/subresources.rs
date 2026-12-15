@@ -126,6 +126,7 @@ mod tests {
             referrer_meta: None,
             generator: None,
             meta_values: Vec::new(),
+            folders: crate::page::folders::Folders::default(),
         }
     }
 

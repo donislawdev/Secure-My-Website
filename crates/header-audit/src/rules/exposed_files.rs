@@ -3,7 +3,9 @@
 use super::{finding, rank};
 use crate::{
     Finding, Status,
-    exposed_files::{ExposedFiles, FileKind, FileResult, Folder, PageResult, listed},
+    exposed_files::{
+        ExposedFiles, FileKind, FileResult, Folder, ListingResult, PageResult, listed,
+    },
 };
 
 /// A debug page, at the missing page or on the list.
@@ -11,6 +13,10 @@ const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 
 
 /// The default error page names the server with its version.
 const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 7);
+
+/// A folder the page loads files from shows a list of them. It often lists only
+/// files that are public anyway, so it is to be looked at, not a fault in itself.
+const LISTING: (Status, &str, u8) = (Status::Review, "detail.exposedFilesListing", 5);
 
 /// A path the user added answers unlike the page that does not exist. Without a
 /// signature, only the user can tell what it serves.
@@ -33,11 +39,13 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
     }
 }
 
-/// The most serious thing found at the origin or in the folder: passwords before
-/// a copy of the database before a repository before a debug page before a log
-/// before server details, and a path the user added last. Without
-/// anything found, whether the missing page and every file were asked and
-/// answered in both places.
+/// The most serious thing found at the origin, in the folder or in the folders of
+/// the page's files: passwords before a copy of the database before a repository
+/// before a debug page before a log before server details. Of what is to be
+/// looked at, a folder that lists its files before a .DS_Store before a server
+/// version, and a path the user added last. Without anything found,
+/// whether the missing page and every file were asked and answered in both places,
+/// and every folder of the page's files asked.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
     let found = files
         .lists()
@@ -53,6 +61,14 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
                 .map(|answer| listed(&answer.path).map_or(OWN_PATH, |file| meaning(file.kind)))
                 .chain(page)
         })
+        .chain(
+            files
+                .listings
+                .answers()
+                .iter()
+                .filter(|answer| answer.result == ListingResult::Listing {})
+                .map(|_| LISTING),
+        )
         .min_by_key(|&(status, _, order)| (rank(status), order));
     if let Some((status, detail, _)) = found {
         return (status, detail);
@@ -62,7 +78,7 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
         files.folder,
         Some(Folder::OverLimit { .. } | Folder::Stopped { .. })
     );
-    if folder_asked && files.lists().all(|list| list.clean()) {
+    if folder_asked && files.lists().all(|list| list.clean()) && files.listings.clean() {
         let detail = if files.own_paths.is_some() {
             "detail.exposedFilesWithOwn"
         } else {
@@ -110,8 +126,8 @@ mod tests {
     use super::outcome;
     use crate::Status;
     use crate::exposed_files::{
-        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, Folder, MissingPage, PageResult,
-        ServerSoftware,
+        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, Folder, ListingAnswer,
+        ListingResult, Listings, MissingPage, PageResult, ServerSoftware,
     };
 
     fn missing(result: PageResult) -> MissingPage {
@@ -157,6 +173,81 @@ mod tests {
             answers,
             own_paths: None,
             folder: None,
+            listings: Listings::PageNotRead {},
+        }
+    }
+
+    /// The folders of the page's files with these results, the first at /a/.
+    fn listings(results: &[ListingResult], more: bool) -> Listings {
+        let folders = results
+            .iter()
+            .zip(["/a/", "/b/", "/c/", "/d/", "/e/"])
+            .map(|(result, path)| ListingAnswer {
+                path: path.into(),
+                status: match result {
+                    ListingResult::Listing {} => Some(200),
+                    ListingResult::NotListing {} => Some(403),
+                    ListingResult::RateLimited {} => Some(429),
+                    ListingResult::Failed { .. } | ListingResult::Stopped {} => None,
+                },
+                result: result.clone(),
+            })
+            .collect();
+        Listings::Asked { folders, more }
+    }
+
+    #[test]
+    fn a_folder_that_lists_its_files_is_to_be_looked_at() {
+        use ListingResult::*;
+        let listing = (Status::Review, "detail.exposedFilesListing");
+        let with = |found: &[&str], results: &[ListingResult], more| ExposedFiles {
+            listings: listings(results, more),
+            ..answers(found, None, FILES.len())
+        };
+        let failed = || Failed {
+            key: "error.timeout".into(),
+        };
+        let cases = [
+            (with(&[], &[NotListing {}, Listing {}], false), listing),
+            // Below every warning, above .DS_Store and a server version.
+            (
+                with(&["/.git/HEAD"], &[Listing {}], false),
+                (Status::Warning, "detail.exposedFilesRepository"),
+            ),
+            (with(&["/.DS_Store"], &[Listing {}], false), listing),
+            // A listing found stays found when a later folder was not asked.
+            (
+                with(&[], &[Listing {}, RateLimited {}, Stopped {}], true),
+                listing,
+            ),
+            // The folders of a page are a sample: none, more or a page not read
+            // keep a pass, as long as every folder asked answered.
+            (
+                with(&[], &[NotListing {}, NotListing {}], true),
+                (Status::Pass, "detail.exposedFiles"),
+            ),
+            (with(&[], &[], false), (Status::Pass, "detail.exposedFiles")),
+            (with(&[], &[], true), (Status::Pass, "detail.exposedFiles")),
+            (
+                answers(&[], None, FILES.len()),
+                (Status::Pass, "detail.exposedFiles"),
+            ),
+            (
+                with(&[], &[NotListing {}, RateLimited {}], false),
+                (Status::Info, "detail.exposedFilesIncomplete"),
+            ),
+            (
+                with(&[], &[failed()], false),
+                (Status::Info, "detail.exposedFilesIncomplete"),
+            ),
+            (
+                with(&[], &[Stopped {}], false),
+                (Status::Info, "detail.exposedFilesIncomplete"),
+            ),
+        ];
+        for (files, expected) in cases {
+            assert!(files.valid(), "{files:?}");
+            assert_eq!(outcome(&files), expected, "{files:?}");
         }
     }
 

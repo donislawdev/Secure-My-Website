@@ -26,6 +26,9 @@ sources:
   - "[nginx: server_tokens](https://nginx.org/en/docs/http/ngx_http_core_module.html#server_tokens)"
   - "[Apache: ServerSignature](https://httpd.apache.org/docs/2.4/mod/core.html#serversignature)"
   - "[Tomcat: Error Report Valve](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Error_Report_Valve)"
+  - "[CWE-548: Exposure of Information Through Directory Listing](https://cwe.mitre.org/data/definitions/548.html)"
+  - "[Apache: mod_autoindex](https://httpd.apache.org/docs/2.4/mod/mod_autoindex.html)"
+  - "[nginx: autoindex](https://nginx.org/en/docs/http/ngx_http_autoindex_module.html)"
 ---
 
 ## What it is
@@ -46,6 +49,8 @@ Each is one `GET` without your token or cookies, and a redirect is not followed.
 
 Then it asks the same in the first folder of each address, because an application is often published in a folder of its own. For `https://example.com/app/page` that is `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` and the rest of the list. The first folder of `/blog/2024/01/post` is `/blog/`, and an address without a folder, such as `/` or `/index.php`, adds none. Each folder is asked once, at most {{< fact "exposedFilesMaxFolders" >}} folders of one site in one scan. A folder over that limit, or any folder after the site asked to slow down, is not asked, and the result says so.
 
+Last, it asks whether the folders the page loads files from show a list of their files. If the page loads `/assets/js/app.js` and `/uploads/2026/photo.jpg`, it asks for `/assets/js/` and `/uploads/2026/`. It takes them from the page it read, only from the same site and never the root, at most {{< fact "exposedFilesMaxListingFolders" >}} for each address, a folder of scripts, one of styles, one of images and so on before a second of any kind. A folder asked for an earlier address of the scan keeps its answer. A list counts when the answer is HTML with the mark its server writes: the `Index of /` title of Apache, nginx, lighttpd, ASP.NET Core and http-server, the titles Python, Tomcat, Express and Jetty write, or the list of Go. A list of IIS or Caddy is not recognized. The report keeps the folder and whether it shows a list, never the names in it. When the page could not be read, no folder is asked, and the result says so.
+
 You can add paths of your own, such as an archive named after your domain, `/example.com.zip`, or `/old-site/`, one per line in a UTF-8 text file: in the window, under {{< program "exposedFiles.option" >}}, choose {{< program "exposedFiles.ownOpen" >}}, and on the command line add `--exposed-files-from` with the file. Up to {{< fact "exposedFilesMaxOwnPaths" >}} paths, each from `/`, asked once for each site after the list and never in a folder. The program cannot know what such a file looks like, so a path counts when the site sends it and the answer differs from the page that does not exist in status, type or size. Open it to see what it is. A path already on the list, one with `?`, `#`, `..` or a backslash, and the memory dump of Spring Boot are refused before anything is sent, with the line of the file.
 
 Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
@@ -55,9 +60,9 @@ Attackers ask for the same files, so the security tools of a site may block your
 | Result | When |
 |---|---|
 | {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or a database, a dump of one or an archive of the site, such as `backup.sql`, `db.sqlite3` or `backup.zip`, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
-| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. |
+| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. Or a folder the page loads files from shows a list of its files. |
 | {{< status "info" >}} | No file on the list could be downloaded, but not every file or folder was asked, because the site asked to slow down or stopped answering, or the scan reached its limit of folders. |
-| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, and the page that does not exist showed no debug page or server version. Files with other names can still be exposed. |
+| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, the page that does not exist showed no debug page or server version, and no folder checked shows a list of its files. Files with other names can still be exposed. |
 | {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |
 
 ## What to do
@@ -85,6 +90,8 @@ In Apache:
 ```
 
 If a file with passwords or keys could be downloaded, change every password and key in it. Removing the file does not undo a copy someone already made.
+
+Turn off lists of folders: in Apache remove `Indexes` from `Options`, as in `Options -Indexes`, in nginx leave `autoindex` off, which it is unless turned on, and in Tomcat keep the `listings` setting of the default servlet `false`. An `index.html` in the folder also hides its list. Then look at what the list showed, because anyone could open each file on it.
 
 Keep backups and dumps of the database outside the published folder, and point the web server of a Django or Laravel site at its static or `public` folder, never at the project folder with its database. If a database could be downloaded, it held the data of your users: change the passwords and keys in it and check whether you must tell those people.
 

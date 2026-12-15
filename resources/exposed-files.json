@@ -13,6 +13,8 @@
     "tomcat": "exposedFiles.serverTomcat"
   },
   "maxFolders": 3,
+  "maxListingFolders": 5,
+  "maxListingPathBytes": 2048,
   "maxOwnPaths": 100,
   "maxOwnPathBytes": 256,
   "files": [

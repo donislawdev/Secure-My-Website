@@ -223,6 +223,11 @@ fn run() -> Result<u8, &'static str> {
                 let own = own_paths.as_slice().join(", ");
                 line(&t("exposedFiles.dryRunOwn").replace("{paths}", &own))?;
             }
+            // The folders come from each page, so a dry run cannot name them.
+            line(
+                &t("exposedFiles.dryRunListings")
+                    .replace("{count}", &exposed_files::MAX_LISTING_FOLDERS.to_string()),
+            )?;
         }
         if include_token {
             line(t("export.includeToken"))?;

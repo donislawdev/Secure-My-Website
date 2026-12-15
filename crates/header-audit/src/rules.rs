@@ -1151,6 +1151,7 @@ mod tests {
                     referrer_meta: None,
                     generator: None,
                     meta_values: meta.iter().map(ToString::to_string).collect(),
+                    folders: crate::page::folders::Folders::default(),
                 }),
                 ..ObservedSettings::default()
             };

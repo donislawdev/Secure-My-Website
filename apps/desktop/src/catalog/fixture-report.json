@@ -623,14 +623,14 @@
         },
         {
           "path": "/.htpasswd",
-          "status": 403,
+          "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
           "path": "/.npmrc",
-          "status": 200,
+          "status": 404,
           "result": {
             "kind": "notFound"
           }
@@ -699,14 +699,237 @@
           }
         },
         {
-          "path": "/error_log",
-          "status": 429,
+          "path": "/backup.sql",
+          "status": 404,
           "result": {
-            "kind": "rateLimited"
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/dump.sql",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/database.sql",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/db.sql",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/backup.sql.gz",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/db.sqlite3",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/database/database.sqlite",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/backup.zip",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/site.zip",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/www.zip",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/backup.tar.gz",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/error_log",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-content/debug.log",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/storage/logs/laravel.log",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/_ignition/health-check",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/console",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/_profiler/phpinfo",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/elmah.axd",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/trace.axd",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/actuator/env",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/actuator",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/server-status",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/server-info",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/phpinfo.php",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/info.php",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/docker-compose.yml",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/WEB-INF/web.xml",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.DS_Store",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
           }
         }
       ],
-      "folder": { "kind": "stopped", "path": "/app/" }
+      "folder": { "kind": "stopped", "path": "/app/" },
+      "listings": {
+        "kind": "asked",
+        "folders": [
+          {
+            "path": "/static/uploads/",
+            "status": 200,
+            "result": {
+              "kind": "listing"
+            }
+          },
+          {
+            "path": "/static/js/",
+            "status": 403,
+            "result": {
+              "kind": "notListing"
+            }
+          },
+          {
+            "path": "/static/css/",
+            "status": 429,
+            "result": {
+              "kind": "rateLimited"
+            }
+          },
+          {
+            "path": "/media/2026/12/",
+            "status": null,
+            "result": {
+              "kind": "stopped"
+            }
+          }
+        ],
+        "more": true
+      }
     }
   },
   "httpVersion": "HTTP/1.1",

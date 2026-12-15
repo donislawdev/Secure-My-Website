@@ -309,9 +309,13 @@ pub fn run(
         plan,
         token,
         options.probe_http3.then_some(protocol::probe_origin),
-        options
-            .exposed_files
-            .map(|own| crate::exposed_files::Lists::new(crate::exposed_files::ask_list, own)),
+        options.exposed_files.map(|own| {
+            crate::exposed_files::Lists::new(
+                crate::exposed_files::ask_list,
+                crate::exposed_files::ask_listings,
+                own,
+            )
+        }),
         stop,
         progress,
     )
@@ -324,7 +328,8 @@ pub struct ScanOptions {
     /// Checks HTTP/3 on each origin.
     pub probe_http3: bool,
     /// When set, asks each origin, and the first folder of each address, for files
-    /// that should never be public, and each origin for the paths the user added.
+    /// that should never be public, each origin for the paths the user added, and
+    /// the folders each page loads files from whether they list their files.
     pub exposed_files: Option<crate::exposed_files::OwnPaths>,
 }
 
@@ -335,7 +340,10 @@ pub(crate) fn run_with(
     token: Option<&BearerToken>,
     mut check: Option<impl FnMut(&str) -> Http3Probe>,
     mut files_lists: Option<
-        crate::exposed_files::Lists<impl FnMut(&str, &[String]) -> crate::exposed_files::List>,
+        crate::exposed_files::Lists<
+            impl FnMut(&str, &[String]) -> crate::exposed_files::List,
+            impl FnMut(&str, &[String]) -> Vec<crate::exposed_files::ListingAnswer>,
+        >,
     >,
     stop: &AtomicBool,
     mut progress: impl FnMut(usize),
@@ -367,9 +375,11 @@ pub(crate) fn run_with(
     };
     // One request per file, origin and folder. A later address of the same origin
     // or folder reuses the answers.
-    let mut files_probe = files_lists
-        .as_mut()
-        .map(|lists| move |target: &reqwest::Url| lists.for_address(target));
+    let mut files_probe = files_lists.as_mut().map(|lists| {
+        move |target: &reqwest::Url, folders: &crate::exposed_files::PageFolders| {
+            lists.for_address(target, folders)
+        }
+    });
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
     let mut entries = Vec::with_capacity(plan.requests.len());
@@ -391,7 +401,12 @@ pub(crate) fn run_with(
                     host: Some(&mut entry_check),
                     cors: Some(&mut crate::cors_probe::probe),
                     exposed_files: files_probe.as_mut().map(|probe| {
-                        probe as &mut dyn FnMut(&reqwest::Url) -> crate::exposed_files::ExposedFiles
+                        probe
+                            as &mut dyn FnMut(
+                                &reqwest::Url,
+                                &crate::exposed_files::PageFolders,
+                            )
+                                -> crate::exposed_files::ExposedFiles
                     }),
                 },
             ) {
