@@ -398,112 +398,301 @@
       "origin": "http://staging.shop.example.test:8080",
       "answers": [
         {
-          "file": "env",
+          "path": "/.env",
           "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "envLocal",
-          "status": 404,
-          "result": {
-            "kind": "notFound"
-          }
-        },
-        {
-          "file": "envProduction",
-          "status": 404,
-          "result": {
-            "kind": "notFound"
-          }
-        },
-        {
-          "file": "envBackup",
-          "status": 404,
-          "result": {
-            "kind": "notFound"
-          }
-        },
-        {
-          "file": "gitHead",
+          "path": "/.git/HEAD",
           "status": 200,
           "result": {
             "kind": "found"
           }
         },
         {
-          "file": "gitConfig",
+          "path": "/.git/config",
           "status": 200,
           "result": {
             "kind": "found"
           }
         },
         {
-          "file": "gitCredentials",
+          "path": "/wp-config.php.bak",
           "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "htpasswd",
+          "path": "/wp-config.php~",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.local",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.production",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.prod",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.development",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.dev",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.staging",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.bak",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.env.old",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-config.php.old",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-config.php.orig",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-config.php.save",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-config.php.txt",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-config.bak",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/wp-config.old",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/configuration.php.bak",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/configuration.php~",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/configuration.php.old",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/sites/default/settings.php.bak",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/sites/default/settings.php~",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/sites/default/settings.php.old",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/LocalSettings.php.bak",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/LocalSettings.php~",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/app/etc/local.xml",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/app/config/parameters.yml",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/config/database.yml",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.git-credentials",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.htpasswd",
           "status": 403,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "wpConfigBackup",
-          "status": 404,
-          "result": {
-            "kind": "notFound"
-          }
-        },
-        {
-          "file": "wpConfigTilde",
-          "status": 404,
-          "result": {
-            "kind": "notFound"
-          }
-        },
-        {
-          "file": "npmrc",
+          "path": "/.npmrc",
           "status": 200,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "sftpConfig",
+          "path": "/.aws/credentials",
           "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "vscodeSftp",
+          "path": "/.docker/config.json",
           "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "hgRequires",
+          "path": "/.ssh/id_rsa",
           "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "svnDb",
+          "path": "/.ssh/id_ed25519",
           "status": 404,
           "result": {
             "kind": "notFound"
           }
         },
         {
-          "file": "serverStatus",
+          "path": "/terraform.tfstate",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/sftp-config.json",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.vscode/sftp.json",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.hg/requires",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/.svn/wc.db",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "path": "/error_log",
           "status": 429,
           "result": {
             "kind": "rateLimited"

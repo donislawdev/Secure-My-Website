@@ -185,6 +185,7 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
       return "state.skipped";
     case "detail.exposedFilesSecrets":
     case "detail.exposedFilesRepository":
+    case "detail.exposedFilesLog":
     case "detail.exposedFilesServerInfo":
     case "detail.exposedFilesFolderIndex":
       return "state.present";

@@ -10,7 +10,8 @@
       "detail.corsNullCredentials",
       "detail.corsProbeAnyCredentials",
       "detail.corsProbePrefixCredentials",
-      "detail.exposedFilesRepository"
+      "detail.exposedFilesRepository",
+      "detail.exposedFilesLog"
     ],
     "40": ["detail.cookiesUnencrypted", "detail.mixedForm"],
     "25": ["detail.cspMissing", "detail.cspReportOnly", "detail.cspEmpty"],

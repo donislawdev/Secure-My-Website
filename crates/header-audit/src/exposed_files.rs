@@ -6,6 +6,9 @@
 //! each body are read, compared with what that file looks like, wiped and dropped.
 //! The report keeps which files answered with their contents, never the contents.
 //! A 429 or a request that failed ends the list for that origin.
+//!
+//! [`FILES`] is the one list. A test writes it to resources/exposed-files.json,
+//! which the desktop app reads, so the window cannot ask about other paths.
 
 use crate::{
     AuditError, DEADLINE, client_builder, text::Language, tls, transport_error, validate_headers,
@@ -23,150 +26,255 @@ pub const MAX_READ_BYTES: usize = 8 * 1024;
 
 /// The time all the files of one origin may take together. Each request also
 /// stops at the deadline of one request.
-const BUDGET: Duration = Duration::from_secs(30);
+const BUDGET: Duration = Duration::from_secs(60);
 
-/// The files asked for, in the order they are sent: files with passwords first,
-/// so a site that asks to slow down halfway has been asked for those. At the same
-/// level of a result, the first one found is the one the result names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ExposedFile {
+/// One file asked for: where it is and what it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExposedFile {
+    pub path: &'static str,
+    pub kind: FileKind,
+}
+
+const fn file(path: &'static str, kind: FileKind) -> ExposedFile {
+    ExposedFile { path, kind }
+}
+
+/// The files asked for, in the order they are sent: the files most often left
+/// with passwords first, so a site that asks to slow down halfway has been asked
+/// for those. Every path is a public name a scanner of any attacker asks for.
+pub const FILES: &[ExposedFile] = {
+    use FileKind::*;
+    &[
+        file("/.env", Env),
+        file("/.git/HEAD", GitHead),
+        file("/.git/config", GitConfig),
+        file("/wp-config.php.bak", WpConfig),
+        file("/wp-config.php~", WpConfig),
+        file("/.env.local", Env),
+        file("/.env.production", Env),
+        file("/.env.prod", Env),
+        file("/.env.development", Env),
+        file("/.env.dev", Env),
+        file("/.env.staging", Env),
+        file("/.env.bak", Env),
+        file("/.env.old", Env),
+        file("/wp-config.php.old", WpConfig),
+        file("/wp-config.php.orig", WpConfig),
+        file("/wp-config.php.save", WpConfig),
+        file("/wp-config.php.txt", WpConfig),
+        file("/wp-config.bak", WpConfig),
+        file("/wp-config.old", WpConfig),
+        file("/configuration.php.bak", JoomlaConfig),
+        file("/configuration.php~", JoomlaConfig),
+        file("/configuration.php.old", JoomlaConfig),
+        file("/sites/default/settings.php.bak", DrupalSettings),
+        file("/sites/default/settings.php~", DrupalSettings),
+        file("/sites/default/settings.php.old", DrupalSettings),
+        file("/LocalSettings.php.bak", MediaWikiSettings),
+        file("/LocalSettings.php~", MediaWikiSettings),
+        file("/app/etc/local.xml", MagentoLocalXml),
+        file("/app/config/parameters.yml", SymfonyParameters),
+        file("/config/database.yml", RailsDatabase),
+        file("/.git-credentials", GitCredentials),
+        file("/.htpasswd", Htpasswd),
+        file("/.npmrc", Npmrc),
+        file("/.aws/credentials", AwsCredentials),
+        file("/.docker/config.json", DockerConfig),
+        file("/.ssh/id_rsa", PrivateKey),
+        file("/.ssh/id_ed25519", PrivateKey),
+        file("/terraform.tfstate", TerraformState),
+        file("/sftp-config.json", SftpConfig),
+        file("/.vscode/sftp.json", VscodeSftp),
+        file("/.hg/requires", HgRequires),
+        file("/.svn/wc.db", SvnDb),
+        // cPanel writes the PHP error log of a folder into the folder itself.
+        file("/error_log", PhpErrorLog),
+        file("/wp-content/debug.log", PhpErrorLog),
+        file("/storage/logs/laravel.log", LaravelLog),
+        file("/_profiler/phpinfo", SymfonyProfiler),
+        file("/elmah.axd", Elmah),
+        file("/trace.axd", AspNetTrace),
+        file("/actuator/env", ActuatorEnv),
+        // The discovery page, never /actuator/heapdump itself: asking for it
+        // makes the server write a dump of its whole memory.
+        file("/actuator", Actuator),
+        file("/server-status", ServerStatus),
+        file("/server-info", ServerInfoPage),
+        file("/phpinfo.php", Phpinfo),
+        file("/info.php", Phpinfo),
+        file("/docker-compose.yml", DockerCompose),
+        file("/WEB-INF/web.xml", WebXml),
+        file("/.DS_Store", DsStore),
+    ]
+};
+
+/// The file on the list at `path`.
+pub(crate) fn listed(path: &str) -> Option<&'static ExposedFile> {
+    FILES.iter().find(|file| file.path == path)
+}
+
+/// What a file is: what it looks like and what finding it means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileKind {
     Env,
-    EnvLocal,
-    EnvProduction,
-    EnvBackup,
     GitHead,
     GitConfig,
+    WpConfig,
+    JoomlaConfig,
+    DrupalSettings,
+    MediaWikiSettings,
+    MagentoLocalXml,
+    SymfonyParameters,
+    RailsDatabase,
     GitCredentials,
     Htpasswd,
-    WpConfigBackup,
-    WpConfigTilde,
     Npmrc,
+    AwsCredentials,
+    DockerConfig,
+    PrivateKey,
+    TerraformState,
     SftpConfig,
     VscodeSftp,
     HgRequires,
     SvnDb,
+    PhpErrorLog,
+    LaravelLog,
+    SymfonyProfiler,
+    Elmah,
+    AspNetTrace,
+    ActuatorEnv,
+    Actuator,
     ServerStatus,
     ServerInfoPage,
     Phpinfo,
-    ActuatorEnv,
-    Actuator,
-    Elmah,
+    DockerCompose,
+    WebXml,
     DsStore,
 }
 
-impl ExposedFile {
-    pub const ALL: [Self; 22] = [
-        Self::Env,
-        Self::EnvLocal,
-        Self::EnvProduction,
-        Self::EnvBackup,
-        Self::GitHead,
-        Self::GitConfig,
-        Self::GitCredentials,
-        Self::Htpasswd,
-        Self::WpConfigBackup,
-        Self::WpConfigTilde,
-        Self::Npmrc,
-        Self::SftpConfig,
-        Self::VscodeSftp,
-        Self::HgRequires,
-        Self::SvnDb,
-        Self::ServerStatus,
-        Self::ServerInfoPage,
-        Self::Phpinfo,
-        Self::ActuatorEnv,
-        Self::Actuator,
-        Self::Elmah,
-        Self::DsStore,
-    ];
-
-    pub const fn path(self) -> &'static str {
+impl FileKind {
+    /// The text that says what a found file is.
+    pub(crate) const fn found_key(self) -> &'static str {
         match self {
-            Self::Env => "/.env",
-            Self::EnvLocal => "/.env.local",
-            Self::EnvProduction => "/.env.production",
-            Self::EnvBackup => "/.env.bak",
-            Self::GitHead => "/.git/HEAD",
-            Self::GitConfig => "/.git/config",
-            Self::GitCredentials => "/.git-credentials",
-            Self::Htpasswd => "/.htpasswd",
-            Self::WpConfigBackup => "/wp-config.php.bak",
-            Self::WpConfigTilde => "/wp-config.php~",
-            Self::Npmrc => "/.npmrc",
-            Self::SftpConfig => "/sftp-config.json",
-            Self::VscodeSftp => "/.vscode/sftp.json",
-            Self::HgRequires => "/.hg/requires",
-            Self::SvnDb => "/.svn/wc.db",
-            Self::ServerStatus => "/server-status",
-            Self::ServerInfoPage => "/server-info",
-            Self::Phpinfo => "/phpinfo.php",
-            Self::ActuatorEnv => "/actuator/env",
-            // The discovery page, never /actuator/heapdump itself: asking for it
-            // makes the server write a dump of its whole memory.
-            Self::Actuator => "/actuator",
-            Self::Elmah => "/elmah.axd",
-            Self::DsStore => "/.DS_Store",
-        }
-    }
-
-    /// The text that says what a found file looks like.
-    const fn found_key(self) -> &'static str {
-        match self {
-            Self::Env | Self::EnvLocal | Self::EnvProduction | Self::EnvBackup => {
-                "exposedFiles.foundEnv"
-            }
+            Self::Env => "exposedFiles.foundEnv",
             Self::GitHead => "exposedFiles.foundGitHead",
             Self::GitConfig => "exposedFiles.foundGitConfig",
+            Self::WpConfig => "exposedFiles.foundWpConfig",
+            Self::JoomlaConfig => "exposedFiles.foundJoomlaConfig",
+            Self::DrupalSettings => "exposedFiles.foundDrupalSettings",
+            Self::MediaWikiSettings => "exposedFiles.foundMediaWikiSettings",
+            Self::MagentoLocalXml => "exposedFiles.foundMagentoConfig",
+            Self::SymfonyParameters => "exposedFiles.foundSymfonyParameters",
+            Self::RailsDatabase => "exposedFiles.foundRailsDatabase",
             Self::GitCredentials => "exposedFiles.foundGitCredentials",
             Self::Htpasswd => "exposedFiles.foundHtpasswd",
-            Self::WpConfigBackup | Self::WpConfigTilde => "exposedFiles.foundWpConfig",
             Self::Npmrc => "exposedFiles.foundNpmrc",
+            Self::AwsCredentials => "exposedFiles.foundAwsCredentials",
+            Self::DockerConfig => "exposedFiles.foundDockerConfig",
+            Self::PrivateKey => "exposedFiles.foundPrivateKey",
+            Self::TerraformState => "exposedFiles.foundTerraformState",
             Self::SftpConfig | Self::VscodeSftp => "exposedFiles.foundSftp",
             Self::HgRequires => "exposedFiles.foundHgRequires",
             Self::SvnDb => "exposedFiles.foundSvnDb",
+            Self::PhpErrorLog => "exposedFiles.foundPhpErrorLog",
+            Self::LaravelLog => "exposedFiles.foundLaravelLog",
+            Self::SymfonyProfiler => "exposedFiles.foundSymfonyProfiler",
+            Self::Elmah => "exposedFiles.foundElmah",
+            Self::AspNetTrace => "exposedFiles.foundAspNetTrace",
+            Self::ActuatorEnv => "exposedFiles.foundActuatorEnv",
+            Self::Actuator => "exposedFiles.foundActuator",
             Self::ServerStatus => "exposedFiles.foundServerStatus",
             Self::ServerInfoPage => "exposedFiles.foundServerInfo",
             Self::Phpinfo => "exposedFiles.foundPhpinfo",
-            Self::ActuatorEnv => "exposedFiles.foundActuatorEnv",
-            Self::Actuator => "exposedFiles.foundActuator",
-            Self::Elmah => "exposedFiles.foundElmah",
+            Self::DockerCompose => "exposedFiles.foundDockerCompose",
+            Self::WebXml => "exposedFiles.foundWebXml",
             Self::DsStore => "exposedFiles.foundDsStore",
         }
     }
 
-    /// Whether the start of a body is this file. `complete` is false when the body
-    /// went on past `bytes`, so its last line may be cut.
+    /// Whether the start of a body is a file of this kind. `complete` is false
+    /// when the body went on past `bytes`, so its last line may be cut.
     fn matches(self, bytes: &[u8], complete: bool, headers: &HeaderMap) -> bool {
+        let text = || text(bytes, complete);
+        let plain = || !html(headers);
         match self {
-            Self::Env | Self::EnvLocal | Self::EnvProduction | Self::EnvBackup => {
-                !html(headers) && text(bytes, complete).is_some_and(env_file)
-            }
-            Self::GitHead => text(bytes, complete).is_some_and(git_head),
+            Self::Env => plain() && text().is_some_and(env_file),
+            Self::GitHead => text().is_some_and(git_head),
             Self::GitConfig => {
                 contains(bytes, b"[core]") && contains(bytes, b"repositoryformatversion")
             }
-            Self::GitCredentials => {
-                !html(headers) && text(bytes, complete).is_some_and(git_credentials)
+            // Each as its installer writes it. The source came back as text, so
+            // the server did not run it.
+            Self::WpConfig => {
+                plain() && text().is_some_and(|t| php_source(t) && t.contains("DB_PASSWORD"))
             }
-            Self::Htpasswd => text(bytes, complete).is_some_and(htpasswd),
-            Self::WpConfigBackup | Self::WpConfigTilde => {
-                !html(headers) && text(bytes, complete).is_some_and(wp_config)
+            Self::JoomlaConfig => {
+                plain()
+                    && text().is_some_and(|t| {
+                        php_source(t)
+                            && t.contains("class JConfig")
+                            && t.contains("public $password")
+                    })
             }
-            Self::Npmrc => !html(headers) && text(bytes, complete).is_some_and(npmrc),
+            // A line of its own, not the example in a comment of default.settings.php.
+            Self::DrupalSettings => {
+                plain()
+                    && text().is_some_and(|t| {
+                        php_source(t) && line_starts(t, "$databases['default']['default']")
+                    })
+            }
+            Self::MediaWikiSettings => {
+                plain() && text().is_some_and(|t| php_source(t) && line_starts(t, "$wgDBpassword"))
+            }
+            // Filled in, not the template that ships with Magento.
+            Self::MagentoLocalXml => {
+                plain()
+                    && contains(bytes, b"<default_setup>")
+                    && contains(bytes, b"<crypt>")
+                    && !contains(bytes, b"{{db_pass}}")
+            }
+            Self::SymfonyParameters => plain() && text().is_some_and(symfony_parameters),
+            Self::RailsDatabase => plain() && text().is_some_and(rails_database),
+            Self::GitCredentials => plain() && text().is_some_and(git_credentials),
+            Self::Htpasswd => text().is_some_and(htpasswd),
+            Self::Npmrc => plain() && text().is_some_and(npmrc),
+            Self::AwsCredentials => plain() && text().is_some_and(aws_credentials),
+            Self::DockerConfig => plain() && json_key(bytes, b"auths") && json_key(bytes, b"auth"),
+            Self::PrivateKey => text().is_some_and(private_key),
+            Self::TerraformState => {
+                plain() && json_key(bytes, b"terraform_version") && json_key(bytes, b"lineage")
+            }
             // Keys, not parsed JSON: both files allow // comments.
             Self::SftpConfig => {
-                !html(headers)
+                plain()
                     && contains(bytes, b"\"host\"")
                     && contains(bytes, b"\"user\"")
                     && contains(bytes, b"\"remote_path\"")
             }
             Self::VscodeSftp => {
-                !html(headers) && contains(bytes, b"\"host\"") && contains(bytes, b"\"remotePath\"")
+                plain() && contains(bytes, b"\"host\"") && contains(bytes, b"\"remotePath\"")
             }
-            Self::HgRequires => text(bytes, complete).is_some_and(hg_requires),
+            Self::HgRequires => text().is_some_and(hg_requires),
             // The SQLite header string, NUL included, and .svn/wc.db is SQLite.
             Self::SvnDb => bytes.starts_with(b"SQLite format 3\0"),
+            Self::PhpErrorLog => text().is_some_and(php_error_log),
+            Self::LaravelLog => text().is_some_and(laravel_log),
+            // The profiler shows phpinfo() at this address.
+            Self::SymfonyProfiler | Self::Phpinfo => phpinfo(bytes),
+            // The heading of the ELMAH error log page, in ELMAH 1 and 2.
+            Self::Elmah => {
+                contains(bytes, b"id=\"PageTitle\"") && contains(bytes, b"Error Log for ")
+            }
+            // The link that clears the trace. Every other text of the page is in
+            // the language of the server.
+            Self::AspNetTrace => contains(bytes, b"href=\"Trace.axd?clear=1\""),
+            // The answer of the env endpoint of Spring Boot.
+            Self::ActuatorEnv => {
+                contains(bytes, b"\"activeProfiles\"") && contains(bytes, b"\"propertySources\"")
+            }
+            // A discovery page that links a heap dump. One that links only health,
+            // as Spring Boot does by default, is not counted.
+            Self::Actuator => contains(bytes, b"\"_links\"") && contains(bytes, b"\"heapdump\""),
             // The page mod_status writes.
             Self::ServerStatus => {
                 contains(bytes, b"<title>Apache Status</title>")
@@ -177,21 +285,8 @@ impl ExposedFile {
                 contains(bytes, b"<title>Server Information</title>")
                     && contains(bytes, b"Apache Server Information</h1>")
             }
-            // The page phpinfo() writes, whose title ends in "phpinfo()".
-            Self::Phpinfo => {
-                contains(bytes, b"phpinfo()</title>") && contains(bytes, b"PHP Version")
-            }
-            // The answer of the env endpoint of Spring Boot.
-            Self::ActuatorEnv => {
-                contains(bytes, b"\"activeProfiles\"") && contains(bytes, b"\"propertySources\"")
-            }
-            // A discovery page that links a heap dump. One that links only health,
-            // as Spring Boot does by default, is not counted.
-            Self::Actuator => contains(bytes, b"\"_links\"") && contains(bytes, b"\"heapdump\""),
-            // The heading of the ELMAH error log page, in ELMAH 1 and 2.
-            Self::Elmah => {
-                contains(bytes, b"id=\"PageTitle\"") && contains(bytes, b"Error Log for ")
-            }
+            Self::DockerCompose => plain() && text().is_some_and(docker_compose),
+            Self::WebXml => plain() && contains(bytes, b"<web-app"),
             // The header of the buddy allocator the Finder file is stored in.
             Self::DsStore => bytes.starts_with(b"\0\0\0\x01Bud1"),
         }
@@ -211,7 +306,8 @@ pub struct ExposedFiles {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FileAnswer {
-    pub file: ExposedFile,
+    /// The path asked, one of [`FILES`].
+    pub path: String,
     /// The HTTP status, when a response came.
     pub status: Option<u16>,
     pub result: FileResult,
@@ -248,7 +344,7 @@ pub(crate) fn probe(target: &Url) -> ExposedFiles {
         Err(error) => ExposedFiles {
             origin,
             answers: vec![FileAnswer {
-                file: ExposedFile::ALL[0],
+                path: FILES[0].path.to_owned(),
                 status: None,
                 result: FileResult::Failed {
                     key: error.key().to_owned(),
@@ -262,7 +358,7 @@ pub(crate) fn probe(target: &Url) -> ExposedFiles {
 fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
     let started = Instant::now();
     let mut answers = Vec::new();
-    for file in ExposedFile::ALL {
+    for file in FILES {
         let (status, result) = match ask(client, origin, file, started) {
             Ok((status, result)) => (Some(status), result),
             Err(error) => (
@@ -274,7 +370,7 @@ fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
         };
         let ends = result.ends();
         answers.push(FileAnswer {
-            file,
+            path: file.path.to_owned(),
             status,
             result,
         });
@@ -291,7 +387,7 @@ fn ask_all(client: &Client, origin: &str) -> ExposedFiles {
 fn ask(
     client: &Client,
     origin: &str,
-    file: ExposedFile,
+    file: &ExposedFile,
     started: Instant,
 ) -> Result<(u16, FileResult), AuditError> {
     let remaining = BUDGET
@@ -300,7 +396,7 @@ fn ask(
         .ok_or(AuditError::Timeout)?
         .min(DEADLINE);
     let address =
-        Url::parse(&format!("{origin}{}", file.path())).map_err(|_| AuditError::InvalidUrl)?;
+        Url::parse(&format!("{origin}{}", file.path)).map_err(|_| AuditError::InvalidUrl)?;
     let response = client
         .get(address)
         .timeout(remaining)
@@ -323,7 +419,7 @@ fn ask(
     let found = read.is_ok() && {
         let complete = bytes.len() <= MAX_READ_BYTES;
         let start = &bytes[..bytes.len().min(MAX_READ_BYTES)];
-        file.matches(start, complete, &headers)
+        file.kind.matches(start, complete, &headers)
     };
     // The body can hold secrets of the site. Wiping this copy does not reach the
     // buffers of the HTTP stack, but keeps it out of freed memory here.
@@ -338,7 +434,7 @@ fn ask(
 }
 
 /// A Content-Type of text/html, which no file on the list is served as except the
-/// two status pages, whose signatures are HTML anyway.
+/// pages, whose signatures are HTML anyway.
 fn html(headers: &HeaderMap) -> bool {
     headers.get_all("content-type").iter().any(|value| {
         value
@@ -351,6 +447,27 @@ fn html(headers: &HeaderMap) -> bool {
 
 fn contains(bytes: &[u8], needle: &[u8]) -> bool {
     bytes.windows(needle.len()).any(|window| window == needle)
+}
+
+/// A JSON key: the quoted name, then a colon after any white space. "auth" is not
+/// found in "auths".
+fn json_key(bytes: &[u8], name: &[u8]) -> bool {
+    let quoted = [&b"\""[..], name, &b"\""[..]].concat();
+    bytes
+        .windows(quoted.len())
+        .enumerate()
+        .filter(|(_, window)| *window == quoted.as_slice())
+        .any(|(at, _)| {
+            bytes[at + quoted.len()..]
+                .iter()
+                .find(|b| !b.is_ascii_whitespace())
+                == Some(&b':')
+        })
+}
+
+/// The page phpinfo() writes, whose title ends in "phpinfo()".
+fn phpinfo(bytes: &[u8]) -> bool {
+    contains(bytes, b"phpinfo()</title>") && contains(bytes, b"PHP Version")
 }
 
 /// The UTF-8 text of `bytes` without a BOM, and without the last line when the
@@ -377,6 +494,29 @@ fn content_lines(text: &str) -> impl Iterator<Item = &str> {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// The source of a PHP file, which starts with its opening tag.
+fn php_source(text: &str) -> bool {
+    text.trim_start().starts_with("<?php")
+}
+
+/// Whether a line, after its indent, starts with `start`.
+fn line_starts(text: &str, start: &str) -> bool {
+    text.lines()
+        .any(|line| line.trim_start().starts_with(start))
+}
+
+/// Whether `text` starts with `shape`, where 0 stands for a digit, A for an
+/// uppercase letter, a for a lowercase letter and any other byte for itself.
+fn shaped(text: &str, shape: &str) -> bool {
+    text.len() >= shape.len()
+        && text.bytes().zip(shape.bytes()).all(|(c, s)| match s {
+            b'0' => c.is_ascii_digit(),
+            b'A' => c.is_ascii_uppercase(),
+            b'a' => c.is_ascii_lowercase(),
+            _ => c == s,
+        })
 }
 
 /// NAME=value on every line, as dotenv files are written, where a quoted value
@@ -464,10 +604,22 @@ fn git_credentials(text: &str) -> bool {
     entries > 0
 }
 
-/// A PHP file that defines DB_PASSWORD, as wp-config.php does. Its source came
-/// back as text, so the server did not run it.
-fn wp_config(text: &str) -> bool {
-    text.trim_start().starts_with("<?php") && text.contains("DB_PASSWORD")
+/// The parameters of a Symfony 2 or 3 application, as its parameters.yml.dist
+/// shows: a parameters: section first, with the secret among them.
+fn symfony_parameters(text: &str) -> bool {
+    content_lines(text).next() == Some("parameters:") && line_starts(text, "secret:")
+}
+
+/// The database settings of a Rails application: an environment at the start of
+/// a line and an adapter under it, as the generator writes them.
+fn rails_database(text: &str) -> bool {
+    let environment = text.lines().any(|line| {
+        matches!(
+            line.trim_end(),
+            "production:" | "development:" | "test:" | "default: &default"
+        )
+    });
+    environment && line_starts(text, "adapter:")
 }
 
 /// An ini file, as npm writes .npmrc, with a sign-in setting that has a value:
@@ -496,6 +648,29 @@ fn npmrc(text: &str) -> bool {
             matches!(name, "_authToken" | "_auth" | "_password") && !value.trim().is_empty();
     }
     signed_in
+}
+
+/// The shared credentials file of the AWS tools: an access key and its secret,
+/// each with a value.
+fn aws_credentials(text: &str) -> bool {
+    let has = |name: &str| {
+        content_lines(text).any(|line| {
+            line.split_once('=')
+                .is_some_and(|(key, value)| key.trim() == name && !value.trim().is_empty())
+        })
+    };
+    has("aws_access_key_id") && has("aws_secret_access_key")
+}
+
+/// A private key in PEM, OpenSSH or PKCS#8 form: -----BEGIN ... PRIVATE KEY-----.
+fn private_key(text: &str) -> bool {
+    let first = text
+        .trim_start()
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim_end();
+    first.starts_with("-----BEGIN ") && first.ends_with("PRIVATE KEY-----")
 }
 
 /// user:hash on every line, with a hash in one of the formats htpasswd writes:
@@ -537,8 +712,66 @@ fn hg_requires(text: &str) -> bool {
     base
 }
 
+/// The first line of the error log PHP writes: [15-Dec-2026 09:00:00 UTC] PHP
+/// Warning: ..., with the time zone of the server after the time.
+fn php_error_log(text: &str) -> bool {
+    let first = text.lines().find(|line| !line.trim().is_empty());
+    first
+        .and_then(|line| line.strip_prefix('['))
+        .and_then(|line| line.split_once("] "))
+        .is_some_and(|(stamp, message)| {
+            shaped(stamp, "00-Aaa-0000 00:00:00 ")
+                && stamp.len() > "00-Aaa-0000 00:00:00 ".len()
+                && message.starts_with("PHP ")
+        })
+}
+
+/// The first line of the log Laravel writes through Monolog:
+/// [2026-12-15 09:00:00] production.ERROR: ..., or with the date and time of
+/// Monolog itself, 2026-12-15T09:00:00.000000+00:00.
+fn laravel_log(text: &str) -> bool {
+    const LEVELS: [&str; 8] = [
+        "DEBUG",
+        "INFO",
+        "NOTICE",
+        "WARNING",
+        "ERROR",
+        "CRITICAL",
+        "ALERT",
+        "EMERGENCY",
+    ];
+    let first = text.lines().find(|line| !line.trim().is_empty());
+    first
+        .and_then(|line| line.strip_prefix('['))
+        .and_then(|line| line.split_once("] "))
+        .is_some_and(|(stamp, message)| {
+            let dated =
+                shaped(stamp, "0000-00-00 00:00:00") || shaped(stamp, "0000-00-00T00:00:00");
+            let level = message
+                .split_once(": ")
+                .and_then(|(head, _)| head.rsplit_once('.'))
+                .is_some_and(|(channel, level)| {
+                    !channel.is_empty()
+                        && channel
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+                        && LEVELS.contains(&level)
+                });
+            dated && level
+        })
+}
+
+/// A Compose file: a services: section at the start of a line and an image or a
+/// build under it.
+fn docker_compose(text: &str) -> bool {
+    text.lines().any(|line| line.trim_end() == "services:")
+        && (line_starts(text, "image:") || line_starts(text, "build:"))
+}
+
 impl ExposedFiles {
-    /// The origin, one row per file asked, then a row for the files not asked.
+    /// The origin, a row for each file found, a row for the other files of each
+    /// answer, the answer that ended the list, then a row for the files not asked.
+    /// Files are grouped by answer, so a list of many files stays short to read.
     pub(crate) fn display_rows(&self, language: Language) -> Vec<(String, String)> {
         let fill = |key: &str, values: &[(&str, String)]| {
             crate::text::fill(language.text(key), &values.iter().cloned().collect())
@@ -548,45 +781,69 @@ impl ExposedFiles {
             language.text("exposedFiles.origin").to_owned(),
             self.origin.clone(),
         )];
+        let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
+        let mut ending = None;
         for answer in &self.answers {
-            let value = match &answer.result {
-                FileResult::Found {} => fill(
-                    "exposedFiles.found",
-                    &[
-                        ("what", language.text(answer.file.found_key()).to_owned()),
-                        ("status", status(answer)),
-                    ],
-                ),
-                // A 2xx answer that is not the file, such as a page shown for
-                // every address, answered, so "not downloadable" would be wrong.
-                FileResult::NotFound {}
-                    if answer.status.is_some_and(|s| (200..300).contains(&s)) =>
-                {
-                    fill("exposedFiles.answered", &[("status", status(answer))])
+            match &answer.result {
+                FileResult::Found {} => {
+                    let what = listed(&answer.path)
+                        .map(|file| language.text(file.kind.found_key()).to_owned())
+                        .unwrap_or_default();
+                    rows.push((
+                        answer.path.clone(),
+                        fill(
+                            "exposedFiles.found",
+                            &[("what", what), ("status", status(answer))],
+                        ),
+                    ));
                 }
                 FileResult::NotFound {} => {
-                    fill("exposedFiles.notFound", &[("status", status(answer))])
+                    // A 2xx answer that is not the file, such as a page shown for
+                    // every address, answered, so "not downloadable" would be wrong.
+                    let key = if answer.status.is_some_and(|s| (200..300).contains(&s)) {
+                        "exposedFiles.answered"
+                    } else {
+                        "exposedFiles.notFound"
+                    };
+                    let label = fill(key, &[("status", status(answer))]);
+                    match groups.iter_mut().find(|(seen, _)| *seen == label) {
+                        Some((_, paths)) => paths.push(&answer.path),
+                        None => groups.push((label, vec![&answer.path])),
+                    }
                 }
                 FileResult::RateLimited {} => {
-                    fill("exposedFiles.rateLimited", &[("status", status(answer))])
+                    ending = Some((
+                        answer.path.clone(),
+                        fill("exposedFiles.rateLimited", &[("status", status(answer))]),
+                    ));
                 }
-                FileResult::Failed { key } => fill(
-                    "exposedFiles.failed",
-                    &[("reason", language.text(key).to_owned())],
-                ),
-            };
-            rows.push((answer.file.path().to_owned(), value));
+                FileResult::Failed { key } => {
+                    ending = Some((
+                        answer.path.clone(),
+                        fill(
+                            "exposedFiles.failed",
+                            &[("reason", language.text(key).to_owned())],
+                        ),
+                    ));
+                }
+            }
         }
+        rows.extend(
+            groups
+                .into_iter()
+                .map(|(label, paths)| (label, paths.join(", "))),
+        );
+        rows.extend(ending);
         if let Some(last) = self.answers.last()
-            && self.answers.len() < ExposedFile::ALL.len()
+            && self.answers.len() < FILES.len()
         {
             let key = match last.result {
                 FileResult::RateLimited {} => "exposedFiles.restRateLimited",
                 _ => "exposedFiles.restFailed",
             };
-            let paths: Vec<_> = ExposedFile::ALL[self.answers.len()..]
+            let paths: Vec<_> = FILES[self.answers.len()..]
                 .iter()
-                .map(|file| file.path())
+                .map(|file| file.path)
                 .collect();
             rows.push((
                 language.text("exposedFiles.rest").to_owned(),
@@ -599,15 +856,15 @@ impl ExposedFiles {
     /// Answers this program can write: a web origin, the files in list order from
     /// the first, and nothing after a 429 or a failed request.
     pub(crate) fn valid(&self) -> bool {
-        let complete = self.answers.len() == ExposedFile::ALL.len();
+        let complete = self.answers.len() == FILES.len();
         crate::rules::cors::supported_origin(&self.origin)
             && !self.answers.is_empty()
+            && self.answers.len() <= FILES.len()
             && self
                 .answers
                 .iter()
-                .zip(ExposedFile::ALL)
-                .all(|(answer, file)| answer.file == file && answer.valid())
-            && self.answers.len() <= ExposedFile::ALL.len()
+                .zip(FILES)
+                .all(|(answer, file)| answer.path == file.path && answer.valid())
             && self.answers[..self.answers.len() - 1]
                 .iter()
                 .all(|answer| !answer.result.ends())

@@ -15,82 +15,110 @@ const wrap = (exposedFiles: unknown) => ({
   facts: [],
 });
 
+/** A fixture case as the program writes it: "every" and "except" stand for the
+ * answer of each file of the list. Mirrors expand in the Rust test. */
+function expand(files: unknown): unknown {
+  if (typeof files !== "object" || files === null || !("every" in files)) return files;
+  const {
+    every,
+    except = [],
+    ...rest
+  } = files as {
+    every: object;
+    except?: { path: string }[];
+  };
+  for (const answer of except) {
+    assert.ok(
+      EXPOSED_FILES.some((f) => f.path === answer.path),
+      answer.path,
+    );
+  }
+  return {
+    ...rest,
+    answers: EXPOSED_FILES.map(
+      ({ path }) => except.find((answer) => answer.path === path) ?? { path, ...every },
+    ),
+  };
+}
+
+const settingsOf = (name: string) => {
+  const settings: unknown = wrap(expand(cases.find((c) => c.name === name)!.files));
+  assert.ok(isObservedSettings(settings), name);
+  return settings;
+};
+
 test("the desktop reads back exactly the exposed-file answers the Rust import accepts", () => {
   assert.ok(cases.filter((c) => !c.valid).length > 15);
-  for (const c of cases) assert.equal(isObservedSettings(wrap(c.files)), c.valid, c.name);
+  for (const c of cases) assert.equal(isObservedSettings(wrap(expand(c.files))), c.valid, c.name);
 });
 
 test("the list of files is the one the engine sends, and the check is the last one", () => {
-  assert.deepEqual(
-    EXPOSED_FILES.map((f) => f.path),
-    [
-      "/.env",
-      "/.env.local",
-      "/.env.production",
-      "/.env.bak",
-      "/.git/HEAD",
-      "/.git/config",
-      "/.git-credentials",
-      "/.htpasswd",
-      "/wp-config.php.bak",
-      "/wp-config.php~",
-      "/.npmrc",
-      "/sftp-config.json",
-      "/.vscode/sftp.json",
-      "/.hg/requires",
-      "/.svn/wc.db",
-      "/server-status",
-      "/server-info",
-      "/phpinfo.php",
-      "/actuator/env",
-      "/actuator",
-      "/elmah.axd",
-      "/.DS_Store",
-    ],
-  );
+  // The list comes from FILES in Rust. These are spot checks that it is the list.
+  const paths = EXPOSED_FILES.map((f) => f.path);
+  assert.deepEqual(paths.slice(0, 3), ["/.env", "/.git/HEAD", "/.git/config"]);
+  assert.equal(paths.at(-1), "/.DS_Store");
+  assert.equal(new Set(paths).size, paths.length);
+  assert.ok(!paths.includes("/actuator/heapdump"));
+  for (const { found } of EXPOSED_FILES) {
+    assert.ok(Object.hasOwn(en, found) && Object.hasOwn(pl, found), found);
+  }
   assert.equal(checkIds.at(-1), "exposedfiles");
 });
 
-test("exposed-file rows name each file asked and the files not asked in both languages", () => {
+test("exposed-file rows show files found one by one and the rest by answer in both languages", () => {
   for (const dictionary of [en, pl]) {
     const t = (key: string) => {
       assert.ok(Object.hasOwn(dictionary, key), key);
       return (dictionary as Record<string, string>)[key]!;
     };
-    const found = cases.find((c) => c.name === "two files found")!;
-    const settings: unknown = wrap(found.files);
-    assert.ok(isObservedSettings(settings));
-    const rows = settingRows("exposedfiles", settings, t);
+    const status = (key: string, code: number) => t(key).replace("{status}", String(code));
+
+    const rows = settingRows("exposedfiles", settingsOf("two files found"), t);
+    const others = EXPOSED_FILES.map((f) => f.path).filter(
+      (path) => path !== "/.git/HEAD" && path !== "/.DS_Store",
+    );
     assert.deepEqual(
-      rows.map((r) => r.label),
-      [t("exposedFiles.origin"), ...EXPOSED_FILES.map((f) => f.path)],
+      rows.map((r) => [r.label, r.value.startsWith("/") ? r.value : ""]),
+      [
+        [t("exposedFiles.origin"), ""],
+        ["/.git/HEAD", ""],
+        ["/.DS_Store", ""],
+        [status("exposedFiles.notFound", 404), others.join(", ")],
+      ],
     );
     assert.equal(rows[0]!.value, "https://shop.test");
-    const row = (path: string) => rows.find((r) => r.label === path)!.value;
-    assert.ok(row("/.git/HEAD").includes(t("exposedFiles.foundGitHead")), row("/.git/HEAD"));
-    assert.ok(row("/.DS_Store").includes("206"), row("/.DS_Store"));
-
-    const fresh = cases.find((c) => c.name === "new files found")!;
-    const more: unknown = wrap(fresh.files);
-    assert.ok(isObservedSettings(more));
-    const moreRows = settingRows("exposedfiles", more, t);
-    const value = (path: string) => moreRows.find((r) => r.label === path)!.value;
-    assert.ok(value("/actuator").includes(t("exposedFiles.foundActuator")), value("/actuator"));
-    // A 2xx answer that is not the file answered, so it is not "not downloadable".
-    assert.equal(value("/.npmrc"), t("exposedFiles.answered").replace("{status}", "200"));
-    assert.ok(
-      rows.every((r) => !r.value.includes("{")),
-      JSON.stringify(rows),
-    );
+    assert.ok(rows[1]!.value.includes(t("exposedFiles.foundGitHead")), rows[1]!.value);
+    assert.ok(rows[2]!.value.includes("206"), rows[2]!.value);
+    assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
     assert.equal(evidenceNote("exposedfiles", rows.length), "exposedFiles.scope");
 
-    const cut = cases.find((c) => c.name === "a rate limit ends the list")!;
-    const limited: unknown = wrap(cut.files);
-    assert.ok(isObservedSettings(limited));
-    const rest = settingRows("exposedfiles", limited, t).at(-1)!;
-    assert.equal(rest.label, t("exposedFiles.rest"));
-    assert.ok(rest.value.startsWith("/.git-credentials, /.htpasswd"), rest.value);
-    assert.ok(rest.value.includes("429"), rest.value);
+    const more = settingRows("exposedfiles", settingsOf("new files found"), t);
+    const value = (label: string) => more.find((r) => r.label === label)!.value;
+    assert.ok(value("/actuator").includes(t("exposedFiles.foundActuator")), value("/actuator"));
+    assert.ok(
+      value("/storage/logs/laravel.log").includes(t("exposedFiles.foundLaravelLog")),
+      value("/storage/logs/laravel.log"),
+    );
+    // A 2xx answer that is not the file answered, so it is not "not downloadable".
+    assert.equal(value(status("exposedFiles.answered", 200)), "/.npmrc");
+
+    const cut = settingRows("exposedfiles", settingsOf("a rate limit ends the list"), t);
+    assert.deepEqual(
+      cut.map((r) => r.label),
+      [
+        t("exposedFiles.origin"),
+        status("exposedFiles.notFound", 404),
+        "/.git/config",
+        t("exposedFiles.rest"),
+      ],
+    );
+    assert.equal(cut[1]!.value, "/.env, /.git/HEAD");
+    assert.ok(
+      cut.at(-1)!.value.startsWith("/wp-config.php.bak, /wp-config.php~"),
+      cut.at(-1)!.value,
+    );
+    assert.ok(cut.at(-1)!.value.includes("429"), cut.at(-1)!.value);
+    for (const r of [...rows, ...more, ...cut]) assert.ok(!r.value.includes("{"), r.value);
   }
   assert.equal(evidenceNote("exposedfiles", 0), undefined);
 });
@@ -99,6 +127,7 @@ test("every result of the check has a state, text and next step in both language
   const details = [
     ["exposedFilesSecrets", "state.present"],
     ["exposedFilesRepository", "state.present"],
+    ["exposedFilesLog", "state.present"],
     ["exposedFilesServerInfo", "state.present"],
     ["exposedFilesFolderIndex", "state.present"],
     ["exposedFiles", "state.absent"],

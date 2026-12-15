@@ -2679,9 +2679,9 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
 
 #[test]
 fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept() {
-    use header_audit::exposed_files::ExposedFile;
+    use header_audit::exposed_files::{FILES, FileKind};
     let t = header_audit::text::english;
-    let paths: Vec<_> = ExposedFile::ALL.iter().map(|file| file.path()).collect();
+    let paths: Vec<_> = FILES.iter().map(|file| file.path).collect();
     let (code, stdout, _) = cli(&["https://a.test/", "--exposed-files", "--dry-run"]);
     assert_eq!(code, Some(0));
     assert!(
@@ -2708,8 +2708,8 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
     let not_found = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     let (address, worker) = serve_site(|_| {
         let mut responses = vec![http_ok("text/html", "<p>shop</p>")];
-        responses.extend(ExposedFile::ALL.iter().map(|file| match file {
-            ExposedFile::GitHead => http_ok("text/plain", "ref: refs/heads/main\n"),
+        responses.extend(FILES.iter().map(|file| match file.kind {
+            FileKind::GitHead => http_ok("text/plain", "ref: refs/heads/main\n"),
             _ => not_found.to_owned(),
         }));
         responses
@@ -2728,13 +2728,10 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
         .as_array()
         .unwrap()
         .iter()
-        .find(|answer| answer["file"] == "gitHead")
+        .find(|answer| answer["path"] == "/.git/HEAD")
         .unwrap();
     assert_eq!(head["result"]["kind"], "found");
-    assert_eq!(
-        files["answers"].as_array().map(Vec::len),
-        Some(ExposedFile::ALL.len())
-    );
+    assert_eq!(files["answers"].as_array().map(Vec::len), Some(FILES.len()));
     let finding = |report: &serde_json::Value| {
         report["findings"]
             .as_array()

@@ -3,7 +3,7 @@
 use super::{finding, rank};
 use crate::{
     Finding, Status,
-    exposed_files::{ExposedFile, ExposedFiles, FileResult},
+    exposed_files::{ExposedFiles, FILES, FileKind, FileResult, listed},
 };
 
 /// Before the files were asked for, or when the scan did not ask for them.
@@ -23,19 +23,21 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
     }
 }
 
-/// The most serious file found: passwords before a repository before server
-/// details. Without a file found, whether every file was asked and answered.
+/// The most serious file found: passwords before a repository before a log
+/// before server details. Without a file found, whether every file was asked and
+/// answered.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
     let found = files
         .answers
         .iter()
         .filter(|answer| answer.result == FileResult::Found {})
-        .map(|answer| meaning(answer.file))
+        .filter_map(|answer| listed(&answer.path))
+        .map(|file| meaning(file.kind))
         .min_by_key(|&(status, _, order)| (rank(status), order));
     if let Some((status, detail, _)) = found {
         return (status, detail);
     }
-    let complete = files.answers.len() == ExposedFile::ALL.len()
+    let complete = files.answers.len() == FILES.len()
         && files
             .answers
             .iter()
@@ -49,22 +51,26 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
 
 /// What a file found means, and its order among results of the same status:
 /// lower is more serious.
-const fn meaning(file: ExposedFile) -> (Status, &'static str, u8) {
-    use ExposedFile::*;
-    match file {
-        // A heap dump holds passwords from the memory of the application, and the
-        // ELMAH log the cookies and headers of the requests that failed.
-        Env | EnvLocal | EnvProduction | EnvBackup | GitCredentials | Htpasswd | WpConfigBackup
-        | WpConfigTilde | Npmrc | SftpConfig | VscodeSftp | Actuator | Elmah => {
+const fn meaning(kind: FileKind) -> (Status, &'static str, u8) {
+    use FileKind::*;
+    match kind {
+        // A heap dump holds passwords from the memory of the application. ELMAH,
+        // the ASP.NET trace and the Symfony profiler show the cookies and headers
+        // of other visitors.
+        Env | WpConfig | JoomlaConfig | DrupalSettings | MediaWikiSettings | MagentoLocalXml
+        | SymfonyParameters | RailsDatabase | GitCredentials | Htpasswd | Npmrc
+        | AwsCredentials | DockerConfig | PrivateKey | TerraformState | SftpConfig | VscodeSftp
+        | SymfonyProfiler | Elmah | AspNetTrace | Actuator => {
             (Status::Warning, "detail.exposedFilesSecrets", 0)
         }
         GitHead | GitConfig | HgRequires | SvnDb => {
             (Status::Warning, "detail.exposedFilesRepository", 1)
         }
-        ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv => {
-            (Status::Warning, "detail.exposedFilesServerInfo", 2)
+        PhpErrorLog | LaravelLog => (Status::Warning, "detail.exposedFilesLog", 2),
+        ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv | DockerCompose | WebXml => {
+            (Status::Warning, "detail.exposedFilesServerInfo", 3)
         }
-        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 3),
+        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 4),
     }
 }
 
@@ -72,15 +78,18 @@ const fn meaning(file: ExposedFile) -> (Status, &'static str, u8) {
 mod tests {
     use super::outcome;
     use crate::Status;
-    use crate::exposed_files::{ExposedFile, ExposedFiles, FileAnswer, FileResult};
+    use crate::exposed_files::{ExposedFiles, FILES, FileAnswer, FileResult};
 
-    fn answers(found: &[ExposedFile], last: Option<FileResult>, count: usize) -> ExposedFiles {
-        let mut answers: Vec<_> = ExposedFile::ALL[..count]
+    fn answers(found: &[&str], last: Option<FileResult>, count: usize) -> ExposedFiles {
+        for path in found {
+            assert!(FILES.iter().any(|file| file.path == *path), "{path}");
+        }
+        let mut answers: Vec<_> = FILES[..count]
             .iter()
-            .map(|&file| {
-                let found = found.contains(&file);
+            .map(|file| {
+                let found = found.contains(&file.path);
                 FileAnswer {
-                    file,
+                    path: file.path.to_owned(),
                     status: Some(if found { 200 } else { 404 }),
                     result: if found {
                         FileResult::Found {}
@@ -107,53 +116,43 @@ mod tests {
 
     #[test]
     fn the_most_serious_file_found_names_the_result() {
-        use ExposedFile::*;
-        let cases: [(&[ExposedFile], Status, &str); 13] = [
-            (&[], Status::Pass, "detail.exposedFiles"),
-            (&[Env], Status::Warning, "detail.exposedFilesSecrets"),
-            (&[Htpasswd], Status::Warning, "detail.exposedFilesSecrets"),
-            (
-                &[WpConfigTilde],
-                Status::Warning,
-                "detail.exposedFilesSecrets",
-            ),
-            (&[Npmrc], Status::Warning, "detail.exposedFilesSecrets"),
+        let secrets = (Status::Warning, "detail.exposedFilesSecrets");
+        let repository = (Status::Warning, "detail.exposedFilesRepository");
+        let log = (Status::Warning, "detail.exposedFilesLog");
+        let server = (Status::Warning, "detail.exposedFilesServerInfo");
+        let cases: &[(&[&str], (Status, &str))] = &[
+            (&[], (Status::Pass, "detail.exposedFiles")),
+            (&["/.env"], secrets),
+            (&["/.htpasswd"], secrets),
+            (&["/wp-config.php~"], secrets),
+            (&["/configuration.php.bak"], secrets),
+            (&["/.ssh/id_ed25519"], secrets),
+            (&["/terraform.tfstate"], secrets),
             // A heap dump on offer holds more than the settings of the application.
-            (&[Actuator], Status::Warning, "detail.exposedFilesSecrets"),
+            (&["/actuator"], secrets),
+            (&["/_profiler/phpinfo"], secrets),
+            (&["/actuator/env"], server),
+            (&["/.git/HEAD", "/.svn/wc.db"], repository),
+            (&["/error_log"], log),
+            (&["/storage/logs/laravel.log"], log),
+            (&["/info.php"], server),
+            (&["/docker-compose.yml"], server),
             (
-                &[ActuatorEnv],
-                Status::Warning,
-                "detail.exposedFilesServerInfo",
+                &["/.DS_Store"],
+                (Status::Review, "detail.exposedFilesFolderIndex"),
             ),
-            (
-                &[GitHead, SvnDb],
-                Status::Warning,
-                "detail.exposedFilesRepository",
-            ),
-            (&[Phpinfo], Status::Warning, "detail.exposedFilesServerInfo"),
-            (&[DsStore], Status::Review, "detail.exposedFilesFolderIndex"),
-            // The same status: passwords, then a repository, then server details,
-            // wherever they are on the list.
-            (
-                &[ServerStatus, GitConfig],
-                Status::Warning,
-                "detail.exposedFilesRepository",
-            ),
-            (
-                &[DsStore, Env],
-                Status::Warning,
-                "detail.exposedFilesSecrets",
-            ),
-            (
-                &[ServerInfoPage, Elmah],
-                Status::Warning,
-                "detail.exposedFilesSecrets",
-            ),
+            // The same status: passwords, then a repository, then a log, then
+            // server details, wherever they are on the list.
+            (&["/server-status", "/.git/config"], repository),
+            (&["/.DS_Store", "/.env"], secrets),
+            (&["/server-info", "/elmah.axd"], secrets),
+            (&["/phpinfo.php", "/wp-content/debug.log"], log),
+            (&["/.git/HEAD", "/trace.axd"], secrets),
         ];
-        for (found, status, detail) in cases {
-            let files = answers(found, None, ExposedFile::ALL.len());
+        for (found, expected) in cases {
+            let files = answers(found, None, FILES.len());
             assert!(files.valid(), "{found:?}");
-            assert_eq!(outcome(&files), (status, detail), "{found:?}");
+            assert_eq!(outcome(&files), *expected, "{found:?}");
         }
     }
 
@@ -165,7 +164,7 @@ mod tests {
         for files in [
             answers(&[], Some(FileResult::RateLimited {}), 3),
             answers(&[], Some(failed()), 1),
-            answers(&[], Some(failed()), ExposedFile::ALL.len()),
+            answers(&[], Some(failed()), FILES.len()),
         ] {
             assert!(files.valid());
             assert_eq!(
@@ -174,7 +173,7 @@ mod tests {
             );
         }
         // A file found before the list was cut still counts.
-        let files = answers(&[ExposedFile::Env], Some(FileResult::RateLimited {}), 2);
+        let files = answers(&["/.env"], Some(FileResult::RateLimited {}), 2);
         assert_eq!(
             outcome(&files),
             (Status::Warning, "detail.exposedFilesSecrets")

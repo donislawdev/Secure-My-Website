@@ -4,30 +4,8 @@
     "valid": true,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -35,29 +13,10 @@
     "valid": true,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 200, "result": {"kind": "found"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 206, "result": {"kind": "found"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.git/HEAD", "status": 200, "result": {"kind": "found"}},
+        {"path": "/.DS_Store", "status": 206, "result": {"kind": "found"}}
       ]
     }
   },
@@ -66,29 +25,13 @@
     "valid": true,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 200, "result": {"kind": "found"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 200, "result": {"kind": "found"}},
-        {"file": "elmah", "status": 200, "result": {"kind": "found"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.git-credentials", "status": 200, "result": {"kind": "found"}},
+        {"path": "/.npmrc", "status": 200, "result": {"kind": "notFound"}},
+        {"path": "/actuator", "status": 200, "result": {"kind": "found"}},
+        {"path": "/storage/logs/laravel.log", "status": 200, "result": {"kind": "found"}},
+        {"path": "/configuration.php~", "status": 200, "result": {"kind": "found"}}
       ]
     }
   },
@@ -97,30 +40,8 @@
     "valid": true,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 200, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 200, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 200, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -128,29 +49,11 @@
     "valid": true,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 302, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 403, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 500, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 302, "result": {"kind": "notFound"}},
+        {"path": "/.git/HEAD", "status": 403, "result": {"kind": "notFound"}},
+        {"path": "/.git/config", "status": 500, "result": {"kind": "notFound"}}
       ]
     }
   },
@@ -160,12 +63,9 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 429, "result": {"kind": "rateLimited"}}
+        {"path": "/.env", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/.git/HEAD", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/.git/config", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -175,7 +75,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 429, "result": {"kind": "rateLimited"}}
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -185,7 +85,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": null, "result": {"kind": "failed", "key": "error.connection"}}
+        {"path": "/.env", "status": null, "result": {"kind": "failed", "key": "error.connection"}}
       ]
     }
   },
@@ -194,29 +94,9 @@
     "valid": true,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.DS_Store", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
       ]
     }
   },
@@ -226,11 +106,8 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 200, "result": {"kind": "found"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
+        {"path": "/.env", "status": 200, "result": {"kind": "found"}},
+        {"path": "/.git/HEAD", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
       ]
     }
   },
@@ -239,30 +116,8 @@
     "valid": true,
     "files": {
       "origin": "http://127.0.0.1:8080",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -270,30 +125,8 @@
     "valid": true,
     "files": {
       "origin": "https://[::1]:8443",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -301,38 +134,15 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-      ]
+      "answers": []
     }
   },
   {
     "name": "no origin",
     "valid": false,
     "files": {
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -340,30 +150,8 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test/admin",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -371,30 +159,8 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test/",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -402,30 +168,8 @@
     "valid": false,
     "files": {
       "origin": "ftp://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -433,30 +177,8 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test:443",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": []
     }
   },
   {
@@ -465,28 +187,8 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+        {"path": "/.git/HEAD", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -496,27 +198,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+        {"path": "/.git/HEAD", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -526,29 +208,8 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+        {"path": "/.env", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -558,12 +219,9 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}}
+        {"path": "/.env", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/.git/HEAD", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/.git/config", "status": 404, "result": {"kind": "notFound"}}
       ]
     }
   },
@@ -572,29 +230,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 429, "result": {"kind": "rateLimited"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -603,29 +241,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": null, "result": {"kind": "failed", "key": "error.connection"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": null, "result": {"kind": "failed", "key": "error.timeout"}}
       ]
     }
   },
@@ -634,29 +252,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "found"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 404, "result": {"kind": "found"}}
       ]
     }
   },
@@ -665,29 +263,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 301, "result": {"kind": "found"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 301, "result": {"kind": "found"}}
       ]
     }
   },
@@ -696,29 +274,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": null, "result": {"kind": "found"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": null, "result": {"kind": "found"}}
       ]
     }
   },
@@ -727,29 +285,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 429, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 429, "result": {"kind": "notFound"}}
       ]
     }
   },
@@ -758,29 +296,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 600, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 600, "result": {"kind": "notFound"}}
       ]
     }
   },
@@ -789,29 +307,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": null, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": null, "result": {"kind": "notFound"}}
       ]
     }
   },
@@ -821,7 +319,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 503, "result": {"kind": "rateLimited"}}
+        {"path": "/.env", "status": 503, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -831,7 +329,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 500, "result": {"kind": "failed", "key": "error.connection"}}
+        {"path": "/.env", "status": 500, "result": {"kind": "failed", "key": "error.timeout"}}
       ]
     }
   },
@@ -841,7 +339,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": null, "result": {"kind": "failed", "key": "detail.exposedFiles"}}
+        {"path": "/.env", "status": null, "result": {"kind": "failed", "key": "detail.exposedFiles"}}
       ]
     }
   },
@@ -851,7 +349,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": null, "result": {"kind": "failed", "key": "error.madeUp"}}
+        {"path": "/.env", "status": null, "result": {"kind": "failed", "key": "error.unknownThing"}}
       ]
     }
   },
@@ -860,29 +358,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound", "status": 404}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 404, "result": {"kind": "notFound", "key": "error.timeout"}}
       ]
     }
   },
@@ -891,29 +369,9 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 200, "result": {"kind": "found", "contents": "APP_KEY=secret"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 200, "result": {"kind": "found", "size": 10}}
       ]
     }
   },
@@ -923,7 +381,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 429, "result": {"kind": "rateLimited", "after": 60}}
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited", "retryAfter": 60}}
       ]
     }
   },
@@ -933,28 +391,7 @@
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}, "size": 12},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited"}, "body": "APP_KEY=x"}
       ]
     }
   },
@@ -963,61 +400,28 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ],
-      "contents": "APP_KEY=secret"
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "content": "APP_KEY=x"
     }
   },
   {
-    "name": "an unknown file",
+    "name": "a path the program does not ask for",
     "valid": false,
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitIndex", "status": 404, "result": {"kind": "notFound"}}
+        {"path": "/secret.txt", "status": 429, "result": {"kind": "rateLimited"}}
+      ]
+    }
+  },
+  {
+    "name": "a memory dump, which the program never asks for",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "answers": [
+        {"path": "/actuator/heapdump", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
@@ -1026,109 +430,29 @@
     "valid": false,
     "files": {
       "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "blocked"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [
+        {"path": "/.env", "status": 404, "result": {"kind": "blocked"}}
       ]
     }
   },
   {
-    "name": "a path instead of a file name",
+    "name": "a file name instead of a path",
     "valid": false,
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "/.env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuator", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+        {"file": "env", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   },
   {
-    "name": "a file name the program does not use",
+    "name": "a path without its slash",
     "valid": false,
     "files": {
       "origin": "https://shop.test",
       "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envLocal", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envProduction", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "envBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitCredentials", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigBackup", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "wpConfigTilde", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "npmrc", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "sftpConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "vscodeSftp", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverInfoPage", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorEnv", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "actuatorHeapdump", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "elmah", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
-      ]
-    }
-  },
-  {
-    "name": "the shorter list of an earlier program",
-    "valid": false,
-    "files": {
-      "origin": "https://shop.test",
-      "answers": [
-        {"file": "env", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitHead", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "gitConfig", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "htpasswd", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "hgRequires", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "svnDb", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "serverStatus", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "phpinfo", "status": 404, "result": {"kind": "notFound"}},
-        {"file": "dsStore", "status": 404, "result": {"kind": "notFound"}}
+        {"path": ".env", "status": 429, "result": {"kind": "rateLimited"}}
       ]
     }
   }

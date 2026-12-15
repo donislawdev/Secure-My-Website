@@ -10,8 +10,8 @@ Notable changes to Secure My Website, newest first. The format follows
 
 - A twentieth check, Exposed files, which you turn on for a scan: in the window under Exposed
   files, or with `--exposed-files` on the command line. It asks each site for well-known files
-  that should never be public, such as `/.env`, `/.git/HEAD` and copies of `wp-config.php`, and
-  tells you which can be downloaded. It keeps only whether each file is there, never what is in
+  that should never be public, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or
+  Drupal settings and error logs, and tells you which can be downloaded. It keeps only whether each file is there, never what is in
   it, and is never saved in a project. Use it only on sites you may test.
 - Cross-origin access (CORS) now also asks each https:// address as other sites: an unrelated
   site, `null`, a name that only starts with your host, and `http://` of the same host. It tells

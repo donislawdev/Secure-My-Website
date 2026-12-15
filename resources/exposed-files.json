@@ -1,0 +1,230 @@
+[
+  {
+    "path": "/.env",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.git/HEAD",
+    "found": "exposedFiles.foundGitHead"
+  },
+  {
+    "path": "/.git/config",
+    "found": "exposedFiles.foundGitConfig"
+  },
+  {
+    "path": "/wp-config.php.bak",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/wp-config.php~",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/.env.local",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.production",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.prod",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.development",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.dev",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.staging",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.bak",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/.env.old",
+    "found": "exposedFiles.foundEnv"
+  },
+  {
+    "path": "/wp-config.php.old",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/wp-config.php.orig",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/wp-config.php.save",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/wp-config.php.txt",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/wp-config.bak",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/wp-config.old",
+    "found": "exposedFiles.foundWpConfig"
+  },
+  {
+    "path": "/configuration.php.bak",
+    "found": "exposedFiles.foundJoomlaConfig"
+  },
+  {
+    "path": "/configuration.php~",
+    "found": "exposedFiles.foundJoomlaConfig"
+  },
+  {
+    "path": "/configuration.php.old",
+    "found": "exposedFiles.foundJoomlaConfig"
+  },
+  {
+    "path": "/sites/default/settings.php.bak",
+    "found": "exposedFiles.foundDrupalSettings"
+  },
+  {
+    "path": "/sites/default/settings.php~",
+    "found": "exposedFiles.foundDrupalSettings"
+  },
+  {
+    "path": "/sites/default/settings.php.old",
+    "found": "exposedFiles.foundDrupalSettings"
+  },
+  {
+    "path": "/LocalSettings.php.bak",
+    "found": "exposedFiles.foundMediaWikiSettings"
+  },
+  {
+    "path": "/LocalSettings.php~",
+    "found": "exposedFiles.foundMediaWikiSettings"
+  },
+  {
+    "path": "/app/etc/local.xml",
+    "found": "exposedFiles.foundMagentoConfig"
+  },
+  {
+    "path": "/app/config/parameters.yml",
+    "found": "exposedFiles.foundSymfonyParameters"
+  },
+  {
+    "path": "/config/database.yml",
+    "found": "exposedFiles.foundRailsDatabase"
+  },
+  {
+    "path": "/.git-credentials",
+    "found": "exposedFiles.foundGitCredentials"
+  },
+  {
+    "path": "/.htpasswd",
+    "found": "exposedFiles.foundHtpasswd"
+  },
+  {
+    "path": "/.npmrc",
+    "found": "exposedFiles.foundNpmrc"
+  },
+  {
+    "path": "/.aws/credentials",
+    "found": "exposedFiles.foundAwsCredentials"
+  },
+  {
+    "path": "/.docker/config.json",
+    "found": "exposedFiles.foundDockerConfig"
+  },
+  {
+    "path": "/.ssh/id_rsa",
+    "found": "exposedFiles.foundPrivateKey"
+  },
+  {
+    "path": "/.ssh/id_ed25519",
+    "found": "exposedFiles.foundPrivateKey"
+  },
+  {
+    "path": "/terraform.tfstate",
+    "found": "exposedFiles.foundTerraformState"
+  },
+  {
+    "path": "/sftp-config.json",
+    "found": "exposedFiles.foundSftp"
+  },
+  {
+    "path": "/.vscode/sftp.json",
+    "found": "exposedFiles.foundSftp"
+  },
+  {
+    "path": "/.hg/requires",
+    "found": "exposedFiles.foundHgRequires"
+  },
+  {
+    "path": "/.svn/wc.db",
+    "found": "exposedFiles.foundSvnDb"
+  },
+  {
+    "path": "/error_log",
+    "found": "exposedFiles.foundPhpErrorLog"
+  },
+  {
+    "path": "/wp-content/debug.log",
+    "found": "exposedFiles.foundPhpErrorLog"
+  },
+  {
+    "path": "/storage/logs/laravel.log",
+    "found": "exposedFiles.foundLaravelLog"
+  },
+  {
+    "path": "/_profiler/phpinfo",
+    "found": "exposedFiles.foundSymfonyProfiler"
+  },
+  {
+    "path": "/elmah.axd",
+    "found": "exposedFiles.foundElmah"
+  },
+  {
+    "path": "/trace.axd",
+    "found": "exposedFiles.foundAspNetTrace"
+  },
+  {
+    "path": "/actuator/env",
+    "found": "exposedFiles.foundActuatorEnv"
+  },
+  {
+    "path": "/actuator",
+    "found": "exposedFiles.foundActuator"
+  },
+  {
+    "path": "/server-status",
+    "found": "exposedFiles.foundServerStatus"
+  },
+  {
+    "path": "/server-info",
+    "found": "exposedFiles.foundServerInfo"
+  },
+  {
+    "path": "/phpinfo.php",
+    "found": "exposedFiles.foundPhpinfo"
+  },
+  {
+    "path": "/info.php",
+    "found": "exposedFiles.foundPhpinfo"
+  },
+  {
+    "path": "/docker-compose.yml",
+    "found": "exposedFiles.foundDockerCompose"
+  },
+  {
+    "path": "/WEB-INF/web.xml",
+    "found": "exposedFiles.foundWebXml"
+  },
+  {
+    "path": "/.DS_Store",
+    "found": "exposedFiles.foundDsStore"
+  }
+]

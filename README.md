@@ -349,7 +349,7 @@ says what it means, what could go wrong and, for a problem, what to send instead
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
-| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site, such as `/.env`, `/.git/HEAD`, a copy of `wp-config.php`, `/phpinfo.php` and the endpoints of Spring Boot, without keeping what is in them | a file with passwords or keys, a code repository, or a page with server details can be downloaded |
+| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, error logs and debug pages, without keeping what is in them | a file with passwords or keys, a code repository, an error log, or a page with server details can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read

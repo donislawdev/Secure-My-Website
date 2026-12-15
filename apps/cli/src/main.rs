@@ -7,7 +7,7 @@ use header_audit::{
     accepted::{self, AcceptedWarnings, Judge},
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
-    exposed_files::ExposedFile,
+    exposed_files::FILES as EXPOSED_FILES,
     pages::{self, FoundPages, PagesError},
     project::{self, ProjectError, SaveMode, ScanProject},
     render::terminal::{
@@ -204,7 +204,7 @@ fn run() -> Result<u8, &'static str> {
             line(t("protocol.probeHelp"))?;
         }
         if exposed_files {
-            let paths: Vec<_> = ExposedFile::ALL.iter().map(|file| file.path()).collect();
+            let paths: Vec<_> = EXPOSED_FILES.iter().map(|file| file.path).collect();
             line(&t("exposedFiles.dryRun").replace("{paths}", &paths.join(", ")))?;
         }
         if include_token {
