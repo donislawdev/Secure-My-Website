@@ -6,13 +6,41 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+Seven new checks, twenty in all. The program now also reads the HTML of the page, without running
+anything, and can look for files that should never be public when you turn that on for a scan.
+
 ### Added
 
-- A twentieth check, Exposed files, which you turn on for a scan: in the window under Exposed
-  files, or with `--exposed-files`. It asks each site and the first folder of each address for
-  well-known files that should never be public, such as `/.env`, `/.git/HEAD`, CMS settings,
-  database dumps, backups and error logs, and says which can be downloaded. It also tells you when a page that
-  does not exist shows debug mode or the server version. It keeps only what it found, never the
+- HTTP to HTTPS redirect: for an https:// address, the program also opens http:// of the same
+  host, once per host in a scan, and tells you whether visitors who type the address without
+  https:// are moved straight to HTTPS on the same host. It follows redirects on that host only and
+  shows where any other redirect would lead without requesting it. Nothing answering on port 80 is
+  fine, and so is a connection closed there without an answer.
+- security.txt reads the site's `/.well-known/security.txt` (RFC 9116) once per host and tells you
+  when it is missing, has no contact, has no valid expiry date, or has expired.
+- Violation reporting tells you when CSP, COOP, COEP or NEL ask browsers to send reports to a name
+  that has no address, or only an address browsers ignore, so the reports never arrive. It also
+  points out `report-uri` over http:// and the old `Report-To` header.
+- CSP and what the page loads tells you whether your Content-Security-Policy blocks scripts or
+  stylesheets in the HTML of the page, and whether a Content-Security-Policy-Report-Only policy
+  would block them once you enforce it. It follows nonces, 'strict-dynamic' and policies in
+  `<meta>` tags, and lists the hosts the scripts and stylesheets come from, to help you write a
+  policy. When the answer depends on a hash it cannot compute, it says so instead of guessing.
+- Mixed content finds forms that send over http:// and scripts, styles, frames, images or media
+  loaded over it on an HTTPS page, and takes a CSP upgrade-insecure-requests into account. The
+  technical details name the first addresses found, without query strings.
+- Integrity of external code (SRI) finds scripts and stylesheets from other hosts without an
+  integrity value, and ones that browsers refuse because they have integrity but no crossorigin.
+  It also reads `Integrity-Policy` and `Integrity-Policy-Report-Only` and tells you when they
+  block, or would block, scripts or stylesheets of the page. The technical details name the first
+  addresses found, without query strings.
+- Exposed files, which you turn on for a scan: in the window under Exposed files, or with
+  `--exposed-files`. It asks each site and the first folder of each address for well-known files
+  that should never be public, such as `/.env`, `/.git/HEAD`, CMS settings, database dumps,
+  backups and error logs, and says which can be downloaded. It also tells you when a page that does
+  not exist shows debug mode or the server version. It keeps only what it found, never the
   contents, and is never saved in a project. Use it only on sites you may test.
 - Exposed files can also ask for paths of your own, one per line in a text file: in the window
   with Add paths from a file, or with `--exposed-files-from FILE`. Up to 100 paths, each asked once
@@ -32,41 +60,6 @@ Notable changes to Secure My Website, newest first. The format follows
   only days or hours are left. The limits depend on how long the certificate was issued for, so
   short-lived certificates do not trigger false alarms. The technical details also show the date
   the certificate is valid from.
-- A fourteenth check, HTTP to HTTPS redirect: for an https:// address, the program also opens
-  http:// of the same host, once per host in a scan, and tells you whether visitors who type the
-  address without https:// are moved straight to HTTPS on the same host. It follows redirects on
-  that host only and shows where any other redirect would lead without requesting it. Nothing
-  answering on port 80 is fine.
-- Referrer-Policy now also reads a `<meta name="referrer">` tag in the page, which browsers use
-  instead of the header, so a page that sets its policy there no longer counts as having none.
-- Software disclosure now also reads the `<meta name="generator">` tag of the page, such as
-  "WordPress 6.1".
-- Integrity of external code now reads `Integrity-Policy` and `Integrity-Policy-Report-Only`, and
-  tells you when they block, or would block, scripts or stylesheets of the page that have no
-  `integrity` value or no `crossorigin` attribute.
-- The redirect check no longer asks you to look at port 80 when it takes the connection and
-  closes it without an answer: no page is served there, the same as a closed port.
-- Violation reporting no longer calls `Reporting-Endpoints` unreadable when it carries a number
-  such as `max_age`, which browsers skip without harm.
-- A new check, security.txt, reads the site's `/.well-known/security.txt` (RFC 9116) once per host
-  and tells you when it is missing, has no contact, has no valid expiry date, or has expired.
-- A new check, violation reporting, tells you when CSP, COOP, COEP or NEL ask browsers to send
-  reports to a name that has no address, or only an address browsers ignore, so the reports never
-  arrive. It also points out `report-uri` over http:// and the old `Report-To` header.
-- A new check, CSP and what the page loads, tells you whether your Content-Security-Policy blocks
-  scripts or stylesheets in the HTML of the page, and whether a Content-Security-Policy-Report-Only
-  policy would block them once you enforce it. It follows nonces, 'strict-dynamic' and policies
-  in `<meta>` tags, and lists the hosts the scripts and stylesheets come from, to help you write a
-  policy. When the answer depends on a hash it cannot compute, it says so instead of guessing.
-- Two new checks read the HTML of the page. Mixed content finds forms that send over http:// and
-  scripts, styles, frames, images or media loaded over it on an HTTPS page, and takes a CSP
-  upgrade-insecure-requests into account. Integrity of external code (SRI) finds scripts and
-  stylesheets from other hosts without an integrity value, and ones that browsers refuse because
-  they have integrity but no crossorigin. The technical details name the first addresses found,
-  without query strings.
-- A Content-Security-Policy set in a `<meta>` tag of the page now counts. Before, such a page was
-  told it had no CSP. The program reads the HTML of the final page, at most 2 MB, without running
-  anything, and the technical details say how much of the page was checked.
 - When the HSTS header asks for preload, the HSTS check now tells you whether the site meets the
   HSTS preload list requirements it can check: the header itself, a redirect from http:// straight
   to HTTPS on the same host, and the same header on an HTTPS redirect before the page. It also says
@@ -76,12 +69,19 @@ Notable changes to Secure My Website, newest first. The format follows
   not. It appears in the window, in the command line and in HTML and Markdown reports. Cookies,
   response caching and CORS are not compared, because they often differ from page to page on
   purpose.
-
-### Changed
-
 - While a scan runs, the window shows the address it is checking, what that address is waiting
   for, such as the page and its redirects or exposed files with 34 of 72 requests sent, and how
   long the scan has run. The command line prints a line when it starts looking for exposed files.
+
+### Changed
+
+- A Content-Security-Policy set in a `<meta>` tag of the page now counts. Before, such a page was
+  told it had no CSP. The program reads the HTML of the final page, at most 2 MB, without running
+  anything, and the technical details say how much of the page was checked.
+- Referrer-Policy now also reads a `<meta name="referrer">` tag in the page, which browsers use
+  instead of the header, so a page that sets its policy there no longer counts as having none.
+- Software disclosure now also reads the `<meta name="generator">` tag of the page, such as
+  "WordPress 6.1".
 - The note under the form and About now say which requests a scan sends and how long they can
   take. Before, the window said one request of at most 15 seconds, while an address can take about
   a minute, and several minutes with exposed files.
@@ -100,5 +100,6 @@ run it and what it does not do yet are in the
 
 Later releases list here what changed since the one before.
 
-[Unreleased]: https://github.com/donislawdev/Secure-My-Website/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/donislawdev/Secure-My-Website/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/donislawdev/Secure-My-Website/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/donislawdev/Secure-My-Website/releases/tag/v0.2.0

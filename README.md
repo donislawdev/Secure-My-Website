@@ -132,7 +132,7 @@ fix, so a CI job would stop here. The window shows the same answer, and both sav
 Every release, with its files, is on the
 [releases page](https://github.com/donislawdev/Secure-My-Website/releases). It has six archives, one
 for each program and system. `secure-my-website` is the command line and `secure-my-website-desktop`
-the window, and `VERSION` below stands for the version, such as `0.2.0`.
+the window, and `VERSION` below stands for the version, such as `0.3.0`.
 
 | System | Command line | Window |
 |---|---|---|
