@@ -444,7 +444,8 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                 report
                     .findings
                     .iter()
-                    // The redirect check reads a request of its own, not this response.
+                    // The redirect check and the request for exposed files read requests
+                    // of their own, not this response.
                     .filter(|f| {
                         !matches!(
                             f.id,
@@ -454,6 +455,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                                 | "cache"
                                 | "redirect"
                                 | "securitytxt"
+                                | "exposedfiles"
                         )
                     })
                     .all(|f| f.detail_key == "detail.redirectStopped")
