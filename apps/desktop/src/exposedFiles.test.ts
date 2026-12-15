@@ -25,13 +25,26 @@ test("the list of files is the one the engine sends, and the check is the last o
     EXPOSED_FILES.map((f) => f.path),
     [
       "/.env",
+      "/.env.local",
+      "/.env.production",
+      "/.env.bak",
       "/.git/HEAD",
       "/.git/config",
+      "/.git-credentials",
       "/.htpasswd",
+      "/wp-config.php.bak",
+      "/wp-config.php~",
+      "/.npmrc",
+      "/sftp-config.json",
+      "/.vscode/sftp.json",
       "/.hg/requires",
       "/.svn/wc.db",
       "/server-status",
+      "/server-info",
       "/phpinfo.php",
+      "/actuator/env",
+      "/actuator",
+      "/elmah.axd",
       "/.DS_Store",
     ],
   );
@@ -53,8 +66,18 @@ test("exposed-file rows name each file asked and the files not asked in both lan
       [t("exposedFiles.origin"), ...EXPOSED_FILES.map((f) => f.path)],
     );
     assert.equal(rows[0]!.value, "https://shop.test");
-    assert.ok(rows[2]!.value.includes(t("exposedFiles.foundGitHead")), rows[2]!.value);
-    assert.ok(rows[9]!.value.includes("206"), rows[9]!.value);
+    const row = (path: string) => rows.find((r) => r.label === path)!.value;
+    assert.ok(row("/.git/HEAD").includes(t("exposedFiles.foundGitHead")), row("/.git/HEAD"));
+    assert.ok(row("/.DS_Store").includes("206"), row("/.DS_Store"));
+
+    const fresh = cases.find((c) => c.name === "new files found")!;
+    const more: unknown = wrap(fresh.files);
+    assert.ok(isObservedSettings(more));
+    const moreRows = settingRows("exposedfiles", more, t);
+    const value = (path: string) => moreRows.find((r) => r.label === path)!.value;
+    assert.ok(value("/actuator").includes(t("exposedFiles.foundActuator")), value("/actuator"));
+    // A 2xx answer that is not the file answered, so it is not "not downloadable".
+    assert.equal(value("/.npmrc"), t("exposedFiles.answered").replace("{status}", "200"));
     assert.ok(
       rows.every((r) => !r.value.includes("{")),
       JSON.stringify(rows),
@@ -66,7 +89,7 @@ test("exposed-file rows name each file asked and the files not asked in both lan
     assert.ok(isObservedSettings(limited));
     const rest = settingRows("exposedfiles", limited, t).at(-1)!;
     assert.equal(rest.label, t("exposedFiles.rest"));
-    assert.ok(rest.value.startsWith("/.htpasswd, /.hg/requires"), rest.value);
+    assert.ok(rest.value.startsWith("/.git-credentials, /.htpasswd"), rest.value);
     assert.ok(rest.value.includes("429"), rest.value);
   }
   assert.equal(evidenceNote("exposedfiles", 0), undefined);

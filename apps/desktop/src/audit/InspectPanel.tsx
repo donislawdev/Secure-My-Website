@@ -12,7 +12,8 @@ import type { AcceptedWarningsState } from "../useAcceptedWarnings";
 import type { PageSearch } from "../usePageSearch";
 import { projectStatusText } from "../project.ts";
 import { maxScanAddresses } from "../scan.ts";
-import type { Translate } from "../i18n.ts";
+import { fill, type Translate } from "../i18n.ts";
+import { EXPOSED_FILES } from "../exposedFiles.ts";
 import "./inspect.css";
 
 /**
@@ -46,7 +47,9 @@ export function InspectPanel({
   const help = (text: string) => <Hint label={t("hint.more")}>{text}</Hint>;
   const requestNote = [
     t(bearer ? "auth.requestNote" : "app.requestNote"),
-    ...(audit.exposedFiles ? [t("exposedFiles.requestNote")] : []),
+    ...(audit.exposedFiles
+      ? [fill(t("exposedFiles.requestNote"), { count: EXPOSED_FILES.length })]
+      : []),
   ].join(" ");
   return (
     <Panel
@@ -125,7 +128,7 @@ export function InspectPanel({
           </FormRow>
           <FormRow
             label={t("check.exposedfiles")}
-            help={help(t("exposedFiles.optionHelp"))}
+            help={help(fill(t("exposedFiles.optionHelp"), { count: EXPOSED_FILES.length }))}
             hint={audit.exposedFiles ? t("exposedFiles.optionHint") : undefined}
             hintId="exposed-files-hint"
           >

@@ -12,51 +12,100 @@ use crate::{
 };
 use reqwest::{Url, blocking::Client, header::HeaderMap};
 use serde::{Deserialize, Serialize};
-use std::{io::Read, time::Instant};
+use std::{
+    io::Read,
+    time::{Duration, Instant},
+};
 use zeroize::Zeroize;
 
 /// The most of one body that is read. Every signature sits near the start.
 pub const MAX_READ_BYTES: usize = 8 * 1024;
 
-/// The files asked for, in the order they are sent. At the same level of a
-/// result, the first one found is the one the result names.
+/// The time all the files of one origin may take together. Each request also
+/// stops at the deadline of one request.
+const BUDGET: Duration = Duration::from_secs(30);
+
+/// The files asked for, in the order they are sent: files with passwords first,
+/// so a site that asks to slow down halfway has been asked for those. At the same
+/// level of a result, the first one found is the one the result names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ExposedFile {
     Env,
+    EnvLocal,
+    EnvProduction,
+    EnvBackup,
     GitHead,
     GitConfig,
+    GitCredentials,
     Htpasswd,
+    WpConfigBackup,
+    WpConfigTilde,
+    Npmrc,
+    SftpConfig,
+    VscodeSftp,
     HgRequires,
     SvnDb,
     ServerStatus,
+    ServerInfoPage,
     Phpinfo,
+    ActuatorEnv,
+    Actuator,
+    Elmah,
     DsStore,
 }
 
 impl ExposedFile {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 22] = [
         Self::Env,
+        Self::EnvLocal,
+        Self::EnvProduction,
+        Self::EnvBackup,
         Self::GitHead,
         Self::GitConfig,
+        Self::GitCredentials,
         Self::Htpasswd,
+        Self::WpConfigBackup,
+        Self::WpConfigTilde,
+        Self::Npmrc,
+        Self::SftpConfig,
+        Self::VscodeSftp,
         Self::HgRequires,
         Self::SvnDb,
         Self::ServerStatus,
+        Self::ServerInfoPage,
         Self::Phpinfo,
+        Self::ActuatorEnv,
+        Self::Actuator,
+        Self::Elmah,
         Self::DsStore,
     ];
 
     pub const fn path(self) -> &'static str {
         match self {
             Self::Env => "/.env",
+            Self::EnvLocal => "/.env.local",
+            Self::EnvProduction => "/.env.production",
+            Self::EnvBackup => "/.env.bak",
             Self::GitHead => "/.git/HEAD",
             Self::GitConfig => "/.git/config",
+            Self::GitCredentials => "/.git-credentials",
             Self::Htpasswd => "/.htpasswd",
+            Self::WpConfigBackup => "/wp-config.php.bak",
+            Self::WpConfigTilde => "/wp-config.php~",
+            Self::Npmrc => "/.npmrc",
+            Self::SftpConfig => "/sftp-config.json",
+            Self::VscodeSftp => "/.vscode/sftp.json",
             Self::HgRequires => "/.hg/requires",
             Self::SvnDb => "/.svn/wc.db",
             Self::ServerStatus => "/server-status",
+            Self::ServerInfoPage => "/server-info",
             Self::Phpinfo => "/phpinfo.php",
+            Self::ActuatorEnv => "/actuator/env",
+            // The discovery page, never /actuator/heapdump itself: asking for it
+            // makes the server write a dump of its whole memory.
+            Self::Actuator => "/actuator",
+            Self::Elmah => "/elmah.axd",
             Self::DsStore => "/.DS_Store",
         }
     }
@@ -64,14 +113,24 @@ impl ExposedFile {
     /// The text that says what a found file looks like.
     const fn found_key(self) -> &'static str {
         match self {
-            Self::Env => "exposedFiles.foundEnv",
+            Self::Env | Self::EnvLocal | Self::EnvProduction | Self::EnvBackup => {
+                "exposedFiles.foundEnv"
+            }
             Self::GitHead => "exposedFiles.foundGitHead",
             Self::GitConfig => "exposedFiles.foundGitConfig",
+            Self::GitCredentials => "exposedFiles.foundGitCredentials",
             Self::Htpasswd => "exposedFiles.foundHtpasswd",
+            Self::WpConfigBackup | Self::WpConfigTilde => "exposedFiles.foundWpConfig",
+            Self::Npmrc => "exposedFiles.foundNpmrc",
+            Self::SftpConfig | Self::VscodeSftp => "exposedFiles.foundSftp",
             Self::HgRequires => "exposedFiles.foundHgRequires",
             Self::SvnDb => "exposedFiles.foundSvnDb",
             Self::ServerStatus => "exposedFiles.foundServerStatus",
+            Self::ServerInfoPage => "exposedFiles.foundServerInfo",
             Self::Phpinfo => "exposedFiles.foundPhpinfo",
+            Self::ActuatorEnv => "exposedFiles.foundActuatorEnv",
+            Self::Actuator => "exposedFiles.foundActuator",
+            Self::Elmah => "exposedFiles.foundElmah",
             Self::DsStore => "exposedFiles.foundDsStore",
         }
     }
@@ -80,12 +139,31 @@ impl ExposedFile {
     /// went on past `bytes`, so its last line may be cut.
     fn matches(self, bytes: &[u8], complete: bool, headers: &HeaderMap) -> bool {
         match self {
-            Self::Env => !html(headers) && text(bytes, complete).is_some_and(env_file),
+            Self::Env | Self::EnvLocal | Self::EnvProduction | Self::EnvBackup => {
+                !html(headers) && text(bytes, complete).is_some_and(env_file)
+            }
             Self::GitHead => text(bytes, complete).is_some_and(git_head),
             Self::GitConfig => {
                 contains(bytes, b"[core]") && contains(bytes, b"repositoryformatversion")
             }
+            Self::GitCredentials => {
+                !html(headers) && text(bytes, complete).is_some_and(git_credentials)
+            }
             Self::Htpasswd => text(bytes, complete).is_some_and(htpasswd),
+            Self::WpConfigBackup | Self::WpConfigTilde => {
+                !html(headers) && text(bytes, complete).is_some_and(wp_config)
+            }
+            Self::Npmrc => !html(headers) && text(bytes, complete).is_some_and(npmrc),
+            // Keys, not parsed JSON: both files allow // comments.
+            Self::SftpConfig => {
+                !html(headers)
+                    && contains(bytes, b"\"host\"")
+                    && contains(bytes, b"\"user\"")
+                    && contains(bytes, b"\"remote_path\"")
+            }
+            Self::VscodeSftp => {
+                !html(headers) && contains(bytes, b"\"host\"") && contains(bytes, b"\"remotePath\"")
+            }
             Self::HgRequires => text(bytes, complete).is_some_and(hg_requires),
             // The SQLite header string, NUL included, and .svn/wc.db is SQLite.
             Self::SvnDb => bytes.starts_with(b"SQLite format 3\0"),
@@ -94,9 +172,25 @@ impl ExposedFile {
                 contains(bytes, b"<title>Apache Status</title>")
                     || contains(bytes, b"<h1>Apache Server Status for")
             }
+            // The page mod_info writes.
+            Self::ServerInfoPage => {
+                contains(bytes, b"<title>Server Information</title>")
+                    && contains(bytes, b"Apache Server Information</h1>")
+            }
             // The page phpinfo() writes, whose title ends in "phpinfo()".
             Self::Phpinfo => {
                 contains(bytes, b"phpinfo()</title>") && contains(bytes, b"PHP Version")
+            }
+            // The answer of the env endpoint of Spring Boot.
+            Self::ActuatorEnv => {
+                contains(bytes, b"\"activeProfiles\"") && contains(bytes, b"\"propertySources\"")
+            }
+            // A discovery page that links a heap dump. One that links only health,
+            // as Spring Boot does by default, is not counted.
+            Self::Actuator => contains(bytes, b"\"_links\"") && contains(bytes, b"\"heapdump\""),
+            // The heading of the ELMAH error log page, in ELMAH 1 and 2.
+            Self::Elmah => {
+                contains(bytes, b"id=\"PageTitle\"") && contains(bytes, b"Error Log for ")
             }
             // The header of the buddy allocator the Finder file is stored in.
             Self::DsStore => bytes.starts_with(b"\0\0\0\x01Bud1"),
@@ -200,10 +294,11 @@ fn ask(
     file: ExposedFile,
     started: Instant,
 ) -> Result<(u16, FileResult), AuditError> {
-    let remaining = DEADLINE
+    let remaining = BUDGET
         .checked_sub(started.elapsed())
         .filter(|d| !d.is_zero())
-        .ok_or(AuditError::Timeout)?;
+        .ok_or(AuditError::Timeout)?
+        .min(DEADLINE);
     let address =
         Url::parse(&format!("{origin}{}", file.path())).map_err(|_| AuditError::InvalidUrl)?;
     let response = client
@@ -339,6 +434,70 @@ fn git_head(text: &str) -> bool {
         || (matches!(line.len(), 40 | 64) && line.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+/// A URL with a user name and a password on every line, as git-credential-store
+/// writes them: https://user:pass@example.com.
+fn git_credentials(text: &str) -> bool {
+    let mut entries = 0;
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let Some((scheme, rest)) = line.split_once("://") else {
+            return false;
+        };
+        let scheme_valid = scheme
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphabetic())
+            && scheme
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'));
+        let authority = rest.split('/').next().unwrap_or_default();
+        let Some((user_info, host)) = authority.rsplit_once('@') else {
+            return false;
+        };
+        let Some((user, password)) = user_info.split_once(':') else {
+            return false;
+        };
+        if !scheme_valid || user.is_empty() || password.is_empty() || host.is_empty() {
+            return false;
+        }
+        entries += 1;
+    }
+    entries > 0
+}
+
+/// A PHP file that defines DB_PASSWORD, as wp-config.php does. Its source came
+/// back as text, so the server did not run it.
+fn wp_config(text: &str) -> bool {
+    text.trim_start().starts_with("<?php") && text.contains("DB_PASSWORD")
+}
+
+/// An ini file, as npm writes .npmrc, with a sign-in setting that has a value:
+/// _authToken, _auth or _password, alone or for a registry, as in
+/// //registry.npmjs.org/:_authToken=. Settings without one are not counted.
+fn npmrc(text: &str) -> bool {
+    let mut signed_in = false;
+    for line in text.lines().map(str::trim) {
+        let section = line.starts_with('[') && line.ends_with(']');
+        if line.is_empty() || line.starts_with('#') || line.starts_with(';') || section {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            // A key alone sets it to true.
+            if line.contains(char::is_whitespace) || line.starts_with('<') {
+                return false;
+            }
+            continue;
+        };
+        let key = key.trim_end();
+        if key.is_empty() {
+            return false;
+        }
+        let name = key.rsplit_once(':').map_or(key, |(_, name)| name);
+        signed_in |=
+            matches!(name, "_authToken" | "_auth" | "_password") && !value.trim().is_empty();
+    }
+    signed_in
+}
+
 /// user:hash on every line, with a hash in one of the formats htpasswd writes:
 /// bcrypt, Apache MD5, SHA-1, SHA-256 or SHA-512 crypt, or the 13 characters of crypt.
 fn htpasswd(text: &str) -> bool {
@@ -398,6 +557,13 @@ impl ExposedFiles {
                         ("status", status(answer)),
                     ],
                 ),
+                // A 2xx answer that is not the file, such as a page shown for
+                // every address, answered, so "not downloadable" would be wrong.
+                FileResult::NotFound {}
+                    if answer.status.is_some_and(|s| (200..300).contains(&s)) =>
+                {
+                    fill("exposedFiles.answered", &[("status", status(answer))])
+                }
                 FileResult::NotFound {} => {
                     fill("exposedFiles.notFound", &[("status", status(answer))])
                 }

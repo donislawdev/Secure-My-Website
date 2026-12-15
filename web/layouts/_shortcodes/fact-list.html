@@ -1,0 +1,13 @@
+{{- /*
+  A list the program holds, from data/facts/program.json, one item a line as
+  code, such as {{< fact-list "exposedFiles" >}} for the paths the program asks
+  for when it looks for exposed files. A name the file does not have, or a value
+  that is not a list, stops the build.
+*/ -}}
+{{- $value := index hugo.Data.facts.program (.Get 0) }}
+{{- if not (reflect.IsSlice $value) }}{{ errorf "%s asks for the list %q, which data/facts/program.json does not have" .Page.File.Path (.Get 0) }}{{ end }}
+<ul class="fact-list">
+{{- range $value }}
+  <li><code>{{ . }}</code></li>
+{{- end }}
+</ul>

@@ -36,10 +36,12 @@
   --row-alternate: rgb(255 255 255 / 0.015);
 
   /* type */
-  --font-sans: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo,
-    "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --font-sans:
+    Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono:
+    ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono",
+    "Liberation Mono", monospace;
   --size-meta: 0.8125rem;
   --size-small: 0.9375rem;
   --size-body: 1.0625rem;
@@ -96,6 +98,7 @@
   --width-sidebar: 15rem;
   --width-toc: 13rem;
   --width-menu: 12rem;
+  --width-fact-column: 12rem;
   --height-header: 3.75rem;
   --height-bar: 0.5rem;
   --gutter: 1rem;
@@ -1057,6 +1060,17 @@ td code {
 
 .prose li + li {
   margin-top: var(--space-1);
+}
+
+/* A long list of short names from the program, such as paths, in as many
+   columns as fit. */
+.prose .fact-list {
+  columns: var(--width-fact-column);
+  column-gap: var(--space-6);
+}
+
+.prose .fact-list li {
+  break-inside: avoid;
 }
 
 .prose .lead {

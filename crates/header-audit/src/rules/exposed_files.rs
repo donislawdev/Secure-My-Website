@@ -23,18 +23,17 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
     }
 }
 
-/// The most serious file found, and the first on the list at the same level.
-/// Without a file found, whether every file was asked and answered.
+/// The most serious file found: passwords before a repository before server
+/// details. Without a file found, whether every file was asked and answered.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
     let found = files
         .answers
         .iter()
         .filter(|answer| answer.result == FileResult::Found {})
         .map(|answer| meaning(answer.file))
-        // Keeps the first of equal keys, so the first on the list.
-        .min_by_key(|(status, _)| rank(*status));
-    if let Some(found) = found {
-        return found;
+        .min_by_key(|&(status, _, order)| (rank(status), order));
+    if let Some((status, detail, _)) = found {
+        return (status, detail);
     }
     let complete = files.answers.len() == ExposedFile::ALL.len()
         && files
@@ -48,17 +47,24 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
     }
 }
 
-const fn meaning(file: ExposedFile) -> (Status, &'static str) {
+/// What a file found means, and its order among results of the same status:
+/// lower is more serious.
+const fn meaning(file: ExposedFile) -> (Status, &'static str, u8) {
+    use ExposedFile::*;
     match file {
-        ExposedFile::Env | ExposedFile::Htpasswd => (Status::Warning, "detail.exposedFilesSecrets"),
-        ExposedFile::GitHead
-        | ExposedFile::GitConfig
-        | ExposedFile::HgRequires
-        | ExposedFile::SvnDb => (Status::Warning, "detail.exposedFilesRepository"),
-        ExposedFile::ServerStatus | ExposedFile::Phpinfo => {
-            (Status::Warning, "detail.exposedFilesServerInfo")
+        // A heap dump holds passwords from the memory of the application, and the
+        // ELMAH log the cookies and headers of the requests that failed.
+        Env | EnvLocal | EnvProduction | EnvBackup | GitCredentials | Htpasswd | WpConfigBackup
+        | WpConfigTilde | Npmrc | SftpConfig | VscodeSftp | Actuator | Elmah => {
+            (Status::Warning, "detail.exposedFilesSecrets", 0)
         }
-        ExposedFile::DsStore => (Status::Review, "detail.exposedFilesFolderIndex"),
+        GitHead | GitConfig | HgRequires | SvnDb => {
+            (Status::Warning, "detail.exposedFilesRepository", 1)
+        }
+        ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv => {
+            (Status::Warning, "detail.exposedFilesServerInfo", 2)
+        }
+        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 3),
     }
 }
 
@@ -102,10 +108,23 @@ mod tests {
     #[test]
     fn the_most_serious_file_found_names_the_result() {
         use ExposedFile::*;
-        let cases: [(&[ExposedFile], Status, &str); 8] = [
+        let cases: [(&[ExposedFile], Status, &str); 13] = [
             (&[], Status::Pass, "detail.exposedFiles"),
             (&[Env], Status::Warning, "detail.exposedFilesSecrets"),
             (&[Htpasswd], Status::Warning, "detail.exposedFilesSecrets"),
+            (
+                &[WpConfigTilde],
+                Status::Warning,
+                "detail.exposedFilesSecrets",
+            ),
+            (&[Npmrc], Status::Warning, "detail.exposedFilesSecrets"),
+            // A heap dump on offer holds more than the settings of the application.
+            (&[Actuator], Status::Warning, "detail.exposedFilesSecrets"),
+            (
+                &[ActuatorEnv],
+                Status::Warning,
+                "detail.exposedFilesServerInfo",
+            ),
             (
                 &[GitHead, SvnDb],
                 Status::Warning,
@@ -113,7 +132,8 @@ mod tests {
             ),
             (&[Phpinfo], Status::Warning, "detail.exposedFilesServerInfo"),
             (&[DsStore], Status::Review, "detail.exposedFilesFolderIndex"),
-            // Equal level: the first on the list wins.
+            // The same status: passwords, then a repository, then server details,
+            // wherever they are on the list.
             (
                 &[ServerStatus, GitConfig],
                 Status::Warning,
@@ -121,6 +141,11 @@ mod tests {
             ),
             (
                 &[DsStore, Env],
+                Status::Warning,
+                "detail.exposedFilesSecrets",
+            ),
+            (
+                &[ServerInfoPage, Elmah],
                 Status::Warning,
                 "detail.exposedFilesSecrets",
             ),

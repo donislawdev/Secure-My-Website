@@ -405,6 +405,27 @@
           }
         },
         {
+          "file": "envLocal",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "envProduction",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "envBackup",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
           "file": "gitHead",
           "status": 200,
           "result": {
@@ -419,8 +440,50 @@
           }
         },
         {
+          "file": "gitCredentials",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
           "file": "htpasswd",
           "status": 403,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "wpConfigBackup",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "wpConfigTilde",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "npmrc",
+          "status": 200,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "sftpConfig",
+          "status": 404,
+          "result": {
+            "kind": "notFound"
+          }
+        },
+        {
+          "file": "vscodeSftp",
+          "status": 404,
           "result": {
             "kind": "notFound"
           }

@@ -2724,8 +2724,17 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
     let report = report_of(stdout.as_bytes());
     let files = &report["settings"]["exposedFiles"];
     assert_eq!(files["origin"], address.as_str());
-    assert_eq!(files["answers"][1]["result"]["kind"], "found");
-    assert_eq!(files["answers"].as_array().map(Vec::len), Some(9));
+    let head = files["answers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|answer| answer["file"] == "gitHead")
+        .unwrap();
+    assert_eq!(head["result"]["kind"], "found");
+    assert_eq!(
+        files["answers"].as_array().map(Vec::len),
+        Some(ExposedFile::ALL.len())
+    );
     let finding = |report: &serde_json::Value| {
         report["findings"]
             .as_array()

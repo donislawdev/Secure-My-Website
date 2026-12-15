@@ -1,5 +1,5 @@
 ---
-translatedFrom: 1c78882b0194c9bdf4a61fdbd9f160b24a7b7171
+translatedFrom: a8f4cf3313db4a01314306f0b9ff82f3e2bfb02d
 title: Co wysyła i co zachowuje
 seoTitle: "Czy Secure My Website jest bezpieczny? Co wysyła i zachowuje"
 description: "Co dokładnie Secure My Website wysyła do sprawdzanych witryn, co zapisuje na twoim komputerze, co ujawnia raport i jak zgłosić problem bezpieczeństwa."
@@ -14,11 +14,11 @@ lead: "Secure My Website działa na twoim komputerze i łączy się tylko z witr
 - Dla adresu `https://` do czterech dodatkowych żądań `GET` na adres, na którym skończyło się sprawdzenie, każde z inną witryną w nagłówku `Origin`, żeby zobaczyć, które witryny mogą odczytać odpowiedź: `https://secure-my-website.invalid`, `null`, nazwa hosta z dopiskiem `.secure-my-website.invalid` i `http://` tego samego hosta. Nigdy z tokenem, bez przekierowań, a z odpowiedzi czyta tylko nagłówki CORS. Gdy pierwsze może odczytać odpowiedź albo witryna odpowie 429 (za dużo żądań), pozostałych nie wysyła.
 - Żadnych ciasteczek, JavaScriptu, ponowień ani proxy. Certyfikaty są zawsze sprawdzane i nie ma przełącznika, który to wyłącza.
 - Jedno żądanie `HEAD` do `/` przez HTTP/3, bez tokenu, tylko gdy włączysz kontrolę HTTP/3.
-- Tylko gdy włączysz [szukanie odsłoniętych plików](/checks/exposed-files), jedno żądanie `GET` o każdy z dziewięciu plików, które nigdy nie powinny być publiczne, na przykład `/.env` i `/.git/HEAD`, raz na każdą witrynę badania. Nigdy z tokenem ani ciasteczkami, bez przekierowań, a z każdej odpowiedzi czyta najwyżej 8 KB i od razu je odrzuca. Raport zachowuje tylko to, które pliki dało się pobrać, nigdy ich treść. Po odpowiedzi 429 albo żądaniu bez odpowiedzi o pozostałe nie pyta. Plik projektu nigdy tego nie włącza.
+- Tylko gdy włączysz [szukanie odsłoniętych plików](/checks/exposed-files), jedno żądanie `GET` o każdy z {{< fact "exposedFiles" >}} plików, które nigdy nie powinny być publiczne, na przykład `/.env` i `/.git/HEAD`, raz na każdą witrynę badania. W Spring Boot pyta o listę punktów końcowych, nigdy o sam zrzut pamięci. Nigdy z tokenem ani ciasteczkami, bez przekierowań, a z każdej odpowiedzi czyta najwyżej 8 KB i od razu je odrzuca. Raport zachowuje tylko to, które pliki dało się pobrać, nigdy ich treść. Po odpowiedzi 429 albo żądaniu bez odpowiedzi o pozostałe nie pyta. Plik projektu nigdy tego nie włącza.
 - `robots.txt` i mapy witryny tej samej witryny, bez tokenu, tylko gdy poprosisz o znalezienie stron.
 - [Token Bearer](/docs/bearer-token) tylko do wpisanych adresów HTTPS, nigdy po przekierowaniu.
 
-Nie próbuje haseł i nie wysyła ładunków ataku, a pliki, które nie powinny być publiczne, szuka tylko po włączeniu, i wtedy dziewięciu dobrze znanych nazw. Atakujący szukają tych samych plików, więc narzędzia ochronne witryny mogą na jakiś czas zablokować Twój adres. Mimo to sprawdzaj własne witryny albo witryny, na których sprawdzenie masz zgodę, a token wysyłaj tylko do API, do którego należy.
+Nie próbuje haseł i nie wysyła ładunków ataku, a pliki, które nie powinny być publiczne, szuka tylko po włączeniu i tylko pod {{< fact "exposedFiles" >}} dobrze znanymi nazwami. Atakujący szukają tych samych plików, więc narzędzia ochronne witryny mogą na jakiś czas zablokować Twój adres. Mimo to sprawdzaj własne witryny albo witryny, na których sprawdzenie masz zgodę, a token wysyłaj tylko do API, do którego należy.
 
 ## Co zachowuje
 

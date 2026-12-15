@@ -63,6 +63,96 @@ fn signatures_tell_each_file_from_pages_that_answer_every_address() {
             true,
         ),
         (Phpinfo, b"<title>PHP 8.4.1 - phpinfo()</title>", "", false),
+        (EnvLocal, b"VITE_API_KEY=abc\n", "application/octet-stream", true),
+        (EnvProduction, b"NEXT_PUBLIC_URL=https://shop.test\nSECRET=x\n", "", true),
+        (EnvBackup, b"DB_PASSWORD=secret\n", "text/plain", true),
+        (EnvBackup, page, "text/html", false),
+        (
+            GitCredentials,
+            b"https://ops:ghp_token@github.com\nhttps://ci:p%40ss@git.shop.test/repo\n",
+            "",
+            true,
+        ),
+        // No password, or not a URL on every line.
+        (GitCredentials, b"https://ops@github.com\n", "", false),
+        (GitCredentials, b"https://ops:x@github.com\nhello\n", "", false),
+        (GitCredentials, b"see https://ops:x@github.com\n", "", false),
+        (
+            WpConfigBackup,
+            b"<?php\n/** The base configuration */\ndefine( 'DB_NAME', 'shop' );\ndefine( 'DB_PASSWORD', 'secret' );\n",
+            "application/x-trash",
+            true,
+        ),
+        (WpConfigTilde, b"\xef\xbb\xbf  <?php define('DB_PASSWORD', 'x');", "", true),
+        // A guide that quotes the file is a page, and its code does not start it.
+        (
+            WpConfigBackup,
+            b"<p>Set <code>&lt;?php define('DB_PASSWORD', ...)</code></p>",
+            "text/html",
+            false,
+        ),
+        (WpConfigTilde, b"Edit DB_PASSWORD in <?php files\n", "text/plain", false),
+        (WpConfigTilde, b"<?php\ndefine( 'DB_NAME', 'shop' );\n", "", false),
+        (
+            Npmrc,
+            b"; npm settings\nregistry=https://registry.npmjs.org/\n//registry.npmjs.org/:_authToken=npm_abc\n",
+            "",
+            true,
+        ),
+        (Npmrc, b"[scope]\n_auth = dXNlcjpwYXNz\nalways-auth\n", "", true),
+        // Settings without a sign-in, or with an empty one, are not counted.
+        (Npmrc, b"registry=https://registry.npmjs.org/\nsave-exact=true\n", "", false),
+        (Npmrc, b"//registry.npmjs.org/:_authToken=\n", "", false),
+        (Npmrc, b"_authToken=x\n", "text/html", false),
+        (Npmrc, b"_authToken=x\nnot an npm line\n", "", false),
+        (
+            SftpConfig,
+            b"{\n    // sftp, ftp or ftps\n    \"type\": \"sftp\",\n    \"host\": \"shop.test\",\n    \"user\": \"deploy\",\n    \"password\": \"x\",\n    \"remote_path\": \"/var/www/\",\n}",
+            "application/json",
+            true,
+        ),
+        (SftpConfig, b"{\"host\": \"shop.test\", \"username\": \"x\", \"remote_path\": \"/\"}", "", false),
+        (
+            VscodeSftp,
+            b"{\n  \"name\": \"Shop\",\n  \"host\": \"shop.test\",\n  \"protocol\": \"sftp\",\n  \"username\": \"deploy\",\n  \"remotePath\": \"/var/www\" // the site\n}",
+            "",
+            true,
+        ),
+        (VscodeSftp, b"{\"host\": \"shop.test\"}", "", false),
+        (
+            ServerInfoPage,
+            b"<head>\n  <title>Server Information</title>\n</head>\n<body><h1 style=\"text-align: center\">Apache Server Information</h1>",
+            "text/html",
+            true,
+        ),
+        (ServerInfoPage, b"<title>Server Information</title>", "text/html", false),
+        (
+            ActuatorEnv,
+            b"{\n  \"activeProfiles\" : [ ],\n  \"propertySources\" : [ {\n    \"name\" : \"server.ports\"",
+            "application/vnd.spring-boot.actuator.v3+json",
+            true,
+        ),
+        (ActuatorEnv, b"{\"propertySources\": []}", "", false),
+        (
+            Actuator,
+            b"{\"_links\":{\"self\":{\"href\":\"https://shop.test/actuator\",\"templated\":false},\"heapdump\":{\"href\":\"https://shop.test/actuator/heapdump\",\"templated\":false}}}",
+            "application/json",
+            true,
+        ),
+        // Spring Boot links only health unless told otherwise.
+        (
+            Actuator,
+            b"{\"_links\":{\"self\":{\"href\":\"https://shop.test/actuator\"},\"health\":{\"href\":\"https://shop.test/actuator/health\"}}}",
+            "application/json",
+            false,
+        ),
+        (
+            Elmah,
+            b"<title>Error log for /LM/W3SVC/1/ROOT on WEB01 (Page #1)</title></head><body><h1 id=\"PageTitle\">Error Log for <span id=\"ApplicationName\">",
+            "text/html",
+            true,
+        ),
+        (Elmah, b"<h1>Error Log for the shop</h1>", "text/html", false),
         (DsStore, b"\0\0\0\x01Bud1\0\0\x10\0", "", true),
         (DsStore, b"\0\0\0\x02Bud1", "", false),
         (DsStore, b"Bud1", "", false),
@@ -158,7 +248,10 @@ fn every_file_is_asked_once_in_order_and_only_its_contents_count() {
         _ => response("404 Not Found", "", b"missing"),
     });
     let files = ask_all(&client(), &origin);
-    assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(9));
+    assert_eq!(
+        asked.try_iter().collect::<Vec<_>>(),
+        paths(ExposedFile::ALL.len())
+    );
     assert_eq!(files.origin, origin);
     let expected: Vec<_> = ExposedFile::ALL
         .iter()
@@ -186,7 +279,7 @@ fn a_large_file_is_read_only_up_to_the_limit() {
     });
     let files = ask_all(&client(), &origin);
     assert_eq!(files.answers[0].result, FileResult::Found {});
-    assert_eq!(files.answers.len(), 9);
+    assert_eq!(files.answers.len(), ExposedFile::ALL.len());
 }
 
 #[test]
@@ -196,10 +289,10 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
         _ => response("404 Not Found", "", b""),
     });
     let files = ask_all(&client(), &origin);
-    assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(3));
-    assert_eq!(files.answers.len(), 3);
-    assert_eq!(files.answers[2].result, FileResult::RateLimited {});
-    assert_eq!(files.answers[2].status, Some(429));
+    assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(6));
+    assert_eq!(files.answers.len(), 6);
+    assert_eq!(files.answers[5].result, FileResult::RateLimited {});
+    assert_eq!(files.answers[5].status, Some(429));
     assert!(files.valid());
 
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -229,8 +322,14 @@ fn rows_show_each_file_asked_and_the_files_not_asked() {
                 status: Some(200),
                 result: FileResult::Found {},
             },
+            // A page shown for every address answered, but is not the file.
             FileAnswer {
-                file: ExposedFile::GitHead,
+                file: ExposedFile::EnvLocal,
+                status: Some(200),
+                result: FileResult::NotFound {},
+            },
+            FileAnswer {
+                file: ExposedFile::EnvProduction,
                 status: Some(429),
                 result: FileResult::RateLimited {},
             },
@@ -245,17 +344,25 @@ fn rows_show_each_file_asked_and_the_files_not_asked() {
         [
             language.text("exposedFiles.origin"),
             "/.env",
-            "/.git/HEAD",
+            "/.env.local",
+            "/.env.production",
             language.text("exposedFiles.rest"),
         ]
     );
     assert!(rows[1].1.contains("200"), "{}", rows[1].1);
-    assert!(
-        rows[3].1.contains("/.git/config, /.htpasswd"),
-        "{}",
-        rows[3].1
+    let answered = crate::text::fill(
+        language.text("exposedFiles.answered"),
+        &[("status", "200".to_owned())].into_iter().collect(),
     );
-    assert!(rows[3].1.contains("/.DS_Store, because"), "{}", rows[3].1);
+    assert_eq!(rows[2].1, answered);
+    assert!(
+        rows[4]
+            .1
+            .starts_with("/.env.bak, /.git/HEAD, /.git/config, /.git-credentials"),
+        "{}",
+        rows[4].1
+    );
+    assert!(rows[4].1.contains("/.DS_Store, because"), "{}", rows[4].1);
     assert!(
         rows.iter().all(|(_, value)| !value.contains('{')),
         "{rows:?}"

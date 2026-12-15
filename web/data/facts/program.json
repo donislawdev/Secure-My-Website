@@ -27,6 +27,30 @@
     "markdown",
     "json"
   ],
+  "exposedFiles": [
+    "/.env",
+    "/.env.local",
+    "/.env.production",
+    "/.env.bak",
+    "/.git/HEAD",
+    "/.git/config",
+    "/.git-credentials",
+    "/.htpasswd",
+    "/wp-config.php.bak",
+    "/wp-config.php~",
+    "/.npmrc",
+    "/sftp-config.json",
+    "/.vscode/sftp.json",
+    "/.hg/requires",
+    "/.svn/wc.db",
+    "/server-status",
+    "/server-info",
+    "/phpinfo.php",
+    "/actuator/env",
+    "/actuator",
+    "/elmah.axd",
+    "/.DS_Store"
+  ],
   "example": {
     "en": {
       "name": "Secure My Website",
