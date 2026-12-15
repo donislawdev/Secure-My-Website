@@ -2733,6 +2733,11 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
         .chain(paths.iter().map(|path| format!("GET {path} HTTP/1.1")))
         .collect();
     assert_eq!(worker.join().unwrap(), expected);
+    // A line on stderr says the list started and how many requests it can send.
+    let started = t("cli.progressExposedFiles")
+        .replace("{place}", &address)
+        .replace("{total}", &(FILES.len() + 1).to_string());
+    assert!(stderr.contains(&started), "{stderr}");
     assert!(!stdout.contains("refs/heads") && !stdout.contains("Action Controller"));
     let report = report_of(stdout.as_bytes());
     let files = &report["settings"]["exposedFiles"];
@@ -2904,6 +2909,11 @@ fn the_folders_the_page_loads_files_from_are_asked_after_the_files() {
         .map(|path| format!("GET {path} HTTP/1.1"))
         .collect();
     assert_eq!(worker.join().unwrap(), expected, "{stderr}");
+    assert!(
+        stderr
+            .contains(&header_audit::text::english("cli.progressListings").replace("{total}", "2")),
+        "{stderr}"
+    );
     let report = report_of(stdout.as_bytes());
     assert_eq!(
         report["settings"]["exposedFiles"]["listings"],

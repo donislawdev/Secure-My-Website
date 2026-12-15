@@ -23,7 +23,7 @@ secure-my-website --url-list pages.txt
 
 The whole list is checked before the first request. A wrong address, an address that is on the list twice or more than {{< fact "maxScanAddresses" >}} addresses stop the scan with `2`, and the message names the address or the line of the file. Two addresses that differ only after `?` or `#` count as one, because the report does not keep that part.
 
-Each address has its own 15 seconds. When one fails, the scan goes on, the report says why that address has no result, and the command line ends with `3`.
+Each address has its own time. The page with its redirects, `http://` and security.txt of the site and the requests as other sites each stop after 15 seconds, so an address can take about a minute, and several minutes more with exposed files. The window shows which address it is checking, what that address waits for and how long the scan has run. When one fails, the scan goes on, the report says why that address has no result, and the command line ends with `3`.
 
 ## Find the pages to check
 

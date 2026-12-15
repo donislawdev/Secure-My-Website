@@ -648,7 +648,7 @@ fn at_origin(origin: &str, list: List) -> ExposedFiles {
 }
 
 /// Asks no folder for a list of its files: the page of these tests was not read.
-fn no_listings(_: &str, _: &[String]) -> Vec<ListingAnswer> {
+fn no_listings(_: &str, _: &[String], _: &mut dyn FnMut()) -> Vec<ListingAnswer> {
     unreachable!("no folder of a page that was not read is asked")
 }
 
@@ -673,8 +673,11 @@ fn every_file_is_asked_once_in_order_and_only_its_contents_count() {
         ),
         _ => response("404 Not Found", "", b"missing"),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
+    let mut sent = 0;
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || sent += 1));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(FILES.len()));
+    // Each request is told once it has its answer: the missing page and each file.
+    assert_eq!(sent, 1 + FILES.len());
     assert_eq!(files.origin, origin);
     assert_eq!(
         files.missing_page,
@@ -707,7 +710,7 @@ fn a_large_file_is_read_only_up_to_the_limit() {
         "/.env" => response("200 OK", "", "SECRET=1\n".repeat(200_000).as_bytes()),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
     assert_eq!(files.answers[0].result, FileResult::Found {});
     assert_eq!(files.answers.len(), FILES.len());
 }
@@ -718,7 +721,7 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
         "/.git/config" => response("429 Too Many Requests", "Retry-After: 60\r\n", b""),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(3));
     assert_eq!(files.answers.len(), 3);
     assert_eq!(files.answers[2].result, FileResult::RateLimited {});
@@ -728,7 +731,7 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
     assert_eq!(
         files.missing_page,
         MissingPage {
@@ -752,7 +755,7 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
         ),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
     assert_eq!(
         files.missing_page.result,
         PageResult::Debug {
@@ -762,7 +765,7 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
     assert_eq!(files.answers.len(), FILES.len());
 
     let (origin, asked) = server(|_| response("429 Too Many Requests", "", b""));
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(0));
     assert_eq!(files.missing_page.status, Some(429));
     assert_eq!(files.missing_page.result, PageResult::RateLimited {});
@@ -776,7 +779,7 @@ fn a_folder_is_asked_with_the_same_paths_under_it() {
         "/app/.git/HEAD" => response("200 OK", "", b"ref: refs/heads/main\n"),
         _ => response("404 Not Found", "", b""),
     });
-    let list = ask_all(&client(), &format!("{origin}/app"), &[]);
+    let list = ask_all(&client(), &format!("{origin}/app"), &[], &mut || {});
     let expected: Vec<_> = paths(FILES.len())
         .into_iter()
         .map(|path| format!("/app{path}"))
@@ -858,7 +861,7 @@ fn the_folder_is_the_first_folder_of_the_address() {
 fn each_origin_and_folder_is_asked_once_and_folders_have_a_limit() {
     let mut asked = Vec::new();
     let mut lists = Lists::new(
-        |base: &str, own: &[String]| {
+        |base: &str, own: &[String], _: &mut dyn FnMut()| {
             assert!(own.is_empty());
             asked.push(base.to_owned());
             if base == "https://slow.test" || base == "https://late.test/b" {
@@ -871,7 +874,11 @@ fn each_origin_and_folder_is_asked_once_and_folders_have_a_limit() {
         OwnPaths::default(),
     );
     let mut folder_of = |address: &str| {
-        let files = lists.for_address(&Url::parse(address).unwrap(), &PageFolders::NotRead);
+        let files = lists.for_address(
+            &Url::parse(address).unwrap(),
+            &PageFolders::NotRead,
+            &mut |_| {},
+        );
         assert!(files.valid(), "{address}");
         files.folder
     };
@@ -1190,6 +1197,9 @@ fn the_list_the_window_reads_is_this_list() {
         max_folders: usize,
         max_listing_folders: usize,
         max_listing_path_bytes: usize,
+        /// The time one list of a site or a folder may take, for the note under
+        /// the form.
+        list_seconds: u64,
         max_own_paths: usize,
         max_own_path_bytes: usize,
         files: Vec<Listed>,
@@ -1210,6 +1220,7 @@ fn the_list_the_window_reads_is_this_list() {
         max_folders: MAX_FOLDERS,
         max_listing_folders: MAX_LISTING_FOLDERS,
         max_listing_path_bytes: super::MAX_LISTING_PATH_BYTES,
+        list_seconds: BUDGET.as_secs(),
         max_own_paths: own::MAX_OWN_PATHS,
         max_own_path_bytes: own::MAX_OWN_PATH_BYTES,
         files: FILES
@@ -1350,7 +1361,11 @@ fn paths_of_the_user_are_asked_after_the_list_and_count_when_they_answer_unlike_
         _ => response("404 Not Found", "", b"missing"),
     });
     let added = own(&["/backup-2024.zip", "/admin/", "/old%20site.tar"]);
-    let files = with_own(&origin, &added, ask_all(&client(), &origin, &added));
+    let files = with_own(
+        &origin,
+        &added,
+        ask_all(&client(), &origin, &added, &mut || {}),
+    );
     let mut expected = paths(FILES.len());
     expected.extend(added.iter().cloned());
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), expected);
@@ -1406,7 +1421,7 @@ fn a_site_that_answers_every_address_alike_hides_no_path_of_the_user() {
         "/a-much-longer-path-than-the-others/x.html",
         "/sklep%20w%C3%B3z",
     ]);
-    let list = ask_all(&client(), &origin, &added);
+    let list = ask_all(&client(), &origin, &added, &mut || {});
     let found: Vec<_> = list.answers[FILES.len()..]
         .iter()
         .filter(|answer| answer.result == FileResult::Found {})
@@ -1431,7 +1446,11 @@ fn a_rate_limit_among_the_paths_of_the_user_ends_the_list() {
         _ => response("404 Not Found", "", b"missing"),
     });
     let added = own(&["/one", "/two", "/three"]);
-    let files = with_own(&origin, &added, ask_all(&client(), &origin, &added));
+    let files = with_own(
+        &origin,
+        &added,
+        ask_all(&client(), &origin, &added, &mut || {}),
+    );
     assert!(files.valid());
     assert_eq!(files.answers.len(), FILES.len() + 2);
     let rows = files.display_rows(crate::text::Language::En);
@@ -1447,7 +1466,7 @@ fn an_origin_asks_the_paths_of_the_user_and_its_folder_does_not() {
     let mut asked = Vec::new();
     let added = OwnPaths::new(&own(&["/backup-2024.zip"])).unwrap();
     let mut lists = Lists::new(
-        |base: &str, own: &[String]| {
+        |base: &str, own: &[String], _: &mut dyn FnMut()| {
             asked.push((base.to_owned(), own.to_vec()));
             let mut list = clean();
             list.answers.extend(own.iter().map(|path| FileAnswer {
@@ -1463,6 +1482,7 @@ fn an_origin_asks_the_paths_of_the_user_and_its_folder_does_not() {
     let files = lists.for_address(
         &Url::parse("https://shop.test/app/page").unwrap(),
         &PageFolders::NotRead,
+        &mut |_| {},
     );
     drop(lists);
     assert!(files.valid());

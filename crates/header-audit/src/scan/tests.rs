@@ -233,14 +233,29 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
         }),
         None::<
             crate::exposed_files::Lists<
-                fn(&str, &[String]) -> crate::exposed_files::List,
-                fn(&str, &[String]) -> Vec<crate::exposed_files::ListingAnswer>,
+                fn(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,
+                fn(&str, &[String], &mut dyn FnMut()) -> Vec<crate::exposed_files::ListingAnswer>,
             >,
         >,
         &AtomicBool::new(false),
-        |i| seen.push(i),
+        |progress: Progress| {
+            assert_eq!(progress.total, 3);
+            seen.push((progress.position, progress.step));
+        },
     );
-    assert_eq!(seen, [0, 1, 2]);
+    // Each address starts with its page, and the refused connection asks HTTP/3,
+    // told even when the origin was probed before.
+    assert_eq!(
+        seen,
+        [
+            (1, Step::Page),
+            (1, Step::Http3),
+            (2, Step::Page),
+            (2, Step::Http3),
+            (3, Step::Page),
+            (3, Step::Http3),
+        ]
+    );
     assert_eq!(checks.get(), 2);
     assert_eq!(scan.failures(), 3);
     for entry in &scan.entries {
@@ -325,10 +340,41 @@ fn the_window_learns_which_address_failed_and_which_one_is_being_checked() {
         serde_json::json!({"key": "error.timeout", "initialOriginProbe": "timedOut"})
     );
     let planned = plan(&["shop.test", "https://shop.test/b?q=1"]).unwrap();
+    // The window reads these shapes as ScanProgress and ScanStep in scan.ts.
     assert_eq!(
-        serde_json::to_value(planned.progress(1)).unwrap(),
-        serde_json::json!({"position": 2, "total": 2, "address": "https://shop.test/b"})
+        serde_json::to_value(planned.progress(1, Step::Page)).unwrap(),
+        serde_json::json!({
+            "position": 2,
+            "total": 2,
+            "address": "https://shop.test/b",
+            "step": {"kind": "page"}
+        })
     );
+    let steps = [
+        (Step::Http3, serde_json::json!({"kind": "http3"})),
+        (Step::Host, serde_json::json!({"kind": "host"})),
+        (Step::Cors, serde_json::json!({"kind": "cors"})),
+        (
+            Step::ExposedFiles {
+                place: "https://shop.test/app/".into(),
+                sent: 3,
+                total: 71,
+            },
+            serde_json::json!({
+                "kind": "exposedFiles",
+                "place": "https://shop.test/app/",
+                "sent": 3,
+                "total": 71
+            }),
+        ),
+        (
+            Step::Listings { sent: 1, total: 5 },
+            serde_json::json!({"kind": "listings", "sent": 1, "total": 5}),
+        ),
+    ];
+    for (step, json) in steps {
+        assert_eq!(serde_json::to_value(step).unwrap(), json);
+    }
     // Only a scan of one address turns its failure into the result.
     let stopped = run(
         &planned,

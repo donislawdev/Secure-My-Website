@@ -17,6 +17,7 @@ import { fill, type Translate } from "../i18n.ts";
 import {
   EXPOSED_FILE_REQUESTS,
   EXPOSED_FILES,
+  LIST_SECONDS,
   MAX_FOLDERS,
   MAX_LISTING_FOLDERS,
   MAX_OWN_PATHS,
@@ -64,6 +65,7 @@ export function InspectPanel({
             count: EXPOSED_FILE_REQUESTS,
             folders: MAX_FOLDERS,
             listings: MAX_LISTING_FOLDERS,
+            seconds: LIST_SECONDS,
           }),
         ]
       : []),

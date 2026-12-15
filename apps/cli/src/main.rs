@@ -13,7 +13,7 @@ use header_audit::{
     render::terminal::{
         ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
     },
-    scan::{self, ListedAddress, PlanError, ScanOptions, ScanPlan, ScanRun},
+    scan::{self, ListedAddress, PlanError, Progress, ScanOptions, ScanPlan, ScanRun, Step},
     text::{Language, english as t},
 };
 use options::Options;
@@ -251,7 +251,6 @@ fn run() -> Result<u8, &'static str> {
         let line = t("cli.pagesChecking").replace("{count}", &found.suggested.len().to_string());
         writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
     }
-    let total = plan.addresses().len();
     let scan = scan::run(
         &plan,
         token.as_ref(),
@@ -260,16 +259,28 @@ fn run() -> Result<u8, &'static str> {
             exposed_files: exposed_files.then_some(own_paths),
         },
         &AtomicBool::new(false),
-        |index| {
-            // One line per address on stderr, so a long scan shows where it is.
-            if total > 1 {
-                let progress = plan.progress(index);
-                let line = t("cli.progress")
+        |progress: Progress| {
+            // A line on stderr for each address of several, and at the start of each
+            // list of exposed files, which can take a minute, so a long scan shows
+            // where it is. Single requests and each request of a list say nothing.
+            let line = match &progress.step {
+                Step::Page if progress.total > 1 => t("cli.progress")
                     .replace("{position}", &progress.position.to_string())
                     .replace("{total}", &progress.total.to_string())
-                    .replace("{address}", &progress.address);
-                let _ = writeln!(io::stderr().lock(), "{line}");
-            }
+                    .replace("{address}", &progress.address),
+                Step::ExposedFiles {
+                    place,
+                    sent: 0,
+                    total,
+                } => t("cli.progressExposedFiles")
+                    .replace("{place}", place)
+                    .replace("{total}", &total.to_string()),
+                Step::Listings { sent: 0, total } => {
+                    t("cli.progressListings").replace("{total}", &total.to_string())
+                }
+                _ => return,
+            };
+            let _ = writeln!(io::stderr().lock(), "{line}");
         },
     );
     // A scan of one address that failed has nothing to report.

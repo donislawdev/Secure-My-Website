@@ -2,9 +2,10 @@
 
 use super::{client, content_type, response, server};
 use crate::exposed_files::{
-    Folder, ListingAnswer, ListingResult, Listings, Lists, MAX_LISTING_FOLDERS, OwnPaths,
+    FILES, Folder, ListingAnswer, ListingResult, Listings, Lists, MAX_LISTING_FOLDERS, OwnPaths,
     PageFolders, ask_folders, folder_listing,
 };
+use crate::scan::Step;
 use reqwest::Url;
 use std::cell::RefCell;
 
@@ -162,9 +163,11 @@ fn each_folder_is_asked_once_in_order_and_only_the_start_of_its_answer_counts() 
     let folders = ["/open/", "/big/", "/closed/", "/moved/", "/home/", "/late/"]
         .map(str::to_owned)
         .to_vec();
-    let answers = ask_folders(&client(), &origin, &folders);
+    let mut sent = 0;
+    let answers = ask_folders(&client(), &origin, &folders, &mut || sent += 1);
     // One GET for each folder, in order, and no redirect followed.
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), folders);
+    assert_eq!(sent, folders.len());
     let not = || ListingResult::NotListing {};
     assert_eq!(
         answers,
@@ -198,7 +201,7 @@ fn a_rate_limit_or_a_failed_request_stops_the_other_folders() {
         _ => html("404 Not Found", b"missing"),
     });
     let folders = ["/a/", "/b/", "/c/"].map(str::to_owned).to_vec();
-    let answers = ask_folders(&client(), &origin, &folders);
+    let answers = ask_folders(&client(), &origin, &folders, &mut || {});
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), ["/a/", "/b/"]);
     assert_eq!(
         answers,
@@ -212,7 +215,7 @@ fn a_rate_limit_or_a_failed_request_stops_the_other_folders() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let answers = ask_folders(&client(), &origin, &folders[..2]);
+    let answers = ask_folders(&client(), &origin, &folders[..2], &mut || {});
     assert_eq!(
         answers,
         [
@@ -249,17 +252,69 @@ fn clean_list() -> super::List {
 }
 
 #[test]
+fn each_place_asked_and_each_request_is_told_as_a_step() {
+    let mut lists = Lists::new(
+        |_: &str, _: &[String], sent: &mut dyn FnMut()| {
+            sent();
+            sent();
+            clean_list()
+        },
+        |_: &str, folders: &[String], sent: &mut dyn FnMut()| {
+            folders
+                .iter()
+                .map(|path| {
+                    sent();
+                    answer(path, Some(404), ListingResult::NotListing {})
+                })
+                .collect()
+        },
+        OwnPaths::default(),
+    );
+    let address = Url::parse("https://shop.test/app/page").unwrap();
+    let mut steps = Vec::new();
+    lists.for_address(&address, &page(&["/a/", "/b/"], false), &mut |step| {
+        steps.push(step);
+    });
+    let files = |place: &str, sent| Step::ExposedFiles {
+        place: place.to_owned(),
+        sent,
+        total: 1 + FILES.len(),
+    };
+    let listings = |sent| Step::Listings { sent, total: 2 };
+    assert_eq!(
+        steps,
+        [
+            files("https://shop.test", 0),
+            files("https://shop.test", 1),
+            files("https://shop.test", 2),
+            files("https://shop.test/app/", 0),
+            files("https://shop.test/app/", 1),
+            files("https://shop.test/app/", 2),
+            listings(0),
+            listings(1),
+            listings(2),
+        ]
+    );
+    // The same address again sends nothing, so it tells nothing.
+    steps.clear();
+    lists.for_address(&address, &page(&["/a/", "/b/"], false), &mut |step| {
+        steps.push(step);
+    });
+    assert_eq!(steps, []);
+}
+
+#[test]
 fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more() {
     let calls = RefCell::new(Vec::new());
     let mut lists = Lists::new(
-        |base: &str, _: &[String]| {
+        |base: &str, _: &[String], _: &mut dyn FnMut()| {
             if base == "https://slow.test" {
                 super::slowed()
             } else {
                 clean_list()
             }
         },
-        |origin: &str, folders: &[String]| {
+        |origin: &str, folders: &[String], _: &mut dyn FnMut()| {
             calls
                 .borrow_mut()
                 .push(format!("{origin} {}", folders.join(" ")));
@@ -280,7 +335,7 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
         OwnPaths::default(),
     );
     let mut listings_of = |address: &str, folders: PageFolders| {
-        let files = lists.for_address(&Url::parse(address).unwrap(), &folders);
+        let files = lists.for_address(&Url::parse(address).unwrap(), &folders, &mut |_| {});
         assert!(files.valid(), "{address} {files:?}");
         (files.listings, files.folder)
     };

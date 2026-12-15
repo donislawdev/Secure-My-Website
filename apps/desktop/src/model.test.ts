@@ -44,6 +44,7 @@ import "./legacy.test.ts";
 import "./isolation.test.ts";
 import "./language.test.ts";
 import "./scan.test.ts";
+import "./progress.test.ts";
 import "./pages.test.ts";
 import "./audit/summary.test.ts";
 import "./audit/differences.test.ts";

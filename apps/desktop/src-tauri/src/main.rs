@@ -53,9 +53,9 @@ async fn audit_scan(
                 exposed_files: exposed_files.unwrap_or(false).then_some(own_paths),
             },
             state.stop_flag(),
-            |index| {
+            |progress| {
                 // Progress is a convenience. A closed window must not stop the scan.
-                let _ = on_progress.send(plan.progress(index));
+                let _ = on_progress.send(progress);
             },
         );
         if let Some(failure) = scan.only_failure() {

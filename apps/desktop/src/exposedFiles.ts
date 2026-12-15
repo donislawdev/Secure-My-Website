@@ -18,6 +18,9 @@ export const EXPOSED_FILE_REQUESTS = EXPOSED_FILES.length + 1;
 /** The most folders of one site asked in one scan. */
 export const MAX_FOLDERS: number = list.maxFolders;
 
+/** The time the list of one site or one folder may take, in seconds. */
+export const LIST_SECONDS: number = list.listSeconds;
+
 /** The most folders of the files of one page asked whether they list their files. */
 export const MAX_LISTING_FOLDERS: number = list.maxListingFolders;
 const MAX_LISTING_PATH_BYTES: number = list.maxListingPathBytes;

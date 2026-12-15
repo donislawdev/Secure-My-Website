@@ -249,6 +249,9 @@ function scanOf(report: Report): ScanRun {
 
 /** Several pages of one site: two checked, one that timed out and one with a long path. */
 const longPath = `/${"very-long-path-segment/".repeat(10)}end`;
+// The waiting screens count from here, so their clocks show minutes, not zero.
+const catalogStart = performance.now();
+const secondsAgo = (seconds: number) => catalogStart - seconds * 1000;
 const severalScan: ScanRun = {
   schemaVersion: 3,
   authentication: liveReport.authentication,
@@ -350,6 +353,7 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     busy: false,
     opening: false,
     progress: null,
+    startedAt: null,
     stopping: false,
     stop: noop,
     imported: false,
@@ -1349,12 +1353,50 @@ export default function Catalog() {
           t={t}
         />
       </Scene>
+      <Scene name="Screen: a scan before its first answer" t={t} language={language}>
+        <AuditScreen
+          pages={scenePages()}
+          accepted={sceneAccepted()}
+          project={sceneProject()}
+          audit={sceneAudit({
+            targets: rowsOf(scanOf(liveReport)),
+            busy: true,
+            startedAt: catalogStart,
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
       <Scene name="Screen: waiting for the response" t={t} language={language}>
         <AuditScreen
           pages={scenePages()}
           accepted={sceneAccepted()}
           project={sceneProject()}
-          audit={sceneAudit({ targets: rowsOf(scanOf(liveReport)), busy: true })}
+          audit={sceneAudit({
+            targets: rowsOf(scanOf(liveReport)),
+            busy: true,
+            progress: { position: 1, total: 1, address: page, step: { kind: "page" } },
+            startedAt: secondsAgo(7),
+          })}
+          language={language}
+          exporting={false}
+          onExportBusy={noop}
+          t={t}
+        />
+      </Scene>
+      <Scene name="Screen: one address asked as other sites" t={t} language={language}>
+        <AuditScreen
+          pages={scenePages()}
+          accepted={sceneAccepted()}
+          project={sceneProject()}
+          audit={sceneAudit({
+            targets: rowsOf(scanOf(liveReport)),
+            busy: true,
+            progress: { position: 1, total: 1, address: page, step: { kind: "cors" } },
+            startedAt: secondsAgo(38),
+          })}
           language={language}
           exporting={false}
           onExportBusy={noop}
@@ -1442,7 +1484,19 @@ export default function Catalog() {
           audit={sceneAudit({
             targets: rowsOf(severalScan),
             busy: true,
-            progress: { position: 3, total: 4, address: address(liveReport, longPath) },
+            exposedFiles: true,
+            progress: {
+              position: 3,
+              total: 4,
+              address: address(liveReport, longPath),
+              step: {
+                kind: "exposedFiles",
+                place: address(liveReport, "/very-long-path-segment/"),
+                sent: 34,
+                total: 72,
+              },
+            },
+            startedAt: secondsAgo(205),
           })}
           language={language}
           exporting={false}
@@ -1458,8 +1512,15 @@ export default function Catalog() {
           audit={sceneAudit({
             targets: rowsOf(severalScan),
             busy: true,
+            exposedFiles: true,
             stopping: true,
-            progress: { position: 2, total: 4, address: address(liveReport, "/account") },
+            progress: {
+              position: 2,
+              total: 4,
+              address: address(liveReport, "/account"),
+              step: { kind: "listings", sent: 2, total: 5 },
+            },
+            startedAt: secondsAgo(3725),
           })}
           language={language}
           exporting={false}

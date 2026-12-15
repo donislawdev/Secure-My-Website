@@ -15,7 +15,8 @@
 //! ([`own`]), asked at the origin after the list.
 
 use crate::{
-    AuditError, DEADLINE, client_builder, text::Language, tls, transport_error, validate_headers,
+    AuditError, DEADLINE, client_builder, scan::Step, text::Language, tls, transport_error,
+    validate_headers,
 };
 use reqwest::{Url, blocking::Client, header::HeaderMap};
 use serde::{Deserialize, Serialize};
@@ -617,7 +618,8 @@ fn valid_folder(path: &str) -> bool {
 /// address of the same origin or folder reuses them.
 pub(crate) struct Lists<F, G> {
     /// Asks the missing page, the files and the given paths of the user under a
-    /// base address, such as https://shop.test or https://shop.test/app.
+    /// base address, such as https://shop.test or https://shop.test/app, and
+    /// calls the last argument after each request.
     ask: F,
     /// Asks folders of an origin, in order, whether they show a list of their
     /// files, as [`ask_listings`] does.
@@ -632,8 +634,8 @@ pub(crate) struct Lists<F, G> {
 
 impl<F, G> Lists<F, G>
 where
-    F: FnMut(&str, &[String]) -> List,
-    G: FnMut(&str, &[String]) -> Vec<ListingAnswer>,
+    F: FnMut(&str, &[String], &mut dyn FnMut()) -> List,
+    G: FnMut(&str, &[String], &mut dyn FnMut()) -> Vec<ListingAnswer>,
 {
     pub(crate) const fn new(ask: F, ask_listings: G, own: OwnPaths) -> Self {
         Self {
@@ -665,13 +667,28 @@ where
     /// The answers for the address an audit ended on: its origin, the first
     /// folder of its address, then the folders its page loads files from. A
     /// folder asked before keeps its answers. Once a request to the origin ended,
-    /// no new folder is asked.
-    pub(crate) fn for_address(&mut self, target: &Url, page: &PageFolders) -> ExposedFiles {
+    /// no new folder is asked. `step` hears each place asked and each request.
+    pub(crate) fn for_address(
+        &mut self,
+        target: &Url,
+        page: &PageFolders,
+        step: &mut dyn FnMut(Step),
+    ) -> ExposedFiles {
         let origin = target.origin().ascii_serialization();
         let root = match self.origins.iter().find(|(seen, _)| *seen == origin) {
             Some((_, list)) => list.clone(),
             None => {
-                let list = (self.ask)(&origin, self.own.as_slice());
+                let own = self.own.as_slice();
+                let total = 1 + FILES.len() + own.len();
+                let list = counted(
+                    step,
+                    |sent| Step::ExposedFiles {
+                        place: origin.clone(),
+                        sent,
+                        total,
+                    },
+                    |sent| (self.ask)(&origin, own, sent),
+                );
                 self.origins.push((origin.clone(), list.clone()));
                 list
             }
@@ -698,12 +715,21 @@ where
             if count >= MAX_FOLDERS {
                 return Folder::OverLimit { path };
             }
-            let list = (self.ask)(&format!("{origin}{}", path.trim_end_matches('/')), &[]);
+            let base = format!("{origin}{}", path.trim_end_matches('/'));
+            let list = counted(
+                step,
+                |sent| Step::ExposedFiles {
+                    place: format!("{origin}{path}"),
+                    sent,
+                    total: 1 + FILES.len(),
+                },
+                |sent| (self.ask)(&base, &[], sent),
+            );
             self.folders
                 .push((origin.clone(), path.clone(), list.clone()));
             asked(path, list)
         });
-        let listings = self.listings_for(&origin, page);
+        let listings = self.listings_for(&origin, page, step);
         ExposedFiles {
             origin,
             missing_page: root.missing_page,
@@ -717,7 +743,12 @@ where
     /// The folders the page loads files from. A folder asked before keeps its
     /// answer, the others are asked together unless a request to the origin
     /// ended. A folder without an answer is recorded as stopped.
-    fn listings_for(&mut self, origin: &str, page: &PageFolders) -> Listings {
+    fn listings_for(
+        &mut self,
+        origin: &str,
+        page: &PageFolders,
+        step: &mut dyn FnMut(Step),
+    ) -> Listings {
         let PageFolders::Read { folders, more } = page else {
             return Listings::PageNotRead {};
         };
@@ -733,7 +764,13 @@ where
             .cloned()
             .collect();
         if !new.is_empty() && !self.ended(origin) {
-            for answer in (self.ask_listings)(origin, &new) {
+            let total = new.len();
+            let answers = counted(
+                step,
+                |sent| Step::Listings { sent, total },
+                |sent| (self.ask_listings)(origin, &new, sent),
+            );
+            for answer in answers {
                 if new.contains(&answer.path)
                     && answer.result != (ListingResult::Stopped {})
                     && known(&self.listings, &answer.path).is_none()
@@ -930,10 +967,10 @@ impl FileResult {
 
 /// Asks `base`, an origin such as https://shop.test or a folder of it such as
 /// https://shop.test/app, for the missing page, then for each file, then for
-/// each path in `own`.
-pub(crate) fn ask_list(base: &str, own: &[String]) -> List {
+/// each path in `own`, and calls `sent` after each request.
+pub(crate) fn ask_list(base: &str, own: &[String], sent: &mut dyn FnMut()) -> List {
     match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
-        Ok(client) => ask_all(&client, base, own),
+        Ok(client) => ask_all(&client, base, own, sent),
         Err(error) => List {
             missing_page: MissingPage {
                 status: None,
@@ -947,9 +984,10 @@ pub(crate) fn ask_list(base: &str, own: &[String]) -> List {
 }
 
 /// [`ask_list`] with any client, so tests can use a local port.
-fn ask_all(client: &Client, base: &str, own: &[String]) -> List {
+fn ask_all(client: &Client, base: &str, own: &[String], sent: &mut dyn FnMut()) -> List {
     let budget = Budget::for_list(own.len());
     let (missing_page, missing_shape) = ask_missing_page(client, base, budget);
+    sent();
     let files = FILES.iter().map(|file| (file.path, Some(file)));
     let own = own.iter().map(|path| (path.as_str(), None));
     let mut answers = Vec::new();
@@ -958,6 +996,7 @@ fn ask_all(client: &Client, base: &str, own: &[String]) -> List {
             Some(file) => ask(client, base, file, budget),
             None => ask_own(client, base, path, budget, missing_shape.as_ref()),
         };
+        sent();
         let (status, result) = match asked {
             Ok((status, result)) => (Some(status), result),
             Err(error) => (
@@ -1136,10 +1175,14 @@ fn recognize(bytes: &[u8]) -> PageResult {
 
 /// Asks each folder under `origin`, such as https://shop.test, whether it shows a
 /// list of its files, in order and within [`LISTING_BUDGET`]. After a 429 or a
-/// failed request the rest are not asked.
-pub(crate) fn ask_listings(origin: &str, folders: &[String]) -> Vec<ListingAnswer> {
+/// failed request the rest are not asked. `sent` is called after each request.
+pub(crate) fn ask_listings(
+    origin: &str,
+    folders: &[String],
+    sent: &mut dyn FnMut(),
+) -> Vec<ListingAnswer> {
     match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
-        Ok(client) => ask_folders(&client, origin, folders),
+        Ok(client) => ask_folders(&client, origin, folders, sent),
         Err(error) => in_turn(folders, |_| {
             (
                 None,
@@ -1152,9 +1195,33 @@ pub(crate) fn ask_listings(origin: &str, folders: &[String]) -> Vec<ListingAnswe
 }
 
 /// [`ask_listings`] with any client, so tests can use a local port.
-fn ask_folders(client: &Client, origin: &str, folders: &[String]) -> Vec<ListingAnswer> {
+fn ask_folders(
+    client: &Client,
+    origin: &str,
+    folders: &[String],
+    sent: &mut dyn FnMut(),
+) -> Vec<ListingAnswer> {
     let budget = Budget::new(LISTING_BUDGET);
-    in_turn(folders, |path| ask_listing(client, origin, path, budget))
+    in_turn(folders, |path| {
+        let answer = ask_listing(client, origin, path, budget);
+        sent();
+        answer
+    })
+}
+
+/// Runs `ask` with a count of the requests it sends, telling `step` before the
+/// first and after each, so a long list shows how far it is.
+fn counted<T>(
+    step: &mut dyn FnMut(Step),
+    at: impl Fn(usize) -> Step,
+    ask: impl FnOnce(&mut dyn FnMut()) -> T,
+) -> T {
+    step(at(0));
+    let mut sent = 0;
+    ask(&mut || {
+        sent += 1;
+        step(at(sent));
+    })
 }
 
 /// The answer of each folder from `ask`, and stopped after one that ends.

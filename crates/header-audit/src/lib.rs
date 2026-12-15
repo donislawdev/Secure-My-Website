@@ -379,6 +379,7 @@ pub fn inspect(
             host: Some(&mut host_checks),
             cors: Some(&mut cors_probe::probe),
             exposed_files: None,
+            step: &mut |_| {},
         },
     )
 }
@@ -394,12 +395,19 @@ pub(crate) struct Probes<'a> {
     pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
     /// Asks the origin the audit ended on for files that should not be public.
     pub(crate) exposed_files: Option<&'a mut ExposedFilesProbe<'a>>,
+    /// Told before each of the requests above, and after each request for
+    /// exposed files.
+    pub(crate) step: &'a mut dyn FnMut(scan::Step),
 }
 
 /// Asks the origin of an address for exposed files, and the folders its page
-/// loads files from whether they list them.
-pub(crate) type ExposedFilesProbe<'a> =
-    dyn FnMut(&Url, &exposed_files::PageFolders) -> exposed_files::ExposedFiles + 'a;
+/// loads files from whether they list them, telling the step after each request.
+pub(crate) type ExposedFilesProbe<'a> = dyn FnMut(
+        &Url,
+        &exposed_files::PageFolders,
+        &mut dyn FnMut(scan::Step),
+    ) -> exposed_files::ExposedFiles
+    + 'a;
 
 /// The checks that send requests of their own, once per host.
 #[derive(Clone)]
@@ -427,6 +435,7 @@ pub(crate) fn inspect_with(
         host: entry_check,
         cors: cors_check,
         exposed_files,
+        step,
     } = probes;
     let (mut audit, target) = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
@@ -441,17 +450,20 @@ pub(crate) fn inspect_with(
             && let Ok(url) = parse_target(input)
             && url.scheme() == "https"
         {
+            step(scan::Step::Http3);
             failure.initial_origin_probe = Some(probe(&url.origin().ascii_serialization()));
         }
         failure
     })?;
     if let Some(probe) = probe {
+        step(scan::Step::Http3);
         audit.http3_probe = probe(&audit.origin);
     }
     if let Some(check) = entry_check
         && let Ok(origin) = Url::parse(&audit.origin)
         && origin.scheme() == "https"
     {
+        step(scan::Step::Host);
         let checks = check(&origin);
         rules::redirect::apply(&mut audit.findings, &checks.http_entry);
         rules::securitytxt::apply(&mut audit.findings, &checks.security_txt);
@@ -463,6 +475,7 @@ pub(crate) fn inspect_with(
         && target.scheme() == "https"
         && !audit.redirect_stopped
     {
+        step(scan::Step::Cors);
         let probe = check(&target);
         rules::cors::apply_probe(&mut audit.findings, &probe);
         audit.settings.cors_probe = Some(probe);
@@ -477,7 +490,7 @@ pub(crate) fn inspect_with(
             }
             _ => exposed_files::PageFolders::NotRead,
         };
-        let files = check(&target, &folders);
+        let files = check(&target, &folders, step);
         rules::exposed_files::apply(&mut audit.findings, &files);
         audit.settings.exposed_files = Some(files);
     }

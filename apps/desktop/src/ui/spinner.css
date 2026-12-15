@@ -9,6 +9,15 @@
   animation: spinner-turn var(--duration-spin) linear infinite;
 }
 
+/* The spinner is the only sign of a running request, so it keeps turning, slower,
+   when the system asks for less motion, where base.css stops other animations. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: var(--duration-spin-calm) !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
 @keyframes spinner-turn {
   to {
     transform: rotate(1turn);

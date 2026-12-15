@@ -77,6 +77,9 @@
   --duration-fast: 120ms;
   --duration-medium: 200ms;
   --duration-spin: 800ms;
+  /* The spinner when the system asks for less motion: still turning, so a long
+     wait does not look like a window that stopped. */
+  --duration-spin-calm: 2400ms;
   --layer-popover: 5;
   --layer-appbar: 10;
 }

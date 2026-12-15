@@ -108,6 +108,7 @@ export function AuditScreen({
         <WaitingResult
           opening={audit.opening}
           progress={audit.progress}
+          startedAt={audit.startedAt}
           stopping={audit.stopping}
           onStop={audit.stop}
           t={t}

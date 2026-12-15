@@ -77,6 +77,20 @@ Notable changes to Secure My Website, newest first. The format follows
   response caching and CORS are not compared, because they often differ from page to page on
   purpose.
 
+### Changed
+
+- While a scan runs, the window shows the address it is checking, what that address is waiting
+  for, such as the page and its redirects or exposed files with 34 of 72 requests sent, and how
+  long the scan has run. The command line prints a line when it starts looking for exposed files.
+- The note under the form and About now say which requests a scan sends and how long they can
+  take. Before, the window said one request of at most 15 seconds, while an address can take about
+  a minute, and several minutes with exposed files.
+
+### Fixed
+
+- The spinner keeps turning when Windows, macOS or Linux is set to show fewer animations. Before,
+  it stopped after one turn, so a long scan looked as if the window had frozen.
+
 ## [0.2.0] - 2026-12-09
 
 The first release, so there is no earlier version to compare it with. What the program does, how to

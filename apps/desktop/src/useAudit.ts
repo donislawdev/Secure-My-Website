@@ -52,6 +52,8 @@ export function useAudit(exporting: boolean) {
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
   const [progress, setProgress] = useState<ScanProgress | null>(null);
+  // When the running scan started, a performance.now() time, for the clock while it waits.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const [stopping, setStopping] = useState(false);
   const [imported, setImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export function useAudit(exporting: boolean) {
     setComparison(null);
     setImported(false);
     setProgress(null);
+    setStartedAt(performance.now());
     setStopping(false);
     setBusy(true);
     // Keep the secret out of React state and clear the input before invoking IPC.
@@ -127,6 +130,7 @@ export function useAudit(exporting: boolean) {
       bearerToken = null;
       active.current = false;
       setProgress(null);
+      setStartedAt(null);
       setBusy(false);
     }
   }
@@ -254,6 +258,7 @@ export function useAudit(exporting: boolean) {
     busy,
     opening,
     progress,
+    startedAt,
     stopping,
     stop,
     imported,

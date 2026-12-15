@@ -1,5 +1,5 @@
 ---
-translatedFrom: b4385951e0c75c7a3545e8d500fa5cee48c49710
+translatedFrom: 841643592ba801361e281ce9e710d48676a889ef
 title: Wiersz poleceń
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa z wiersza poleceń"
 description: "Sprawdzaj nagłówki bezpieczeństwa z terminala poleceniem secure-my-website: opcje, formaty raportów, kody wyjścia od 0 do 3 i pełny tekst --help."
@@ -45,7 +45,7 @@ secure-my-website https://example.com/ --status warning
 
 ## Dokąd trafia wynik
 
-Raporty trafiają do terminala, chyba że wskażesz plik opcją `--output`. Błędy i wiersz potwierdzający zapis pliku trafiają na stderr, więc raport na stdout zostaje czysty dla potoku. Istniejący plik nigdy nie jest zastępowany, a wskazany folder musi istnieć.
+Raporty trafiają do terminala, chyba że wskażesz plik opcją `--output`. Błędy, postęp długiego badania i wiersz potwierdzający zapis pliku trafiają na stderr, więc raport na stdout zostaje czysty dla potoku. Istniejący plik nigdy nie jest zastępowany, a wskazany folder musi istnieć.
 
 `secure-my-website --version` wypisuje wersję programu i obu formatów plików, które zapisuje: raportu JSON i pliku projektu. Zachowaj ją w logach CI, żeby wynik dało się powiązać z programem, który go wydał.
 

@@ -151,23 +151,53 @@ impl From<&InspectionFailure> for ScanFailure {
     }
 }
 
-/// The address a scan is about to request.
-#[derive(Clone, Debug, Serialize)]
+/// The address a scan is checking, and what it is waiting for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
     /// One-based.
     pub position: usize,
     pub total: usize,
     pub address: String,
+    pub step: Step,
+}
+
+/// What an address is waiting for, so a scan that takes minutes shows it is
+/// working and on what.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
+pub enum Step {
+    /// The address itself, with its redirects.
+    Page,
+    /// HTTP/3 of the origin.
+    Http3,
+    /// http:// and security.txt of the host.
+    Host,
+    /// The address asked as other sites would ask it.
+    Cors,
+    /// Files that should not be public at `place`, the origin or one of its
+    /// folders: the requests sent so far and the most it sends.
+    ExposedFiles {
+        place: String,
+        sent: usize,
+        total: usize,
+    },
+    /// The folders the page loads files from, asked whether they list their files.
+    Listings { sent: usize, total: usize },
 }
 
 impl ScanPlan {
-    /// What [`run`] reports before requesting the address at `index`.
-    pub fn progress(&self, index: usize) -> Progress {
+    /// What [`run`] reports for the address at `index`.
+    pub(crate) fn progress(&self, index: usize, step: Step) -> Progress {
         Progress {
             position: index + 1,
             total: self.addresses.len(),
             address: self.addresses[index].clone(),
+            step,
         }
     }
 }
@@ -295,15 +325,16 @@ pub(crate) fn address(url: &Url) -> String {
     address.into()
 }
 
-/// Checks the planned addresses in order. `progress` is called with the position of
-/// each address before its first request. Once `stop` is set, the remaining
-/// addresses are recorded as stopped instead of being requested.
+/// Checks the planned addresses in order. `progress` is called before the first
+/// request of each address, at the start of each step and after each request for
+/// exposed files. Once `stop` is set, the remaining addresses are recorded as
+/// stopped instead of being requested.
 pub fn run(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
     options: ScanOptions,
     stop: &AtomicBool,
-    progress: impl FnMut(usize),
+    progress: impl FnMut(Progress),
 ) -> ScanRun {
     run_with(
         plan,
@@ -341,12 +372,12 @@ pub(crate) fn run_with(
     mut check: Option<impl FnMut(&str) -> Http3Probe>,
     mut files_lists: Option<
         crate::exposed_files::Lists<
-            impl FnMut(&str, &[String]) -> crate::exposed_files::List,
-            impl FnMut(&str, &[String]) -> Vec<crate::exposed_files::ListingAnswer>,
+            impl FnMut(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,
+            impl FnMut(&str, &[String], &mut dyn FnMut()) -> Vec<crate::exposed_files::ListingAnswer>,
         >,
     >,
     stop: &AtomicBool,
-    mut progress: impl FnMut(usize),
+    mut progress: impl FnMut(Progress),
 ) -> ScanRun {
     let probe_http3 = check.is_some();
     // One HTTP/3 check per origin. A later address of the same origin reuses the result.
@@ -376,9 +407,9 @@ pub(crate) fn run_with(
     // One request per file, origin and folder. A later address of the same origin
     // or folder reuses the answers.
     let mut files_probe = files_lists.as_mut().map(|lists| {
-        move |target: &reqwest::Url, folders: &crate::exposed_files::PageFolders| {
-            lists.for_address(target, folders)
-        }
+        move |target: &reqwest::Url,
+              folders: &crate::exposed_files::PageFolders,
+              step: &mut dyn FnMut(Step)| lists.for_address(target, folders, step)
     });
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);
@@ -389,7 +420,8 @@ pub(crate) fn run_with(
         } else if stop.load(Ordering::Acquire) {
             ScanOutcome::Failure(InspectionFailure::from("error.scanStopped"))
         } else {
-            progress(index);
+            let mut step = |step: Step| progress(plan.progress(index, step));
+            step(Step::Page);
             let probe: Option<&mut dyn FnMut(&str) -> Http3Probe> =
                 if probe_http3 { Some(&mut probe) } else { None };
             // Asked for every address: two pages of one site can answer differently.
@@ -400,14 +432,10 @@ pub(crate) fn run_with(
                     http3: probe,
                     host: Some(&mut entry_check),
                     cors: Some(&mut crate::cors_probe::probe),
-                    exposed_files: files_probe.as_mut().map(|probe| {
-                        probe
-                            as &mut dyn FnMut(
-                                &reqwest::Url,
-                                &crate::exposed_files::PageFolders,
-                            )
-                                -> crate::exposed_files::ExposedFiles
-                    }),
+                    exposed_files: files_probe
+                        .as_mut()
+                        .map(|probe| probe as &mut crate::ExposedFilesProbe<'_>),
+                    step: &mut step,
                 },
             ) {
                 Ok(report) => ScanOutcome::Report(Box::new(report)),

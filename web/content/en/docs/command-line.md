@@ -44,7 +44,7 @@ Worth a look and information never change `0`, and neither does a warning that t
 
 ## Where the output goes
 
-Reports go to the terminal unless you name a file with `--output`. Errors and the line confirming a saved file go to stderr, so the report on stdout stays clean for a pipe. A file that already exists is never replaced, and the folder you name must exist.
+Reports go to the terminal unless you name a file with `--output`. Errors, the progress of a long scan and the line confirming a saved file go to stderr, so the report on stdout stays clean for a pipe. A file that already exists is never replaced, and the folder you name must exist.
 
 `secure-my-website --version` prints the version of the program and of the two file formats it writes, the JSON report and the project file. Keep it in CI logs, so a result can be traced to the program that made it.
 

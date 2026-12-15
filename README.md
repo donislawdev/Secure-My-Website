@@ -329,13 +329,13 @@ something actually gets worse.
 
 ## What it checks
 
-Every check reads the response of the page you entered, and the redirects on the way to it. The
-HTTP to HTTPS redirect check makes one request of its own to `http://` of the same host, and
-looking for exposed files, which you turn on for a scan, asks each site and the first folder of
-each address for a page that does not exist and for a fixed list of files, and asks the folders the
-page loads files from whether they list them.
-Each result
-says what it means, what could go wrong and, for a problem, what to send instead.
+Every check reads the response of the page you entered, and the redirects on the way to it. A few
+checks make requests of their own: the HTTP to HTTPS redirect check asks `http://` of the same host,
+security.txt asks `/.well-known/security.txt`, and Cross-origin access (CORS) asks each `https://`
+address again as other sites would. Looking for exposed files, which you turn on for a scan, asks
+each site and the first folder of each address for a page that does not exist and for a fixed list
+of files, and asks the folders the page loads files from whether they list them. Each result says
+what it means, what could go wrong and, for a problem, what to send instead.
 
 | Check | What it looks at | To fix when |
 |---|---|---|
@@ -478,7 +478,7 @@ Yes to both. It is GPL-3.0 and costs nothing. The reports you make belong to you
 Worth a look and information never change `0`, and neither does a warning that the project accepts.
 `0` is not a certificate of security. It means the checks of this program found no warning. A `401`
 or `403` answer is still a report, not an error. Reports go to the terminal unless you name a file,
-and errors and the line confirming a saved file go to stderr.
+and errors, the progress of a long scan and the line confirming a saved file go to stderr.
 
 `secure-my-website --version` prints the version of the program and of the two file formats it
 writes, the JSON report and the project file. Keep it in CI logs, so a result can be traced to the
@@ -498,8 +498,10 @@ twice or more than 20 addresses stop the scan with `2`, and the message names th
 of the file. Two addresses that differ only after `?` or `#` count as one, because the report does
 not keep that part. An address without `http://` or `https://` gets `https://`.
 
-Each address has its own 15 seconds. When one fails, the scan goes on, the report says why that
-address has no result, and the command line ends with `3`.
+Each address has its own time. The page with its redirects, `http://` and security.txt of the site
+and the requests as other sites each stop after 15 seconds, so an address can take about a minute,
+and several minutes more with exposed files. When one fails, the scan goes on, the report says why
+that address has no result, and the command line ends with `3`.
 
 When at least two addresses have a result, the list of addresses is followed by **Differences
 between addresses**: the checks whose result is not the same on every page, such as a header that

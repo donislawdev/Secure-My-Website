@@ -33,11 +33,22 @@ export interface ScanRun {
   entries: ScanEntry[];
 }
 
-/** The address the running scan is about to request. */
+/** What an address of the running scan is waiting for, as scan.rs Step writes it. */
+export type ScanStep =
+  | { kind: "page" }
+  | { kind: "http3" }
+  | { kind: "host" }
+  | { kind: "cors" }
+  /** Files that should not be public at a site or one of its folders: requests sent and the most it sends. */
+  | { kind: "exposedFiles"; place: string; sent: number; total: number }
+  | { kind: "listings"; sent: number; total: number };
+
+/** The address the running scan is checking, and what it is waiting for. */
 export interface ScanProgress {
   position: number;
   total: number;
   address: string;
+  step: ScanStep;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

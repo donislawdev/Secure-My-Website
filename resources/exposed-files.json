@@ -15,6 +15,7 @@
   "maxFolders": 3,
   "maxListingFolders": 5,
   "maxListingPathBytes": 2048,
+  "listSeconds": 75,
   "maxOwnPaths": 100,
   "maxOwnPathBytes": 256,
   "files": [
