@@ -2784,7 +2784,7 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
         "--dry-run",
     ]);
     assert_eq!(code, Some(0));
-    assert!(stdout.contains(&MISSING_PAGE), "{stdout}");
+    assert!(stdout.contains(MISSING_PAGE), "{stdout}");
     assert!(
         stdout
             .contains(&t("exposedFiles.dryRunOwn").replace("{paths}", "/backup.zip, /old%20site/")),
