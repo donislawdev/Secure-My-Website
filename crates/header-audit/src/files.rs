@@ -38,6 +38,17 @@ pub fn read_limited(path: &Path, limit: usize, bytes: &mut Vec<u8>) -> Result<()
     Ok(())
 }
 
+/// The lines of a list file that hold a value, numbered from one: a UTF-8 BOM is
+/// skipped, surrounding spaces are trimmed, and blank lines and lines starting
+/// with `#` are left out.
+pub(crate) fn list_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    text.lines()
+        .enumerate()
+        .map(|(index, line)| (index + 1, line.trim()))
+        .filter(|(_, line)| !line.is_empty() && !line.starts_with('#'))
+}
+
 /// What publishing does when the path already names a file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Existing {

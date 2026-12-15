@@ -17,8 +17,8 @@ const wrap = (exposedFiles: unknown) => ({
 });
 
 /** A fixture case as the program writes it: "every" and "except" stand for the
- * answer of each file of the list, at the origin and in the folder. Mirrors
- * expand in the Rust test. */
+ * answer of each file of the list, at the origin and in the folder, and
+ * "ownAnswers" follow them. Mirrors expand in the Rust test. */
 function expand(files: unknown): unknown {
   const list = expandList(files);
   if (typeof list !== "object" || list === null || !("folder" in list)) return list;
@@ -26,7 +26,15 @@ function expand(files: unknown): unknown {
 }
 
 function expandList(files: unknown): unknown {
-  if (typeof files !== "object" || files === null || !("every" in files)) return files;
+  if (typeof files !== "object" || files === null) return files;
+  const { ownAnswers, ...list } = files as { ownAnswers?: object[] };
+  const expanded = "every" in list ? expandEvery(list) : list;
+  if (ownAnswers === undefined) return expanded;
+  const { answers = [], ...rest } = expanded as { answers?: object[] };
+  return { ...rest, answers: [...answers, ...ownAnswers] };
+}
+
+function expandEvery(files: object): object {
   const {
     every,
     except = [],
@@ -224,6 +232,41 @@ test("the rows of the folder follow the rows of the origin with the folder in ea
   }
 });
 
+test("the paths of the user follow the list, with a row of their own", () => {
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => {
+      assert.ok(Object.hasOwn(dictionary, key), key);
+      return (dictionary as Record<string, string>)[key]!;
+    };
+    const rows = settingRows("exposedfiles", settingsOf("a path of the user found"), t);
+    assert.deepEqual(
+      rows.slice(0, 4).map((r) => r.label),
+      [
+        t("exposedFiles.origin"),
+        t("exposedFiles.missingPage"),
+        t("exposedFiles.own"),
+        "/backup.zip",
+      ],
+    );
+    assert.equal(rows[2]!.value, fill(t("exposedFiles.ownAsked"), { count: 2 }));
+    assert.equal(rows[3]!.value, fill(t("exposedFiles.ownFound"), { status: 200 }));
+    assert.ok(rows.at(-1)!.value.endsWith(", /old%20site/"), rows.at(-1)!.value);
+
+    // A list a rate limit ended before the paths names them as not checked.
+    const cut = settingRows(
+      "exposedfiles",
+      settingsOf("a rate limit in the list before the paths of the user"),
+      t,
+    );
+    const rest = cut.find((r) => r.label === t("exposedFiles.rest"))!;
+    assert.ok(
+      rest.value.includes(`${EXPOSED_FILES.at(-1)!.path}, /backup.zip, /old%20site/`),
+      rest.value,
+    );
+    assert.equal(new Set(cut.map((r) => r.key)).size, cut.length);
+  }
+});
+
 test("every result of the check has a state, text and next step in both languages", () => {
   const details = [
     ["exposedFilesSecrets", "state.present"],
@@ -233,7 +276,9 @@ test("every result of the check has a state, text and next step in both language
     ["exposedFilesServerInfo", "state.present"],
     ["exposedFilesFolderIndex", "state.present"],
     ["exposedFilesServerVersion", "state.present"],
+    ["exposedFilesOwn", "state.present"],
     ["exposedFiles", "state.absent"],
+    ["exposedFilesWithOwn", "state.absent"],
     ["exposedFilesIncomplete", "state.unknown"],
     ["exposedFilesOff", "state.off"],
   ] as const;

@@ -18,6 +18,10 @@ export const EXPOSED_FILE_REQUESTS = EXPOSED_FILES.length + 1;
 /** The most folders of one site asked in one scan. */
 export const MAX_FOLDERS: number = list.maxFolders;
 
+/** The most paths a user can add, and the longest one as an address writes it. */
+export const MAX_OWN_PATHS: number = list.maxOwnPaths;
+const MAX_OWN_PATH_BYTES: number = list.maxOwnPathBytes;
+
 /** The text of each debug page and server, by the name the report writes. */
 const DEBUG_PAGES: Readonly<Record<string, string>> = list.debugPages;
 const SERVERS: Readonly<Record<string, string>> = list.servers;
@@ -59,7 +63,10 @@ export type Folder =
 export interface ExposedFiles {
   origin: string;
   missingPage: MissingPage;
+  /** The files of the list, then the paths in ownPaths. */
   answers: FileAnswer[];
+  /** The paths the user added, asked at the origin only. */
+  ownPaths?: string[];
   folder?: Folder;
 }
 
@@ -68,7 +75,12 @@ interface ListOf {
   base: string;
   missingPage: MissingPage;
   answers: FileAnswer[];
+  /** The paths the user added. Empty in a folder. */
+  own: readonly string[];
 }
+
+/** Every path of a list in the order asked: the files, then the paths the user added. */
+const listPaths = (own: readonly string[]) => [...EXPOSED_FILES.map((file) => file.path), ...own];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -156,21 +168,82 @@ function isAnswer(value: unknown, path: string): value is FileAnswer {
   }
 }
 
-/** The missing page, then the files in list order, and nothing after a 429 or a failed request. Mirrors ListRef::valid in Rust. */
-function isList(missingPage: unknown, answers: unknown): boolean {
+/** The missing page, then the paths in list order, and nothing after a 429 or a failed request. Mirrors ListRef::valid in Rust. */
+function isList(missingPage: unknown, answers: unknown, own: readonly string[] = []): boolean {
   if (!isMissingPage(missingPage) || !Array.isArray(answers)) return false;
   if (ends(missingPage.result)) return answers.length === 0;
+  const paths = listPaths(own);
   if (
     answers.length === 0 ||
-    answers.length > EXPOSED_FILES.length ||
-    !answers.every((answer, index) => isAnswer(answer, EXPOSED_FILES[index]!.path))
+    answers.length > paths.length ||
+    !answers.every((answer, index) => isAnswer(answer, paths[index]!))
   ) {
     return false;
   }
   const valid = answers as FileAnswer[];
   return (
     valid.slice(0, -1).every((answer) => !ends(answer.result)) &&
-    (valid.length === EXPOSED_FILES.length || ends(valid.at(-1)!.result))
+    (valid.length === paths.length || ends(valid.at(-1)!.result))
+  );
+}
+
+/** `.` or `..`, also with the dots encoded as %2e. Mirrors dot_segment in Rust. */
+const isDotSegment = (segment: string) =>
+  [".", ".."].includes(segment.toLowerCase().replaceAll("%2e", "."));
+
+/** The bytes of `text` with each % and two hex digits decoded. Mirrors decoded in Rust. */
+function decoded(text: string): number[] {
+  const bytes = [...new TextEncoder().encode(text)];
+  const out: number[] = [];
+  for (let index = 0; index < bytes.length; index++) {
+    const pair = String.fromCharCode(bytes[index + 1] ?? 0, bytes[index + 2] ?? 0);
+    if (bytes[index] === 0x25 && /^[0-9a-fA-F]{2}$/.test(pair)) {
+      out.push(parseInt(pair, 16));
+      index += 2;
+    } else {
+      out.push(bytes[index]!);
+    }
+  }
+  return out;
+}
+
+/** A path whose GET makes the server write a heap dump. Mirrors harmful in Rust. */
+function isHarmful(path: string) {
+  const last =
+    path
+      .split("/")
+      .filter((segment) => segment !== "")
+      .at(-1) ?? "";
+  const bytes = decoded(last);
+  const end = bytes.indexOf(0x3b);
+  const name = String.fromCharCode(...(end === -1 ? bytes : bytes.slice(0, end)));
+  return name.toLowerCase() === "heapdump";
+}
+
+/** A path an address writes as it is. Mirrors as_written in Rust. */
+function isWrittenPath(path: string) {
+  if (!path.startsWith("/") || path.startsWith("//")) return false;
+  try {
+    const url = new URL(`https://path.invalid${path}`);
+    return url.pathname === path && url.search === "" && url.hash === "";
+  } catch {
+    return false;
+  }
+}
+
+/** The paths of a user as the parser writes them. Mirrors own::valid_list in Rust. */
+function isOwnPaths(value: unknown): value is string[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_OWN_PATHS) return false;
+  const asked = new Set(["/", MISSING_PAGE, ...EXPOSED_FILES.map((file) => file.path)]);
+  return value.every(
+    (path, index) =>
+      typeof path === "string" &&
+      new TextEncoder().encode(path).length <= MAX_OWN_PATH_BYTES &&
+      isWrittenPath(path) &&
+      !path.split("/").some(isDotSegment) &&
+      !asked.has(path) &&
+      !isHarmful(path) &&
+      !value.slice(0, index).includes(path),
   );
 }
 
@@ -221,10 +294,11 @@ function isFolder(value: unknown, originEnded: boolean): value is Folder {
 export function isExposedFiles(value: unknown): value is ExposedFiles {
   if (
     !isObject(value) ||
-    !hasOnly(value, ["origin", "missingPage", "answers", "folder"]) ||
+    !hasOnly(value, ["origin", "missingPage", "answers", "ownPaths", "folder"]) ||
     typeof value.origin !== "string" ||
     !isWebOrigin(value.origin) ||
-    !isList(value.missingPage, value.answers)
+    (Object.hasOwn(value, "ownPaths") && !isOwnPaths(value.ownPaths)) ||
+    !isList(value.missingPage, value.answers, (value.ownPaths as string[] | undefined) ?? [])
   ) {
     return false;
   }
@@ -236,13 +310,19 @@ export function isExposedFiles(value: unknown): value is ExposedFiles {
 function lists(files: ExposedFiles): ListOf[] {
   const folder = files.folder;
   return [
-    { base: "", missingPage: files.missingPage, answers: files.answers },
+    {
+      base: "",
+      missingPage: files.missingPage,
+      answers: files.answers,
+      own: files.ownPaths ?? [],
+    },
     ...(folder?.kind === "asked"
       ? [
           {
             base: folder.path.slice(0, -1),
             missingPage: folder.missingPage,
             answers: folder.answers,
+            own: [],
           },
         ]
       : []),
@@ -296,7 +376,7 @@ function missingPageText({ base, missingPage }: ListOf, t: (key: string) => stri
  * not asked. Mirrors ListRef::push_rows in Rust.
  */
 function listRows(list: ListOf, t: (key: string) => string): Row[] {
-  const { base, answers } = list;
+  const { base, answers, own } = list;
   // The rows of the folder need keys of their own.
   const keyOf = (key: string) => (base ? `${key}@${base}` : key);
   const rows: Row[] = [
@@ -306,10 +386,18 @@ function listRows(list: ListOf, t: (key: string) => string): Row[] {
       value: missingPageText(list, t),
     },
   ];
+  if (own.length > 0) {
+    rows.push({
+      key: "exposedFiles.own",
+      label: t("exposedFiles.own"),
+      value: fill(t("exposedFiles.ownAsked"), { count: own.length }),
+    });
+  }
   const groups = new Map<string, string[]>();
   let ending: Row | undefined;
   answers.forEach((answer, index) => {
-    const { found } = EXPOSED_FILES[index]!;
+    // A path the user added has no text of what it is.
+    const found = EXPOSED_FILES[index]?.found;
     const path = `${base}${answer.path}`;
     const status = answer.status ?? "";
     const result = answer.result;
@@ -318,7 +406,10 @@ function listRows(list: ListOf, t: (key: string) => string): Row[] {
         rows.push({
           key: `exposedFiles.path:${path}`,
           label: path,
-          value: fill(t("exposedFiles.found"), { what: t(found), status }),
+          value:
+            found === undefined
+              ? fill(t("exposedFiles.ownFound"), { status })
+              : fill(t("exposedFiles.found"), { what: t(found), status }),
         });
         break;
       case "notFound": {
@@ -347,8 +438,9 @@ function listRows(list: ListOf, t: (key: string) => string): Row[] {
     rows.push({ key: keyOf(`exposedFiles.group:${label}`), label, value: paths.join(", ") });
   }
   if (ending) rows.push(ending);
-  if (answers.length < EXPOSED_FILES.length) {
-    const paths = EXPOSED_FILES.slice(answers.length).map((file) => `${base}${file.path}`);
+  const all = listPaths(own);
+  if (answers.length < all.length) {
+    const paths = all.slice(answers.length).map((path) => `${base}${path}`);
     const last = (answers.at(-1) ?? list.missingPage).result;
     const reason =
       last.kind === "rateLimited" ? "exposedFiles.restRateLimited" : "exposedFiles.restFailed";
@@ -392,4 +484,52 @@ export function exposedFileRows(files: ExposedFiles, t: (key: string) => string)
   }
   if (folderList) rows.push(...listRows(folderList, t));
   return rows;
+}
+
+/** Paths read from a file the user chose, with the name of the file, never its folder. */
+export interface OwnPathsChoice {
+  fileName: string;
+  paths: string[];
+}
+
+/** Why a file of paths cannot be used. Mirrors OwnPathsError in Rust. */
+export interface OwnPathsError {
+  key: string;
+  line?: number;
+  first?: number;
+}
+
+const MAX_FILE_NAME_LENGTH = 1024;
+
+export function isOwnPathsChoice(value: unknown): value is OwnPathsChoice {
+  return (
+    isObject(value) &&
+    hasOnly(value, ["fileName", "paths"]) &&
+    typeof value.fileName === "string" &&
+    value.fileName.length <= MAX_FILE_NAME_LENGTH &&
+    isOwnPaths(value.paths)
+  );
+}
+
+const isLine = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/** A known error from the backend, or the fallback when the answer is not one. */
+export function ownPathsError(value: unknown, fallback: string): OwnPathsError {
+  const raw = isObject(value) ? value : { key: value };
+  if (!isErrorKey(raw.key)) return { key: fallback };
+  const error: OwnPathsError = { key: raw.key as string };
+  if (isLine(raw.line)) error.line = raw.line;
+  if (isLine(raw.first)) error.first = raw.first;
+  return error;
+}
+
+/** The message with the line and the limits filled in. Mirrors OwnPathsError::message in Rust. */
+export function ownPathsErrorText(error: OwnPathsError, t: (key: string) => string): string {
+  return fill(t(error.key), {
+    max: MAX_OWN_PATHS,
+    bytes: MAX_OWN_PATH_BYTES,
+    ...(error.line === undefined ? {} : { line: error.line }),
+    ...(error.first === undefined ? {} : { first: error.first }),
+  });
 }

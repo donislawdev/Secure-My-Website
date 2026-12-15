@@ -7,7 +7,7 @@ use header_audit::{
     accepted::{self, AcceptedWarnings, Judge},
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
-    exposed_files::{FILES as EXPOSED_FILES, MISSING_PAGE},
+    exposed_files::{self, FILES as EXPOSED_FILES, MISSING_PAGE, OwnPaths},
     pages::{self, FoundPages, PagesError},
     project::{self, ProjectError, SaveMode, ScanProject},
     render::terminal::{
@@ -59,6 +59,7 @@ fn run() -> Result<u8, &'static str> {
         include_token,
         probe_http3,
         exposed_files,
+        own_paths_path,
         targets,
     } = options::parse(&args)?;
     if let Some(path) = report_path {
@@ -154,6 +155,16 @@ fn run() -> Result<u8, &'static str> {
         writeln!(io::stderr().lock(), "{}", t("cli.projectSaved")).map_err(|_| "error.output")?;
         return Ok(0);
     }
+    // Read before the token and the network, so a wrong path costs no request.
+    let own_paths = match own_paths_path.map(|path| exposed_files::read_own_paths(&path)) {
+        Some(Err(error)) => {
+            writeln!(io::stderr().lock(), "{}", error.message(Language::En))
+                .map_err(|_| "error.output")?;
+            return Ok(2);
+        }
+        Some(Ok(paths)) => paths,
+        None => OwnPaths::default(),
+    };
     // Read before the token and the network, so a missing or invalid baseline costs nothing.
     let baseline = baseline_path
         .as_ref()
@@ -208,6 +219,10 @@ fn run() -> Result<u8, &'static str> {
                 .chain(EXPOSED_FILES.iter().map(|file| file.path))
                 .collect();
             line(&t("exposedFiles.dryRun").replace("{paths}", &paths.join(", ")))?;
+            if !own_paths.is_empty() {
+                let own = own_paths.as_slice().join(", ");
+                line(&t("exposedFiles.dryRunOwn").replace("{paths}", &own))?;
+            }
         }
         if include_token {
             line(t("export.includeToken"))?;
@@ -237,7 +252,7 @@ fn run() -> Result<u8, &'static str> {
         token.as_ref(),
         ScanOptions {
             probe_http3,
-            exposed_files,
+            exposed_files: exposed_files.then_some(own_paths),
         },
         &AtomicBool::new(false),
         |index| {

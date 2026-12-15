@@ -90,6 +90,7 @@
   ],
   "exposedFilesMissingPage": "/secure-my-website-no-such-page",
   "exposedFilesMaxFolders": 3,
+  "exposedFilesMaxOwnPaths": 100,
   "example": {
     "en": {
       "name": "Secure My Website",

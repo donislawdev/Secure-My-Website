@@ -14,8 +14,21 @@ import { addressRows, type AddressRow } from "./addressRows.ts";
 import type { Authentication, ScanProject } from "./project.ts";
 import type { Language } from "./i18n.ts";
 import { comparisonSides } from "./comparisonSides.ts";
+import {
+  isOwnPathsChoice,
+  ownPathsError,
+  type OwnPathsChoice,
+  type OwnPathsError,
+} from "./exposedFiles.ts";
 
 export type { Authentication } from "./project.ts";
+
+/** The paths the user added from a file: none yet, a file being chosen, a list, or why the file failed. */
+export type OwnPathsState =
+  | { kind: "none" }
+  | { kind: "opening" }
+  | { kind: "loaded"; choice: OwnPathsChoice }
+  | { kind: "error"; error: OwnPathsError };
 
 function errorKey(value: unknown, fallback: string): string {
   return typeof value === "string" && value.startsWith("error.") && Object.hasOwn(en, value)
@@ -31,6 +44,8 @@ export function useAudit(exporting: boolean) {
   const [probeHttp3, setProbeHttp3] = useState(false);
   // Turned on for each run, never saved, and off again when a project fills the form.
   const [exposedFiles, setExposedFiles] = useState(false);
+  // Sent only with exposedFiles, never saved, and cleared when a project fills the form.
+  const [ownPaths, setOwnPaths] = useState<OwnPathsState>({ kind: "none" });
   const [authentication, setAuthentication] = useState<Authentication>("none");
   const tokenInput = useRef<HTMLInputElement>(null);
   const active = useRef(false);
@@ -90,6 +105,7 @@ export function useAudit(exporting: boolean) {
         bearerToken,
         probeHttp3,
         exposedFiles,
+        ownPaths: exposedFiles && ownPaths.kind === "loaded" ? ownPaths.choice.paths : null,
         onProgress,
       });
       bearerToken = null;
@@ -154,6 +170,28 @@ export function useAudit(exporting: boolean) {
     }
   }
 
+  /**
+   * Reads a file of paths chosen in a dialog. Nothing is sent. Cancelling keeps
+   * the list there was, and a file that fails replaces it with the reason.
+   */
+  async function openOwnPaths(language: Language) {
+    if (active.current || ownPaths.kind === "opening") return;
+    const before = ownPaths;
+    setOwnPaths({ kind: "opening" });
+    try {
+      if (!isTauri()) throw "error.desktopOnly";
+      const result = await invoke<unknown>("open_own_paths", { language });
+      if (result === null) {
+        setOwnPaths(before);
+        return;
+      }
+      if (!isOwnPathsChoice(result)) throw "error.response";
+      setOwnPaths({ kind: "loaded", choice: result });
+    } catch (e: unknown) {
+      setOwnPaths({ kind: "error", error: ownPathsError(e, "error.ownPathsRead") });
+    }
+  }
+
   /** Fills the form from a project. Nothing is sent, and the token field starts empty. */
   function loadProject(project: ScanProject) {
     if (tokenInput.current) tokenInput.current.value = "";
@@ -162,6 +200,7 @@ export function useAudit(exporting: boolean) {
     setAuthentication(project.authentication);
     setProbeHttp3(project.probeHttp3);
     setExposedFiles(false);
+    setOwnPaths({ kind: "none" });
     setErrorPosition(null);
   }
 
@@ -206,6 +245,9 @@ export function useAudit(exporting: boolean) {
     setProbeHttp3,
     exposedFiles,
     setExposedFiles,
+    ownPaths,
+    openOwnPaths,
+    removeOwnPaths: () => setOwnPaths({ kind: "none" }),
     authentication,
     changeAuthentication,
     tokenInput,

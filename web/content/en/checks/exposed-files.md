@@ -43,6 +43,8 @@ Each is one `GET` without your token or cookies, and a redirect is not followed.
 
 Then it asks the same in the first folder of each address, because an application is often published in a folder of its own. For `https://example.com/app/page` that is `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` and the rest of the list. The first folder of `/blog/2024/01/post` is `/blog/`, and an address without a folder, such as `/` or `/index.php`, adds none. Each folder is asked once, at most {{< fact "exposedFilesMaxFolders" >}} folders of one site in one scan. A folder over that limit, or any folder after the site asked to slow down, is not asked, and the result says so.
 
+You can add paths of your own, such as `/backup.zip` or `/old-site/`, one per line in a UTF-8 text file: in the window, under {{< program "exposedFiles.option" >}}, choose {{< program "exposedFiles.ownOpen" >}}, and on the command line add `--exposed-files-from` with the file. Up to {{< fact "exposedFilesMaxOwnPaths" >}} paths, each from `/`, asked once for each site after the list and never in a folder. The program cannot know what such a file looks like, so a path counts when the site sends it and the answer differs from the page that does not exist in status, type or size. Open it to see what it is. A path already on the list, one with `?`, `#`, `..` or a backslash, and the memory dump of Spring Boot are refused before anything is sent, with the line of the file.
+
 Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
 
 ## What the program says
@@ -50,7 +52,7 @@ Attackers ask for the same files, so the security tools of a site may block your
 | Result | When |
 |---|---|
 | {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
-| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. |
+| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. |
 | {{< status "info" >}} | No file on the list could be downloaded, but not every file or folder was asked, because the site asked to slow down or stopped answering, or the scan reached its limit of folders. |
 | {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, and the page that does not exist showed no debug page or server version. Files with other names can still be exposed. |
 | {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |

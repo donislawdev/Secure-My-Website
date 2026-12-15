@@ -190,6 +190,44 @@ fn largest_disclosure_inventory() -> header_audit::DisclosureInventory {
     }
 }
 
+/// Every file found at the origin and in a long folder, and the most paths of the
+/// user at their longest, each found.
+fn largest_exposed_files(origin: &str) -> header_audit::exposed_files::ExposedFiles {
+    use header_audit::exposed_files::{
+        ExposedFiles, FILES, FileAnswer, FileResult, Folder, MissingPage, PageResult,
+        own::{MAX_OWN_PATH_BYTES, MAX_OWN_PATHS},
+    };
+    let found = |path: &str| FileAnswer {
+        path: path.to_owned(),
+        status: Some(200),
+        result: FileResult::Found {},
+    };
+    let missing_page = MissingPage {
+        status: Some(404),
+        result: PageResult::Other {},
+    };
+    let own: Vec<String> = (0..MAX_OWN_PATHS)
+        .map(|index| format!("/{index:03}{}", "a".repeat(MAX_OWN_PATH_BYTES - 4)))
+        .collect();
+    assert!(own.iter().all(|path| path.len() == MAX_OWN_PATH_BYTES));
+    let files: Vec<_> = FILES.iter().map(|file| found(file.path)).collect();
+    ExposedFiles {
+        origin: origin.to_owned(),
+        missing_page: missing_page.clone(),
+        answers: files
+            .iter()
+            .cloned()
+            .chain(own.iter().map(|path| found(path)))
+            .collect(),
+        own_paths: Some(own),
+        folder: Some(Folder::Asked {
+            path: format!("/{}/", "f".repeat(64)),
+            missing_page,
+            answers: files,
+        }),
+    }
+}
+
 #[test]
 fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
     let url = Url::parse("https://www.example.test/").unwrap();
@@ -405,6 +443,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         cookies: Some(largest_cookie_inventory()),
         disclosure: Some(largest_disclosure_inventory()),
         cache: Some(largest_cache_policy()),
+        exposed_files: Some(largest_exposed_files(&r.origin)),
         isolation: Some(header_audit::IsolationPolicies {
             opener: header_audit::IsolationDeclaration::Value(
                 header_audit::IsolationValue::SameOriginAllowPopups,
@@ -477,6 +516,7 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
             assert_eq!(reopened.settings.cache, r.settings.cache);
             assert_eq!(reopened.settings.legacy, r.settings.legacy);
             assert_eq!(reopened.settings.isolation, r.settings.isolation);
+            assert_eq!(reopened.settings.exposed_files, r.settings.exposed_files);
             assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
             assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
             assert_eq!(reopened.settings.cors_probe, r.settings.cors_probe);

@@ -1,7 +1,8 @@
 use super::{
-    DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, Folder, List, Lists,
-    MAX_FOLDERS, MAX_READ_BYTES, MISSING_PAGE, MissingPage, PageResult, ServerSoftware, ask_all,
-    first_folder, recognize, valid_folder,
+    BUDGET, Budget, DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, Folder, List,
+    ListRef, Lists, MAX_FOLDERS, MAX_READ_BYTES, MISSING_PAGE, MissingPage, OwnPaths, PER_OWN_PATH,
+    PageResult, ServerSoftware, Shape, ask_all, first_folder, occurrences, own, recognize,
+    valid_folder,
 };
 use reqwest::{Url, header::HeaderMap};
 use std::io::{Read, Write};
@@ -544,6 +545,7 @@ fn at_origin(origin: &str, list: List) -> ExposedFiles {
         origin: origin.to_owned(),
         missing_page: list.missing_page,
         answers: list.answers,
+        own_paths: None,
         folder: None,
     }
 }
@@ -569,7 +571,7 @@ fn every_file_is_asked_once_in_order_and_only_its_contents_count() {
         ),
         _ => response("404 Not Found", "", b"missing"),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(FILES.len()));
     assert_eq!(files.origin, origin);
     assert_eq!(
@@ -603,7 +605,7 @@ fn a_large_file_is_read_only_up_to_the_limit() {
         "/.env" => response("200 OK", "", "SECRET=1\n".repeat(200_000).as_bytes()),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
     assert_eq!(files.answers[0].result, FileResult::Found {});
     assert_eq!(files.answers.len(), FILES.len());
 }
@@ -614,7 +616,7 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
         "/.git/config" => response("429 Too Many Requests", "Retry-After: 60\r\n", b""),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(3));
     assert_eq!(files.answers.len(), 3);
     assert_eq!(files.answers[2].result, FileResult::RateLimited {});
@@ -624,7 +626,7 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let files = at_origin(&origin, ask_all(&client(), &origin));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
     assert_eq!(
         files.missing_page,
         MissingPage {
@@ -648,7 +650,7 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
         ),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
     assert_eq!(
         files.missing_page.result,
         PageResult::Debug {
@@ -658,7 +660,7 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
     assert_eq!(files.answers.len(), FILES.len());
 
     let (origin, asked) = server(|_| response("429 Too Many Requests", "", b""));
-    let files = at_origin(&origin, ask_all(&client(), &origin));
+    let files = at_origin(&origin, ask_all(&client(), &origin, &[]));
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(0));
     assert_eq!(files.missing_page.status, Some(429));
     assert_eq!(files.missing_page.result, PageResult::RateLimited {});
@@ -672,7 +674,7 @@ fn a_folder_is_asked_with_the_same_paths_under_it() {
         "/app/.git/HEAD" => response("200 OK", "", b"ref: refs/heads/main\n"),
         _ => response("404 Not Found", "", b""),
     });
-    let list = ask_all(&client(), &format!("{origin}/app"));
+    let list = ask_all(&client(), &format!("{origin}/app"), &[]);
     let expected: Vec<_> = paths(FILES.len())
         .into_iter()
         .map(|path| format!("/app{path}"))
@@ -753,14 +755,18 @@ fn the_folder_is_the_first_folder_of_the_address() {
 #[test]
 fn each_origin_and_folder_is_asked_once_and_folders_have_a_limit() {
     let mut asked = Vec::new();
-    let mut lists = Lists::new(|base: &str| {
-        asked.push(base.to_owned());
-        if base == "https://slow.test" || base == "https://late.test/b" {
-            slowed()
-        } else {
-            clean()
-        }
-    });
+    let mut lists = Lists::new(
+        |base: &str, own: &[String]| {
+            assert!(own.is_empty());
+            asked.push(base.to_owned());
+            if base == "https://slow.test" || base == "https://late.test/b" {
+                slowed()
+            } else {
+                clean()
+            }
+        },
+        OwnPaths::default(),
+    );
     let mut folder_of = |address: &str| {
         let files = lists.for_address(&Url::parse(address).unwrap());
         assert!(files.valid(), "{address}");
@@ -847,6 +853,7 @@ fn rows_show_files_found_one_by_one_and_the_rest_by_answer() {
             answer("/wp-config.php~", Some(404), FileResult::NotFound {}),
             answer("/.env.local", Some(429), FileResult::RateLimited {}),
         ],
+        own_paths: None,
         folder: None,
     };
     assert!(files.valid());
@@ -1075,6 +1082,8 @@ fn the_list_the_window_reads_is_this_list() {
         debug_pages: serde_json::Map<String, serde_json::Value>,
         servers: serde_json::Map<String, serde_json::Value>,
         max_folders: usize,
+        max_own_paths: usize,
+        max_own_path_bytes: usize,
         files: Vec<Listed>,
     }
     // Each name as the report writes it, with its text.
@@ -1091,6 +1100,8 @@ fn the_list_the_window_reads_is_this_list() {
             .map(|server| named(serde_json::to_value(server).unwrap(), server.key()))
             .collect(),
         max_folders: MAX_FOLDERS,
+        max_own_paths: own::MAX_OWN_PATHS,
+        max_own_path_bytes: own::MAX_OWN_PATH_BYTES,
         files: FILES
             .iter()
             .map(|file| Listed {
@@ -1143,8 +1154,8 @@ fn only_answers_this_probe_can_produce_are_read_back() {
 
 /// A case as the program writes it. "every" is the answer of each file of the
 /// list and "except" the answers of named paths, at the origin and in the folder,
-/// so the cases hold when the list grows. The desktop model test expands them the
-/// same way.
+/// so the cases hold when the list grows. "ownAnswers" follow them. The desktop
+/// model test expands them the same way.
 fn expand(files: &serde_json::Value) -> serde_json::Value {
     let mut files = files.clone();
     if let Some(object) = files.as_object_mut() {
@@ -1184,4 +1195,192 @@ fn expand_list(object: &mut serde_json::Map<String, serde_json::Value>) {
             .collect();
         object.insert("answers".into(), serde_json::Value::Array(answers));
     }
+    // The answers to the paths the user added follow the list.
+    if let Some(own) = object.remove("ownAnswers") {
+        let answers = object
+            .entry("answers")
+            .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+        if let (Some(answers), Some(own)) = (answers.as_array_mut(), own.as_array()) {
+            answers.extend(own.iter().cloned());
+        }
+    }
+}
+
+fn own(paths: &[&str]) -> Vec<String> {
+    paths.iter().map(|path| (*path).to_owned()).collect()
+}
+
+/// The answers of an origin with the paths the user added.
+fn with_own(origin: &str, own: &[String], list: List) -> ExposedFiles {
+    ExposedFiles {
+        own_paths: Some(own.to_vec()),
+        ..at_origin(origin, list)
+    }
+}
+
+#[test]
+fn paths_of_the_user_are_asked_after_the_list_and_count_when_they_answer_unlike_the_missing_page() {
+    // The page that does not exist is a 404, so any 2xx counts.
+    let (origin, asked) = server(|path| match path {
+        "/backup.zip" => response("200 OK", "Content-Type: application/zip\r\n", b"PK"),
+        "/admin/" => response("301 Moved Permanently", "Location: /login\r\n", b""),
+        _ => response("404 Not Found", "", b"missing"),
+    });
+    let added = own(&["/backup.zip", "/admin/", "/old%20site.tar"]);
+    let files = with_own(&origin, &added, ask_all(&client(), &origin, &added));
+    let mut expected = paths(FILES.len());
+    expected.extend(added.iter().cloned());
+    assert_eq!(asked.try_iter().collect::<Vec<_>>(), expected);
+    assert!(files.valid());
+    let results: Vec<_> = files.answers[FILES.len()..]
+        .iter()
+        .map(|answer| (answer.path.as_str(), answer.status, answer.result.clone()))
+        .collect();
+    assert_eq!(
+        results,
+        [
+            ("/backup.zip", Some(200), FileResult::Found {}),
+            ("/admin/", Some(301), FileResult::NotFound {}),
+            ("/old%20site.tar", Some(404), FileResult::NotFound {}),
+        ]
+    );
+    let rows = files.display_rows(crate::text::Language::En);
+    assert!(rows.iter().any(|(label, value)| label == "/backup.zip"
+        && value.contains("200")
+        && value.contains("page that does not exist")));
+    assert!(
+        rows.iter()
+            .any(|(label, value)| label == "Your paths" && value.contains("your file: 3"))
+    );
+}
+
+#[test]
+fn a_site_that_answers_every_address_alike_hides_no_path_of_the_user() {
+    // A page shown for every address, which writes the address it was asked
+    // for and a nonce of the same length on each visit.
+    let (origin, _) = server(|path| {
+        let nonce: u32 = rand_like(path);
+        let body = format!("<html><p>Nothing at {path}</p><i>{nonce:08x}</i></html>");
+        match path {
+            "/backup.zip" => response("200 OK", "Content-Type: application/zip\r\n", b"PK"),
+            "/notes.txt" => response(
+                "200 OK",
+                "Content-Type: text/html\r\n",
+                b"<html>my notes, a page of its own</html>",
+            ),
+            "/data.json" => response(
+                "201 Created",
+                "Content-Type: text/html\r\n",
+                body.as_bytes(),
+            ),
+            _ => response("200 OK", "Content-Type: text/html\r\n", body.as_bytes()),
+        }
+    });
+    let added = own(&[
+        "/backup.zip",
+        "/notes.txt",
+        "/data.json",
+        "/a-much-longer-path-than-the-others/x.html",
+        "/sklep%20w%C3%B3z",
+    ]);
+    let list = ask_all(&client(), &origin, &added);
+    let found: Vec<_> = list.answers[FILES.len()..]
+        .iter()
+        .filter(|answer| answer.result == FileResult::Found {})
+        .map(|answer| answer.path.as_str())
+        .collect();
+    // Another type, another size or another status counts. The same page with
+    // another address in it does not.
+    assert_eq!(found, ["/backup.zip", "/notes.txt", "/data.json"]);
+}
+
+/// A number that differs between paths but has the same width when written.
+fn rand_like(path: &str) -> u32 {
+    path.bytes().fold(0x8000_0000_u32, |hash, byte| {
+        hash.rotate_left(5) ^ u32::from(byte)
+    }) | 0x1000_0000
+}
+
+#[test]
+fn a_rate_limit_among_the_paths_of_the_user_ends_the_list() {
+    let (origin, _) = server(|path| match path {
+        "/two" => response("429 Too Many Requests", "", b""),
+        _ => response("404 Not Found", "", b"missing"),
+    });
+    let added = own(&["/one", "/two", "/three"]);
+    let files = with_own(&origin, &added, ask_all(&client(), &origin, &added));
+    assert!(files.valid());
+    assert_eq!(files.answers.len(), FILES.len() + 2);
+    let rows = files.display_rows(crate::text::Language::En);
+    let rest = rows
+        .iter()
+        .find(|(label, _)| label == "Files not checked")
+        .unwrap();
+    assert!(rest.1.starts_with("/three, "), "{rest:?}");
+}
+
+#[test]
+fn an_origin_asks_the_paths_of_the_user_and_its_folder_does_not() {
+    let mut asked = Vec::new();
+    let added = OwnPaths::new(&own(&["/backup.zip"])).unwrap();
+    let mut lists = Lists::new(
+        |base: &str, own: &[String]| {
+            asked.push((base.to_owned(), own.to_vec()));
+            let mut list = clean();
+            list.answers.extend(own.iter().map(|path| FileAnswer {
+                path: path.clone(),
+                status: Some(404),
+                result: FileResult::NotFound {},
+            }));
+            list
+        },
+        added,
+    );
+    let files = lists.for_address(&Url::parse("https://shop.test/app/page").unwrap());
+    drop(lists);
+    assert!(files.valid());
+    assert_eq!(files.own_paths.as_deref(), Some(&own(&["/backup.zip"])[..]));
+    assert!(files.lists().all(ListRef::clean));
+    assert_eq!(
+        asked,
+        [
+            ("https://shop.test".to_owned(), own(&["/backup.zip"])),
+            ("https://shop.test/app".to_owned(), Vec::new()),
+        ]
+    );
+    // Saved without the paths, the same answers are not what this program writes.
+    let without = ExposedFiles {
+        own_paths: None,
+        ..files.clone()
+    };
+    assert!(!without.valid());
+}
+
+#[test]
+fn the_budget_grows_with_the_paths_of_the_user() {
+    assert_eq!(Budget::for_list(0).total, BUDGET);
+    assert_eq!(
+        Budget::for_list(own::MAX_OWN_PATHS).total,
+        BUDGET + PER_OWN_PATH * 100
+    );
+    assert_eq!(
+        Budget::for_list(usize::MAX).total,
+        BUDGET + PER_OWN_PATH * u32::MAX
+    );
+}
+
+#[test]
+fn the_size_of_an_answer_leaves_out_the_path_it_was_asked_for() {
+    let headers = HeaderMap::new();
+    let shape = |body: &[u8], path: &str| Shape::of(body, true, &headers, path).size;
+    assert_eq!(shape(b"at /a, /a", "/a"), Some(5));
+    assert_eq!(shape(b"at /a b and /a%20b", "/a%20b"), Some(8));
+    // The decoded path inside the encoded one is not taken out twice past zero.
+    assert_eq!(shape(b"/%25", "/%25"), Some(0));
+    assert_eq!(
+        Shape::of(&[b'x'; MAX_READ_BYTES], false, &headers, "/a").size,
+        None
+    );
+    assert_eq!(occurrences(b"aaaa", b"aa"), 2);
+    assert_eq!(occurrences(b"abc", b""), 0);
 }

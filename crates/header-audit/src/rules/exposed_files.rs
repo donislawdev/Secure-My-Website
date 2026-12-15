@@ -12,6 +12,10 @@ const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 
 /// The default error page names the server with its version.
 const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 6);
 
+/// A path the user added answers unlike the page that does not exist. Without a
+/// signature, only the user can tell what it serves.
+const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 7);
+
 /// Before the files were asked for, or when the scan did not ask for them.
 pub(super) fn pending() -> Finding {
     finding(
@@ -30,7 +34,8 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
 }
 
 /// The most serious thing found at the origin or in the folder: passwords before
-/// a repository before a debug page before a log before server details. Without
+/// a repository before a debug page before a log before server details, and a
+/// path the user added last. Without
 /// anything found, whether the missing page and every file were asked and
 /// answered in both places.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
@@ -45,8 +50,7 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
             list.answers
                 .iter()
                 .filter(|answer| answer.result == FileResult::Found {})
-                .filter_map(|answer| listed(&answer.path))
-                .map(|file| meaning(file.kind))
+                .map(|answer| listed(&answer.path).map_or(OWN_PATH, |file| meaning(file.kind)))
                 .chain(page)
         })
         .min_by_key(|&(status, _, order)| (rank(status), order));
@@ -59,7 +63,12 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
         Some(Folder::OverLimit { .. } | Folder::Stopped { .. })
     );
     if folder_asked && files.lists().all(|list| list.clean()) {
-        (Status::Pass, "detail.exposedFiles")
+        let detail = if files.own_paths.is_some() {
+            "detail.exposedFilesWithOwn"
+        } else {
+            "detail.exposedFiles"
+        };
+        (Status::Pass, detail)
     } else {
         (Status::Info, "detail.exposedFilesIncomplete")
     }
@@ -141,6 +150,7 @@ mod tests {
             origin: "https://shop.test".into(),
             missing_page: missing(PageResult::Other {}),
             answers,
+            own_paths: None,
             folder: None,
         }
     }

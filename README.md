@@ -384,8 +384,8 @@ that says so.
   other sites, but sends no preflight. Try a change in a browser before you rely on it.
 - **Not a vulnerability scanner.** In order means the checked headers are set the way the guidance
   recommends. It says nothing about the code, the server or the data behind them. Looking for
-  exposed files asks for a fixed list of well-known names only, so it cannot tell you that nothing else is
-  exposed. There is no overall score, on purpose.
+  exposed files asks for a fixed list of well-known names and the paths you add, so it cannot tell
+  you that nothing else is exposed. There is no overall score, on purpose.
 - **Each page can send different headers.** An error page, a login page or a page behind another CDN
   rule may differ from the home page. Check the pages that matter, or let **Find pages** suggest them.
 - **Up to 20 addresses in one scan.** It is a sample, not a crawl.
@@ -698,7 +698,9 @@ token, and the token is never decoded, checked or refreshed.
   that page or file looks like, then drops it. For Spring Boot it asks for the list of endpoints,
   never for the memory dump itself. The report keeps only which files could be downloaded and which
   debug page or server the error page is, never what is in them. After a 429 answer or a request
-  that gets no answer, the rest are not asked. A project file never turns it on.
+  that gets no answer, the rest are not asked. A project file never turns it on. With
+  `--exposed-files-from FILE`, or **Add paths from a file** in the window, it also asks each site
+  for up to 100 paths of your own after the list, never in a folder.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
 - No telemetry, no update check, no account and no scan history.
 - Files only when you save a report, a project or a list of addresses, plus a small `settings.json`

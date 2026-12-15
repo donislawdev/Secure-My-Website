@@ -1,5 +1,5 @@
 ---
-translatedFrom: c38cd2a6d1c8a0edefdb495206c3dd5e4291a186
+translatedFrom: fdb218939a763e428c4dd9f0d6b91c7ae2226355
 title: Odsłonięte pliki
 linkTitle: Odsłonięte pliki
 seoTitle: "Odsłonięte pliki: /.env, /.git i phpinfo na Twojej stronie"
@@ -44,6 +44,8 @@ Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest
 
 Potem pyta o to samo w pierwszym folderze każdego adresu, bo aplikację często publikuje się w osobnym folderze. Dla `https://example.com/app/strona` to `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` i reszta listy. Pierwszym folderem `/blog/2024/01/wpis` jest `/blog/`, a adres bez folderu, na przykład `/` albo `/index.php`, nie dodaje żadnego. O każdy folder pyta raz, najwyżej o {{< fact "exposedFilesMaxFolders" >}} foldery jednej witryny w jednym badaniu. O folder ponad ten limit i o każdy folder po prośbie witryny o zwolnienie nie pyta, a wynik to mówi.
 
+Możesz dodać własne ścieżki, na przykład `/backup.zip` albo `/stara-strona/`, po jednej w wierszu pliku tekstowego UTF-8: w oknie pod {{< program "exposedFiles.option" >}} wybierz {{< program "exposedFiles.ownOpen" >}}, a w wierszu poleceń dodaj `--exposed-files-from` z plikiem. Najwyżej {{< fact "exposedFilesMaxOwnPaths" >}} ścieżek, każda od `/`, o każdą program pyta raz na witrynę po liście i nigdy w folderze. Program nie wie, jak wygląda taki plik, więc ścieżka się liczy, gdy strona ją wysyła, a odpowiedź różni się od strony, której nie ma, statusem, typem albo rozmiarem. Otwórz ją, żeby zobaczyć, co to jest. Ścieżkę, która już jest na liście, ścieżkę z `?`, `#`, `..` albo ukośnikiem wstecznym i zrzut pamięci Spring Boot program odrzuca przed wysłaniem czegokolwiek, z numerem wiersza pliku.
+
 Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na jakiś czas zablokować Twój adres. Włączaj tylko dla stron, które możesz testować.
 
 ## Co mówi program
@@ -51,7 +53,7 @@ Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na ja
 | Wynik | Kiedy |
 |---|---|
 | {{< status "warning" >}} | Da się pobrać plik albo stronę z hasłami lub kluczami, na przykład `.env`, kopię ustawień WordPressa, Joomli albo Drupala, klucz SSH albo profiler Symfony, pliki repozytorium Git, Mercurial albo Subversion, dziennik błędów albo stronę lub plik ze szczegółami serwera, na przykład `phpinfo.php` albo `docker-compose.yml`, albo stronę debugowania, na przykład stronę błędu Django, Symfony albo Rails ze szczegółami, konsolę Werkzeug albo kontrolę stanu Laravel Ignition. |
-| {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. Albo strona błędu podaje serwer i jego wersję, na przykład `nginx/1.27.3`. |
+| {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. Albo strona błędu podaje serwer i jego wersję, na przykład `nginx/1.27.3`. Albo jedna z Twoich ścieżek odpowiada inaczej niż strona, której nie ma. |
 | {{< status "info" >}} | Żadnego pliku z listy nie dało się pobrać, ale nie o każdy plik albo folder program zapytał, bo strona poprosiła o zwolnienie albo przestała odpowiadać, albo badanie doszło do limitu folderów. |
 | {{< status "pass" >}} | Żadnego pliku z listy ({{< fact "exposedFiles" >}}) nie dało się pobrać ani z witryny, ani z pierwszego folderu adresu, a strona, której nie ma, nie pokazała strony debugowania ani wersji serwera. Pliki o innych nazwach nadal mogą być dostępne. |
 | {{< status "notApplicable" >}} | Szukanie odsłoniętych plików nie było włączone w tym badaniu. |

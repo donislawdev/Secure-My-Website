@@ -96,6 +96,7 @@ export function AuditScreen({
         today={today}
         unused={unused}
         locked={exporting || pages.busy}
+        onOpenOwnPaths={() => void audit.openOwnPaths(language)}
         t={t}
       />
       {pages.open && (

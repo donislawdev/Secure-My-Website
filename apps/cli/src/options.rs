@@ -26,6 +26,8 @@ pub struct Options {
     /// Ask each origin for files that should never be public. Turned on for each
     /// run, never saved in a project.
     pub exposed_files: bool,
+    /// A text file of paths to ask each origin for as well. Turns on `exposed_files`.
+    pub own_paths_path: Option<PathBuf>,
     pub targets: Vec<String>,
 }
 
@@ -88,6 +90,7 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
                 | "--save-project"
                 | "--pages-from"
                 | "--save-url-list"
+                | "--exposed-files-from"
         ) {
             let slot = match arg {
                 "--report" => &mut options.report_path,
@@ -97,6 +100,7 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
                 "--project" => &mut options.project_path,
                 "--pages-from" => &mut options.pages_path,
                 "--save-url-list" => &mut options.save_list_path,
+                "--exposed-files-from" => &mut options.own_paths_path,
                 _ => &mut options.save_project_path,
             };
             let path = arguments.next().ok_or("error.arguments")?;
@@ -110,6 +114,9 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
             options.targets.push(arg.to_owned());
         }
     }
+    // A file of paths turns on the requests it adds to, so every rule about
+    // --exposed-files holds for it too.
+    options.exposed_files |= options.own_paths_path.is_some();
     options.check()?;
     Ok(options)
 }

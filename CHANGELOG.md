@@ -14,6 +14,10 @@ Notable changes to Secure My Website, newest first. The format follows
   settings and error logs, and says which can be downloaded. It also tells you when a page that
   does not exist shows debug mode or the server version. It keeps only what it found, never the
   contents, and is never saved in a project. Use it only on sites you may test.
+- Exposed files can also ask for paths of your own, one per line in a text file: in the window
+  with Add paths from a file, or with `--exposed-files-from FILE`. Up to 100 paths, each asked once
+  for each site after the list. A path counts when the site sends it and the answer differs from a
+  page that does not exist, so open it to see what it is.
 - Cross-origin access (CORS) now also asks each https:// address as other sites: an unrelated
   site, `null`, a name that only starts with your host, and `http://` of the same host. It tells
   you when the site copies any `Origin` back, lets in a look-alike name or its own `http://`

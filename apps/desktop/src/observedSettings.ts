@@ -190,8 +190,10 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.exposedFilesServerVersion":
     case "detail.exposedFilesServerInfo":
     case "detail.exposedFilesFolderIndex":
+    case "detail.exposedFilesOwn":
       return "state.present";
     case "detail.exposedFiles":
+    case "detail.exposedFilesWithOwn":
       return "state.absent";
     case "detail.exposedFilesIncomplete":
       return "state.unknown";

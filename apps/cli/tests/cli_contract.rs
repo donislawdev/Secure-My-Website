@@ -2768,6 +2768,110 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
     assert_eq!(finding(&report)["detailKey"], "detail.exposedFilesOff");
 }
 
+#[test]
+fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
+    use header_audit::exposed_files::{FILES, MISSING_PAGE};
+    let t = header_audit::text::english;
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("paths.txt");
+    std::fs::write(&file, "# backups\n/backup.zip\n/old site/\n").unwrap();
+    let file_arg = file.to_str().unwrap();
+    // The option turns the files on, and the dry run names the paths as sent.
+    let (code, stdout, _) = cli(&[
+        "https://a.test/",
+        "--exposed-files-from",
+        file_arg,
+        "--dry-run",
+    ]);
+    assert_eq!(code, Some(0));
+    assert!(stdout.contains(&MISSING_PAGE), "{stdout}");
+    assert!(
+        stdout
+            .contains(&t("exposedFiles.dryRunOwn").replace("{paths}", "/backup.zip, /old%20site/")),
+        "{stdout}"
+    );
+    // A wrong line is named, and nothing is sent.
+    let wrong = directory.path().join("wrong.txt");
+    std::fs::write(&wrong, "/backup.zip\n/.env\n").unwrap();
+    let (code, stdout, stderr) = cli(&[
+        "https://a.test/",
+        "--exposed-files-from",
+        wrong.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(2));
+    assert!(stdout.is_empty());
+    assert_eq!(
+        stderr.trim_end(),
+        t("error.ownPathsListed").replace("{line}", "2")
+    );
+    // Refused wherever --exposed-files is, and given once.
+    let project = directory.path().join("project.json");
+    for args in [
+        vec!["--report", file_arg, "--exposed-files-from", file_arg],
+        vec![
+            "https://a.test/",
+            "--exposed-files-from",
+            file_arg,
+            "--save-project",
+            project.to_str().unwrap(),
+        ],
+        vec![
+            "https://a.test/",
+            "--exposed-files-from",
+            file_arg,
+            "--exposed-files-from",
+            file_arg,
+        ],
+    ] {
+        let (code, _, stderr) = cli(&args);
+        assert_eq!(
+            (code, stderr.trim_end()),
+            (Some(2), t("error.arguments")),
+            "{args:?}"
+        );
+    }
+    assert!(!project.exists());
+
+    let not_found = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let (address, worker) = serve_site(move |_| {
+        let mut responses = vec![http_ok("text/html", "<p>shop</p>")];
+        responses.extend((0..=FILES.len()).map(|_| not_found.to_owned()));
+        responses.push(http_ok("application/zip", "PK"));
+        responses.push(not_found.to_owned());
+        responses
+    });
+    let (_, stdout, stderr) = cli(&[
+        &format!("{address}/"),
+        "--exposed-files-from",
+        file_arg,
+        "--json",
+    ]);
+    let expected: Vec<_> = ["/", MISSING_PAGE]
+        .into_iter()
+        .chain(FILES.iter().map(|file| file.path))
+        .chain(["/backup.zip", "/old%20site/"])
+        .map(|path| format!("GET {path} HTTP/1.1"))
+        .collect();
+    assert_eq!(worker.join().unwrap(), expected, "{stderr}");
+    assert!(!stdout.contains("PK"));
+    let report = report_of(stdout.as_bytes());
+    let files = &report["settings"]["exposedFiles"];
+    assert_eq!(
+        files["ownPaths"],
+        serde_json::json!(["/backup.zip", "/old%20site/"])
+    );
+    assert_eq!(files["answers"][FILES.len()]["result"]["kind"], "found");
+    let finding = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "exposedfiles")
+        .cloned()
+        .unwrap();
+    assert_eq!(finding["detailKey"], "detail.exposedFilesOwn");
+    assert_eq!(finding["status"], "review");
+}
+
 /// Serves one response per connection, in order, from responses built once the
 /// loopback address is known. Returns the request lines received.
 fn serve_site(

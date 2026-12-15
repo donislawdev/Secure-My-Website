@@ -13,6 +13,8 @@
     "tomcat": "exposedFiles.serverTomcat"
   },
   "maxFolders": 3,
+  "maxOwnPaths": 100,
+  "maxOwnPathBytes": 256,
   "files": [
     {
       "path": "/.env",

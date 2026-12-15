@@ -311,7 +311,7 @@ pub fn run(
         options.probe_http3.then_some(protocol::probe_origin),
         options
             .exposed_files
-            .then_some(crate::exposed_files::ask_list),
+            .map(|own| crate::exposed_files::Lists::new(crate::exposed_files::ask_list, own)),
         stop,
         progress,
     )
@@ -319,22 +319,24 @@ pub fn run(
 
 /// The requests a scan sends only when asked. Each has a switch of its own, so
 /// a new one never starts in a scan that was set up before it existed.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScanOptions {
     /// Checks HTTP/3 on each origin.
     pub probe_http3: bool,
-    /// Asks each origin, and the first folder of each address, for files that
-    /// should never be public.
-    pub exposed_files: bool,
+    /// When set, asks each origin, and the first folder of each address, for files
+    /// that should never be public, and each origin for the paths the user added.
+    pub exposed_files: Option<crate::exposed_files::OwnPaths>,
 }
 
-/// [`run`] with the HTTP/3 check and the requests for exposed files under one
-/// base address supplied by the caller.
+/// [`run`] with the HTTP/3 check and the requests for exposed files supplied by
+/// the caller.
 pub(crate) fn run_with(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
     mut check: Option<impl FnMut(&str) -> Http3Probe>,
-    files_check: Option<impl FnMut(&str) -> crate::exposed_files::List>,
+    mut files_lists: Option<
+        crate::exposed_files::Lists<impl FnMut(&str, &[String]) -> crate::exposed_files::List>,
+    >,
     stop: &AtomicBool,
     mut progress: impl FnMut(usize),
 ) -> ScanRun {
@@ -365,7 +367,6 @@ pub(crate) fn run_with(
     };
     // One request per file, origin and folder. A later address of the same origin
     // or folder reuses the answers.
-    let mut files_lists = files_check.map(crate::exposed_files::Lists::new);
     let mut files_probe = files_lists
         .as_mut()
         .map(|lists| move |target: &reqwest::Url| lists.for_address(target));
@@ -435,12 +436,7 @@ pub fn parse_address_list(bytes: &[u8]) -> Result<Vec<ListedAddress>, &'static s
         return Err("error.addressListSize");
     }
     let text = std::str::from_utf8(bytes).map_err(|_| "error.addressListText")?;
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    Ok(text
-        .lines()
-        .enumerate()
-        .map(|(index, line)| (index + 1, line.trim()))
-        .filter(|(_, line)| !line.is_empty() && !line.starts_with('#'))
+    Ok(files::list_lines(text)
         .map(|(line, address)| ListedAddress {
             line,
             address: address.to_owned(),

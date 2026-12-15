@@ -6,6 +6,7 @@ mod state;
 use header_audit::{
     accepted::{AcceptedWarningInput, AcceptedWarnings},
     export::{ReportFormat, save_scan, save_scan_with_token},
+    exposed_files::{self, OwnPaths, OwnPathsError},
     pages::{self, PageChoice, PagesError},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
     scan::{self, Progress, ScanFailure, ScanOptions, ScanPlan, ScanRun},
@@ -18,13 +19,15 @@ use tauri_plugin_dialog::DialogExt;
 
 /// Checks the addresses in order. The whole list is checked before any request, so
 /// an invalid address sends nothing. A scan of one address that fails returns its
-/// reason instead of a result, as the CLI does.
+/// reason instead of a result, as the CLI does. The paths the user added count only
+/// with the requests for exposed files, and are checked again here.
 #[tauri::command]
 async fn audit_scan(
     urls: Vec<String>,
     bearer_token: Option<String>,
     probe_http3: Option<bool>,
     exposed_files: Option<bool>,
+    own_paths: Option<Vec<String>>,
     on_progress: Channel<Progress>,
     state: State<'_, ApplicationState>,
 ) -> Result<ScanRun, ScanFailure> {
@@ -35,6 +38,10 @@ async fn audit_scan(
     let guard = state.begin_audit()?;
     let token = token?;
     let plan = ScanPlan::new(&urls, token.is_some())?;
+    let own_paths = match own_paths {
+        Some(paths) => OwnPaths::new(&paths).map_err(|_| "error.ownPathsAgain")?,
+        None => OwnPaths::default(),
+    };
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
@@ -43,7 +50,7 @@ async fn audit_scan(
             token.as_ref(),
             ScanOptions {
                 probe_http3: probe_http3.unwrap_or(false),
-                exposed_files: exposed_files.unwrap_or(false),
+                exposed_files: exposed_files.unwrap_or(false).then_some(own_paths),
             },
             state.stop_flag(),
             |index| {
@@ -115,6 +122,41 @@ async fn open_pages_file(
     })
     .await
     .map_err(|_| PagesError::from("error.worker"))?
+}
+
+/// The paths read from a file the user chose, and the name of that file.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OwnPathsChoice {
+    file_name: String,
+    paths: OwnPaths,
+}
+
+/// Reads a text file of paths chosen in a dialog. Nothing is requested: the paths
+/// are asked only when a scan with exposed files runs.
+#[tauri::command]
+async fn open_own_paths(
+    window: tauri::WebviewWindow,
+    language: Language,
+) -> Result<Option<OwnPathsChoice>, OwnPathsError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(language.text("exposedFiles.ownDialog"))
+            .add_filter(language.text("exposedFiles.ownFileType"), &["txt"])
+            .blocking_pick_file();
+        let Some(path) = path else { return Ok(None) };
+        let path = path.into_path().map_err(|_| "error.ownPathsRead")?;
+        let paths = exposed_files::read_own_paths(&path)?;
+        Ok(Some(OwnPathsChoice {
+            file_name: file_name(&path),
+            paths,
+        }))
+    })
+    .await
+    .map_err(|_| "error.worker")?
 }
 
 #[tauri::command]
@@ -358,6 +400,7 @@ fn main() {
             stop_scan,
             find_pages,
             open_pages_file,
+            open_own_paths,
             export_report,
             open_report,
             compare_report,

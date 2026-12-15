@@ -967,5 +967,754 @@
       "except": [],
       "folder": {"kind": "asked", "path": "/app/", "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
     }
+  },
+  {
+    "name": "paths of the user, none answered",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip", "/old%20site/"],
+      "ownAnswers": [
+        {"path": "/backup.zip", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/old%20site/", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user found",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip", "/old%20site/"],
+      "ownAnswers": [
+        {"path": "/backup.zip", "status": 200, "result": {"kind": "found"}},
+        {"path": "/old%20site/", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a rate limit among the paths of the user",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip", "/old%20site/"],
+      "ownAnswers": [
+        {"path": "/backup.zip", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/old%20site/", "status": 429, "result": {"kind": "rateLimited"}}
+      ]
+    }
+  },
+  {
+    "name": "a rate limit in the list before the paths of the user",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "answers": [
+        {"path": "/.env", "status": 429, "result": {"kind": "rateLimited"}}
+      ],
+      "ownPaths": ["/backup.zip", "/old%20site/"]
+    }
+  },
+  {
+    "name": "paths of the user and a folder",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip", "/old%20site/"],
+      "ownAnswers": [
+        {"path": "/backup.zip", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/old%20site/", "status": 404, "result": {"kind": "notFound"}}
+      ],
+      "folder": {"kind": "asked", "path": "/app/", "missingPage": {"status": 404, "result": {"kind": "other"}}, "every": {"status": 404, "result": {"kind": "notFound"}}, "except": []}
+    }
+  },
+  {
+    "name": "the most paths of the user",
+    "valid": true,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": [
+        "/p0",
+        "/p1",
+        "/p2",
+        "/p3",
+        "/p4",
+        "/p5",
+        "/p6",
+        "/p7",
+        "/p8",
+        "/p9",
+        "/p10",
+        "/p11",
+        "/p12",
+        "/p13",
+        "/p14",
+        "/p15",
+        "/p16",
+        "/p17",
+        "/p18",
+        "/p19",
+        "/p20",
+        "/p21",
+        "/p22",
+        "/p23",
+        "/p24",
+        "/p25",
+        "/p26",
+        "/p27",
+        "/p28",
+        "/p29",
+        "/p30",
+        "/p31",
+        "/p32",
+        "/p33",
+        "/p34",
+        "/p35",
+        "/p36",
+        "/p37",
+        "/p38",
+        "/p39",
+        "/p40",
+        "/p41",
+        "/p42",
+        "/p43",
+        "/p44",
+        "/p45",
+        "/p46",
+        "/p47",
+        "/p48",
+        "/p49",
+        "/p50",
+        "/p51",
+        "/p52",
+        "/p53",
+        "/p54",
+        "/p55",
+        "/p56",
+        "/p57",
+        "/p58",
+        "/p59",
+        "/p60",
+        "/p61",
+        "/p62",
+        "/p63",
+        "/p64",
+        "/p65",
+        "/p66",
+        "/p67",
+        "/p68",
+        "/p69",
+        "/p70",
+        "/p71",
+        "/p72",
+        "/p73",
+        "/p74",
+        "/p75",
+        "/p76",
+        "/p77",
+        "/p78",
+        "/p79",
+        "/p80",
+        "/p81",
+        "/p82",
+        "/p83",
+        "/p84",
+        "/p85",
+        "/p86",
+        "/p87",
+        "/p88",
+        "/p89",
+        "/p90",
+        "/p91",
+        "/p92",
+        "/p93",
+        "/p94",
+        "/p95",
+        "/p96",
+        "/p97",
+        "/p98",
+        "/p99"
+      ],
+      "ownAnswers": [
+        {"path": "/p0", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p1", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p2", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p3", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p4", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p5", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p6", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p7", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p8", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p9", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p10", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p11", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p12", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p13", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p14", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p15", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p16", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p17", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p18", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p19", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p20", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p21", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p22", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p23", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p24", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p25", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p26", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p27", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p28", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p29", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p30", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p31", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p32", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p33", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p34", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p35", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p36", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p37", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p38", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p39", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p40", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p41", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p42", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p43", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p44", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p45", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p46", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p47", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p48", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p49", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p50", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p51", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p52", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p53", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p54", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p55", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p56", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p57", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p58", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p59", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p60", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p61", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p62", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p63", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p64", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p65", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p66", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p67", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p68", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p69", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p70", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p71", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p72", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p73", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p74", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p75", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p76", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p77", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p78", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p79", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p80", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p81", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p82", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p83", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p84", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p85", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p86", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p87", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p88", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p89", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p90", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p91", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p92", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p93", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p94", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p95", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p96", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p97", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p98", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p99", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "paths of the user without their answers",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip", "/old%20site/"]
+    }
+  },
+  {
+    "name": "answers to paths the user did not add",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownAnswers": [
+        {"path": "/backup.zip", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "paths of the user out of order",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip", "/old%20site/"],
+      "ownAnswers": [
+        {"path": "/old%20site/", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/backup.zip", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "an empty list of paths of the user",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": [],
+      "ownAnswers": []
+    }
+  },
+  {
+    "name": "a list of paths of the user of null",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": null,
+      "ownAnswers": []
+    }
+  },
+  {
+    "name": "a path of the user with a space",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/a b"],
+      "ownAnswers": [
+        {"path": "/a b", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user on the list",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/.env"],
+      "ownAnswers": [
+        {"path": "/.env", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "the missing page as a path of the user",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/secure-my-website-no-such-page"],
+      "ownAnswers": [
+        {"path": "/secure-my-website-no-such-page", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a memory dump among the paths of the user",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/actuator/heapdump"],
+      "ownAnswers": [
+        {"path": "/actuator/heapdump", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a memory dump with an encoded letter",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/actuator/heap%64ump"],
+      "ownAnswers": [
+        {"path": "/actuator/heap%64ump", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user twice",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/a", "/a"],
+      "ownAnswers": [
+        {"path": "/a", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/a", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user with a query",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/a?x=1"],
+      "ownAnswers": [
+        {"path": "/a?x=1", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user with a dot folder",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/a/../b"],
+      "ownAnswers": [
+        {"path": "/a/../b", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user with an encoded dot folder",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/a/%2e%2e/b"],
+      "ownAnswers": [
+        {"path": "/a/%2e%2e/b", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user without its slash",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["backup.zip"],
+      "ownAnswers": [
+        {"path": "backup.zip", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "the home page as a path of the user",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/"],
+      "ownAnswers": [
+        {"path": "/", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "more paths of the user than the limit",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": [
+        "/p0",
+        "/p1",
+        "/p2",
+        "/p3",
+        "/p4",
+        "/p5",
+        "/p6",
+        "/p7",
+        "/p8",
+        "/p9",
+        "/p10",
+        "/p11",
+        "/p12",
+        "/p13",
+        "/p14",
+        "/p15",
+        "/p16",
+        "/p17",
+        "/p18",
+        "/p19",
+        "/p20",
+        "/p21",
+        "/p22",
+        "/p23",
+        "/p24",
+        "/p25",
+        "/p26",
+        "/p27",
+        "/p28",
+        "/p29",
+        "/p30",
+        "/p31",
+        "/p32",
+        "/p33",
+        "/p34",
+        "/p35",
+        "/p36",
+        "/p37",
+        "/p38",
+        "/p39",
+        "/p40",
+        "/p41",
+        "/p42",
+        "/p43",
+        "/p44",
+        "/p45",
+        "/p46",
+        "/p47",
+        "/p48",
+        "/p49",
+        "/p50",
+        "/p51",
+        "/p52",
+        "/p53",
+        "/p54",
+        "/p55",
+        "/p56",
+        "/p57",
+        "/p58",
+        "/p59",
+        "/p60",
+        "/p61",
+        "/p62",
+        "/p63",
+        "/p64",
+        "/p65",
+        "/p66",
+        "/p67",
+        "/p68",
+        "/p69",
+        "/p70",
+        "/p71",
+        "/p72",
+        "/p73",
+        "/p74",
+        "/p75",
+        "/p76",
+        "/p77",
+        "/p78",
+        "/p79",
+        "/p80",
+        "/p81",
+        "/p82",
+        "/p83",
+        "/p84",
+        "/p85",
+        "/p86",
+        "/p87",
+        "/p88",
+        "/p89",
+        "/p90",
+        "/p91",
+        "/p92",
+        "/p93",
+        "/p94",
+        "/p95",
+        "/p96",
+        "/p97",
+        "/p98",
+        "/p99",
+        "/p100"
+      ],
+      "ownAnswers": [
+        {"path": "/p0", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p1", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p2", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p3", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p4", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p5", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p6", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p7", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p8", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p9", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p10", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p11", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p12", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p13", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p14", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p15", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p16", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p17", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p18", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p19", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p20", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p21", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p22", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p23", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p24", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p25", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p26", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p27", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p28", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p29", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p30", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p31", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p32", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p33", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p34", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p35", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p36", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p37", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p38", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p39", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p40", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p41", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p42", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p43", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p44", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p45", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p46", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p47", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p48", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p49", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p50", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p51", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p52", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p53", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p54", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p55", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p56", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p57", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p58", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p59", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p60", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p61", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p62", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p63", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p64", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p65", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p66", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p67", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p68", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p69", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p70", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p71", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p72", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p73", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p74", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p75", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p76", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p77", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p78", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p79", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p80", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p81", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p82", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p83", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p84", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p85", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p86", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p87", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p88", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p89", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p90", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p91", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p92", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p93", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p94", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p95", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p96", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p97", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p98", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p99", "status": 404, "result": {"kind": "notFound"}},
+        {"path": "/p100", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user too long",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      "ownAnswers": [
+        {"path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": 404, "result": {"kind": "notFound"}}
+      ]
+    }
+  },
+  {
+    "name": "a path of the user found with a 404",
+    "valid": false,
+    "files": {
+      "origin": "https://shop.test",
+      "missingPage": {"status": 404, "result": {"kind": "other"}},
+      "every": {"status": 404, "result": {"kind": "notFound"}},
+      "except": [],
+      "ownPaths": ["/backup.zip"],
+      "ownAnswers": [
+        {"path": "/backup.zip", "status": 404, "result": {"kind": "found"}}
+      ]
+    }
   }
 ]

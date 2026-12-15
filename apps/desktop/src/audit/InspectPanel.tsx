@@ -1,5 +1,6 @@
 import { AddressList } from "./AddressList";
 import { AcceptedList } from "./AcceptedList";
+import { OwnPathsField } from "./OwnPathsField";
 import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../ui/Form";
@@ -13,7 +14,12 @@ import type { PageSearch } from "../usePageSearch";
 import { projectStatusText } from "../project.ts";
 import { maxScanAddresses } from "../scan.ts";
 import { fill, type Translate } from "../i18n.ts";
-import { EXPOSED_FILE_REQUESTS, EXPOSED_FILES, MAX_FOLDERS } from "../exposedFiles.ts";
+import {
+  EXPOSED_FILE_REQUESTS,
+  EXPOSED_FILES,
+  MAX_FOLDERS,
+  MAX_OWN_PATHS,
+} from "../exposedFiles.ts";
 import "./inspect.css";
 
 /**
@@ -29,6 +35,7 @@ export function InspectPanel({
   today,
   unused,
   locked,
+  onOpenOwnPaths,
   t,
 }: {
   audit: ReturnType<typeof useAudit>;
@@ -40,11 +47,14 @@ export function InspectPanel({
   /** Accepted warnings that covered nothing in the scan on screen, zero-based. */
   unused: readonly number[];
   locked: boolean;
+  /** Opens the dialog for a file of paths, in the language of the window. */
+  onOpenOwnPaths: () => void;
   t: Translate;
 }) {
   const disabled = audit.busy || project.busy || locked;
   const bearer = audit.authentication === "bearer";
   const help = (text: string) => <Hint label={t("hint.more")}>{text}</Hint>;
+  const own = audit.ownPaths.kind === "loaded" ? audit.ownPaths.choice.paths.length : 0;
   const requestNote = [
     t(bearer ? "auth.requestNote" : "app.requestNote"),
     ...(audit.exposedFiles
@@ -54,6 +64,9 @@ export function InspectPanel({
             folders: MAX_FOLDERS,
           }),
         ]
+      : []),
+    ...(audit.exposedFiles && own > 0
+      ? [fill(t("exposedFiles.ownRequestNote"), { count: own })]
       : []),
   ].join(" ");
   return (
@@ -150,6 +163,20 @@ export function InspectPanel({
               onChange={audit.setExposedFiles}
             />
           </FormRow>
+          {audit.exposedFiles && (
+            <FormRow
+              label={t("exposedFiles.own")}
+              help={help(fill(t("exposedFiles.ownHelp"), { max: MAX_OWN_PATHS }))}
+            >
+              <OwnPathsField
+                state={audit.ownPaths}
+                disabled={disabled}
+                onOpen={onOpenOwnPaths}
+                onRemove={audit.removeOwnPaths}
+                t={t}
+              />
+            </FormRow>
+          )}
           <FormRow label={t("accepted.title")} help={help(t("accepted.hint"))}>
             <AcceptedList
               list={accepted.list}
