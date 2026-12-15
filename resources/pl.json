@@ -682,7 +682,7 @@
   "detail.reporting": "Każde zgłoszenie, o które proszą nagłówki, ma adres https. Nie sprawdzano, czy ten adres przyjmuje zgłoszenia.",
   "detail.reportingNone": "Strona nie prosi przeglądarek o wysyłanie zgłoszeń. To nieobowiązkowe.",
   "detail.securityTxtNoContact": "Plik security.txt nie ma pola Contact, którego wymaga RFC 9116. Programy czytające ten plik nie znajdą sposobu zgłoszenia podatności, nawet jeśli inna linia go podaje.",
-  "detail.securityTxtNoExpires": "Plik security.txt nie ma pola Expires z poprawną datą albo ma więcej niż jedno. RFC 9116 wymaga dokładnie jednego, żeby czytający wiedział, czy plik jest aktualny.",
+  "detail.securityTxtNoExpires": "Plik security.txt nie ma pola Expires z poprawną datą albo ma więcej niż jedno. RFC 9116 wymaga dokładnie jednego. Kontaktów z pliku można nadal używać, ale czytający nie wie, czy są aktualne.",
   "detail.securityTxtExpired": "Data Expires w security.txt minęła, więc sam plik mówi, że jego kontaktów nie należy już używać.",
   "detail.securityTxtMissing": "Strona nie ma security.txt. Ten plik mówi osobom, które znajdą podatność, jak Ci ją zgłosić.",
   "detail.securityTxtNotText": "Adres security.txt odpowiada, ale nie zwykłym plikiem tekstowym. Wiele stron odpowiada na każdy adres stroną WWW, więc zwykle znaczy to, że pliku nie ma.",

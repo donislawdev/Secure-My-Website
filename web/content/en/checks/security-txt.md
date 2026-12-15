@@ -23,8 +23,8 @@ For an `https://` address, the program reads `https://<your site>/.well-known/se
 
 | Result | When |
 |---|---|
-| {{< status "warning" >}} | The file has no `Contact`, no single valid `Expires`, or its `Expires` has passed. |
-| {{< status "review" >}} | There is no file, the answer is a web page instead of text, the file is too large, it redirects to another site, its `Canonical` names other addresses, or a contact uses `http://`. |
+| {{< status "warning" >}} | The file has no `Contact`, or its `Expires` has passed. |
+| {{< status "review" >}} | There is no file, the answer is a web page instead of text, the file is too large or has no single valid `Expires`, it redirects to another site, its `Canonical` names other addresses, or a contact uses `http://`. |
 | {{< status "info" >}} | `Expires` is more than a year away, or the address did not answer. |
 | {{< status "pass" >}} | The file has a contact and an expiry date that has not passed. |
 | {{< status "notApplicable" >}} | You entered an `http://` address, or this run did not check the file. |

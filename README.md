@@ -345,7 +345,7 @@ result says what it means, what could go wrong and, for a problem, what to send 
 | Cookies | every cookie the responses set: `Secure`, `HttpOnly`, `SameSite`, domain and lifetime | browsers reject a cookie, or a cookie can travel over plain HTTP |
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
-| security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact or no valid expiry date, or the date has passed |
+| security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read

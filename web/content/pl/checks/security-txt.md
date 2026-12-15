@@ -1,5 +1,5 @@
 ---
-translatedFrom: a54ea22937bd5ea822fb037cb0ec938abe4f53a3
+translatedFrom: 81c23c515f17dddbfd3d2f8fee0919a6d9e1d24c
 title: security.txt
 linkTitle: security.txt
 seoTitle: "Sprawdzenie security.txt: Contact i Expires według RFC 9116"
@@ -24,8 +24,8 @@ Dla adresu `https://` program czyta `https://<Twoja strona>/.well-known/security
 
 | Wynik | Kiedy |
 |---|---|
-| {{< status "warning" >}} | Plik nie ma `Contact`, nie ma jednego poprawnego `Expires` albo jego `Expires` minęło. |
-| {{< status "review" >}} | Pliku nie ma, odpowiedź jest stroną WWW zamiast tekstu, plik jest za duży, przekierowuje na inną stronę, jego `Canonical` wskazuje inne adresy albo kontakt używa `http://`. |
+| {{< status "warning" >}} | Plik nie ma `Contact` albo jego `Expires` minęło. |
+| {{< status "review" >}} | Pliku nie ma, odpowiedź jest stroną WWW zamiast tekstu, plik jest za duży albo nie ma jednego poprawnego `Expires`, przekierowuje na inną stronę, jego `Canonical` wskazuje inne adresy albo kontakt używa `http://`. |
 | {{< status "info" >}} | `Expires` jest za ponad rok albo adres nie odpowiedział. |
 | {{< status "pass" >}} | Plik ma kontakt i datę ważności, która jeszcze nie minęła. |
 | {{< status "notApplicable" >}} | Wpisano adres `http://` albo to badanie nie sprawdzało pliku. |

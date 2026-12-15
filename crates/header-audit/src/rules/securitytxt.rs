@@ -48,8 +48,9 @@ fn assess(found: &SecurityTxt, now: i64) -> (Status, &'static str) {
     if file.contact_count == 0 {
         return (Status::Warning, "detail.securityTxtNoContact");
     }
+    // The contacts still work, readers only cannot tell how current they are.
     let Some(expires) = expires else {
-        return (Status::Warning, "detail.securityTxtNoExpires");
+        return (Status::Review, "detail.securityTxtNoExpires");
     };
     if expires <= now {
         (Status::Warning, "detail.securityTxtExpired")
@@ -104,12 +105,12 @@ mod tests {
             ),
             (
                 file(|f| f.expires = None),
-                Status::Warning,
+                Status::Review,
                 "detail.securityTxtNoExpires",
             ),
             (
                 file(|f| f.expires_count = 2),
-                Status::Warning,
+                Status::Review,
                 "detail.securityTxtNoExpires",
             ),
             (
