@@ -6,6 +6,7 @@ import {
   EXPOSED_FILES,
   MAX_FOLDERS,
   MAX_LISTING_FOLDERS,
+  MAX_SOURCE_MAPS,
   MISSING_PAGE,
 } from "./exposedFiles.ts";
 import { checkIds, type Finding } from "./model.ts";
@@ -24,19 +25,20 @@ const wrap = (exposedFiles: unknown) => ({
 
 /** A fixture case as the program writes it: "every" and "except" stand for the
  * answer of each file of the list, at the origin and in the folder, and
- * "ownAnswers" follow them. Without "listings" the page was not read, and
- * "listings": "omitted" leaves the field out. Mirrors expand in the Rust test. */
+ * "ownAnswers" follow them. Without "listings" or "sourceMaps" the page was not
+ * read, and "omitted" leaves the field out. Mirrors expand in the Rust test. */
 function expand(files: unknown): unknown {
-  const list = expandList(withListings(files));
+  const list = expandList(withPagePaths(withPagePaths(files, "listings"), "sourceMaps"));
   if (typeof list !== "object" || list === null || !("folder" in list)) return list;
   return { ...list, folder: expandList(list.folder) };
 }
 
-function withListings(files: unknown): unknown {
+function withPagePaths(files: unknown, field: string): unknown {
   if (typeof files !== "object" || files === null) return files;
-  if (!("listings" in files)) return { ...files, listings: { kind: "pageNotRead" } };
-  if (files.listings !== "omitted") return files;
-  const { listings: _omitted, ...rest } = files;
+  const fields = files as Record<string, unknown>;
+  if (!(field in fields)) return { ...fields, [field]: { kind: "pageNotRead" } };
+  if (fields[field] !== "omitted") return files;
+  const { [field]: _omitted, ...rest } = fields;
   return rest;
 }
 
@@ -122,6 +124,7 @@ test("exposed-file rows show files found one by one and the rest by answer in bo
         ["/.DS_Store", ""],
         [status("exposedFiles.notFound", 404), others.join(", ")],
         [t("exposedFiles.listings"), t("exposedFiles.listingsNotRead")],
+        [t("exposedFiles.sourceMaps"), t("exposedFiles.sourceMapsNotRead")],
       ],
     );
     assert.ok(rows[2]!.value.includes(t("exposedFiles.foundGitHead")), rows[2]!.value);
@@ -149,14 +152,15 @@ test("exposed-file rows show files found one by one and the rest by answer in bo
         "/.git/config",
         t("exposedFiles.rest"),
         t("exposedFiles.listings"),
+        t("exposedFiles.sourceMaps"),
       ],
     );
     assert.equal(cut[2]!.value, "/.env, /.git/HEAD");
     assert.ok(
-      cut.at(-2)!.value.startsWith("/wp-config.php.bak, /wp-config.php~"),
-      cut.at(-2)!.value,
+      cut.at(-3)!.value.startsWith("/wp-config.php.bak, /wp-config.php~"),
+      cut.at(-3)!.value,
     );
-    assert.ok(cut.at(-2)!.value.includes("429"), cut.at(-2)!.value);
+    assert.ok(cut.at(-3)!.value.includes("429"), cut.at(-3)!.value);
 
     // What the page that does not exist showed, and a list it ended.
     const pageRow = (name: string) =>
@@ -187,6 +191,7 @@ test("exposed-file rows show files found one by one and the rest by answer in bo
         t("exposedFiles.missingPage"),
         t("exposedFiles.rest"),
         t("exposedFiles.listings"),
+        t("exposedFiles.sourceMaps"),
       ],
     );
     assert.equal(stopped[1]!.value, status("exposedFiles.rateLimited", 429));
@@ -217,6 +222,7 @@ test("the rows of the folder follow the rows of the origin with the folder in ea
         "/app/.git/HEAD",
         notFound,
         t("exposedFiles.listings"),
+        t("exposedFiles.sourceMaps"),
       ],
     );
     assert.equal(rows[3]!.value, fill(t("exposedFiles.folderAsked"), { path: "/app/" }));
@@ -239,12 +245,13 @@ test("the rows of the folder follow the rows of the origin with the folder in ea
         t("exposedFiles.missingPage"),
         t("exposedFiles.rest"),
         t("exposedFiles.listings"),
+        t("exposedFiles.sourceMaps"),
       ],
     );
-    assert.ok(cut.at(-2)!.value.startsWith("/app/.env, /app/.git/HEAD"), cut.at(-2)!.value);
+    assert.ok(cut.at(-3)!.value.startsWith("/app/.env, /app/.git/HEAD"), cut.at(-3)!.value);
 
     const over = settingRows("exposedfiles", settingsOf("a folder over the limit"), t);
-    assert.equal(over.length, 5);
+    assert.equal(over.length, 6);
     assert.equal(
       over[3]!.value,
       fill(t("exposedFiles.folderOverLimit"), { path: "/shop/", count: MAX_FOLDERS }),
@@ -254,7 +261,7 @@ test("the rows of the folder follow the rows of the origin with the folder in ea
       settingsOf("a folder not asked after a rate limit"),
       t,
     );
-    assert.equal(ended.at(-2)!.value, fill(t("exposedFiles.folderStopped"), { path: "/app/" }));
+    assert.equal(ended.at(-3)!.value, fill(t("exposedFiles.folderStopped"), { path: "/app/" }));
     for (const r of [...rows, ...debug, ...cut, ...over, ...ended])
       assert.ok(!r.value.includes("{"), r.value);
   }
@@ -270,7 +277,10 @@ test("the folders the page loads files from follow the folder, with a row for ea
       const rows = settingRows("exposedfiles", settingsOf(name), t);
       assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, name);
       for (const r of rows) assert.ok(!r.value.includes("{"), r.value);
-      return rows.slice(rows.findIndex((r) => r.key === "exposedFiles.listings"));
+      return rows.slice(
+        rows.findIndex((r) => r.key === "exposedFiles.listings"),
+        rows.findIndex((r) => r.key === "exposedFiles.sourceMaps"),
+      );
     };
     const pairs = (name: string) => tail(name).map((r) => [r.label, r.value]);
     const head = (value: string) => [t("exposedFiles.listings"), value];
@@ -296,7 +306,7 @@ test("the folders the page loads files from follow the folder, with a row for ea
       ["/a/", fill(t("exposedFiles.rateLimited"), { status: 429 })],
       [
         t("exposedFiles.listingsStopped"),
-        fill(t("exposedFiles.listingsStoppedPaths"), { paths: "/b/" }),
+        fill(t("exposedFiles.pathsStoppedText"), { paths: "/b/" }),
       ],
     ]);
     assert.deepEqual(pairs("a folder not asked before one asked for an earlier address"), [
@@ -304,7 +314,7 @@ test("the folders the page loads files from follow the folder, with a row for ea
       [fill(t("exposedFiles.listingNot"), { status: 404 }), "/assets/js/"],
       [
         t("exposedFiles.listingsStopped"),
-        fill(t("exposedFiles.listingsStoppedPaths"), { paths: "/new/" }),
+        fill(t("exposedFiles.pathsStoppedText"), { paths: "/new/" }),
       ],
     ]);
     assert.deepEqual(pairs("a folder whose request failed"), [
@@ -313,6 +323,51 @@ test("the folders the page loads files from follow the folder, with a row for ea
     ]);
   }
   assert.equal(MAX_LISTING_FOLDERS, 5);
+});
+
+test("the source maps of the page's scripts follow its folders, with a row for each map found", () => {
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => {
+      assert.ok(Object.hasOwn(dictionary, key), key);
+      return (dictionary as Record<string, string>)[key]!;
+    };
+    const pairs = (name: string) => {
+      const rows = settingRows("exposedfiles", settingsOf(name), t);
+      assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, name);
+      for (const r of rows) assert.ok(!r.value.includes("{"), r.value);
+      const start = rows.findIndex((r) => r.key === "exposedFiles.sourceMaps");
+      assert.ok(start > rows.findIndex((r) => r.key === "exposedFiles.listings"), name);
+      return rows.slice(start).map((r) => [r.label, r.value]);
+    };
+    const head = (value: string) => [t("exposedFiles.sourceMaps"), value];
+    const asked = (count: number) => head(fill(t("exposedFiles.sourceMapsAsked"), { count }));
+    const more = [
+      t("exposedFiles.sourceMapsMore"),
+      fill(t("exposedFiles.sourceMapsMoreText"), { count: MAX_SOURCE_MAPS }),
+    ];
+    assert.deepEqual(pairs("source maps of the page's scripts asked"), [
+      asked(3),
+      ["/assets/index-4f2a.js.map", fill(t("exposedFiles.sourceMapFound"), { status: 200 })],
+      [fill(t("exposedFiles.sourceMapNot"), { status: 404 }), "/assets/vendor.mjs.map"],
+      [fill(t("exposedFiles.sourceMapNot"), { status: 200 }), "/lib/old.CJS.map"],
+      more,
+    ]);
+    assert.deepEqual(pairs("a page that was not read"), [
+      head(t("exposedFiles.sourceMapsNotRead")),
+    ]);
+    assert.deepEqual(pairs("a page that loads no scripts from its site"), [
+      head(t("exposedFiles.sourceMapsNone")),
+    ]);
+    assert.deepEqual(pairs("scripts left out only"), [asked(0), more]);
+    assert.deepEqual(pairs("source maps not asked after a folder rate limited"), [
+      asked(1),
+      [
+        t("exposedFiles.sourceMapsStopped"),
+        fill(t("exposedFiles.pathsStoppedText"), { paths: "/a.js.map" }),
+      ],
+    ]);
+  }
+  assert.equal(MAX_SOURCE_MAPS, 5);
 });
 
 test("the paths of the user follow the list, with a row of their own", () => {
@@ -333,7 +388,7 @@ test("the paths of the user follow the list, with a row of their own", () => {
     );
     assert.equal(rows[2]!.value, fill(t("exposedFiles.ownAsked"), { count: 2 }));
     assert.equal(rows[3]!.value, fill(t("exposedFiles.ownFound"), { status: 200 }));
-    assert.ok(rows.at(-2)!.value.endsWith(", /old%20site/"), rows.at(-2)!.value);
+    assert.ok(rows.at(-3)!.value.endsWith(", /old%20site/"), rows.at(-3)!.value);
 
     // A list a rate limit ended before the paths names them as not checked.
     const cut = settingRows(
@@ -358,6 +413,8 @@ test("every result of the check has a state, text and next step in both language
     ["exposedFilesDebug", "state.present"],
     ["exposedFilesLog", "state.present"],
     ["exposedFilesServerInfo", "state.present"],
+    ["exposedFilesListing", "state.present"],
+    ["exposedFilesSourceMap", "state.present"],
     ["exposedFilesFolderIndex", "state.present"],
     ["exposedFilesServerVersion", "state.present"],
     ["exposedFilesOwn", "state.present"],

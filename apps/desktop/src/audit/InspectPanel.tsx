@@ -21,6 +21,7 @@ import {
   MAX_FOLDERS,
   MAX_LISTING_FOLDERS,
   MAX_OWN_PATHS,
+  MAX_SOURCE_MAPS,
 } from "../exposedFiles.ts";
 import "./inspect.css";
 
@@ -65,6 +66,7 @@ export function InspectPanel({
             count: EXPOSED_FILE_REQUESTS,
             folders: MAX_FOLDERS,
             listings: MAX_LISTING_FOLDERS,
+            maps: MAX_SOURCE_MAPS,
             seconds: LIST_SECONDS,
           }),
         ]
@@ -155,6 +157,7 @@ export function InspectPanel({
                 count: EXPOSED_FILES.length,
                 folders: MAX_FOLDERS,
                 listings: MAX_LISTING_FOLDERS,
+                maps: MAX_SOURCE_MAPS,
               }),
             )}
             hint={audit.exposedFiles ? t("exposedFiles.optionHint") : undefined}

@@ -358,7 +358,7 @@ what it means, what could go wrong and, for a problem, what to send instead.
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
-| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs and debug pages, whether the error page shows debug mode or the server version, and whether the folders the page loads files from show a list of their files, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
+| Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs and debug pages, whether the error page shows debug mode or the server version, whether the folders the page loads files from show a list of their files, and whether the source maps of its scripts can be downloaded, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
 time under six months, scripts that can read a cookie, or a CORS policy that lets every site read
@@ -706,7 +706,10 @@ token, and the token is never decoded, checked or refreshed.
   `--exposed-files-from FILE`, or **Add paths from a file** in the window, it also asks each site
   for up to 100 paths of your own after the list, never in a folder. Last, one `GET` for each of at
   most 5 folders each page loads files from, such as `/assets/js/`, to see whether it shows a list
-  of its files. The report keeps the folder, never the names on the list.
+  of its files. The report keeps the folder, never the names on the list. Then one `GET` for the
+  source map of each of at most 5 scripts the page loads from its site, such as
+  `/assets/app.js.map` for `/assets/app.js`. The report keeps the path of the map and whether it
+  could be downloaded, never what is in it.
 - `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
 - No telemetry, no update check, no account and no scan history.
 - Files only when you save a report, a project or a list of addresses, plus a small `settings.json`

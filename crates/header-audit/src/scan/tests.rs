@@ -234,7 +234,12 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
         None::<
             crate::exposed_files::Lists<
                 fn(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,
-                fn(&str, &[String], &mut dyn FnMut()) -> Vec<crate::exposed_files::ListingAnswer>,
+                fn(
+                    crate::exposed_files::PageProbe,
+                    &str,
+                    &[String],
+                    &mut dyn FnMut(),
+                ) -> Vec<crate::exposed_files::PathAnswer>,
             >,
         >,
         &AtomicBool::new(false),
@@ -370,6 +375,10 @@ fn the_window_learns_which_address_failed_and_which_one_is_being_checked() {
         (
             Step::Listings { sent: 1, total: 5 },
             serde_json::json!({"kind": "listings", "sent": 1, "total": 5}),
+        ),
+        (
+            Step::SourceMaps { sent: 2, total: 3 },
+            serde_json::json!({"kind": "sourceMaps", "sent": 2, "total": 3}),
         ),
     ];
     for (step, json) in steps {

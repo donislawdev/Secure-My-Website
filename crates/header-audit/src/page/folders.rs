@@ -3,7 +3,7 @@
 //! the folders asked, with their answers.
 
 use super::ResourceKind;
-use crate::exposed_files::MAX_LISTING_PATH_BYTES;
+use crate::exposed_files::MAX_PAGE_PATH_BYTES;
 use reqwest::Url;
 
 /// The most different folders kept from one page. A page with more still says so.
@@ -57,7 +57,7 @@ impl Folders {
         if folder == "/" {
             return;
         }
-        if folder.len() > MAX_LISTING_PATH_BYTES {
+        if folder.len() > MAX_PAGE_PATH_BYTES {
             self.left_out = true;
             return;
         }

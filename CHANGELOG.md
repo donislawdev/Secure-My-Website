@@ -6,6 +6,13 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Exposed files also asks whether the source maps of the scripts a page loads can be downloaded,
+  such as `/assets/app.js.map` next to `/assets/app.js`, for up to 5 scripts of each page. A map
+  shows the source code the script was built from, so one that can be downloaded is marked to look
+  at. The report keeps the path of the map and whether it could be downloaded, never what is in it.
+
 ## [0.3.0] - 2026-12-16
 
 Seven new checks, twenty in all. The program now also reads the HTML of the page, without running

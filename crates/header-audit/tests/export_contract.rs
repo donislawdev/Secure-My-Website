@@ -191,12 +191,12 @@ fn largest_disclosure_inventory() -> header_audit::DisclosureInventory {
 }
 
 /// Every file found at the origin and in a long folder, the most paths of the
-/// user at their longest, each found, and the most folders of the page's files at
-/// their longest, each a listing.
+/// user at their longest, each found, and the most folders of the page's files
+/// and maps of its scripts at their longest, each found.
 fn largest_exposed_files(origin: &str) -> header_audit::exposed_files::ExposedFiles {
     use header_audit::exposed_files::{
-        ExposedFiles, FILES, FileAnswer, FileResult, Folder, ListingAnswer, ListingResult,
-        Listings, MAX_LISTING_FOLDERS, MAX_LISTING_PATH_BYTES, MissingPage, PageResult,
+        ExposedFiles, FILES, FileAnswer, FileResult, Folder, MAX_LISTING_FOLDERS,
+        MAX_PAGE_PATH_BYTES, MAX_SOURCE_MAPS, MissingPage, PagePaths, PageResult,
         own::{MAX_OWN_PATH_BYTES, MAX_OWN_PATHS},
     };
     let found = |path: &str| FileAnswer {
@@ -227,16 +227,34 @@ fn largest_exposed_files(origin: &str) -> header_audit::exposed_files::ExposedFi
             missing_page,
             answers: files,
         }),
-        listings: Listings::Asked {
-            folders: (0..MAX_LISTING_FOLDERS)
-                .map(|index| ListingAnswer {
-                    path: format!("/{index}{}/", "l".repeat(MAX_LISTING_PATH_BYTES - 3)),
-                    status: Some(200),
-                    result: ListingResult::Listing {},
+        listings: PagePaths::Asked {
+            paths: (0..MAX_LISTING_FOLDERS)
+                .map(|index| page_path(format!("/{index}{}/", "l".repeat(MAX_PAGE_PATH_BYTES - 3))))
+                .collect(),
+            more: true,
+        },
+        source_maps: PagePaths::Asked {
+            paths: (0..MAX_SOURCE_MAPS)
+                .map(|index| {
+                    page_path(format!(
+                        "/{index}{}.js.map",
+                        "m".repeat(MAX_PAGE_PATH_BYTES - 9)
+                    ))
                 })
                 .collect(),
             more: true,
         },
+    }
+}
+
+/// A path taken from the page, found, at the longest the report keeps.
+fn page_path(path: String) -> header_audit::exposed_files::PathAnswer {
+    use header_audit::exposed_files::{MAX_PAGE_PATH_BYTES, PathAnswer, PathResult};
+    assert_eq!(path.len(), MAX_PAGE_PATH_BYTES);
+    PathAnswer {
+        path,
+        status: Some(200),
+        result: PathResult::Found {},
     }
 }
 

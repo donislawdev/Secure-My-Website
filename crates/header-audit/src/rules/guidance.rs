@@ -63,6 +63,7 @@ pub(super) fn key(id: &str, detail_key: &str) -> &'static str {
         "detail.exposedFilesServerVersion" => "guidance.exposedFilesServerVersion",
         "detail.exposedFilesServerInfo" => "guidance.exposedFilesServerInfo",
         "detail.exposedFilesListing" => "guidance.exposedFilesListing",
+        "detail.exposedFilesSourceMap" => "guidance.exposedFilesSourceMap",
         "detail.exposedFilesFolderIndex" => "guidance.exposedFilesFolderIndex",
         "detail.exposedFilesOwn" => "guidance.exposedFilesOwn",
         "detail.exposedFilesIncomplete" => "guidance.exposedFilesIncomplete",

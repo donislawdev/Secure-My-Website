@@ -898,19 +898,19 @@
       "folder": { "kind": "stopped", "path": "/app/" },
       "listings": {
         "kind": "asked",
-        "folders": [
+        "paths": [
           {
             "path": "/static/uploads/",
             "status": 200,
             "result": {
-              "kind": "listing"
+              "kind": "found"
             }
           },
           {
             "path": "/static/js/",
             "status": 403,
             "result": {
-              "kind": "notListing"
+              "kind": "notFound"
             }
           },
           {
@@ -929,6 +929,26 @@
           }
         ],
         "more": true
+      },
+      "sourceMaps": {
+        "kind": "asked",
+        "paths": [
+          {
+            "path": "/static/js/app.3f9c1e.js.map",
+            "status": 200,
+            "result": {
+              "kind": "found"
+            }
+          },
+          {
+            "path": "/static/js/vendor.js.map",
+            "status": null,
+            "result": {
+              "kind": "stopped"
+            }
+          }
+        ],
+        "more": false
       }
     }
   },

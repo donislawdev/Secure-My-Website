@@ -400,11 +400,12 @@ pub(crate) struct Probes<'a> {
     pub(crate) step: &'a mut dyn FnMut(scan::Step),
 }
 
-/// Asks the origin of an address for exposed files, and the folders its page
-/// loads files from whether they list them, telling the step after each request.
+/// Asks the origin of an address for exposed files, the folders its page loads
+/// files from whether they list them and the maps of its scripts, telling the
+/// step after each request.
 pub(crate) type ExposedFilesProbe<'a> = dyn FnMut(
         &Url,
-        &exposed_files::PageFolders,
+        &exposed_files::PageFiles,
         &mut dyn FnMut(scan::Step),
     ) -> exposed_files::ExposedFiles
     + 'a;
@@ -483,14 +484,20 @@ pub(crate) fn inspect_with(
     // Also over http:// and after a redirect the audit did not follow: the files
     // belong to the origin that answered, not to the page.
     if let Some(check) = exposed_files {
-        let folders = match &audit.settings.page {
-            Some(page) if page.end != page::PageEnd::Unreadable => {
-                let (folders, more) = page.folders.chosen(exposed_files::MAX_LISTING_FOLDERS);
-                exposed_files::PageFolders::Read { folders, more }
-            }
-            _ => exposed_files::PageFolders::NotRead,
+        let page_files = match &audit.settings.page {
+            Some(page) if page.end != page::PageEnd::Unreadable => exposed_files::PageFiles::Read {
+                folders: page
+                    .folders
+                    .chosen(exposed_files::MAX_LISTING_FOLDERS)
+                    .into(),
+                maps: page
+                    .source_maps
+                    .chosen(exposed_files::MAX_SOURCE_MAPS)
+                    .into(),
+            },
+            _ => exposed_files::PageFiles::NotRead,
         };
-        let files = check(&target, &folders, step);
+        let files = check(&target, &page_files, step);
         rules::exposed_files::apply(&mut audit.findings, &files);
         audit.settings.exposed_files = Some(files);
     }

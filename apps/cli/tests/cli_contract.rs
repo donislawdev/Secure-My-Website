@@ -2695,6 +2695,10 @@ fn exposed_files_are_asked_only_when_turned_on_and_their_contents_are_not_kept()
         stdout.contains(&t("exposedFiles.dryRunListings").replace("{count}", "5")),
         "{stdout}"
     );
+    assert!(
+        stdout.contains(&t("exposedFiles.dryRunSourceMaps").replace("{count}", "5")),
+        "{stdout}"
+    );
     // Also allowed with a project, which never saves it.
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path().join("scan.json");
@@ -2883,10 +2887,10 @@ fn paths_from_a_file_are_read_before_any_request_and_asked_after_the_list() {
 }
 
 #[test]
-fn the_folders_the_page_loads_files_from_are_asked_after_the_files() {
+fn the_folders_and_the_source_maps_of_the_page_are_asked_after_the_files() {
     use header_audit::exposed_files::{FILES, MISSING_PAGE};
     // Scripts are chosen before images, each folder once, and a file of another
-    // site or of the root has no folder to ask.
+    // site or of the root has no folder to ask. Then the map of each script.
     let page = r#"<img src="/uploads/2026/a.png"><script src="/assets/app.js"></script>
         <script src="/assets/vendor.js"></script><img src="https://cdn.test/x/b.png">
         <link rel="icon" href="/favicon.ico">"#;
@@ -2899,13 +2903,23 @@ fn the_folders_the_page_loads_files_from_are_asked_after_the_files() {
             "text/html",
             "<html><head><title>Index of /uploads/2026/</title></head>",
         ));
+        responses.push(http_ok(
+            "application/json",
+            r#"{"version":3,"file":"app.js","sources":["../src/app.ts"],"mappings":"AAAA"}"#,
+        ));
+        responses.push(not_found.to_owned());
         responses
     });
     let (_, stdout, stderr) = cli(&[&format!("{address}/"), "--exposed-files", "--json"]);
     let expected: Vec<_> = ["/", MISSING_PAGE]
         .into_iter()
         .chain(FILES.iter().map(|file| file.path))
-        .chain(["/assets/", "/uploads/2026/"])
+        .chain([
+            "/assets/",
+            "/uploads/2026/",
+            "/assets/app.js.map",
+            "/assets/vendor.js.map",
+        ])
         .map(|path| format!("GET {path} HTTP/1.1"))
         .collect();
     assert_eq!(worker.join().unwrap(), expected, "{stderr}");
@@ -2914,14 +2928,31 @@ fn the_folders_the_page_loads_files_from_are_asked_after_the_files() {
             .contains(&header_audit::text::english("cli.progressListings").replace("{total}", "2")),
         "{stderr}"
     );
+    assert!(
+        stderr.contains(
+            &header_audit::text::english("cli.progressSourceMaps").replace("{total}", "2")
+        ),
+        "{stderr}"
+    );
     let report = report_of(stdout.as_bytes());
     assert_eq!(
         report["settings"]["exposedFiles"]["listings"],
         serde_json::json!({
             "kind": "asked",
-            "folders": [
-                {"path": "/assets/", "status": 404, "result": {"kind": "notListing"}},
-                {"path": "/uploads/2026/", "status": 200, "result": {"kind": "listing"}}
+            "paths": [
+                {"path": "/assets/", "status": 404, "result": {"kind": "notFound"}},
+                {"path": "/uploads/2026/", "status": 200, "result": {"kind": "found"}}
+            ],
+            "more": false
+        })
+    );
+    assert_eq!(
+        report["settings"]["exposedFiles"]["sourceMaps"],
+        serde_json::json!({
+            "kind": "asked",
+            "paths": [
+                {"path": "/assets/app.js.map", "status": 200, "result": {"kind": "found"}},
+                {"path": "/assets/vendor.js.map", "status": 404, "result": {"kind": "notFound"}}
             ],
             "more": false
         })
@@ -2933,6 +2964,7 @@ fn the_folders_the_page_loads_files_from_are_asked_after_the_files() {
         .find(|f| f["id"] == "exposedfiles")
         .cloned()
         .unwrap();
+    // A folder that lists its files comes before a source map.
     assert_eq!(finding["detailKey"], "detail.exposedFilesListing");
     assert_eq!(finding["status"], "review");
 }

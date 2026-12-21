@@ -23,7 +23,12 @@ export const LIST_SECONDS: number = list.listSeconds;
 
 /** The most folders of the files of one page asked whether they list their files. */
 export const MAX_LISTING_FOLDERS: number = list.maxListingFolders;
-const MAX_LISTING_PATH_BYTES: number = list.maxListingPathBytes;
+
+/** The most scripts of one page whose source maps are asked for. */
+export const MAX_SOURCE_MAPS: number = list.maxSourceMaps;
+
+/** The longest path taken from a page, as an address writes it. */
+const MAX_PAGE_PATH_BYTES: number = list.maxPagePathBytes;
 
 /** The most paths a user can add, and the longest one as an address writes it. */
 export const MAX_OWN_PATHS: number = list.maxOwnPaths;
@@ -63,28 +68,30 @@ export type Folder =
   | { kind: "overLimit"; path: string }
   | { kind: "stopped"; path: string };
 
-export type ListingResult =
-  | { kind: "listing" }
-  | { kind: "notListing" }
+/** Found: a list of the files of the folder, or a source map. */
+export type PathResult =
+  | { kind: "found" }
+  | { kind: "notFound" }
   | { kind: "rateLimited" }
   | { kind: "failed"; key: string }
   | { kind: "stopped" };
 
-/** One folder the page loads files from, such as /assets/js/, and its answer. */
-export interface ListingAnswer {
+/** One path taken from the page, such as /assets/js/ or /assets/app.js.map, and its answer. */
+export interface PathAnswer {
   path: string;
   status: number | null;
-  result: ListingResult;
+  result: PathResult;
 }
 
-/** Whether the folders the page loads files from show a list of their files. */
-export type Listings =
-  { kind: "pageNotRead" } | { kind: "asked"; folders: ListingAnswer[]; more: boolean };
+/** The answers of the paths of one kind taken from the page. */
+export type PagePaths =
+  { kind: "pageNotRead" } | { kind: "asked"; paths: PathAnswer[]; more: boolean };
 
 /**
  * What the error page of the origin the audit ended on is and which files could be
  * downloaded, then the same in the first folder of the address, then whether the
- * folders the page loads files from list them.
+ * folders the page loads files from list them and whether the source maps of its
+ * scripts can be downloaded.
  */
 export interface ExposedFiles {
   origin: string;
@@ -94,8 +101,73 @@ export interface ExposedFiles {
   /** The paths the user added, asked at the origin only. */
   ownPaths?: string[];
   folder?: Folder;
-  listings: Listings;
+  listings: PagePaths;
+  sourceMaps: PagePaths;
 }
+
+/** The endings of the name of a script file whose map is named after it. */
+const SCRIPT_ENDINGS = [".js", ".mjs", ".cjs"];
+
+/** Whether the last segment of a path names a script file, such as app.js. Mirrors script_file in Rust. */
+function isScriptFile(path: string) {
+  const name = (path.split("/").at(-1) ?? "").toLowerCase();
+  return SCRIPT_ENDINGS.some((ending) => name.length > ending.length && name.endsWith(ending));
+}
+
+/** What a path taken from the page is asked for, with its field, limit and texts. Mirrors PageProbe in Rust. */
+interface PageProbe {
+  field: "listings" | "sourceMaps";
+  max: number;
+  /** What this kind adds to a path as the collector of the page writes it. */
+  isPath: (path: string) => boolean;
+  texts: {
+    label: string;
+    notRead: string;
+    none: string;
+    asked: string;
+    found: string;
+    notFound: string;
+    stopped: string;
+    more: string;
+    moreText: string;
+  };
+}
+
+/** The folders of the page's files, then the maps of its scripts, in the order of the report. */
+const PAGE_PROBES: readonly PageProbe[] = [
+  {
+    field: "listings",
+    max: MAX_LISTING_FOLDERS,
+    isPath: (path) => path.length > 1 && path.endsWith("/"),
+    texts: {
+      label: "exposedFiles.listings",
+      notRead: "exposedFiles.listingsNotRead",
+      none: "exposedFiles.listingsNone",
+      asked: "exposedFiles.listingsAsked",
+      found: "exposedFiles.listingFound",
+      notFound: "exposedFiles.listingNot",
+      stopped: "exposedFiles.listingsStopped",
+      more: "exposedFiles.listingsMore",
+      moreText: "exposedFiles.listingsMoreText",
+    },
+  },
+  {
+    field: "sourceMaps",
+    max: MAX_SOURCE_MAPS,
+    isPath: (path) => path.endsWith(".map") && isScriptFile(path.slice(0, -".map".length)),
+    texts: {
+      label: "exposedFiles.sourceMaps",
+      notRead: "exposedFiles.sourceMapsNotRead",
+      none: "exposedFiles.sourceMapsNone",
+      asked: "exposedFiles.sourceMapsAsked",
+      found: "exposedFiles.sourceMapFound",
+      notFound: "exposedFiles.sourceMapNot",
+      stopped: "exposedFiles.sourceMapsStopped",
+      more: "exposedFiles.sourceMapsMore",
+      moreText: "exposedFiles.sourceMapsMoreText",
+    },
+  },
+];
 
 /** The answers of one place: the origin, or a folder with its path without the last slash as base. */
 interface ListOf {
@@ -317,30 +389,29 @@ function isFolder(value: unknown, originEnded: boolean): value is Folder {
   }
 }
 
-/** A folder of the files of a page: from the root to a slash, not the root, as a parsed address writes it. Mirrors valid_listing_folder in Rust. */
-function isListingFolderPath(path: unknown): path is string {
+/** A path of this kind as the collector of the page writes it, as a parsed address writes it. Mirrors PageProbe::valid_path in Rust. */
+function isPagePath(probe: PageProbe, path: unknown): path is string {
   if (
     typeof path !== "string" ||
-    path.length < 2 ||
-    path.length > MAX_LISTING_PATH_BYTES ||
+    path.length > MAX_PAGE_PATH_BYTES ||
     !path.startsWith("/") ||
-    !path.endsWith("/")
+    !probe.isPath(path)
   ) {
     return false;
   }
   try {
-    const url = new URL(`https://folder.invalid${path}`);
+    const url = new URL(`https://page.invalid${path}`);
     return url.pathname === path && url.search === "" && url.hash === "";
   } catch {
     return false;
   }
 }
 
-function isListingResult(value: unknown): value is ListingResult {
+function isPathResult(value: unknown): value is PathResult {
   if (!isObject(value)) return false;
   switch (value.kind) {
-    case "listing":
-    case "notListing":
+    case "found":
+    case "notFound":
     case "rateLimited":
     case "stopped":
       return hasOnly(value, ["kind"]);
@@ -351,13 +422,13 @@ function isListingResult(value: unknown): value is ListingResult {
   }
 }
 
-/** Mirrors ListingAnswer::valid in Rust. */
-function isListingAnswer(value: unknown): value is ListingAnswer {
+/** Mirrors PathAnswer::valid in Rust. */
+function isPathAnswer(probe: PageProbe, value: unknown): value is PathAnswer {
   if (
     !isObject(value) ||
     !hasOnly(value, ["path", "status", "result"]) ||
-    !isListingFolderPath(value.path) ||
-    !isListingResult(value.result)
+    !isPagePath(probe, value.path) ||
+    !isPathResult(value.result)
   ) {
     return false;
   }
@@ -366,33 +437,33 @@ function isListingAnswer(value: unknown): value is ListingAnswer {
   if (kind === "failed" || kind === "stopped") return status === null;
   if (typeof status !== "number" || !Number.isInteger(status)) return false;
   switch (kind) {
-    case "listing":
+    case "found":
       return status >= 200 && status <= 299;
     case "rateLimited":
       return status === 429;
-    case "notListing":
+    case "notFound":
       return status >= 100 && status <= 599 && status !== 429;
   }
 }
 
-/** At most MAX_LISTING_FOLDERS folders, each once. A folder asked for an earlier address keeps its answer, so a stopped folder can come before an asked one. Mirrors Listings::valid in Rust. */
-function isListings(value: unknown): value is Listings {
+/** At most as many paths as the kind asks, each once. A path asked for an earlier address keeps its answer, so a stopped path can come before an asked one. Mirrors PagePaths::valid in Rust. */
+function isPagePaths(probe: PageProbe, value: unknown): value is PagePaths {
   if (!isObject(value)) return false;
   switch (value.kind) {
     case "pageNotRead":
       return hasOnly(value, ["kind"]);
     case "asked": {
-      const { folders, more } = value;
+      const { paths, more } = value;
       if (
-        !hasOnly(value, ["kind", "folders", "more"]) ||
+        !hasOnly(value, ["kind", "paths", "more"]) ||
         typeof more !== "boolean" ||
-        !Array.isArray(folders) ||
-        folders.length > MAX_LISTING_FOLDERS ||
-        !folders.every(isListingAnswer)
+        !Array.isArray(paths) ||
+        paths.length > probe.max ||
+        !paths.every((answer) => isPathAnswer(probe, answer))
       ) {
         return false;
       }
-      return new Set(folders.map((answer: ListingAnswer) => answer.path)).size === folders.length;
+      return new Set(paths.map((answer: PathAnswer) => answer.path)).size === paths.length;
     }
     default:
       return false;
@@ -403,24 +474,29 @@ function isListings(value: unknown): value is Listings {
 export function isExposedFiles(value: unknown): value is ExposedFiles {
   if (
     !isObject(value) ||
-    !hasOnly(value, ["origin", "missingPage", "answers", "ownPaths", "folder", "listings"]) ||
+    !hasOnly(value, [
+      "origin",
+      "missingPage",
+      "answers",
+      "ownPaths",
+      "folder",
+      "listings",
+      "sourceMaps",
+    ]) ||
     typeof value.origin !== "string" ||
     !isWebOrigin(value.origin) ||
-    !isListings(value.listings) ||
+    !PAGE_PROBES.every((probe) => isPagePaths(probe, value[probe.field])) ||
     (Object.hasOwn(value, "ownPaths") && !isOwnPaths(value.ownPaths)) ||
     !isList(value.missingPage, value.answers, (value.ownPaths as string[] | undefined) ?? [])
   ) {
     return false;
   }
   const originEnded = ended(value.missingPage as MissingPage, value.answers as FileAnswer[]);
-  // The origin is asked first for each address, so once its list ended no folder
-  // of a page was asked, now or for an earlier address.
-  const listings = value.listings as Listings;
-  if (
-    originEnded &&
-    listings.kind === "asked" &&
-    listings.folders.some((answer) => answer.result.kind !== "stopped")
-  ) {
+  // The origin is asked first for each address, so once its list ended no path
+  // taken from a page was asked, now or for an earlier address.
+  const askedAfterEnd = (paths: PagePaths) =>
+    paths.kind === "asked" && paths.paths.some((answer) => answer.result.kind !== "stopped");
+  if (originEnded && PAGE_PROBES.some((probe) => askedAfterEnd(value[probe.field] as PagePaths))) {
     return false;
   }
   return !Object.hasOwn(value, "folder") || isFolder(value.folder, originEnded);
@@ -586,39 +662,40 @@ function folderText(folder: Folder, t: (key: string) => string) {
 }
 
 /**
- * What the page loads files from, a row for each folder that shows a list of its
- * files, a row for the other folders of each answer, the answers that ended the
- * requests, the folders not asked and whether there are more. Mirrors
- * Listings::push_rows in Rust.
+ * How many paths of this kind the page has, a row for each path where what was
+ * looked for was found, a row for the other paths of each answer, the answers
+ * that ended the requests, the paths not asked and whether there are more.
+ * Mirrors PagePaths::push_rows in Rust.
  */
-function listingRows(listings: Listings, t: (key: string) => string): Row[] {
-  const head = { key: "exposedFiles.listings", label: t("exposedFiles.listings") };
-  if (listings.kind === "pageNotRead") {
-    return [{ ...head, value: t("exposedFiles.listingsNotRead") }];
+function pagePathRows(probe: PageProbe, paths: PagePaths, t: (key: string) => string): Row[] {
+  const { texts } = probe;
+  const head = { key: texts.label, label: t(texts.label) };
+  if (paths.kind === "pageNotRead") {
+    return [{ ...head, value: t(texts.notRead) }];
   }
-  const { folders, more } = listings;
+  const { more } = paths;
   const rows: Row[] = [
     {
       ...head,
       value:
-        folders.length === 0 && !more
-          ? t("exposedFiles.listingsNone")
-          : fill(t("exposedFiles.listingsAsked"), { count: folders.length }),
+        paths.paths.length === 0 && !more
+          ? t(texts.none)
+          : fill(t(texts.asked), { count: paths.paths.length }),
     },
   ];
   const groups = new Map<string, string[]>();
   const endings: Row[] = [];
   const stopped: string[] = [];
-  for (const answer of folders) {
+  for (const answer of paths.paths) {
     const { path, result } = answer;
     const status = answer.status ?? "";
-    const key = `exposedFiles.listing:${path}`;
+    const key = `${probe.field}:${path}`;
     switch (result.kind) {
-      case "listing":
-        rows.push({ key, label: path, value: fill(t("exposedFiles.listingFound"), { status }) });
+      case "found":
+        rows.push({ key, label: path, value: fill(t(texts.found), { status }) });
         break;
-      case "notListing": {
-        const label = fill(t("exposedFiles.listingNot"), { status });
+      case "notFound": {
+        const label = fill(t(texts.notFound), { status });
         groups.set(label, [...(groups.get(label) ?? []), path]);
         break;
       }
@@ -637,22 +714,22 @@ function listingRows(listings: Listings, t: (key: string) => string): Row[] {
         break;
     }
   }
-  for (const [label, paths] of groups) {
-    rows.push({ key: `exposedFiles.listingGroup:${label}`, label, value: paths.join(", ") });
+  for (const [label, grouped] of groups) {
+    rows.push({ key: `${probe.field}.group:${label}`, label, value: grouped.join(", ") });
   }
   rows.push(...endings);
   if (stopped.length > 0) {
     rows.push({
-      key: "exposedFiles.listingsStopped",
-      label: t("exposedFiles.listingsStopped"),
-      value: fill(t("exposedFiles.listingsStoppedPaths"), { paths: stopped.join(", ") }),
+      key: texts.stopped,
+      label: t(texts.stopped),
+      value: fill(t("exposedFiles.pathsStoppedText"), { paths: stopped.join(", ") }),
     });
   }
   if (more) {
     rows.push({
-      key: "exposedFiles.listingsMore",
-      label: t("exposedFiles.listingsMore"),
-      value: fill(t("exposedFiles.listingsMoreText"), { count: MAX_LISTING_FOLDERS }),
+      key: texts.more,
+      label: t(texts.more),
+      value: fill(t(texts.moreText), { count: probe.max }),
     });
   }
   return rows;
@@ -660,7 +737,8 @@ function listingRows(listings: Listings, t: (key: string) => string): Row[] {
 
 /**
  * The origin and the rows of its list, then the folder and the rows of its list,
- * then the folders the page loads files from. Mirrors display_rows in Rust.
+ * then the folders the page loads files from and the maps of its scripts. Mirrors
+ * display_rows in Rust.
  */
 export function exposedFileRows(files: ExposedFiles, t: (key: string) => string) {
   const [root, folderList] = lists(files);
@@ -676,7 +754,7 @@ export function exposedFileRows(files: ExposedFiles, t: (key: string) => string)
     });
   }
   if (folderList) rows.push(...listRows(folderList, t));
-  rows.push(...listingRows(files.listings, t));
+  for (const probe of PAGE_PROBES) rows.push(...pagePathRows(probe, files[probe.field], t));
   return rows;
 }
 

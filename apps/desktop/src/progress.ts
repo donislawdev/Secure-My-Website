@@ -23,6 +23,8 @@ export function stepText(step: ScanStep, t: Translate): string | null {
       });
     case "listings":
       return fill(t("step.listings"), { sent: step.sent, total: step.total });
+    case "sourceMaps":
+      return fill(t("step.sourceMaps"), { sent: step.sent, total: step.total });
     default:
       return null;
   }

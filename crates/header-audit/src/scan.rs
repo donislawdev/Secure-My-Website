@@ -188,6 +188,9 @@ pub enum Step {
     },
     /// The folders the page loads files from, asked whether they list their files.
     Listings { sent: usize, total: usize },
+    /// The source maps of the scripts the page loads, asked whether they can be
+    /// downloaded.
+    SourceMaps { sent: usize, total: usize },
 }
 
 impl ScanPlan {
@@ -343,7 +346,7 @@ pub fn run(
         options.exposed_files.map(|own| {
             crate::exposed_files::Lists::new(
                 crate::exposed_files::ask_list,
-                crate::exposed_files::ask_listings,
+                crate::exposed_files::ask_page_paths,
                 own,
             )
         }),
@@ -359,8 +362,9 @@ pub struct ScanOptions {
     /// Checks HTTP/3 on each origin.
     pub probe_http3: bool,
     /// When set, asks each origin, and the first folder of each address, for files
-    /// that should never be public, each origin for the paths the user added, and
-    /// the folders each page loads files from whether they list their files.
+    /// that should never be public, each origin for the paths the user added, the
+    /// folders each page loads files from whether they list their files, and the
+    /// source maps of the scripts of each page.
     pub exposed_files: Option<crate::exposed_files::OwnPaths>,
 }
 
@@ -373,7 +377,12 @@ pub(crate) fn run_with(
     mut files_lists: Option<
         crate::exposed_files::Lists<
             impl FnMut(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,
-            impl FnMut(&str, &[String], &mut dyn FnMut()) -> Vec<crate::exposed_files::ListingAnswer>,
+            impl FnMut(
+                crate::exposed_files::PageProbe,
+                &str,
+                &[String],
+                &mut dyn FnMut(),
+            ) -> Vec<crate::exposed_files::PathAnswer>,
         >,
     >,
     stop: &AtomicBool,
@@ -408,8 +417,8 @@ pub(crate) fn run_with(
     // or folder reuses the answers.
     let mut files_probe = files_lists.as_mut().map(|lists| {
         move |target: &reqwest::Url,
-              folders: &crate::exposed_files::PageFolders,
-              step: &mut dyn FnMut(Step)| lists.for_address(target, folders, step)
+              page: &crate::exposed_files::PageFiles,
+              step: &mut dyn FnMut(Step)| lists.for_address(target, page, step)
     });
     // The plan checked the addresses for this mode. Never send a token it did not check.
     let mismatch = token.is_some() != (plan.authentication == RequestAuthentication::Bearer);

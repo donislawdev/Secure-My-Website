@@ -31,6 +31,7 @@ test("each step of a scan has its line in both languages", () => {
     { kind: "cors" },
     { kind: "exposedFiles", place: "https://shop.test/app/", sent: 34, total: 72 },
     { kind: "listings", sent: 1, total: 5 },
+    { kind: "sourceMaps", sent: 2, total: 3 },
   ];
   for (const language of ["en", "pl"] as const) {
     const t = translator(language);

@@ -127,6 +127,7 @@ mod tests {
             generator: None,
             meta_values: Vec::new(),
             folders: crate::page::folders::Folders::default(),
+            source_maps: crate::page::source_maps::SourceMaps::default(),
         }
     }
 

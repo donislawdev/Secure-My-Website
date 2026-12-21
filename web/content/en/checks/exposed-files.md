@@ -29,6 +29,9 @@ sources:
   - "[CWE-548: Exposure of Information Through Directory Listing](https://cwe.mitre.org/data/definitions/548.html)"
   - "[Apache: mod_autoindex](https://httpd.apache.org/docs/2.4/mod/mod_autoindex.html)"
   - "[nginx: autoindex](https://nginx.org/en/docs/http/ngx_http_autoindex_module.html)"
+  - "[ECMA-426: Source map format specification](https://tc39.es/ecma426/)"
+  - "[webpack: devtool](https://webpack.js.org/configuration/devtool/)"
+  - "[Vite: build.sourcemap](https://vite.dev/config/build-options#build-sourcemap)"
 ---
 
 ## What it is
@@ -36,6 +39,8 @@ sources:
 A web server publishes a folder, and anything left in it can be downloaded by anyone who knows its name. Some names are known to everybody: `.env` files with passwords and keys, the `.git` folder of a repository, `.htpasswd` with password hashes, a copy of `wp-config.php`, `configuration.php` or `settings.php` an editor left behind, keys for AWS or SSH, dumps of the database such as `backup.sql`, archives of the whole site such as `backup.zip`, the SQLite database of a Django or Laravel project, error logs of PHP and Laravel, and pages such as the Symfony profiler, `phpinfo.php` or the endpoints of a Spring Boot application. Automated scanners ask every site they find for them.
 
 A site left in debug mode is just as open. Its error page is meant for developers and shows the code, settings and addresses of the application to every visitor, and some debug tools, such as the Werkzeug console, run code on the server. A default error page of the server can also name its software and version.
+
+A source map published next to a script, such as `app.js.map` next to `app.js`, shows the source code the script was built from, often with its comments and the names of its files and folders. Many sites publish maps on purpose, but a map can also show code, keys or internal addresses that were never meant to be public.
 
 ## What the program looks at
 
@@ -51,6 +56,8 @@ Then it asks the same in the first folder of each address, because an applicatio
 
 Last, it asks whether the folders the page loads files from show a list of their files. If the page loads `/assets/js/app.js` and `/uploads/2026/photo.jpg`, it asks for `/assets/js/` and `/uploads/2026/`. It takes them from the page it read, only from the same site and never the root, at most {{< fact "exposedFilesMaxListingFolders" >}} for each address, a folder of scripts, one of styles, one of images and so on before a second of any kind. A folder asked for an earlier address of the scan keeps its answer. A list counts when the answer is HTML with the mark its server writes: the `Index of /` title of Apache, nginx, lighttpd, ASP.NET Core and http-server, the titles Python, Tomcat, Express and Jetty write, or the list of Go. A list of IIS or Caddy is not recognized. The report keeps the folder and whether it shows a list, never the names in it. When the page could not be read, no folder is asked, and the result says so.
 
+Then it asks whether the source maps of the scripts the page loads can be downloaded. If the page loads `/assets/app.4f2a.js`, it asks for `/assets/app.4f2a.js.map`, the name webpack, esbuild and Vite give the map, also when the script does not name it. It takes scripts whose file name ends in `.js`, `.mjs` or `.cjs`, only from the same site, the first {{< fact "exposedFilesMaxSourceMaps" >}} in the order of the page. A map asked for an earlier address of the scan keeps its answer. A map counts when the answer is JSON with `"version": 3` and a part of a source map, such as `mappings` or `sources`, as the source map standard describes it, so a page your site shows for every address does not count. A map kept inside the script, or under a name of its own, is not looked for. The report keeps the path of the map and whether it could be downloaded, never what is in it.
+
 You can add paths of your own, such as an archive named after your domain, `/example.com.zip`, or `/old-site/`, one per line in a UTF-8 text file: in the window, under {{< program "exposedFiles.option" >}}, choose {{< program "exposedFiles.ownOpen" >}}, and on the command line add `--exposed-files-from` with the file. Up to {{< fact "exposedFilesMaxOwnPaths" >}} paths, each from `/`, asked once for each site after the list and never in a folder. The program cannot know what such a file looks like, so a path counts when the site sends it and the answer differs from the page that does not exist in status, type or size. Open it to see what it is. A path already on the list, one with `?`, `#`, `..` or a backslash, and the memory dump of Spring Boot are refused before anything is sent, with the line of the file.
 
 Attackers ask for the same files, so the security tools of a site may block your address for a while. Turn it on only for sites you may test.
@@ -60,9 +67,9 @@ Attackers ask for the same files, so the security tools of a site may block your
 | Result | When |
 |---|---|
 | {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or a database, a dump of one or an archive of the site, such as `backup.sql`, `db.sqlite3` or `backup.zip`, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
-| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. Or a folder the page loads files from shows a list of its files. |
+| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. Or a folder the page loads files from shows a list of its files. Or the source map of a script the page loads can be downloaded. |
 | {{< status "info" >}} | No file on the list could be downloaded, but not every file or folder was asked, because the site asked to slow down or stopped answering, or the scan reached its limit of folders. |
-| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, the page that does not exist showed no debug page or server version, and no folder checked shows a list of its files. Files with other names can still be exposed. |
+| {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, the page that does not exist showed no debug page or server version, no folder checked shows a list of its files and no source map checked can be downloaded. Files with other names can still be exposed. |
 | {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |
 
 ## What to do
@@ -92,6 +99,8 @@ In Apache:
 If a file with passwords or keys could be downloaded, change every password and key in it. Removing the file does not undo a copy someone already made.
 
 Turn off lists of folders: in Apache remove `Indexes` from `Options`, as in `Options -Indexes`, in nginx leave `autoindex` off, which it is unless turned on, and in Tomcat keep the `listings` setting of the default servlet `false`. An `index.html` in the folder also hides its list. Then look at what the list showed, because anyone could open each file on it.
+
+Publish source maps only when you mean to. Turn them off in the build for the public site: in webpack set `devtool: false`, in Vite leave `build.sourcemap` off, and in esbuild leave out `--sourcemap`. If your error tracker needs the maps, upload them there and leave the `.map` files off the public server: the `hidden` setting of Vite and webpack only drops the comment in the script, the map file is still written next to it. If a map was public, look in it for keys, passwords and internal addresses, and change any you find.
 
 Keep backups and dumps of the database outside the published folder, and point the web server of a Django or Laravel site at its static or `public` folder, never at the project folder with its database. If a database could be downloaded, it held the data of your users: change the passwords and keys in it and check whether you must tell those people.
 

@@ -19,6 +19,7 @@ import {
   MAX_FOLDERS,
   MAX_LISTING_FOLDERS,
   MAX_OWN_PATHS,
+  MAX_SOURCE_MAPS,
   MISSING_PAGE,
 } from "../exposedFiles.ts";
 import { exampleReport, socialPreview } from "../social/content.ts";
@@ -36,6 +37,7 @@ function siteFacts(report: Report) {
     exposedFilesMissingPage: MISSING_PAGE,
     exposedFilesMaxFolders: MAX_FOLDERS,
     exposedFilesMaxListingFolders: MAX_LISTING_FOLDERS,
+    exposedFilesMaxSourceMaps: MAX_SOURCE_MAPS,
     exposedFilesMaxOwnPaths: MAX_OWN_PATHS,
     example: Object.fromEntries(
       languages.map((language) => [language, socialPreview(report, translator(language))]),

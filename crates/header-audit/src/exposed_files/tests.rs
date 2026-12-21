@@ -1,11 +1,12 @@
 use super::{
     BUDGET, Budget, DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, Folder, List,
-    ListRef, ListingAnswer, Lists, MAX_FOLDERS, MAX_LISTING_FOLDERS, MAX_READ_BYTES, MISSING_PAGE,
-    MissingPage, OwnPaths, PER_OWN_PATH, PageFolders, PageResult, ServerSoftware, Shape, ask_all,
-    first_folder, occurrences, own, recognize, valid_folder,
+    ListRef, Lists, MAX_FOLDERS, MAX_LISTING_FOLDERS, MAX_READ_BYTES, MISSING_PAGE, MissingPage,
+    OwnPaths, PER_OWN_PATH, PageFiles, PagePaths, PageProbe, PageResult, PathAnswer,
+    ServerSoftware, Shape, ask_all, first_folder, occurrences, own, recognize, valid_folder,
 };
 
 mod listings;
+mod source_maps;
 use reqwest::{Url, header::HeaderMap};
 use std::io::{Read, Write};
 
@@ -643,13 +644,14 @@ fn at_origin(origin: &str, list: List) -> ExposedFiles {
         answers: list.answers,
         own_paths: None,
         folder: None,
-        listings: super::Listings::PageNotRead {},
+        listings: PagePaths::PageNotRead {},
+        source_maps: PagePaths::PageNotRead {},
     }
 }
 
-/// Asks no folder for a list of its files: the page of these tests was not read.
-fn no_listings(_: &str, _: &[String], _: &mut dyn FnMut()) -> Vec<ListingAnswer> {
-    unreachable!("no folder of a page that was not read is asked")
+/// Asks no path taken from a page: the page of these tests was not read.
+fn no_page_paths(_: PageProbe, _: &str, _: &[String], _: &mut dyn FnMut()) -> Vec<PathAnswer> {
+    unreachable!("no path of a page that was not read is asked")
 }
 
 /// The missing page, then the first `count` files.
@@ -870,13 +872,13 @@ fn each_origin_and_folder_is_asked_once_and_folders_have_a_limit() {
                 clean()
             }
         },
-        no_listings,
+        no_page_paths,
         OwnPaths::default(),
     );
     let mut folder_of = |address: &str| {
         let files = lists.for_address(
             &Url::parse(address).unwrap(),
-            &PageFolders::NotRead,
+            &PageFiles::NotRead,
             &mut |_| {},
         );
         assert!(files.valid(), "{address}");
@@ -965,7 +967,8 @@ fn rows_show_files_found_one_by_one_and_the_rest_by_answer() {
         ],
         own_paths: None,
         folder: None,
-        listings: super::Listings::PageNotRead {},
+        listings: PagePaths::PageNotRead {},
+        source_maps: PagePaths::PageNotRead {},
     };
     assert!(files.valid());
     let language = crate::text::Language::En;
@@ -989,6 +992,7 @@ fn rows_show_files_found_one_by_one_and_the_rest_by_answer() {
             "/.env.local".to_owned(),
             language.text("exposedFiles.rest").to_owned(),
             language.text("exposedFiles.listings").to_owned(),
+            language.text("exposedFiles.sourceMaps").to_owned(),
         ]
     );
     assert!(rows[1].1.starts_with(MISSING_PAGE), "{}", rows[1].1);
@@ -1070,7 +1074,7 @@ fn rows_show_files_found_one_by_one_and_the_rest_by_answer() {
     files.answers.clear();
     assert!(files.valid());
     let rows = files.display_rows(language);
-    assert_eq!(rows.len(), 4, "{rows:?}");
+    assert_eq!(rows.len(), 5, "{rows:?}");
     assert_eq!(rows[1].1, fill("exposedFiles.rateLimited", "429"));
     assert!(rows[2].1.starts_with("/.env, /.git/HEAD"), "{}", rows[2].1);
     assert!(rows[2].1.contains("429"), "{}", rows[2].1);
@@ -1109,6 +1113,7 @@ fn the_rows_of_the_folder_follow_the_rows_of_the_origin() {
             "/app/.git/config",
             &text("exposedFiles.rest"),
             &text("exposedFiles.listings"),
+            &text("exposedFiles.sourceMaps"),
         ]
     );
     assert!(rows[3].1.starts_with("/app/"), "{}", rows[3].1);
@@ -1133,7 +1138,7 @@ fn the_rows_of_the_folder_follow_the_rows_of_the_origin() {
     });
     assert!(files.valid());
     let rows = files.display_rows(language);
-    assert_eq!(rows.len(), 5, "{rows:?}");
+    assert_eq!(rows.len(), 6, "{rows:?}");
     assert!(
         rows[3].1.contains(&MAX_FOLDERS.to_string()),
         "{}",
@@ -1196,7 +1201,8 @@ fn the_list_the_window_reads_is_this_list() {
         servers: serde_json::Map<String, serde_json::Value>,
         max_folders: usize,
         max_listing_folders: usize,
-        max_listing_path_bytes: usize,
+        max_source_maps: usize,
+        max_page_path_bytes: usize,
         /// The time one list of a site or a folder may take, for the note under
         /// the form.
         list_seconds: u64,
@@ -1219,7 +1225,8 @@ fn the_list_the_window_reads_is_this_list() {
             .collect(),
         max_folders: MAX_FOLDERS,
         max_listing_folders: MAX_LISTING_FOLDERS,
-        max_listing_path_bytes: super::MAX_LISTING_PATH_BYTES,
+        max_source_maps: super::MAX_SOURCE_MAPS,
+        max_page_path_bytes: super::MAX_PAGE_PATH_BYTES,
         list_seconds: BUDGET.as_secs(),
         max_own_paths: own::MAX_OWN_PATHS,
         max_own_path_bytes: own::MAX_OWN_PATH_BYTES,
@@ -1276,22 +1283,21 @@ fn only_answers_this_probe_can_produce_are_read_back() {
 /// A case as the program writes it. "every" is the answer of each file of the
 /// list and "except" the answers of named paths, at the origin and in the folder,
 /// so the cases hold when the list grows. "ownAnswers" follow them. Without
-/// "listings" the page was not read, and "listings": "omitted" leaves the field
-/// out. The desktop model test expands them the same way.
+/// "listings" or "sourceMaps" the page was not read, and "omitted" leaves the
+/// field out. The desktop model test expands them the same way.
 fn expand(files: &serde_json::Value) -> serde_json::Value {
     let mut files = files.clone();
     if let Some(object) = files.as_object_mut() {
-        match object.get("listings") {
-            None => {
-                object.insert(
-                    "listings".into(),
-                    serde_json::json!({ "kind": "pageNotRead" }),
-                );
+        for field in ["listings", "sourceMaps"] {
+            match object.get(field) {
+                None => {
+                    object.insert(field.into(), serde_json::json!({ "kind": "pageNotRead" }));
+                }
+                Some(paths) if paths == "omitted" => {
+                    object.remove(field);
+                }
+                Some(_) => {}
             }
-            Some(listings) if listings == "omitted" => {
-                object.remove("listings");
-            }
-            Some(_) => {}
         }
         expand_list(object);
         if let Some(folder) = object.get_mut("folder").and_then(|f| f.as_object_mut()) {
@@ -1476,12 +1482,12 @@ fn an_origin_asks_the_paths_of_the_user_and_its_folder_does_not() {
             }));
             list
         },
-        no_listings,
+        no_page_paths,
         added,
     );
     let files = lists.for_address(
         &Url::parse("https://shop.test/app/page").unwrap(),
-        &PageFolders::NotRead,
+        &PageFiles::NotRead,
         &mut |_| {},
     );
     drop(lists);

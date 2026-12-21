@@ -5,7 +5,7 @@
 //! per list, without query, fragment or user name, so a page with a million
 //! images costs a few counters. Nothing is requested.
 
-use super::folders::Folders;
+use super::{folders::Folders, source_maps::SourceMaps};
 use crate::http_entry::{MAX_ADDRESS_BYTES, saved_address, shown};
 use html5ever::tokenizer::Tag;
 use reqwest::Url;
@@ -224,6 +224,7 @@ pub(crate) struct Collector {
     referrer: Option<&'static str>,
     generator: Option<String>,
     folders: Folders,
+    source_maps: SourceMaps,
 }
 
 /// Referrer policies a meta element can set, after the HTML standard maps the
@@ -274,6 +275,7 @@ pub(crate) struct Collected {
     /// The content of the first `<meta name="generator">`, cut to 512 bytes.
     pub(crate) generator: Option<String>,
     pub(crate) folders: Folders,
+    pub(crate) source_maps: SourceMaps,
 }
 
 impl Collector {
@@ -290,6 +292,7 @@ impl Collector {
             referrer: None,
             generator: None,
             folders: Folders::default(),
+            source_maps: SourceMaps::default(),
         }
     }
 
@@ -304,6 +307,7 @@ impl Collector {
             referrer: self.referrer,
             generator: self.generator,
             folders: self.folders,
+            source_maps: self.source_maps,
         }
     }
 
@@ -494,6 +498,7 @@ impl Collector {
     fn used(&mut self, kind: ResourceKind, url: &Url) {
         self.insecure_use(kind, url);
         self.folders.record(kind, url, &self.page);
+        self.source_maps.record(kind, url, &self.page);
     }
 
     fn insecure_use(&mut self, kind: ResourceKind, url: &Url) {

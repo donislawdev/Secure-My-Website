@@ -102,6 +102,7 @@
   "exposedFilesMissingPage": "/secure-my-website-no-such-page",
   "exposedFilesMaxFolders": 3,
   "exposedFilesMaxListingFolders": 5,
+  "exposedFilesMaxSourceMaps": 5,
   "exposedFilesMaxOwnPaths": 100,
   "example": {
     "en": {

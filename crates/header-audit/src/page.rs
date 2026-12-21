@@ -12,6 +12,7 @@
 
 pub(crate) mod folders;
 mod resources;
+pub(crate) mod source_maps;
 
 pub(crate) use resources::{CodeItem, CodeKind, keep, trustworthy};
 pub use resources::{
@@ -75,6 +76,10 @@ pub struct PageContent {
     /// check, which saves the folders it asks. Never saved here.
     #[serde(skip)]
     pub(crate) folders: folders::Folders,
+    /// The source maps of the scripts the page loads from its origin, for the
+    /// exposed files check, which saves the maps it asks. Never saved here.
+    #[serde(skip)]
+    pub(crate) source_maps: source_maps::SourceMaps,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,6 +110,7 @@ impl PageContent {
             generator: None,
             meta_values: Vec::new(),
             folders: folders::Folders::default(),
+            source_maps: source_maps::SourceMaps::default(),
         }
     }
 
@@ -364,6 +370,7 @@ fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageConte
         generator: collected.generator,
         meta_values,
         folders: collected.folders,
+        source_maps: collected.source_maps,
     }
 }
 

@@ -41,7 +41,8 @@ export type ScanStep =
   | { kind: "cors" }
   /** Files that should not be public at a site or one of its folders: requests sent and the most it sends. */
   | { kind: "exposedFiles"; place: string; sent: number; total: number }
-  | { kind: "listings"; sent: number; total: number };
+  | { kind: "listings"; sent: number; total: number }
+  | { kind: "sourceMaps"; sent: number; total: number };
 
 /** The address the running scan is checking, and what it is waiting for. */
 export interface ScanProgress {

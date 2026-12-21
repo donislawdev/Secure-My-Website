@@ -54,12 +54,17 @@ const PER_OWN_PATH: Duration = Duration::from_secs(1);
 /// their files. Each costs one request.
 pub const MAX_LISTING_FOLDERS: usize = 5;
 
-/// The longest folder of the files of a page: as long as an address may be. A
-/// longer one is left out.
-pub const MAX_LISTING_PATH_BYTES: usize = crate::http_entry::MAX_ADDRESS_BYTES;
+/// The most source maps of the scripts of one page asked for. Each costs one
+/// request.
+pub const MAX_SOURCE_MAPS: usize = 5;
 
-/// The time the folders of one address may take together: about a second each.
-const LISTING_BUDGET: Duration = Duration::from_secs(5);
+/// The longest path taken from a page, a folder of its files or the map of a
+/// script: as long as an address may be. A longer one is left out.
+pub const MAX_PAGE_PATH_BYTES: usize = crate::http_entry::MAX_ADDRESS_BYTES;
+
+/// The time the paths of one kind taken from one page may take together: about
+/// a second each.
+const PAGE_PATHS_BUDGET: Duration = Duration::from_secs(5);
 
 /// One file asked for: where it is and what it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -402,7 +407,9 @@ pub struct ExposedFiles {
     )]
     pub folder: Option<Folder>,
     /// Whether the folders the page loads files from show a list of their files.
-    pub listings: Listings,
+    pub listings: PagePaths,
+    /// Whether the scripts the page loads have a source map next to them.
+    pub source_maps: PagePaths,
 }
 
 fn deserialize_own_paths<'de, D: serde::Deserializer<'de>>(
@@ -448,17 +455,120 @@ impl Folder {
     }
 }
 
-/// The folders of the files the audited page loads, chosen for one address.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum PageFolders {
-    /// The page was not read, so its files are not known.
-    NotRead,
-    /// At most [`MAX_LISTING_FOLDERS`] folders, and whether the page loads files
-    /// from more.
-    Read { folders: Vec<String>, more: bool },
+/// What a path taken from the audited page is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PageProbe {
+    /// A folder the page loads files from: does it show a list of its files?
+    Listing,
+    /// The map of a script the page loads: can it be downloaded?
+    SourceMap,
 }
 
-/// Whether the folders the page loads files from show a list of their files.
+/// The texts of the rows of one kind of path taken from the page.
+struct PageTexts {
+    label: &'static str,
+    not_read: &'static str,
+    none: &'static str,
+    asked: &'static str,
+    found: &'static str,
+    not_found: &'static str,
+    stopped: &'static str,
+    more: &'static str,
+    more_text: &'static str,
+}
+
+impl PageProbe {
+    /// The most paths of this kind asked for one address.
+    pub(crate) const fn max(self) -> usize {
+        match self {
+            Self::Listing => MAX_LISTING_FOLDERS,
+            Self::SourceMap => MAX_SOURCE_MAPS,
+        }
+    }
+
+    /// Whether `path` is one the collector of the page writes for this kind.
+    fn valid_path(self, path: &str) -> bool {
+        let written = path.len() <= MAX_PAGE_PATH_BYTES
+            && path.starts_with('/')
+            && Url::parse(&format!("https://page.invalid{path}"))
+                .is_ok_and(|url| url.path() == path);
+        written
+            && match self {
+                Self::Listing => path.len() > 1 && path.ends_with('/'),
+                Self::SourceMap => path
+                    .strip_suffix(".map")
+                    .is_some_and(crate::page::source_maps::script_file),
+            }
+    }
+
+    /// Whether the start of a 2xx answer is what is looked for.
+    fn found(self, bytes: &[u8], headers: &HeaderMap) -> bool {
+        match self {
+            Self::Listing => folder_listing(bytes, headers),
+            Self::SourceMap => source_map(bytes),
+        }
+    }
+
+    fn step(self, sent: usize, total: usize) -> Step {
+        match self {
+            Self::Listing => Step::Listings { sent, total },
+            Self::SourceMap => Step::SourceMaps { sent, total },
+        }
+    }
+
+    const fn texts(self) -> PageTexts {
+        match self {
+            Self::Listing => PageTexts {
+                label: "exposedFiles.listings",
+                not_read: "exposedFiles.listingsNotRead",
+                none: "exposedFiles.listingsNone",
+                asked: "exposedFiles.listingsAsked",
+                found: "exposedFiles.listingFound",
+                not_found: "exposedFiles.listingNot",
+                stopped: "exposedFiles.listingsStopped",
+                more: "exposedFiles.listingsMore",
+                more_text: "exposedFiles.listingsMoreText",
+            },
+            Self::SourceMap => PageTexts {
+                label: "exposedFiles.sourceMaps",
+                not_read: "exposedFiles.sourceMapsNotRead",
+                none: "exposedFiles.sourceMapsNone",
+                asked: "exposedFiles.sourceMapsAsked",
+                found: "exposedFiles.sourceMapFound",
+                not_found: "exposedFiles.sourceMapNot",
+                stopped: "exposedFiles.sourceMapsStopped",
+                more: "exposedFiles.sourceMapsMore",
+                more_text: "exposedFiles.sourceMapsMoreText",
+            },
+        }
+    }
+}
+
+/// Paths of one kind chosen from the audited page: at most as many as its kind
+/// asks, and whether the page has more.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Chosen {
+    pub paths: Vec<String>,
+    pub more: bool,
+}
+
+impl From<(Vec<String>, bool)> for Chosen {
+    fn from((paths, more): (Vec<String>, bool)) -> Self {
+        Self { paths, more }
+    }
+}
+
+/// The paths taken from the audited page for one address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PageFiles {
+    /// The page was not read, so its files are not known.
+    NotRead,
+    /// The folders its files are in and the maps of its scripts.
+    Read { folders: Chosen, maps: Chosen },
+}
+
+/// The answers of the paths of one kind taken from the page: the folders of its
+/// files, or the maps of its scripts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     rename_all = "camelCase",
@@ -466,36 +576,38 @@ pub(crate) enum PageFolders {
     tag = "kind",
     deny_unknown_fields
 )]
-pub enum Listings {
-    /// The page was not read, so the folders of its files are not known.
+pub enum PagePaths {
+    /// The page was not read, so the files it loads are not known.
     PageNotRead {},
-    /// The folders chosen, in the order chosen, at most [`MAX_LISTING_FOLDERS`].
-    /// Empty when the page loads no file from a folder of its origin.
+    /// The paths chosen, in the order chosen, at most as many as the kind asks.
+    /// Empty when the page loads no such file from its origin.
     Asked {
-        folders: Vec<ListingAnswer>,
-        /// The page loads files from other folders of its origin, not asked.
+        paths: Vec<PathAnswer>,
+        /// The page has more of them, not asked.
         more: bool,
     },
 }
 
-/// The answer of one folder asked whether it shows a list of its files.
+/// The answer of one path taken from the page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ListingAnswer {
-    /// The folder, such as /assets/js/, as a parsed address writes it.
+pub struct PathAnswer {
+    /// The path, such as /assets/js/ or /assets/app.js.map, as a parsed address
+    /// writes it.
     pub path: String,
     /// The HTTP status, when a response came.
     pub status: Option<u16>,
-    pub result: ListingResult,
+    pub result: PathResult,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind", deny_unknown_fields)]
-pub enum ListingResult {
-    /// A 2xx answer whose start is a list of the files of the folder.
-    Listing {},
-    /// Any other answer: an error, a redirect, or a page that is no list.
-    NotListing {},
+pub enum PathResult {
+    /// A 2xx answer whose start is what was looked for: a list of the files of
+    /// the folder, or a source map.
+    Found {},
+    /// Any other answer: an error, a redirect, or something else.
+    NotFound {},
     /// 429: the site asked to slow down. Nothing more is sent to it.
     RateLimited {},
     /// No usable response. Nothing more is sent to the origin.
@@ -505,7 +617,7 @@ pub enum ListingResult {
     Stopped {},
 }
 
-impl ListingResult {
+impl PathResult {
     /// Whether nothing more is sent after this answer.
     const fn ends(&self) -> bool {
         matches!(self, Self::RateLimited {} | Self::Failed { .. })
@@ -621,35 +733,35 @@ pub(crate) struct Lists<F, G> {
     /// base address, such as https://shop.test or https://shop.test/app, and
     /// calls the last argument after each request.
     ask: F,
-    /// Asks folders of an origin, in order, whether they show a list of their
-    /// files, as [`ask_listings`] does.
-    ask_listings: G,
+    /// Asks paths of one kind taken from a page under an origin, in order, as
+    /// [`ask_page_paths`] does.
+    ask_paths: G,
     /// Asked at each origin, never in a folder.
     own: OwnPaths,
     origins: Vec<(String, List)>,
     folders: Vec<(String, String, List)>,
-    /// The folders asked for a list of their files, with their origin.
-    listings: Vec<(String, ListingAnswer)>,
+    /// The paths taken from pages and asked, with their kind and origin.
+    page_paths: Vec<(PageProbe, String, PathAnswer)>,
 }
 
 impl<F, G> Lists<F, G>
 where
     F: FnMut(&str, &[String], &mut dyn FnMut()) -> List,
-    G: FnMut(&str, &[String], &mut dyn FnMut()) -> Vec<ListingAnswer>,
+    G: FnMut(PageProbe, &str, &[String], &mut dyn FnMut()) -> Vec<PathAnswer>,
 {
-    pub(crate) const fn new(ask: F, ask_listings: G, own: OwnPaths) -> Self {
+    pub(crate) const fn new(ask: F, ask_paths: G, own: OwnPaths) -> Self {
         Self {
             ask,
-            ask_listings,
+            ask_paths,
             own,
             origins: Vec::new(),
             folders: Vec::new(),
-            listings: Vec::new(),
+            page_paths: Vec::new(),
         }
     }
 
     /// Whether a 429 or a failed request ended a list of the origin or of one of
-    /// its folders, or a folder asked for a list of its files.
+    /// its folders, or a path taken from one of its pages.
     fn ended(&self, origin: &str) -> bool {
         self.origins
             .iter()
@@ -659,19 +771,20 @@ where
                 .iter()
                 .any(|(of, _, list)| of == origin && list.ended())
             || self
-                .listings
+                .page_paths
                 .iter()
-                .any(|(of, answer)| of == origin && answer.result.ends())
+                .any(|(_, of, answer)| of == origin && answer.result.ends())
     }
 
     /// The answers for the address an audit ended on: its origin, the first
-    /// folder of its address, then the folders its page loads files from. A
-    /// folder asked before keeps its answers. Once a request to the origin ended,
-    /// no new folder is asked. `step` hears each place asked and each request.
+    /// folder of its address, then the folders its page loads files from and the
+    /// maps of its scripts. A folder or path asked before keeps its answers. Once
+    /// a request to the origin ended, nothing new is asked. `step` hears each
+    /// place asked and each request.
     pub(crate) fn for_address(
         &mut self,
         target: &Url,
-        page: &PageFolders,
+        page: &PageFiles,
         step: &mut dyn FnMut(Step),
     ) -> ExposedFiles {
         let origin = target.origin().ascii_serialization();
@@ -729,7 +842,13 @@ where
                 .push((origin.clone(), path.clone(), list.clone()));
             asked(path, list)
         });
-        let listings = self.listings_for(&origin, page, step);
+        let (listings, source_maps) = match page {
+            PageFiles::NotRead => (PagePaths::PageNotRead {}, PagePaths::PageNotRead {}),
+            PageFiles::Read { folders, maps } => (
+                self.paths_for(PageProbe::Listing, &origin, folders, step),
+                self.paths_for(PageProbe::SourceMap, &origin, maps, step),
+            ),
+        };
         ExposedFiles {
             origin,
             missing_page: root.missing_page,
@@ -737,61 +856,61 @@ where
             own_paths: (!self.own.is_empty()).then(|| self.own.as_slice().to_vec()),
             folder,
             listings,
+            source_maps,
         }
     }
 
-    /// The folders the page loads files from. A folder asked before keeps its
+    /// The paths of one kind taken from the page. A path asked before keeps its
     /// answer, the others are asked together unless a request to the origin
-    /// ended. A folder without an answer is recorded as stopped.
-    fn listings_for(
+    /// ended. A path without an answer is recorded as stopped.
+    fn paths_for(
         &mut self,
+        probe: PageProbe,
         origin: &str,
-        page: &PageFolders,
+        chosen: &Chosen,
         step: &mut dyn FnMut(Step),
-    ) -> Listings {
-        let PageFolders::Read { folders, more } = page else {
-            return Listings::PageNotRead {};
+    ) -> PagePaths {
+        let known = |seen: &[(PageProbe, String, PathAnswer)], path: &str| {
+            seen.iter()
+                .find(|(kind, of, answer)| *kind == probe && of == origin && answer.path == path)
+                .map(|(_, _, answer)| answer.clone())
         };
-        let known = |listings: &[(String, ListingAnswer)], path: &str| {
-            listings
-                .iter()
-                .find(|(of, answer)| of == origin && answer.path == path)
-                .map(|(_, answer)| answer.clone())
-        };
-        let new: Vec<String> = folders
+        let new: Vec<String> = chosen
+            .paths
             .iter()
-            .filter(|path| known(&self.listings, path).is_none())
+            .filter(|path| known(&self.page_paths, path).is_none())
             .cloned()
             .collect();
         if !new.is_empty() && !self.ended(origin) {
             let total = new.len();
             let answers = counted(
                 step,
-                |sent| Step::Listings { sent, total },
-                |sent| (self.ask_listings)(origin, &new, sent),
+                |sent| probe.step(sent, total),
+                |sent| (self.ask_paths)(probe, origin, &new, sent),
             );
             for answer in answers {
                 if new.contains(&answer.path)
-                    && answer.result != (ListingResult::Stopped {})
-                    && known(&self.listings, &answer.path).is_none()
+                    && answer.result != (PathResult::Stopped {})
+                    && known(&self.page_paths, &answer.path).is_none()
                 {
-                    self.listings.push((origin.to_owned(), answer));
+                    self.page_paths.push((probe, origin.to_owned(), answer));
                 }
             }
         }
-        let folders = folders
+        let paths = chosen
+            .paths
             .iter()
             .map(|path| {
-                known(&self.listings, path).unwrap_or_else(|| ListingAnswer {
+                known(&self.page_paths, path).unwrap_or_else(|| PathAnswer {
                     path: path.clone(),
                     status: None,
-                    result: ListingResult::Stopped {},
+                    result: PathResult::Stopped {},
                 })
             })
             .collect();
-        Listings::Asked {
-            folders,
-            more: *more,
+        PagePaths::Asked {
+            paths,
+            more: chosen.more,
         }
     }
 }
@@ -1173,20 +1292,23 @@ fn recognize(bytes: &[u8]) -> PageResult {
     }
 }
 
-/// Asks each folder under `origin`, such as https://shop.test, whether it shows a
-/// list of its files, in order and within [`LISTING_BUDGET`]. After a 429 or a
-/// failed request the rest are not asked. `sent` is called after each request.
-pub(crate) fn ask_listings(
+/// Asks each path of one kind taken from a page under `origin`, such as
+/// https://shop.test, in order and within [`PAGE_PATHS_BUDGET`]: each folder
+/// whether it shows a list of its files, each source map whether it can be
+/// downloaded. After a 429 or a failed request the rest are not asked. `sent` is
+/// called after each request.
+pub(crate) fn ask_page_paths(
+    probe: PageProbe,
     origin: &str,
-    folders: &[String],
+    paths: &[String],
     sent: &mut dyn FnMut(),
-) -> Vec<ListingAnswer> {
+) -> Vec<PathAnswer> {
     match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
-        Ok(client) => ask_folders(&client, origin, folders, sent),
-        Err(error) => in_turn(folders, |_| {
+        Ok(client) => ask_paths(&client, probe, origin, paths, sent),
+        Err(error) => in_turn(paths, |_| {
             (
                 None,
-                ListingResult::Failed {
+                PathResult::Failed {
                     key: error.key().to_owned(),
                 },
             )
@@ -1194,16 +1316,17 @@ pub(crate) fn ask_listings(
     }
 }
 
-/// [`ask_listings`] with any client, so tests can use a local port.
-fn ask_folders(
+/// [`ask_page_paths`] with any client, so tests can use a local port.
+fn ask_paths(
     client: &Client,
+    probe: PageProbe,
     origin: &str,
-    folders: &[String],
+    paths: &[String],
     sent: &mut dyn FnMut(),
-) -> Vec<ListingAnswer> {
-    let budget = Budget::new(LISTING_BUDGET);
-    in_turn(folders, |path| {
-        let answer = ask_listing(client, origin, path, budget);
+) -> Vec<PathAnswer> {
+    let budget = Budget::new(PAGE_PATHS_BUDGET);
+    in_turn(paths, |path| {
+        let answer = ask_path(client, probe, origin, path, budget);
         sent();
         answer
     })
@@ -1224,22 +1347,22 @@ fn counted<T>(
     })
 }
 
-/// The answer of each folder from `ask`, and stopped after one that ends.
+/// The answer of each path from `ask`, and stopped after one that ends.
 fn in_turn(
-    folders: &[String],
-    mut ask: impl FnMut(&str) -> (Option<u16>, ListingResult),
-) -> Vec<ListingAnswer> {
+    paths: &[String],
+    mut ask: impl FnMut(&str) -> (Option<u16>, PathResult),
+) -> Vec<PathAnswer> {
     let mut ended = false;
-    folders
+    paths
         .iter()
         .map(|path| {
             let (status, result) = if ended {
-                (None, ListingResult::Stopped {})
+                (None, PathResult::Stopped {})
             } else {
                 ask(path)
             };
             ended |= result.ends();
-            ListingAnswer {
+            PathAnswer {
                 path: path.clone(),
                 status,
                 result,
@@ -1248,26 +1371,27 @@ fn in_turn(
         .collect()
 }
 
-fn ask_listing(
+fn ask_path(
     client: &Client,
+    probe: PageProbe,
     origin: &str,
     path: &str,
     budget: Budget,
-) -> (Option<u16>, ListingResult) {
+) -> (Option<u16>, PathResult) {
     match request(
         client,
         origin,
         path,
         budget,
         |status| (200..300).contains(&status),
-        |bytes, _, headers| folder_listing(bytes, headers),
+        |bytes, _, headers| probe.found(bytes, headers),
     ) {
-        Ok((429, _)) => (Some(429), ListingResult::RateLimited {}),
-        Ok((status, Some(true))) => (Some(status), ListingResult::Listing {}),
-        Ok((status, _)) => (Some(status), ListingResult::NotListing {}),
+        Ok((429, _)) => (Some(429), PathResult::RateLimited {}),
+        Ok((status, Some(true))) => (Some(status), PathResult::Found {}),
+        Ok((status, _)) => (Some(status), PathResult::NotFound {}),
         Err(error) => (
             None,
-            ListingResult::Failed {
+            PathResult::Failed {
                 key: error.key().to_owned(),
             },
         ),
@@ -1314,6 +1438,72 @@ fn go_listing(bytes: &[u8]) -> bool {
     };
     rest.strip_prefix(b"<pre>\n")
         .is_some_and(|rest| rest.starts_with(b"<a href=\"") || rest.starts_with(b"</pre>"))
+}
+
+/// The members of a source map (ECMA-426) other than version and file. One of
+/// them at the top level next to "version": 3 tells a source map from any other
+/// JSON.
+const SOURCE_MAP_KEYS: [&str; 8] = [
+    "mappings",
+    "sources",
+    "sourcesContent",
+    "names",
+    "sections",
+    "sourceRoot",
+    "ignoreList",
+    "x_google_ignoreList",
+];
+
+/// Whether the start of an answer is a source map (ECMA-426): a JSON object with
+/// "version": 3 and another member of a source map at its top level. Browsers
+/// skip a first line that starts with )]}', and so does this. The members read
+/// before the cut count, since generators often write "mappings" after the
+/// whole source code in "sourcesContent".
+fn source_map(bytes: &[u8]) -> bool {
+    let mut rest = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    if rest.starts_with(b")]}'") {
+        let Some(end) = rest.iter().position(|b| matches!(b, b'\n' | b'\r')) else {
+            return false;
+        };
+        rest = &rest[end..];
+    }
+    let mut keys = MapKeys::default();
+    // A cut answer ends in an error, after the members read before the cut.
+    let _ = serde::Deserializer::deserialize_map(
+        &mut serde_json::Deserializer::from_slice(rest),
+        &mut keys,
+    );
+    keys.version && keys.other
+}
+
+/// What the top level of a JSON object showed, as far as it was read.
+#[derive(Default)]
+struct MapKeys {
+    /// "version" is the number 3, written 3 or 3.0 as JSON allows, not "3".
+    version: bool,
+    /// One of [`SOURCE_MAP_KEYS`] came.
+    other: bool,
+}
+
+impl<'de> serde::de::Visitor<'de> for &mut MapKeys {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("a JSON object")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while let Some(key) = map.next_key::<String>()? {
+            if key == "version" {
+                let value: serde_json::Value = map.next_value()?;
+                self.version = value.as_f64() == Some(3.0);
+            } else {
+                self.other |= SOURCE_MAP_KEYS.contains(&key.as_str());
+                map.next_value::<serde::de::IgnoredAny>()?;
+            }
+        }
+        Ok(())
+    }
 }
 
 fn ask(
@@ -1887,8 +2077,19 @@ impl ExposedFiles {
         for folder in lists {
             folder.push_rows(language, &mut rows);
         }
-        self.listings.push_rows(language, &mut rows);
+        for (probe, paths) in self.page_paths() {
+            paths.push_rows(probe, language, &mut rows);
+        }
         rows
+    }
+
+    /// The paths taken from the page, each with its kind: the folders of its
+    /// files, then the maps of its scripts.
+    pub(crate) fn page_paths(&self) -> [(PageProbe, &PagePaths); 2] {
+        [
+            (PageProbe::Listing, &self.listings),
+            (PageProbe::SourceMap, &self.source_maps),
+        ]
     }
 
     /// Answers this program can write: a web origin, its list with the paths the
@@ -1907,16 +2108,17 @@ impl ExposedFiles {
             return false;
         }
         // The origin is asked first for each address, so once its list ended no
-        // folder of a page was asked, now or for an earlier address.
-        if !self.listings.valid()
-            || (root.ended()
-                && self
-                    .listings
-                    .answers()
-                    .iter()
-                    .any(|answer| answer.result != ListingResult::Stopped {}))
-        {
-            return false;
+        // path taken from a page was asked, now or for an earlier address.
+        for (probe, paths) in self.page_paths() {
+            if !paths.valid(probe)
+                || (root.ended()
+                    && paths
+                        .answers()
+                        .iter()
+                        .any(|answer| answer.result != PathResult::Stopped {}))
+            {
+                return false;
+            }
         }
         let Some(folder) = &self.folder else {
             return true;
@@ -1937,46 +2139,41 @@ fn fill<const N: usize>(language: Language, key: &str, values: [(&str, String); 
     crate::text::fill(language.text(key), &values.into_iter().collect())
 }
 
-impl Listings {
-    /// The folders asked, empty when the page was not read.
-    pub(crate) fn answers(&self) -> &[ListingAnswer] {
+impl PagePaths {
+    /// The paths asked, empty when the page was not read.
+    pub(crate) fn answers(&self) -> &[PathAnswer] {
         match self {
             Self::PageNotRead {} => &[],
-            Self::Asked { folders, .. } => folders,
+            Self::Asked { paths, .. } => paths,
         }
     }
 
-    /// Whether every folder asked answered with no list of its files. True when
+    /// Whether every path asked answered without what was looked for. True when
     /// none was asked: the files of the page are a sample, like the list of files.
     pub(crate) fn clean(&self) -> bool {
         self.answers()
             .iter()
-            .all(|answer| answer.result == ListingResult::NotListing {})
+            .all(|answer| answer.result == PathResult::NotFound {})
     }
 
-    /// What the page loads files from, a row for each folder that shows a list of
-    /// its files, a row for the other folders of each answer, the answers that
-    /// ended the requests, the folders not asked and whether there are more.
-    fn push_rows(&self, language: Language, rows: &mut Vec<(String, String)>) {
-        let label = language.text("exposedFiles.listings").to_owned();
-        let Self::Asked { folders, more } = self else {
-            rows.push((
-                label,
-                language.text("exposedFiles.listingsNotRead").to_owned(),
-            ));
+    /// How many paths of this kind the page has, a row for each path where what
+    /// was looked for was found, a row for the other paths of each answer, the
+    /// answers that ended the requests, the paths not asked and whether there are
+    /// more.
+    fn push_rows(&self, probe: PageProbe, language: Language, rows: &mut Vec<(String, String)>) {
+        let texts = probe.texts();
+        let label = language.text(texts.label).to_owned();
+        let Self::Asked { paths, more } = self else {
+            rows.push((label, language.text(texts.not_read).to_owned()));
             return;
         };
-        let value = if folders.is_empty() && !more {
-            language.text("exposedFiles.listingsNone").to_owned()
+        let value = if paths.is_empty() && !more {
+            language.text(texts.none).to_owned()
         } else {
-            fill(
-                language,
-                "exposedFiles.listingsAsked",
-                [("count", folders.len().to_string())],
-            )
+            fill(language, texts.asked, [("count", paths.len().to_string())])
         };
         rows.push((label, value));
-        let status = |answer: &ListingAnswer| {
+        let status = |answer: &PathAnswer| {
             answer
                 .status
                 .map(|status| status.to_string())
@@ -1985,29 +2182,21 @@ impl Listings {
         let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
         let mut endings = Vec::new();
         let mut stopped = Vec::new();
-        for answer in folders {
+        for answer in paths {
             let path = answer.path.as_str();
             match &answer.result {
-                ListingResult::Listing {} => rows.push((
+                PathResult::Found {} => rows.push((
                     path.to_owned(),
-                    fill(
-                        language,
-                        "exposedFiles.listingFound",
-                        [("status", status(answer))],
-                    ),
+                    fill(language, texts.found, [("status", status(answer))]),
                 )),
-                ListingResult::NotListing {} => {
-                    let label = fill(
-                        language,
-                        "exposedFiles.listingNot",
-                        [("status", status(answer))],
-                    );
+                PathResult::NotFound {} => {
+                    let label = fill(language, texts.not_found, [("status", status(answer))]);
                     match groups.iter_mut().find(|(seen, _)| *seen == label) {
                         Some((_, paths)) => paths.push(path),
                         None => groups.push((label, vec![path])),
                     }
                 }
-                ListingResult::RateLimited {} => endings.push((
+                PathResult::RateLimited {} => endings.push((
                     path.to_owned(),
                     fill(
                         language,
@@ -2015,7 +2204,7 @@ impl Listings {
                         [("status", status(answer))],
                     ),
                 )),
-                ListingResult::Failed { key } => endings.push((
+                PathResult::Failed { key } => endings.push((
                     path.to_owned(),
                     fill(
                         language,
@@ -2023,7 +2212,7 @@ impl Listings {
                         [("reason", language.text(key).to_owned())],
                     ),
                 )),
-                ListingResult::Stopped {} => stopped.push(path),
+                PathResult::Stopped {} => stopped.push(path),
             }
         }
         rows.extend(
@@ -2034,64 +2223,52 @@ impl Listings {
         rows.extend(endings);
         if !stopped.is_empty() {
             rows.push((
-                language.text("exposedFiles.listingsStopped").to_owned(),
+                language.text(texts.stopped).to_owned(),
                 fill(
                     language,
-                    "exposedFiles.listingsStoppedPaths",
+                    "exposedFiles.pathsStoppedText",
                     [("paths", stopped.join(", "))],
                 ),
             ));
         }
         if *more {
             rows.push((
-                language.text("exposedFiles.listingsMore").to_owned(),
+                language.text(texts.more).to_owned(),
                 fill(
                     language,
-                    "exposedFiles.listingsMoreText",
-                    [("count", MAX_LISTING_FOLDERS.to_string())],
+                    texts.more_text,
+                    [("count", probe.max().to_string())],
                 ),
             ));
         }
     }
 
-    /// Answers this program can write: at most [`MAX_LISTING_FOLDERS`] folders,
-    /// each once. A folder asked for an earlier address keeps its answer, so a
-    /// stopped folder can come before an asked one.
-    fn valid(&self) -> bool {
-        let folders = self.answers();
-        folders.len() <= MAX_LISTING_FOLDERS
-            && folders.iter().enumerate().all(|(at, answer)| {
-                answer.valid() && !folders[..at].iter().any(|seen| seen.path == answer.path)
+    /// Answers this program can write: at most as many paths as the kind asks,
+    /// each once. A path asked for an earlier address keeps its answer, so a
+    /// stopped path can come before an asked one.
+    fn valid(&self, probe: PageProbe) -> bool {
+        let paths = self.answers();
+        paths.len() <= probe.max()
+            && paths.iter().enumerate().all(|(at, answer)| {
+                answer.valid(probe) && !paths[..at].iter().any(|seen| seen.path == answer.path)
             })
     }
 }
 
-impl ListingAnswer {
-    fn valid(&self) -> bool {
-        valid_listing_folder(&self.path)
+impl PathAnswer {
+    fn valid(&self, probe: PageProbe) -> bool {
+        probe.valid_path(&self.path)
             && match (&self.result, self.status) {
-                (ListingResult::Listing {}, Some(code)) => (200..300).contains(&code),
-                (ListingResult::NotListing {}, Some(code)) => {
-                    (100..=599).contains(&code) && code != 429
-                }
-                (ListingResult::RateLimited {}, Some(code)) => code == 429,
-                (ListingResult::Failed { key }, None) => {
+                (PathResult::Found {}, Some(code)) => (200..300).contains(&code),
+                (PathResult::NotFound {}, Some(code)) => (100..=599).contains(&code) && code != 429,
+                (PathResult::RateLimited {}, Some(code)) => code == 429,
+                (PathResult::Failed { key }, None) => {
                     crate::text::resource_key(key, "error.").is_some()
                 }
-                (ListingResult::Stopped {}, None) => true,
+                (PathResult::Stopped {}, None) => true,
                 _ => false,
             }
     }
-}
-
-/// A folder of the files of a page as the collector writes it: from the root to
-/// a slash, not the root, as a parsed address writes it.
-fn valid_listing_folder(path: &str) -> bool {
-    path.len() <= MAX_LISTING_PATH_BYTES
-        && path.len() > 1
-        && path.starts_with('/')
-        && path.ends_with('/')
-        && Url::parse(&format!("https://folder.invalid{path}")).is_ok_and(|url| url.path() == path)
 }
 
 impl ListRef<'_> {

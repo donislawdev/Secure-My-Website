@@ -2,8 +2,8 @@
 
 use super::{client, content_type, response, server};
 use crate::exposed_files::{
-    FILES, Folder, ListingAnswer, ListingResult, Listings, Lists, MAX_LISTING_FOLDERS, OwnPaths,
-    PageFolders, ask_folders, folder_listing,
+    Chosen, FILES, Folder, Lists, MAX_LISTING_FOLDERS, OwnPaths, PageFiles, PagePaths, PageProbe,
+    PathAnswer, PathResult, ask_paths, folder_listing,
 };
 use crate::scan::Step;
 use reqwest::Url;
@@ -136,8 +136,8 @@ fn html(status: &str, body: &[u8]) -> Vec<u8> {
     response(status, "Content-Type: text/html\r\n", body)
 }
 
-fn answer(path: &str, status: Option<u16>, result: ListingResult) -> ListingAnswer {
-    ListingAnswer {
+fn answer(path: &str, status: Option<u16>, result: PathResult) -> PathAnswer {
+    PathAnswer {
         path: path.into(),
         status,
         result,
@@ -164,16 +164,22 @@ fn each_folder_is_asked_once_in_order_and_only_the_start_of_its_answer_counts() 
         .map(str::to_owned)
         .to_vec();
     let mut sent = 0;
-    let answers = ask_folders(&client(), &origin, &folders, &mut || sent += 1);
+    let answers = ask_paths(
+        &client(),
+        PageProbe::Listing,
+        &origin,
+        &folders,
+        &mut || sent += 1,
+    );
     // One GET for each folder, in order, and no redirect followed.
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), folders);
     assert_eq!(sent, folders.len());
-    let not = || ListingResult::NotListing {};
+    let not = || PathResult::NotFound {};
     assert_eq!(
         answers,
         [
-            answer("/open/", Some(200), ListingResult::Listing {}),
-            answer("/big/", Some(200), ListingResult::Listing {}),
+            answer("/open/", Some(200), PathResult::Found {}),
+            answer("/big/", Some(200), PathResult::Found {}),
             answer("/closed/", Some(403), not()),
             answer("/moved/", Some(301), not()),
             answer("/home/", Some(200), not()),
@@ -181,17 +187,17 @@ fn each_folder_is_asked_once_in_order_and_only_the_start_of_its_answer_counts() 
         ]
     );
     // An address asks at most MAX_LISTING_FOLDERS, and says there are more.
-    let listings = Listings::Asked {
-        folders: answers[..MAX_LISTING_FOLDERS].to_vec(),
+    let listings = PagePaths::Asked {
+        paths: answers[..MAX_LISTING_FOLDERS].to_vec(),
         more: true,
     };
-    assert!(listings.valid());
+    assert!(listings.valid(PageProbe::Listing));
     assert!(!listings.clean());
-    let too_many = Listings::Asked {
-        folders: answers,
+    let too_many = PagePaths::Asked {
+        paths: answers,
         more: true,
     };
-    assert!(!too_many.valid());
+    assert!(!too_many.valid(PageProbe::Listing));
 }
 
 #[test]
@@ -201,49 +207,58 @@ fn a_rate_limit_or_a_failed_request_stops_the_other_folders() {
         _ => html("404 Not Found", b"missing"),
     });
     let folders = ["/a/", "/b/", "/c/"].map(str::to_owned).to_vec();
-    let answers = ask_folders(&client(), &origin, &folders, &mut || {});
+    let answers = ask_paths(&client(), PageProbe::Listing, &origin, &folders, &mut || {});
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), ["/a/", "/b/"]);
     assert_eq!(
         answers,
         [
-            answer("/a/", Some(404), ListingResult::NotListing {}),
-            answer("/b/", Some(429), ListingResult::RateLimited {}),
-            answer("/c/", None, ListingResult::Stopped {}),
+            answer("/a/", Some(404), PathResult::NotFound {}),
+            answer("/b/", Some(429), PathResult::RateLimited {}),
+            answer("/c/", None, PathResult::Stopped {}),
         ]
     );
 
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let answers = ask_folders(&client(), &origin, &folders[..2], &mut || {});
+    let answers = ask_paths(
+        &client(),
+        PageProbe::Listing,
+        &origin,
+        &folders[..2],
+        &mut || {},
+    );
     assert_eq!(
         answers,
         [
             answer(
                 "/a/",
                 None,
-                ListingResult::Failed {
+                PathResult::Failed {
                     key: "error.connection".into()
                 }
             ),
-            answer("/b/", None, ListingResult::Stopped {}),
+            answer("/b/", None, PathResult::Stopped {}),
         ]
     );
     for folders in [answers, Vec::new()] {
         assert!(
-            Listings::Asked {
-                folders,
+            PagePaths::Asked {
+                paths: folders,
                 more: true
             }
-            .valid()
+            .valid(PageProbe::Listing)
         );
     }
 }
 
-fn page(folders: &[&str], more: bool) -> PageFolders {
-    PageFolders::Read {
-        folders: folders.iter().map(|path| (*path).to_owned()).collect(),
-        more,
+fn page(folders: &[&str], more: bool) -> PageFiles {
+    PageFiles::Read {
+        folders: Chosen {
+            paths: folders.iter().map(|path| (*path).to_owned()).collect(),
+            more,
+        },
+        maps: Chosen::default(),
     }
 }
 
@@ -259,12 +274,12 @@ fn each_place_asked_and_each_request_is_told_as_a_step() {
             sent();
             clean_list()
         },
-        |_: &str, folders: &[String], sent: &mut dyn FnMut()| {
+        |_: PageProbe, _: &str, folders: &[String], sent: &mut dyn FnMut()| {
             folders
                 .iter()
                 .map(|path| {
                     sent();
-                    answer(path, Some(404), ListingResult::NotListing {})
+                    answer(path, Some(404), PathResult::NotFound {})
                 })
                 .collect()
         },
@@ -314,7 +329,8 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
                 clean_list()
             }
         },
-        |origin: &str, folders: &[String], _: &mut dyn FnMut()| {
+        |probe: PageProbe, origin: &str, folders: &[String], _: &mut dyn FnMut()| {
+            assert_eq!(probe, PageProbe::Listing);
             calls
                 .borrow_mut()
                 .push(format!("{origin} {}", folders.join(" ")));
@@ -322,33 +338,33 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
                 .iter()
                 .enumerate()
                 .map(|(at, path)| match path.as_str() {
-                    "/open/" => answer(path, Some(200), ListingResult::Listing {}),
-                    "/slow/" => answer(path, Some(429), ListingResult::RateLimited {}),
+                    "/open/" => answer(path, Some(200), PathResult::Found {}),
+                    "/slow/" => answer(path, Some(429), PathResult::RateLimited {}),
                     // A folder the closure does not stop is stopped anyway.
                     _ if at > 0 && folders[at - 1] == "/slow/" => {
-                        answer(path, None, ListingResult::Stopped {})
+                        answer(path, None, PathResult::Stopped {})
                     }
-                    _ => answer(path, Some(404), ListingResult::NotListing {}),
+                    _ => answer(path, Some(404), PathResult::NotFound {}),
                 })
                 .collect()
         },
         OwnPaths::default(),
     );
-    let mut listings_of = |address: &str, folders: PageFolders| {
+    let mut listings_of = |address: &str, folders: PageFiles| {
         let files = lists.for_address(&Url::parse(address).unwrap(), &folders, &mut |_| {});
         assert!(files.valid(), "{address} {files:?}");
         (files.listings, files.folder)
     };
-    let not = |path: &str| answer(path, Some(404), ListingResult::NotListing {});
-    let stopped = |path: &str| answer(path, None, ListingResult::Stopped {});
-    let asked = |folders: Vec<ListingAnswer>, more| Listings::Asked { folders, more };
+    let not = |path: &str| answer(path, Some(404), PathResult::NotFound {});
+    let stopped = |path: &str| answer(path, None, PathResult::Stopped {});
+    let asked = |paths: Vec<PathAnswer>, more| PagePaths::Asked { paths, more };
 
     assert_eq!(
         listings_of("https://shop.test/", page(&["/a/", "/open/"], false)).0,
         asked(
             vec![
                 not("/a/"),
-                answer("/open/", Some(200), ListingResult::Listing {})
+                answer("/open/", Some(200), PathResult::Found {})
             ],
             false
         )
@@ -358,7 +374,7 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
         listings_of("https://shop.test/x", page(&["/open/", "/c/"], true)).0,
         asked(
             vec![
-                answer("/open/", Some(200), ListingResult::Listing {}),
+                answer("/open/", Some(200), PathResult::Found {}),
                 not("/c/")
             ],
             true
@@ -369,8 +385,8 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
         asked(vec![not("/a/"), not("/c/")], false)
     );
     assert_eq!(
-        listings_of("https://shop.test/z", PageFolders::NotRead).0,
-        Listings::PageNotRead {}
+        listings_of("https://shop.test/z", PageFiles::NotRead).0,
+        PagePaths::PageNotRead {}
     );
     assert_eq!(
         listings_of("https://shop.test/w", page(&[], false)).0,
@@ -388,7 +404,7 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
         asked(
             vec![
                 not("/b/"),
-                answer("/slow/", Some(429), ListingResult::RateLimited {}),
+                answer("/slow/", Some(429), PathResult::RateLimited {}),
                 stopped("/d/")
             ],
             false
@@ -425,24 +441,24 @@ fn a_folder_asked_in_a_scan_keeps_its_answer_and_a_site_that_slowed_gets_no_more
 #[test]
 fn rows_name_each_folder_that_lists_its_files_and_group_the_rest() {
     let folders = vec![
-        answer("/uploads/", Some(200), ListingResult::Listing {}),
-        answer("/assets/js/", Some(404), ListingResult::NotListing {}),
-        answer("/assets/css/", Some(403), ListingResult::NotListing {}),
-        answer("/img/", Some(404), ListingResult::NotListing {}),
-        answer("/media/", Some(429), ListingResult::RateLimited {}),
+        answer("/uploads/", Some(200), PathResult::Found {}),
+        answer("/assets/js/", Some(404), PathResult::NotFound {}),
+        answer("/assets/css/", Some(403), PathResult::NotFound {}),
+        answer("/img/", Some(404), PathResult::NotFound {}),
+        answer("/media/", Some(429), PathResult::RateLimited {}),
     ];
     let mut cut = folders.clone();
-    cut[4] = answer("/media/", None, ListingResult::Stopped {});
-    let rows = |listings: &Listings, language| {
+    cut[4] = answer("/media/", None, PathResult::Stopped {});
+    let rows = |listings: &PagePaths, language| {
         let mut rows = Vec::new();
-        listings.push_rows(language, &mut rows);
+        listings.push_rows(PageProbe::Listing, language, &mut rows);
         rows
     };
     let en = crate::text::Language::En;
     assert_eq!(
         rows(
-            &Listings::Asked {
-                folders: folders.clone(),
+            &PagePaths::Asked {
+                paths: folders.clone(),
                 more: true
             },
             en
@@ -465,8 +481,8 @@ fn rows_name_each_folder_that_lists_its_files_and_group_the_rest() {
         .map(|(label, value)| (label.to_owned(), value.to_owned()))
     );
     let stopped = rows(
-        &Listings::Asked {
-            folders: cut,
+        &PagePaths::Asked {
+            paths: cut,
             more: false,
         },
         en,
@@ -478,13 +494,13 @@ fn rows_name_each_folder_that_lists_its_files_and_group_the_rest() {
     );
     for language in [en, crate::text::Language::Pl] {
         for listings in [
-            Listings::PageNotRead {},
-            Listings::Asked {
-                folders: Vec::new(),
+            PagePaths::PageNotRead {},
+            PagePaths::Asked {
+                paths: Vec::new(),
                 more: false,
             },
-            Listings::Asked {
-                folders: folders.clone(),
+            PagePaths::Asked {
+                paths: folders.clone(),
                 more: true,
             },
         ] {

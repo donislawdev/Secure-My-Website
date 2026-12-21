@@ -4,7 +4,7 @@ use super::{finding, rank};
 use crate::{
     Finding, Status,
     exposed_files::{
-        ExposedFiles, FileKind, FileResult, Folder, ListingResult, PageResult, listed,
+        ExposedFiles, FileKind, FileResult, Folder, PageProbe, PageResult, PathResult, listed,
     },
 };
 
@@ -12,15 +12,19 @@ use crate::{
 const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 3);
 
 /// The default error page names the server with its version.
-const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 7);
+const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 8);
 
 /// A folder the page loads files from shows a list of them. It often lists only
 /// files that are public anyway, so it is to be looked at, not a fault in itself.
 const LISTING: (Status, &str, u8) = (Status::Review, "detail.exposedFilesListing", 5);
 
+/// A script of the page has its source map next to it. Many teams publish maps
+/// on purpose, and the maps of libraries are harmless, so it is to be looked at.
+const SOURCE_MAP: (Status, &str, u8) = (Status::Review, "detail.exposedFilesSourceMap", 6);
+
 /// A path the user added answers unlike the page that does not exist. Without a
 /// signature, only the user can tell what it serves.
-const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 8);
+const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 9);
 
 /// Before the files were asked for, or when the scan did not ask for them.
 pub(super) fn pending() -> Finding {
@@ -39,14 +43,25 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
     }
 }
 
-/// The most serious thing found at the origin, in the folder or in the folders of
-/// the page's files: passwords before a copy of the database before a repository
-/// before a debug page before a log before server details. Of what is to be
-/// looked at, a folder that lists its files before a .DS_Store before a server
-/// version, and a path the user added last. Without anything found,
-/// whether the missing page and every file were asked and answered in both places,
-/// and every folder of the page's files asked.
+/// The most serious thing found at the origin, in the folder or in the paths
+/// taken from the page: passwords before a copy of the database before a
+/// repository before a debug page before a log before server details. Of what is
+/// to be looked at, a folder that lists its files before a source map before a
+/// .DS_Store before a server version, and a path the user added last. Without
+/// anything found, whether the missing page and every file were asked and
+/// answered in both places, and every path taken from the page asked.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
+    let from_page = files.page_paths().into_iter().flat_map(|(probe, paths)| {
+        let meaning = match probe {
+            PageProbe::Listing => LISTING,
+            PageProbe::SourceMap => SOURCE_MAP,
+        };
+        paths
+            .answers()
+            .iter()
+            .filter(|answer| answer.result == PathResult::Found {})
+            .map(move |_| meaning)
+    });
     let found = files
         .lists()
         .flat_map(|list| {
@@ -61,14 +76,7 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
                 .map(|answer| listed(&answer.path).map_or(OWN_PATH, |file| meaning(file.kind)))
                 .chain(page)
         })
-        .chain(
-            files
-                .listings
-                .answers()
-                .iter()
-                .filter(|answer| answer.result == ListingResult::Listing {})
-                .map(|_| LISTING),
-        )
+        .chain(from_page)
         .min_by_key(|&(status, _, order)| (rank(status), order));
     if let Some((status, detail, _)) = found {
         return (status, detail);
@@ -78,7 +86,10 @@ pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
         files.folder,
         Some(Folder::OverLimit { .. } | Folder::Stopped { .. })
     );
-    if folder_asked && files.lists().all(|list| list.clean()) && files.listings.clean() {
+    if folder_asked
+        && files.lists().all(|list| list.clean())
+        && files.page_paths().iter().all(|(_, paths)| paths.clean())
+    {
         let detail = if files.own_paths.is_some() {
             "detail.exposedFilesWithOwn"
         } else {
@@ -117,7 +128,7 @@ const fn meaning(kind: FileKind) -> (Status, &'static str, u8) {
         ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv | DockerCompose | WebXml => {
             (Status::Warning, "detail.exposedFilesServerInfo", 5)
         }
-        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 6),
+        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 7),
     }
 }
 
@@ -126,8 +137,8 @@ mod tests {
     use super::outcome;
     use crate::Status;
     use crate::exposed_files::{
-        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, Folder, ListingAnswer,
-        ListingResult, Listings, MissingPage, PageResult, ServerSoftware,
+        DebugPage, ExposedFiles, FILES, FileAnswer, FileResult, Folder, MissingPage, PagePaths,
+        PageResult, PathAnswer, PathResult, ServerSoftware,
     };
 
     fn missing(result: PageResult) -> MissingPage {
@@ -173,34 +184,52 @@ mod tests {
             answers,
             own_paths: None,
             folder: None,
-            listings: Listings::PageNotRead {},
+            listings: PagePaths::PageNotRead {},
+            source_maps: PagePaths::PageNotRead {},
         }
     }
 
-    /// The folders of the page's files with these results, the first at /a/.
-    fn listings(results: &[ListingResult], more: bool) -> Listings {
-        let folders = results
+    /// Paths taken from the page with these results, the first at `paths[0]`.
+    fn asked(results: &[PathResult], paths: [&str; 5], more: bool) -> PagePaths {
+        let paths = results
             .iter()
-            .zip(["/a/", "/b/", "/c/", "/d/", "/e/"])
-            .map(|(result, path)| ListingAnswer {
+            .zip(paths)
+            .map(|(result, path)| PathAnswer {
                 path: path.into(),
                 status: match result {
-                    ListingResult::Listing {} => Some(200),
-                    ListingResult::NotListing {} => Some(403),
-                    ListingResult::RateLimited {} => Some(429),
-                    ListingResult::Failed { .. } | ListingResult::Stopped {} => None,
+                    PathResult::Found {} => Some(200),
+                    PathResult::NotFound {} => Some(403),
+                    PathResult::RateLimited {} => Some(429),
+                    PathResult::Failed { .. } | PathResult::Stopped {} => None,
                 },
                 result: result.clone(),
             })
             .collect();
-        Listings::Asked { folders, more }
+        PagePaths::Asked { paths, more }
+    }
+
+    /// The folders of the page's files with these results, the first at /a/.
+    fn listings(results: &[PathResult], more: bool) -> PagePaths {
+        asked(results, ["/a/", "/b/", "/c/", "/d/", "/e/"], more)
+    }
+
+    /// The maps of the page's scripts with these results, the first at /a.js.map.
+    fn maps(results: &[PathResult], more: bool) -> PagePaths {
+        let paths = [
+            "/a.js.map",
+            "/b.js.map",
+            "/c.mjs.map",
+            "/d.cjs.map",
+            "/e.js.map",
+        ];
+        asked(results, paths, more)
     }
 
     #[test]
     fn a_folder_that_lists_its_files_is_to_be_looked_at() {
-        use ListingResult::*;
+        use PathResult::*;
         let listing = (Status::Review, "detail.exposedFilesListing");
-        let with = |found: &[&str], results: &[ListingResult], more| ExposedFiles {
+        let with = |found: &[&str], results: &[PathResult], more| ExposedFiles {
             listings: listings(results, more),
             ..answers(found, None, FILES.len())
         };
@@ -208,22 +237,22 @@ mod tests {
             key: "error.timeout".into(),
         };
         let cases = [
-            (with(&[], &[NotListing {}, Listing {}], false), listing),
+            (with(&[], &[NotFound {}, Found {}], false), listing),
             // Below every warning, above .DS_Store and a server version.
             (
-                with(&["/.git/HEAD"], &[Listing {}], false),
+                with(&["/.git/HEAD"], &[Found {}], false),
                 (Status::Warning, "detail.exposedFilesRepository"),
             ),
-            (with(&["/.DS_Store"], &[Listing {}], false), listing),
+            (with(&["/.DS_Store"], &[Found {}], false), listing),
             // A listing found stays found when a later folder was not asked.
             (
-                with(&[], &[Listing {}, RateLimited {}, Stopped {}], true),
+                with(&[], &[Found {}, RateLimited {}, Stopped {}], true),
                 listing,
             ),
             // The folders of a page are a sample: none, more or a page not read
             // keep a pass, as long as every folder asked answered.
             (
-                with(&[], &[NotListing {}, NotListing {}], true),
+                with(&[], &[NotFound {}, NotFound {}], true),
                 (Status::Pass, "detail.exposedFiles"),
             ),
             (with(&[], &[], false), (Status::Pass, "detail.exposedFiles")),
@@ -233,7 +262,7 @@ mod tests {
                 (Status::Pass, "detail.exposedFiles"),
             ),
             (
-                with(&[], &[NotListing {}, RateLimited {}], false),
+                with(&[], &[NotFound {}, RateLimited {}], false),
                 (Status::Info, "detail.exposedFilesIncomplete"),
             ),
             (
@@ -242,6 +271,50 @@ mod tests {
             ),
             (
                 with(&[], &[Stopped {}], false),
+                (Status::Info, "detail.exposedFilesIncomplete"),
+            ),
+        ];
+        for (files, expected) in cases {
+            assert!(files.valid(), "{files:?}");
+            assert_eq!(outcome(&files), expected, "{files:?}");
+        }
+    }
+
+    #[test]
+    fn a_source_map_of_a_script_is_to_be_looked_at() {
+        use PathResult::*;
+        let map = (Status::Review, "detail.exposedFilesSourceMap");
+        let with =
+            |found: &[&str], folders: &[PathResult], results: &[PathResult], more| ExposedFiles {
+                listings: listings(folders, false),
+                source_maps: maps(results, more),
+                ..answers(found, None, FILES.len())
+            };
+        let cases = [
+            (with(&[], &[], &[NotFound {}, Found {}], false), map),
+            // After a folder that lists its files, before .DS_Store and every
+            // warning.
+            (
+                with(&[], &[Found {}], &[Found {}], false),
+                (Status::Review, "detail.exposedFilesListing"),
+            ),
+            (with(&["/.DS_Store"], &[], &[Found {}], false), map),
+            (
+                with(&["/.env"], &[], &[Found {}], false),
+                (Status::Warning, "detail.exposedFilesSecrets"),
+            ),
+            // A sample, like the folders: more scripts keep a pass.
+            (
+                with(&[], &[NotFound {}], &[NotFound {}, NotFound {}], true),
+                (Status::Pass, "detail.exposedFiles"),
+            ),
+            // A map not asked leaves the result open.
+            (
+                with(&[], &[NotFound {}], &[NotFound {}, Stopped {}], false),
+                (Status::Info, "detail.exposedFilesIncomplete"),
+            ),
+            (
+                with(&[], &[], &[RateLimited {}], false),
                 (Status::Info, "detail.exposedFilesIncomplete"),
             ),
         ];

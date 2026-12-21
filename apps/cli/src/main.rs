@@ -223,10 +223,15 @@ fn run() -> Result<u8, &'static str> {
                 let own = own_paths.as_slice().join(", ");
                 line(&t("exposedFiles.dryRunOwn").replace("{paths}", &own))?;
             }
-            // The folders come from each page, so a dry run cannot name them.
+            // The folders and the scripts come from each page, so a dry run cannot
+            // name them.
             line(
                 &t("exposedFiles.dryRunListings")
                     .replace("{count}", &exposed_files::MAX_LISTING_FOLDERS.to_string()),
+            )?;
+            line(
+                &t("exposedFiles.dryRunSourceMaps")
+                    .replace("{count}", &exposed_files::MAX_SOURCE_MAPS.to_string()),
             )?;
         }
         if include_token {
@@ -277,6 +282,9 @@ fn run() -> Result<u8, &'static str> {
                     .replace("{total}", &total.to_string()),
                 Step::Listings { sent: 0, total } => {
                     t("cli.progressListings").replace("{total}", &total.to_string())
+                }
+                Step::SourceMaps { sent: 0, total } => {
+                    t("cli.progressSourceMaps").replace("{total}", &total.to_string())
                 }
                 _ => return,
             };
