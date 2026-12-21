@@ -97,6 +97,12 @@
     "/info.php",
     "/docker-compose.yml",
     "/WEB-INF/web.xml",
+    "/openapi.json",
+    "/openapi/v1.json",
+    "/swagger/v1/swagger.json",
+    "/v3/api-docs",
+    "/v2/api-docs",
+    "/swagger.json",
     "/.DS_Store"
   ],
   "exposedFilesMissingPage": "/secure-my-website-no-such-page",

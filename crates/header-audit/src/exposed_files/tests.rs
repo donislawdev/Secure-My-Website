@@ -374,6 +374,57 @@ fn signatures_tell_each_file_from_pages_that_answer_every_address() {
             false,
         ),
         (WerkzeugConsole, b"<title>Admin console</title>", "text/html", false),
+        // As springdoc, Swashbuckle, ASP.NET Core 11, FastAPI and Springfox write
+        // them, then cut by the read inside "info".
+        (
+            ApiDocs,
+            br#"{"openapi":"3.0.1","info":{"title":"OpenAPI definition","version":"v0"},"servers":[{"url":"http://localhost:8080"}],"paths":{}}"#,
+            "application/json",
+            true,
+        ),
+        (
+            ApiDocs,
+            b"{\n  \"openapi\": \"3.0.4\",\n  \"info\": {\n    \"title\": \"Shop.Api\",\n    \"version\": \"1.0\"\n  },\n  \"paths\": {",
+            "application/json; charset=utf-8",
+            true,
+        ),
+        (
+            ApiDocs,
+            b"\xef\xbb\xbf{\n  \"openapi\": \"3.2.0\",\n  \"info\": {\n    \"title\": \"Shop | v1\",\n",
+            "application/json",
+            true,
+        ),
+        (
+            ApiDocs,
+            br#"{"openapi":"3.1.0","info":{"title":"FastAPI","version":"0.1.0"},"paths":{}}"#,
+            "application/json",
+            true,
+        ),
+        (
+            ApiDocs,
+            br#"{"swagger":"2.0","info":{"description":"Api Documentation","version":"1.0"},"host":"shop.test","basePath":"/","paths":{}}"#,
+            "application/json",
+            true,
+        ),
+        (
+            ApiDocs,
+            br#"{"openapi":"3.1.0","info":{"title":"Shop","description":"Every operation"#,
+            "",
+            true,
+        ),
+        // Canary: the same document without "info" is no description, and
+        // neither is a version the specifications do not name.
+        (ApiDocs, br#"{"openapi":"3.1.0","paths":{}}"#, "", false),
+        (ApiDocs, br#"{"openapi":3.1,"info":{}}"#, "", false),
+        (ApiDocs, br#"{"openapi":"3","info":{}}"#, "", false),
+        (ApiDocs, br#"{"openapi":"2.0","info":{}}"#, "", false),
+        (ApiDocs, br#"{"openapi":"3.1.0.1","info":{}}"#, "", false),
+        (ApiDocs, br#"{"openapi":"3.x","info":{}}"#, "", false),
+        (ApiDocs, br#"{"swagger":"3.0","info":{}}"#, "", false),
+        // Only the top level of a JSON object counts, never YAML.
+        (ApiDocs, br#"{"info":{},"data":{"openapi":"3.1.0"}}"#, "", false),
+        (ApiDocs, br#"[{"openapi":"3.1.0","info":{}}]"#, "", false),
+        (ApiDocs, b"openapi: 3.1.0\ninfo:\n  title: Shop\n", "", false),
         (DsStore, b"\0\0\0\x01Bud1\0\0\x10\0", "", true),
         (DsStore, b"\0\0\0\x02Bud1", "", false),
         (DsStore, b"Bud1", "", false),

@@ -1,5 +1,5 @@
 ---
-translatedFrom: 9b2033db57c5b9d3d1cd819580c8b811f74433bb
+translatedFrom: c86faf33fbbd4b25aadf11a9c475962833ee3c71
 title: Odsłonięte pliki
 linkTitle: Odsłonięte pliki
 seoTitle: "Odsłonięte pliki: /.env, /.git i phpinfo na Twojej stronie"
@@ -33,6 +33,11 @@ sources:
   - "[ECMA-426: Source map format specification](https://tc39.es/ecma426/)"
   - "[webpack: devtool](https://webpack.js.org/configuration/devtool/)"
   - "[Vite: build.sourcemap](https://vite.dev/config/build-options#build-sourcemap)"
+  - "[OpenAPI Specification 3.2.0](https://spec.openapis.org/oas/v3.2.0.html)"
+  - "[Swagger 2.0 specification](https://swagger.io/specification/v2/)"
+  - "[ASP.NET Core: Generate OpenAPI documents](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi)"
+  - "[springdoc-openapi](https://springdoc.org/)"
+  - "[FastAPI: Metadata and Docs URLs](https://fastapi.tiangolo.com/tutorial/metadata/)"
 ---
 
 ## Co to jest
@@ -43,6 +48,8 @@ Strona zostawiona w trybie debugowania jest tak samo otwarta. Jej strona błędu
 
 Mapa źródeł opublikowana obok skryptu, na przykład `app.js.map` obok `app.js`, pokazuje kod źródłowy, z którego zbudowano skrypt, często z komentarzami i nazwami jego plików i folderów. Wiele witryn publikuje mapy celowo, ale mapa może też pokazać kod, klucze albo adresy wewnętrzne, które nigdy nie miały być publiczne.
 
+Opis API, czyli plik OpenAPI albo Swagger, na przykład `openapi.json`, wymienia każdą operację API z jej parametrami. FastAPI, Spring Boot ze springdoc i ASP.NET Core publikują go pod adresem, który zna każdy. Publiczne API często publikuje go celowo, ale na innych witrynach pokazuje każdemu wszystkie operacje, także te przeznaczone tylko dla pracowników albo do testów.
+
 ## Co sprawdza program
 
 Tylko po włączeniu: w oknie zaznacz {{< program "exposedFiles.option" >}} przy {{< program "check.exposedfiles" >}}, a w wierszu poleceń dodaj `--exposed-files`. Ta opcja nigdy nie zapisuje się w projekcie, więc zapisane badanie nie uruchomi jej samo.
@@ -51,7 +58,7 @@ Raz na każdą witrynę badania program najpierw pyta o stronę, której nigdzie
 
 {{< fact-list "exposedFiles" >}}
 
-Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD` albo `DB_PASSWORD` w kopii `wp-config.php`, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. Skompresowana kopia, na przykład `backup.sql.gz` albo `backup.tar.gz`, liczy się tylko wtedy, gdy w środku jest zrzut bazy albo archiwum, które program rozpakowuje z tych pierwszych 8 KB. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, i nazwę rozpoznanej strony debugowania albo serwera, nigdy ich treść ani numer wersji. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o pozostałe pliki nie pyta, a wynik to mówi.
+Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD`, `DB_PASSWORD` w kopii `wp-config.php` albo `"openapi"` z numerem wersji obok `"info"` w opisie API, czego wymagają specyfikacje OpenAPI i Swagger, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. Skompresowana kopia, na przykład `backup.sql.gz` albo `backup.tar.gz`, liczy się tylko wtedy, gdy w środku jest zrzut bazy albo archiwum, które program rozpakowuje z tych pierwszych 8 KB. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, i nazwę rozpoznanej strony debugowania albo serwera, nigdy ich treść ani numer wersji. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o pozostałe pliki nie pyta, a wynik to mówi.
 
 Potem pyta o to samo w pierwszym folderze każdego adresu, bo aplikację często publikuje się w osobnym folderze. Dla `https://example.com/app/strona` to `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` i reszta listy. Pierwszym folderem `/blog/2024/01/wpis` jest `/blog/`, a adres bez folderu, na przykład `/` albo `/index.php`, nie dodaje żadnego. O każdy folder pyta raz, najwyżej o {{< fact "exposedFilesMaxFolders" >}} foldery jednej witryny w jednym badaniu. O folder ponad ten limit i o każdy folder po prośbie witryny o zwolnienie nie pyta, a wynik to mówi.
 
@@ -68,7 +75,7 @@ Atakujący pytają o te same pliki, więc narzędzia ochronne strony mogą na ja
 | Wynik | Kiedy |
 |---|---|
 | {{< status "warning" >}} | Da się pobrać plik albo stronę z hasłami lub kluczami, na przykład `.env`, kopię ustawień WordPressa, Joomli albo Drupala, klucz SSH albo profiler Symfony, bazę danych, jej zrzut albo archiwum strony, na przykład `backup.sql`, `db.sqlite3` albo `backup.zip`, pliki repozytorium Git, Mercurial albo Subversion, dziennik błędów albo stronę lub plik ze szczegółami serwera, na przykład `phpinfo.php` albo `docker-compose.yml`, albo stronę debugowania, na przykład stronę błędu Django, Symfony albo Rails ze szczegółami, konsolę Werkzeug albo kontrolę stanu Laravel Ignition. |
-| {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. Albo strona błędu podaje serwer i jego wersję, na przykład `nginx/1.27.3`. Albo jedna z Twoich ścieżek odpowiada inaczej niż strona, której nie ma. Albo folder, z którego strona ładuje pliki, pokazuje listę swoich plików. Albo da się pobrać mapę źródeł skryptu, który ładuje strona. |
+| {{< status "review" >}} | Da się pobrać `/.DS_Store`. Zawiera nazwy plików w swoim folderze. Albo strona błędu podaje serwer i jego wersję, na przykład `nginx/1.27.3`. Albo jedna z Twoich ścieżek odpowiada inaczej niż strona, której nie ma. Albo folder, z którego strona ładuje pliki, pokazuje listę swoich plików. Albo da się pobrać mapę źródeł skryptu, który ładuje strona. Albo da się pobrać opis API, na przykład `/openapi.json` albo `/v3/api-docs`. |
 | {{< status "info" >}} | Żadnego pliku z listy nie dało się pobrać, ale nie o każdy plik albo folder program zapytał, bo strona poprosiła o zwolnienie albo przestała odpowiadać, albo badanie doszło do limitu folderów. |
 | {{< status "pass" >}} | Żadnego pliku z listy ({{< fact "exposedFiles" >}}) nie dało się pobrać ani z witryny, ani z pierwszego folderu adresu, strona, której nie ma, nie pokazała strony debugowania ani wersji serwera, żaden sprawdzony folder nie pokazuje listy swoich plików i żadnej sprawdzonej mapy źródeł nie da się pobrać. Pliki o innych nazwach nadal mogą być dostępne. |
 | {{< status "notApplicable" >}} | Szukanie odsłoniętych plików nie było włączone w tym badaniu. |
@@ -102,6 +109,8 @@ Jeśli dało się pobrać plik z hasłami albo kluczami, zmień każde hasło i 
 Wyłącz listy plików folderów: w Apache usuń `Indexes` z `Options`, na przykład `Options -Indexes`, w nginx zostaw `autoindex` wyłączone, bo takie jest, dopóki go nie włączysz, a w Tomcacie zostaw ustawienie `listings` domyślnego serwletu na `false`. Plik `index.html` w folderze też ukrywa jego listę. Potem przejrzyj, co pokazywała lista, bo każdy mógł otworzyć każdy plik z niej.
 
 Publikuj mapy źródeł tylko wtedy, gdy tego chcesz. Wyłącz je w budowaniu publicznej strony: w webpacku ustaw `devtool: false`, w Vite zostaw `build.sourcemap` wyłączone, a w esbuild pomiń `--sourcemap`. Jeśli mapy są potrzebne narzędziu, które zbiera błędy, wgraj je tam i nie wgrywaj plików `.map` na publiczny serwer: ustawienie `hidden` w Vite i webpacku usuwa tylko komentarz ze skryptu, a plik mapy nadal powstaje obok niego. Jeśli mapa była publiczna, sprawdź w niej klucze, hasła i adresy wewnętrzne i zmień te, które znajdziesz.
+
+Publikuj opis API tylko wtedy, gdy tego chcesz: w FastAPI ustaw `openapi_url=None`, w Spring Boot ze springdoc ustaw `springdoc.api-docs.enabled=false`, a w ASP.NET Core wywołuj `MapOpenApi` tylko w środowisku deweloperskim, tak jak robi to szablon projektu. Jeśli API jest publiczne, sprawdź, czy jego opis wymienia tylko operacje przeznaczone dla wszystkich.
 
 Trzymaj kopie zapasowe i zrzuty bazy danych poza publikowanym folderem, a serwer WWW strony Django albo Laravel kieruj na jej folder static albo `public`, nigdy na folder projektu z bazą danych. Jeśli dało się pobrać bazę danych, były w niej dane Twoich użytkowników: zmień hasła i klucze, które w niej były, i sprawdź, czy musisz powiadomić te osoby.
 

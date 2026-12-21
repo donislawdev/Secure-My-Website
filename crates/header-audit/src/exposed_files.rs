@@ -45,7 +45,7 @@ pub const MAX_FOLDERS: usize = 3;
 /// The time all the files of one origin, or of one folder, may take together:
 /// about a second for each path on the list. Each request also stops at the
 /// deadline of one request.
-const BUDGET: Duration = Duration::from_secs(75);
+const BUDGET: Duration = Duration::from_secs(80);
 
 /// The time each path the user added adds to the budget of the origin.
 const PER_OWN_PATH: Duration = Duration::from_secs(1);
@@ -158,6 +158,15 @@ pub const FILES: &[ExposedFile] = {
         file("/info.php", Phpinfo),
         file("/docker-compose.yml", DockerCompose),
         file("/WEB-INF/web.xml", WebXml),
+        // Where API frameworks publish the description of every operation by
+        // default: FastAPI, ASP.NET Core 9 and later, Swashbuckle, springdoc and
+        // Springfox, then the name many others use.
+        file("/openapi.json", ApiDocs),
+        file("/openapi/v1.json", ApiDocs),
+        file("/swagger/v1/swagger.json", ApiDocs),
+        file("/v3/api-docs", ApiDocs),
+        file("/v2/api-docs", ApiDocs),
+        file("/swagger.json", ApiDocs),
         file("/.DS_Store", DsStore),
     ]
 };
@@ -210,6 +219,7 @@ pub enum FileKind {
     Phpinfo,
     DockerCompose,
     WebXml,
+    ApiDocs,
     DsStore,
 }
 
@@ -256,6 +266,7 @@ impl FileKind {
             Self::Phpinfo => "exposedFiles.foundPhpinfo",
             Self::DockerCompose => "exposedFiles.foundDockerCompose",
             Self::WebXml => "exposedFiles.foundWebXml",
+            Self::ApiDocs => "exposedFiles.foundApiDocs",
             Self::DsStore => "exposedFiles.foundDsStore",
         }
     }
@@ -375,6 +386,7 @@ impl FileKind {
             }
             Self::DockerCompose => plain() && text().is_some_and(docker_compose),
             Self::WebXml => plain() && contains(bytes, b"<web-app"),
+            Self::ApiDocs => api_description(bytes),
             // The header of the buddy allocator the Finder file is stored in.
             Self::DsStore => bytes.starts_with(b"\0\0\0\x01Bud1"),
         }
@@ -1467,25 +1479,71 @@ fn source_map(bytes: &[u8]) -> bool {
         };
         rest = &rest[end..];
     }
-    let mut keys = MapKeys::default();
+    let (mut version, mut other) = (false, false);
+    json_members(rest, &["version"], &mut |name, value| match value {
+        // The number 3, written 3 or 3.0 as JSON allows, not "3".
+        Some(value) => version = value.as_f64() == Some(3.0),
+        None => other |= SOURCE_MAP_KEYS.contains(&name),
+    });
+    version && other
+}
+
+/// Whether the start of an answer is an API description: a JSON object whose top
+/// level names the version of the specification it follows, "openapi" with a
+/// version number such as "3.1.0" (OpenAPI 3) or "swagger": "2.0" (Swagger 2.0),
+/// and "info", which both require. Generators write the two first, before the
+/// operations.
+fn api_description(bytes: &[u8]) -> bool {
+    let (mut version, mut info) = (false, false);
+    json_members(
+        bytes,
+        &["openapi", "swagger"],
+        &mut |name, value| match (name, value) {
+            ("openapi", Some(value)) => version |= value.as_str().is_some_and(openapi_version),
+            ("swagger", Some(value)) => version |= value.as_str() == Some("2.0"),
+            ("info", _) => info = true,
+            _ => {}
+        },
+    );
+    version && info
+}
+
+/// A version number of the OpenAPI Specification, such as 3.0.4 or 3.2.0: two or
+/// three numbers, the first at least 3.
+fn openapi_version(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('.').collect();
+    (2..=3).contains(&parts.len())
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        && parts[0].parse::<u32>().is_ok_and(|major| major >= 3)
+}
+
+/// Reads the members at the top level of the JSON object at the start of an
+/// answer, in order, as far as the answer goes. `member` hears the name of each,
+/// with its value when the name is in `values`. The value of any other member is
+/// skipped unread, so a member counts even when the read cuts its value. An
+/// answer that is no JSON object gives no member.
+fn json_members(
+    bytes: &[u8],
+    values: &[&str],
+    member: &mut dyn FnMut(&str, Option<&serde_json::Value>),
+) {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     // A cut answer ends in an error, after the members read before the cut.
     let _ = serde::Deserializer::deserialize_map(
-        &mut serde_json::Deserializer::from_slice(rest),
-        &mut keys,
+        &mut serde_json::Deserializer::from_slice(bytes),
+        Members { values, member },
     );
-    keys.version && keys.other
 }
 
-/// What the top level of a JSON object showed, as far as it was read.
-#[derive(Default)]
-struct MapKeys {
-    /// "version" is the number 3, written 3 or 3.0 as JSON allows, not "3".
-    version: bool,
-    /// One of [`SOURCE_MAP_KEYS`] came.
-    other: bool,
+/// The visitor of [`json_members`].
+struct Members<'a> {
+    values: &'a [&'a str],
+    member: &'a mut dyn FnMut(&str, Option<&serde_json::Value>),
 }
 
-impl<'de> serde::de::Visitor<'de> for &mut MapKeys {
+impl<'de> serde::de::Visitor<'de> for Members<'_> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -1493,12 +1551,12 @@ impl<'de> serde::de::Visitor<'de> for &mut MapKeys {
     }
 
     fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
-        while let Some(key) = map.next_key::<String>()? {
-            if key == "version" {
+        while let Some(name) = map.next_key::<String>()? {
+            if self.values.contains(&name.as_str()) {
                 let value: serde_json::Value = map.next_value()?;
-                self.version = value.as_f64() == Some(3.0);
+                (self.member)(&name, Some(&value));
             } else {
-                self.other |= SOURCE_MAP_KEYS.contains(&key.as_str());
+                (self.member)(&name, None);
                 map.next_value::<serde::de::IgnoredAny>()?;
             }
         }

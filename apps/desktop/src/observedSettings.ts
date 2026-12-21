@@ -192,6 +192,7 @@ export function settingState(finding: Finding, settings: ObservedSettings): stri
     case "detail.exposedFilesServerInfo":
     case "detail.exposedFilesListing":
     case "detail.exposedFilesSourceMap":
+    case "detail.exposedFilesApiDocs":
     case "detail.exposedFilesFolderIndex":
     case "detail.exposedFilesOwn":
       return "state.present";

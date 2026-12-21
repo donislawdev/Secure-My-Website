@@ -16,7 +16,7 @@
   "maxListingFolders": 5,
   "maxSourceMaps": 5,
   "maxPagePathBytes": 2048,
-  "listSeconds": 75,
+  "listSeconds": 80,
   "maxOwnPaths": 100,
   "maxOwnPathBytes": 256,
   "files": [
@@ -295,6 +295,30 @@
     {
       "path": "/WEB-INF/web.xml",
       "found": "exposedFiles.foundWebXml"
+    },
+    {
+      "path": "/openapi.json",
+      "found": "exposedFiles.foundApiDocs"
+    },
+    {
+      "path": "/openapi/v1.json",
+      "found": "exposedFiles.foundApiDocs"
+    },
+    {
+      "path": "/swagger/v1/swagger.json",
+      "found": "exposedFiles.foundApiDocs"
+    },
+    {
+      "path": "/v3/api-docs",
+      "found": "exposedFiles.foundApiDocs"
+    },
+    {
+      "path": "/v2/api-docs",
+      "found": "exposedFiles.foundApiDocs"
+    },
+    {
+      "path": "/swagger.json",
+      "found": "exposedFiles.foundApiDocs"
     },
     {
       "path": "/.DS_Store",

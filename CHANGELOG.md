@@ -12,6 +12,10 @@ Notable changes to Secure My Website, newest first. The format follows
   such as `/assets/app.js.map` next to `/assets/app.js`, for up to 5 scripts of each page. A map
   shows the source code the script was built from, so one that can be downloaded is marked to look
   at. The report keeps the path of the map and whether it could be downloaded, never what is in it.
+- Exposed files also asks for the description of an API where FastAPI, ASP.NET Core, Swashbuckle,
+  springdoc and Springfox publish it by default, such as `/openapi.json` and `/v3/api-docs`, and
+  for `/swagger.json`. An OpenAPI or Swagger file that can be downloaded is marked to look at,
+  because it lists every operation of the API.
 
 ## [0.3.0] - 2026-12-16
 

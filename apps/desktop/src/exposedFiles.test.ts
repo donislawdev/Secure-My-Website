@@ -415,6 +415,7 @@ test("every result of the check has a state, text and next step in both language
     ["exposedFilesServerInfo", "state.present"],
     ["exposedFilesListing", "state.present"],
     ["exposedFilesSourceMap", "state.present"],
+    ["exposedFilesApiDocs", "state.present"],
     ["exposedFilesFolderIndex", "state.present"],
     ["exposedFilesServerVersion", "state.present"],
     ["exposedFilesOwn", "state.present"],

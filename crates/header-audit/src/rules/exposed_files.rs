@@ -12,7 +12,7 @@ use crate::{
 const DEBUG: (Status, &str, u8) = (Status::Warning, "detail.exposedFilesDebug", 3);
 
 /// The default error page names the server with its version.
-const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 8);
+const SERVER_VERSION: (Status, &str, u8) = (Status::Review, "detail.exposedFilesServerVersion", 9);
 
 /// A folder the page loads files from shows a list of them. It often lists only
 /// files that are public anyway, so it is to be looked at, not a fault in itself.
@@ -24,7 +24,7 @@ const SOURCE_MAP: (Status, &str, u8) = (Status::Review, "detail.exposedFilesSour
 
 /// A path the user added answers unlike the page that does not exist. Without a
 /// signature, only the user can tell what it serves.
-const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 9);
+const OWN_PATH: (Status, &str, u8) = (Status::Review, "detail.exposedFilesOwn", 10);
 
 /// Before the files were asked for, or when the scan did not ask for them.
 pub(super) fn pending() -> Finding {
@@ -46,8 +46,9 @@ pub(crate) fn apply(findings: &mut [Finding], files: &ExposedFiles) {
 /// The most serious thing found at the origin, in the folder or in the paths
 /// taken from the page: passwords before a copy of the database before a
 /// repository before a debug page before a log before server details. Of what is
-/// to be looked at, a folder that lists its files before a source map before a
-/// .DS_Store before a server version, and a path the user added last. Without
+/// to be looked at, a folder that lists its files before a source map before an
+/// API description before a .DS_Store before a server version, and a path the
+/// user added last. Without
 /// anything found, whether the missing page and every file were asked and
 /// answered in both places, and every path taken from the page asked.
 pub(crate) fn outcome(files: &ExposedFiles) -> (Status, &'static str) {
@@ -128,7 +129,10 @@ const fn meaning(kind: FileKind) -> (Status, &'static str, u8) {
         ServerStatus | ServerInfoPage | Phpinfo | ActuatorEnv | DockerCompose | WebXml => {
             (Status::Warning, "detail.exposedFilesServerInfo", 5)
         }
-        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 7),
+        // Many APIs publish their description on purpose, so it is to be looked
+        // at: it can also name operations meant only for staff.
+        ApiDocs => (Status::Review, "detail.exposedFilesApiDocs", 7),
+        DsStore => (Status::Review, "detail.exposedFilesFolderIndex", 8),
     }
 }
 
@@ -299,6 +303,7 @@ mod tests {
                 (Status::Review, "detail.exposedFilesListing"),
             ),
             (with(&["/.DS_Store"], &[], &[Found {}], false), map),
+            (with(&["/v3/api-docs"], &[], &[Found {}], false), map),
             (
                 with(&["/.env"], &[], &[Found {}], false),
                 (Status::Warning, "detail.exposedFilesSecrets"),
@@ -377,6 +382,7 @@ mod tests {
         let server = (Status::Warning, "detail.exposedFilesServerInfo");
         let debug = (Status::Warning, "detail.exposedFilesDebug");
         let data = (Status::Warning, "detail.exposedFilesData");
+        let api = (Status::Review, "detail.exposedFilesApiDocs");
         let cases: &[(&[&str], (Status, &str))] = &[
             (&[], (Status::Pass, "detail.exposedFiles")),
             (&["/.env"], secrets),
@@ -407,6 +413,11 @@ mod tests {
                 &["/.DS_Store"],
                 (Status::Review, "detail.exposedFilesFolderIndex"),
             ),
+            (&["/openapi.json"], api),
+            (&["/swagger/v1/swagger.json", "/swagger.json"], api),
+            // To be looked at: before .DS_Store, after every warning.
+            (&["/.DS_Store", "/openapi/v1.json"], api),
+            (&["/v2/api-docs", "/WEB-INF/web.xml"], server),
             // The same status: passwords, then a repository, then a log, then
             // server details, wherever they are on the list.
             (&["/server-status", "/.git/config"], repository),

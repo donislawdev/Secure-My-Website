@@ -32,6 +32,11 @@ sources:
   - "[ECMA-426: Source map format specification](https://tc39.es/ecma426/)"
   - "[webpack: devtool](https://webpack.js.org/configuration/devtool/)"
   - "[Vite: build.sourcemap](https://vite.dev/config/build-options#build-sourcemap)"
+  - "[OpenAPI Specification 3.2.0](https://spec.openapis.org/oas/v3.2.0.html)"
+  - "[Swagger 2.0 specification](https://swagger.io/specification/v2/)"
+  - "[ASP.NET Core: Generate OpenAPI documents](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi)"
+  - "[springdoc-openapi](https://springdoc.org/)"
+  - "[FastAPI: Metadata and Docs URLs](https://fastapi.tiangolo.com/tutorial/metadata/)"
 ---
 
 ## What it is
@@ -42,6 +47,8 @@ A site left in debug mode is just as open. Its error page is meant for developer
 
 A source map published next to a script, such as `app.js.map` next to `app.js`, shows the source code the script was built from, often with its comments and the names of its files and folders. Many sites publish maps on purpose, but a map can also show code, keys or internal addresses that were never meant to be public.
 
+The description of an API, an OpenAPI or Swagger file such as `openapi.json`, lists each operation of the API with its parameters. FastAPI, Spring Boot with springdoc and ASP.NET Core publish it at an address everyone knows. A public API often publishes it on purpose, but on other sites it shows anyone every operation, also ones meant only for staff or for tests.
+
 ## What the program looks at
 
 Only when you turn it on: in the window, tick {{< program "exposedFiles.option" >}} next to {{< program "check.exposedfiles" >}}, and on the command line add `--exposed-files`. It is never saved in a project, so a saved scan does not start it on its own.
@@ -50,7 +57,7 @@ Once for each site of the scan, the program first asks for a page no site has, `
 
 {{< fact-list "exposedFiles" >}}
 
-Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD` or `DB_PASSWORD` in a copy of `wp-config.php`, so a page your site shows for every address does not count. A compressed copy, such as `backup.sql.gz` or `backup.tar.gz`, counts only when what it holds is a database dump or an archive, which the program unpacks from those first 8 KB. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded and the name of the debug page or server it recognized, never what is in them and never the version number. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
+Each is one `GET` without your token or cookies, and a redirect is not followed. It reads at most 8 KB of each answer and compares the start with what that file looks like, for example `ref: refs/` in `.git/HEAD`, `DB_PASSWORD` in a copy of `wp-config.php`, or `"openapi"` with a version number next to `"info"` in an API description, as the OpenAPI and Swagger specifications require, so a page your site shows for every address does not count. A compressed copy, such as `backup.sql.gz` or `backup.tar.gz`, counts only when what it holds is a database dump or an archive, which the program unpacks from those first 8 KB. For Spring Boot it asks for the list of endpoints, `/actuator`, and never for the memory dump itself, because asking for it makes the server write a dump of all its memory. The report keeps only which files could be downloaded and the name of the debug page or server it recognized, never what is in them and never the version number. After a 429 answer or a request with no answer, the rest are not asked, and the result says so.
 
 Then it asks the same in the first folder of each address, because an application is often published in a folder of its own. For `https://example.com/app/page` that is `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` and the rest of the list. The first folder of `/blog/2024/01/post` is `/blog/`, and an address without a folder, such as `/` or `/index.php`, adds none. Each folder is asked once, at most {{< fact "exposedFilesMaxFolders" >}} folders of one site in one scan. A folder over that limit, or any folder after the site asked to slow down, is not asked, and the result says so.
 
@@ -67,7 +74,7 @@ Attackers ask for the same files, so the security tools of a site may block your
 | Result | When |
 |---|---|
 | {{< status "warning" >}} | A file or page with passwords or keys can be downloaded, such as `.env`, a copy of the WordPress, Joomla or Drupal settings, an SSH key or the Symfony profiler, or a database, a dump of one or an archive of the site, such as `backup.sql`, `db.sqlite3` or `backup.zip`, or the files of a Git, Mercurial or Subversion repository, or an error log, or a page or file with server details, such as `phpinfo.php` or `docker-compose.yml`, or a debug page, such as the error page of Django, Symfony or Rails with its details, the Werkzeug console or the Laravel Ignition health check. |
-| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. Or a folder the page loads files from shows a list of its files. Or the source map of a script the page loads can be downloaded. |
+| {{< status "review" >}} | `/.DS_Store` can be downloaded. It lists the names of the files in its folder. Or the error page names the server and its version, such as `nginx/1.27.3`. Or one of your own paths answers unlike the page that does not exist. Or a folder the page loads files from shows a list of its files. Or the source map of a script the page loads can be downloaded. Or the description of an API, such as `/openapi.json` or `/v3/api-docs`, can be downloaded. |
 | {{< status "info" >}} | No file on the list could be downloaded, but not every file or folder was asked, because the site asked to slow down or stopped answering, or the scan reached its limit of folders. |
 | {{< status "pass" >}} | None of the {{< fact "exposedFiles" >}} files could be downloaded, at the site or in the first folder of the address, the page that does not exist showed no debug page or server version, no folder checked shows a list of its files and no source map checked can be downloaded. Files with other names can still be exposed. |
 | {{< status "notApplicable" >}} | Looking for exposed files was not turned on for this scan. |
@@ -101,6 +108,8 @@ If a file with passwords or keys could be downloaded, change every password and 
 Turn off lists of folders: in Apache remove `Indexes` from `Options`, as in `Options -Indexes`, in nginx leave `autoindex` off, which it is unless turned on, and in Tomcat keep the `listings` setting of the default servlet `false`. An `index.html` in the folder also hides its list. Then look at what the list showed, because anyone could open each file on it.
 
 Publish source maps only when you mean to. Turn them off in the build for the public site: in webpack set `devtool: false`, in Vite leave `build.sourcemap` off, and in esbuild leave out `--sourcemap`. If your error tracker needs the maps, upload them there and leave the `.map` files off the public server: the `hidden` setting of Vite and webpack only drops the comment in the script, the map file is still written next to it. If a map was public, look in it for keys, passwords and internal addresses, and change any you find.
+
+Publish the description of an API only when you mean to: in FastAPI set `openapi_url=None`, in Spring Boot with springdoc set `springdoc.api-docs.enabled=false`, and in ASP.NET Core call `MapOpenApi` only in development, as the project template does. If the API is public, check that its description lists only operations meant for everyone.
 
 Keep backups and dumps of the database outside the published folder, and point the web server of a Django or Laravel site at its static or `public` folder, never at the project folder with its database. If a database could be downloaded, it held the data of your users: change the passwords and keys in it and check whether you must tell those people.
 
