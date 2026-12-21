@@ -91,7 +91,7 @@ TAGS = ("security", "security-headers", "web-security", "https", "hsts", "csp", 
 # XML, a doubled brace that would read as a placeholder. Prose is written
 # without apostrophes for that reason.
 UNSAFE = re.compile(r"[\"'`$<>&]|\{\{|\}\}|\r")
-PLACEHOLDER = re.compile(r"(?m)(^[ ]*)?\{\{([A-Z0-9_]+)\}\}")
+PLACEHOLDER = re.compile(r"(?m)(^ +)?\{\{([A-Z0-9_]+)\}\}")
 # The values that may run over several lines. The rest are one line each.
 MULTI_LINE = ("DESCRIPTION", "WINGET_TAGS")
 SHORTCUT = re.compile(r'<Shortcut\b[^>]*?\sDescription="([^"]+)"')
