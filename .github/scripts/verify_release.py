@@ -301,37 +301,46 @@ def glibc_problems(program, run):
     return []
 
 
+def archive_problems(archive, directory, version, pins, run):
+    """What is wrong with the program of one unpacked archive, asked of the
+    system it is for."""
+    program = os.path.join(directory, release.program_file(archive))
+    found = release.tried_programs(archive, version, directory, run, signed=archive.os != "linux")
+    if archive.os == "windows":
+        return found + windows_problems(program, pins.windows.sha256, run)
+    if archive.os == contents.MACOS:
+        return found + macos_problems(program + ".app", pins.macos.sha256, run)
+    return found + glibc_problems(program, run)
+
+
+def passed(archive):
+    """What a program that passed was found to be."""
+    done = "unpacked and run" if archive.package == release.CLI_PACKAGE else "unpacked"
+    more = {"windows": "signed by the pinned certificate, with a timestamp",
+            contents.MACOS: "signed by the pinned certificate, notarised and stapled"}.get(
+                archive.os, "needs glibc %s or older" % GLIBC)
+    return "%s, %s" % (done, more)
+
+
 def command_programs(args, run=subprocess.run):
     workspace = contents.load_workspace()
     version = contents.version_of_tag(args.tag, workspace)
     pins = sign_release.load_pins()
     problems = []
     for archive in release.archives_for(args.os):
-        directory = os.path.join(args.unpacked, archive.name(version))
-        program = os.path.join(directory, release.program_file(archive))
-        found = release.tried_programs(archive, workspace.version, directory, run, signed=archive.os != "linux")
-        if archive.os == "windows":
-            found += windows_problems(program, pins.windows.sha256, run)
-        elif archive.os == contents.MACOS:
-            found += macos_problems(program + ".app", pins.macos.sha256, run)
-        else:
-            found += glibc_problems(program, run)
-        problems += ["%s: %s" % (archive.name(version), p) for p in found]
+        name = archive.name(version)
+        found = archive_problems(archive, os.path.join(args.unpacked, name), workspace.version, pins, run)
+        problems += ["%s: %s" % (name, p) for p in found]
         if not found:
-            done = "unpacked and run" if archive.package == release.CLI_PACKAGE else "unpacked"
-            more = {"windows": "signed by the pinned certificate, with a timestamp",
-                    contents.MACOS: "signed by the pinned certificate, notarised and stapled"}.get(
-                        archive.os, "needs glibc %s or older" % GLIBC)
-            say("%s: %s, %s" % (archive.name(version), done, more))
+            say("%s: %s" % (name, passed(archive)))
     installer = installer_of(args.tag, args.os)
-    if installer:
-        if not args.published:
-            problems.append("%s carries %s, and no --published folder was given to find it in" % (args.tag, installer))
-        else:
-            found = installer_problems(os.path.join(args.published, installer), args.tag, pins.windows.sha256, run)
-            problems += ["%s: %s" % (installer, p) for p in found]
-            if not found:
-                say("%s: signed by the pinned certificate, with a timestamp, carrying %s" % (installer, args.tag[1:]))
+    if installer and not args.published:
+        problems.append("%s carries %s, and no --published folder was given to find it in" % (args.tag, installer))
+    elif installer:
+        found = installer_problems(os.path.join(args.published, installer), args.tag, pins.windows.sha256, run)
+        problems += ["%s: %s" % (installer, p) for p in found]
+        if not found:
+            say("%s: signed by the pinned certificate, with a timestamp, carrying %s" % (installer, args.tag[1:]))
     return verdict("the %s programs of %s" % (args.os, args.tag), problems)
 
 
