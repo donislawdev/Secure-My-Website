@@ -31,6 +31,11 @@ jobs:
       - run: cargo test --locked --workspace --exclude secure-my-website-desktop
       - run: cargo test --locked -p secure-my-website-desktop
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # Once is enough: the ceilings are numbers in one file, and the functions that
+      # reach them are compiled on every system.
+      - name: Every shape ceiling is still reached
+        if: matrix.os == 'ubuntu-24.04'
+        run: python3 .github/scripts/shape_ceilings.py check
       - run: npm run desktop:build
 
   # The scripts that make a release, and the check that every file a release

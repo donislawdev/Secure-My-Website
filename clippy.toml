@@ -1,0 +1,12 @@
+# Ceilings for the three shape lints the workspace turns on in Cargo.toml.
+#
+# Each number is the highest value anything in the workspace has, tests included, so a
+# function that grows past it fails the clippy step of CI. Lowering one is routine and CI
+# asks for it: `shape_ceilings.py check` fails when nothing reaches a ceiling any more.
+# Raising one is a decision to accept a longer or more tangled function than any there is.
+# Split the function first.
+#
+# The functions at the top today: python .github/scripts/shape_ceilings.py measure
+too-many-lines-threshold = 143
+cognitive-complexity-threshold = 24
+excessive-nesting-threshold = 7

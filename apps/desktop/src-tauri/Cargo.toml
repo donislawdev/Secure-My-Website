@@ -30,3 +30,6 @@ tempfile = "=3.27.0"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+
+[lints]
+workspace = true

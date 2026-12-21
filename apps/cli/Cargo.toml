@@ -23,10 +23,17 @@ header-audit = { path = "../../crates/header-audit" }
 serde_json = "1.0"
 tauri-winres = "=0.3.7"
 
+# toml reads the manifests in the tests that guard the workspace. It is already in
+# Cargo.lock through Tauri. Licence MIT OR Apache-2.0, checked on 2026-12-21, when
+# 1.2.3 was the newest on crates.io.
 [dev-dependencies]
 serde_json = "1.0"
 tempfile = "=3.27.0"
+toml = "=1.2.3"
 
 # Reads the console mode to decide whether colour codes would be shown as colour.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[lints]
+workspace = true

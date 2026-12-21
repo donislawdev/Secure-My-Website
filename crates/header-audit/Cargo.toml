@@ -34,5 +34,5 @@ h2 = "=0.4.21"
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
 rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs"] }
 
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true

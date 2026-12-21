@@ -3027,6 +3027,7 @@ dependencies = [
  "serde_json",
  "tauri-winres",
  "tempfile",
+ "toml",
  "windows-sys 0.101.0",
 ]
 

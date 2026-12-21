@@ -12,6 +12,24 @@ version = "0.3.0"
 repository = "https://github.com/donislawdev/Secure-My-Website"
 license = "GPL-3.0-only"
 
+# Every crate opts in with `[lints] workspace = true`. The tests in
+# apps/cli/tests/guards fail when a crate stops doing so or a lint leaves this list.
+#
+# Unsafe code is refused everywhere. The one exception, reading the console mode on
+# Windows, is allowed where it stands, in apps/cli/src/color.rs.
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+# How long, how branched and how deep a function may be. Clippy leaves these three off
+# by default. Their numbers are in clippy.toml, and `-D warnings` in CI makes them a
+# gate. A new clippy may count them differently, which is a reason to measure again,
+# not to allow a function.
+[workspace.lints.clippy]
+too_many_lines = "warn"
+cognitive_complexity = "warn"
+excessive_nesting = "warn"
+
 [package]
 name = "audit-core"
 edition = "2024"
@@ -19,5 +37,5 @@ publish = false
 license = "GPL-3.0-only"
 description = "Internal domain models for the website audit application"
 
-[lints.rust]
-unused_must_use = "deny"
+[lints]
+workspace = true
