@@ -1,11 +1,10 @@
+import type { ComponentProps } from "react";
 import { ComparisonView } from "./ComparisonView";
-import { EntryResult } from "./EntryResult";
 import { InspectPanel } from "./InspectPanel";
 import { PageFinder } from "./PageFinder";
 import { ResultActions } from "./ResultActions";
-import { EmptyResult, EntryFailurePanel, FailedResult, WaitingResult } from "./ResultStates";
-import { ScanDifferences } from "./ScanDifferences";
-import { ScanOverview } from "./ScanOverview";
+import { EmptyResult, FailedResult, WaitingResult } from "./ResultStates";
+import { ScanResult } from "./ScanResult";
 import { useReveal } from "./useReveal";
 import { StatusLine } from "../ui/StatusLine";
 import { useReportExport } from "../useReportExport";
@@ -13,11 +12,9 @@ import type { useAudit } from "../useAudit";
 import type { useProjectFile } from "../useProjectFile";
 import type { AcceptedWarningsState } from "../useAcceptedWarnings";
 import type { PageSearch } from "../usePageSearch";
-import type { Acceptance } from "./AcceptedSection";
 import { reviewScan, todayUtc } from "../accepted.ts";
-import { finalOrigin } from "../scan.ts";
 import { comparisonText } from "../comparisonSides.ts";
-import { fill, type Language, type Translate } from "../i18n.ts";
+import type { Language, Translate } from "../i18n.ts";
 import "./result.css";
 
 /**
@@ -43,49 +40,16 @@ export function AuditScreen({
   onExportBusy: (busy: boolean) => void;
   t: Translate;
 }) {
-  const { busy, error, scan, comparison, imported } = audit;
+  const { busy, scan, imported } = audit;
   const exporter = useReportExport(language, onExportBusy, audit.resultId);
   const reveal = useReveal(audit.resultId);
   const revealPages = useReveal(pages.revealId);
-  const total = scan?.entries.length ?? 0;
-  const entry = scan?.entries[audit.selected];
-  const heading =
-    total > 1 ? fill(t("scan.entry"), { position: audit.selected + 1, total }) : undefined;
+  const disabled = busy || project.busy || exporting;
   // Accepted warnings judge only a scan run from this form. A report from a file may
   // come from another project.
   const today = todayUtc();
   const judged = scan && !imported ? scan : null;
-  const acceptance: Acceptance | undefined =
-    judged && entry
-      ? {
-          page: entry.address,
-          several: total > 1,
-          today,
-          list: accepted.list,
-          disabled: busy || project.busy || exporting,
-          onAdd: accepted.add,
-          onRemove: accepted.remove,
-        }
-      : undefined;
   const unused = judged ? reviewScan(accepted.list, judged, today).unused : [];
-  // What can be done with the result goes into the header of its first section: the
-  // list of addresses in a scan of several, the address itself in a scan of one.
-  const resultActions = scan && (
-    <ResultActions
-      imported={imported}
-      compareLabel={t(comparisonText[audit.comparisonSides].action)}
-      bearer={scan.authentication === "bearer"}
-      addresses={total}
-      exporter={exporter}
-      disabled={busy || project.busy || exporting || pages.busy}
-      onCompare={() => void audit.openReport(language, "compare")}
-      t={t}
-    />
-  );
-  const exportStatus = exporter.message && (
-    <StatusLine error={exporter.error}>{t(exporter.message)}</StatusLine>
-  );
-  const several = total > 1;
   return (
     <>
       <InspectPanel
@@ -101,10 +65,10 @@ export function AuditScreen({
       />
       {pages.open && (
         <div className="revealed" ref={revealPages} tabIndex={-1}>
-          <PageFinder pages={pages} disabled={busy || project.busy || exporting} t={t} />
+          <PageFinder pages={pages} disabled={disabled} t={t} />
         </div>
       )}
-      {busy && (
+      {busy ? (
         <WaitingResult
           opening={audit.opening}
           progress={audit.progress}
@@ -113,8 +77,54 @@ export function AuditScreen({
           onStop={audit.stop}
           t={t}
         />
+      ) : (
+        <Outcome
+          audit={audit}
+          accepting={
+            judged
+              ? {
+                  today,
+                  list: accepted.list,
+                  disabled,
+                  onAdd: accepted.add,
+                  onRemove: accepted.remove,
+                }
+              : undefined
+          }
+          exporter={exporter}
+          disabled={disabled || pages.busy}
+          reveal={reveal}
+          onCompare={() => void audit.openReport(language, "compare")}
+          t={t}
+        />
       )}
-      {error && !busy && (
+    </>
+  );
+}
+
+/** What the last action ended with: an error, a comparison, a scan, or nothing yet. */
+function Outcome({
+  audit,
+  accepting,
+  exporter,
+  disabled,
+  reveal,
+  onCompare,
+  t,
+}: {
+  audit: ReturnType<typeof useAudit>;
+  accepting: ComponentProps<typeof ScanResult>["accepting"];
+  exporter: ReturnType<typeof useReportExport>;
+  disabled: boolean;
+  reveal: ReturnType<typeof useReveal>;
+  onCompare: () => void;
+  t: Translate;
+}) {
+  const { error, scan, comparison, imported } = audit;
+  if (!error && !comparison && !scan) return <EmptyResult t={t} />;
+  return (
+    <>
+      {error && (
         <FailedResult
           error={error}
           position={audit.errorPosition}
@@ -122,60 +132,49 @@ export function AuditScreen({
           t={t}
         />
       )}
-      {comparison && !busy ? (
+      {comparison ? (
         <ComparisonView
           result={comparison}
           sides={audit.comparisonSides}
           onBack={audit.closeComparison}
           t={t}
         />
-      ) : scan && entry && !busy ? (
-        <div
-          className="result-stack revealed"
-          key={audit.resultId}
-          ref={reveal}
-          tabIndex={-1}
-          aria-label={t("app.results")}
-        >
-          {several && (
-            <ScanOverview
+      ) : (
+        scan && (
+          <div
+            className="result-stack revealed"
+            key={audit.resultId}
+            ref={reveal}
+            tabIndex={-1}
+            aria-label={t("app.results")}
+          >
+            <ScanResult
               scan={scan}
               selected={audit.selected}
-              actions={resultActions}
-              status={exportStatus}
+              imported={imported}
+              accepting={accepting}
+              actions={
+                <ResultActions
+                  imported={imported}
+                  compareLabel={t(comparisonText[audit.comparisonSides].action)}
+                  bearer={scan.authentication === "bearer"}
+                  addresses={scan.entries.length}
+                  exporter={exporter}
+                  disabled={disabled}
+                  onCompare={onCompare}
+                  t={t}
+                />
+              }
+              status={
+                exporter.message && (
+                  <StatusLine error={exporter.error}>{t(exporter.message)}</StatusLine>
+                )
+              }
               onSelect={audit.select}
               t={t}
             />
-          )}
-          {several && <ScanDifferences scan={scan} t={t} />}
-          {entry.report ? (
-            <EntryResult
-              key={audit.selected}
-              header={{
-                address: entry.address,
-                heading,
-                finalOrigin: finalOrigin(entry),
-                imported,
-                actions: several ? undefined : resultActions,
-                status: several ? undefined : exportStatus,
-              }}
-              report={entry.report}
-              acceptance={acceptance}
-              t={t}
-            />
-          ) : (
-            <EntryFailurePanel
-              address={entry.address}
-              heading={heading}
-              failure={entry.failure}
-              actions={several ? undefined : resultActions}
-              status={several ? undefined : exportStatus}
-              t={t}
-            />
-          )}
-        </div>
-      ) : (
-        !busy && !error && <EmptyResult t={t} />
+          </div>
+        )
       )}
     </>
   );

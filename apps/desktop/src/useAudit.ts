@@ -14,6 +14,7 @@ import { addressRows, type AddressRow } from "./addressRows.ts";
 import type { Authentication, ScanProject } from "./project.ts";
 import type { Language } from "./i18n.ts";
 import { comparisonSides } from "./comparisonSides.ts";
+import { isRecord } from "./savedValues.ts";
 import {
   isOwnPathsChoice,
   ownPathsError,
@@ -34,6 +35,18 @@ function errorKey(value: unknown, fallback: string): string {
   return typeof value === "string" && value.startsWith("error.") && Object.hasOwn(en, value)
     ? value
     : fallback;
+}
+
+/** Why a scan did not start: the message, what the first address answered, and the address. */
+function scanFailure(error: unknown) {
+  const { key, index, initialOriginProbe: probe } = isRecord(error) ? error : { key: error };
+  const answered = probe === "confirmed" || probe === "unconfirmed" || probe === "timedOut";
+  return {
+    key: errorKey(key, "error.worker"),
+    probeKey: answered ? probeResultKey(probe) : null,
+    /** Not an address of the scan when the failure is about none of them. */
+    index: typeof index === "number" ? index : -1,
+  };
 }
 
 export function useAudit(exporting: boolean) {
@@ -116,16 +129,10 @@ export function useAudit(exporting: boolean) {
       if (!isScanRun(result)) throw "error.response";
       showScan(result, false);
     } catch (e: unknown) {
-      const failure = typeof e === "object" && e !== null ? (e as Record<string, unknown>) : null;
-      const probe = failure?.initialOriginProbe;
-      if (probe === "confirmed" || probe === "unconfirmed" || probe === "timedOut") {
-        setInitialProbeKey(probeResultKey(probe));
-      }
-      const index = failure?.index;
-      if (typeof index === "number" && Number.isInteger(index) && sent[index]) {
-        setErrorPosition(sent[index].position);
-      }
-      setError(errorKey(failure?.key ?? e, "error.worker"));
+      const failure = scanFailure(e);
+      setInitialProbeKey(failure.probeKey);
+      setErrorPosition(sent[failure.index]?.position ?? null);
+      setError(failure.key);
     } finally {
       bearerToken = null;
       active.current = false;

@@ -7,6 +7,7 @@ import {
   type Report,
   type ReportComparison,
 } from "./model.ts";
+import { isRecord } from "./savedValues.ts";
 
 /** Mirrors MAX_SCAN_ADDRESSES in Rust. */
 export const maxScanAddresses = 20;
@@ -50,10 +51,6 @@ export interface ScanProgress {
   total: number;
   address: string;
   step: ScanStep;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 /** The address as the program saves it: canonical, without credentials, query or fragment. */
@@ -102,38 +99,28 @@ function isEntryFailure(value: unknown, address: URL): value is EntryFailure {
   );
 }
 
+function isScanEntry(value: unknown, authentication: Report["authentication"]): boolean {
+  if (!isRecord(value)) return false;
+  const { report, failure } = value;
+  const address = parseAddress(value.address);
+  if (address === null || (report === undefined) === (failure === undefined)) return false;
+  if (report === undefined) return isEntryFailure(failure, address);
+  return isReport(report) && report.authentication === authentication && reachable(address, report);
+}
+
 /** The same rules as the Rust reader, so a scan the window shows is one the CLI opens. */
 export function isScanRun(value: unknown): value is ScanRun {
   if (!isRecord(value) || value.schemaVersion !== 3) return false;
-  const authentication = value.authentication;
+  const { authentication, entries } = value;
   if (authentication !== "none" && authentication !== "bearer") return false;
-  const entries = value.entries;
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > maxScanAddresses)
     return false;
-  const seen = new Set<string>();
-  let tokenOrigin: string | null = null;
-  for (const entry of entries) {
-    if (!isRecord(entry)) return false;
-    const address = parseAddress(entry.address);
-    if (address === null || seen.has(address.href)) return false;
-    seen.add(address.href);
-    if (authentication === "bearer") {
-      tokenOrigin ??= address.origin;
-      if (address.protocol !== "https:" || address.origin !== tokenOrigin) return false;
-    }
-    const hasReport = entry.report !== undefined;
-    if (hasReport === (entry.failure !== undefined)) return false;
-    if (hasReport) {
-      const report = entry.report;
-      if (
-        !isReport(report) ||
-        report.authentication !== authentication ||
-        !reachable(address, report)
-      )
-        return false;
-    } else if (!isEntryFailure(entry.failure, address)) return false;
-  }
-  return true;
+  if (!entries.every((entry) => isScanEntry(entry, authentication))) return false;
+  const addresses = (entries as ScanEntry[]).map((entry) => entry.address);
+  if (new Set(addresses).size !== addresses.length) return false;
+  // A token goes to one https origin only.
+  const origins = new Set(addresses.map((address) => new URL(address).origin));
+  return authentication === "none" || (origins.size === 1 && addresses[0]!.startsWith("https://"));
 }
 
 export function scanFailures(scan: ScanRun): number {

@@ -1,3 +1,4 @@
+import { isRecord } from "./savedValues.ts";
 /** Inspected headers in report order, with the values each one applies. Mirrors IsolationHeader in Rust. */
 export const isolationHeaders = [
   {
@@ -60,10 +61,6 @@ const valueKeys: Record<string, string> = {
   "same-site": "sameSite",
   "cross-origin": "crossOrigin",
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isDeclaration(value: unknown, accepted: readonly string[]): boolean {
   if (value === "missing" || value === "repeated" || value === "unrecognized") return true;
