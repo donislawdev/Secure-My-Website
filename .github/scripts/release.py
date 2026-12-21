@@ -960,7 +960,7 @@ def listed_digests(text, what):
     line that is not a digest, two spaces and a name."""
     found = {}
     for line in text.splitlines():
-        match = re.fullmatch(r"([0-9a-f]{64})  (\S+)", line)
+        match = re.fullmatch(r"([0-9a-f]{64}) {2}(\S+)", line)
         if not match:
             raise Refused(["%s has a line that is not a digest and a name: %r" % (what, line)])
         if match.group(2) in found:

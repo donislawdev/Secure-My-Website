@@ -433,6 +433,20 @@ class Statement(Folder):
                 with unittest.mock.patch("sys.stderr", io.StringIO()):
                     self.assertEqual(sign_release.main(argv), 1)
 
+    def test_the_mac_and_the_run_cannot_be_read_as_an_option(self):
+        for host in ("user@mac", "user@192.0.2.7", "build_mac", "first.last@mac-mini.local"):
+            self.assertEqual(sign_release.mac_host(host), host)
+        for host in (None, "", "-oProxyCommand=calc", "user@-oProxyCommand=calc", "mac:folder", "mac other", "mac\n"):
+            with self.subTest(host=host):
+                with self.assertRaises(contents.Refused):
+                    sign_release.mac_host(host)
+        self.assertEqual(sign_release.run_number("49673812891"), "49673812891")
+        for run in ("-R", "-5", "1/../2", "1?x=1", "", "1\n"):
+            with self.subTest(run=run):
+                with unittest.mock.patch("sys.stderr", io.StringIO()):
+                    with self.assertRaises(SystemExit):
+                        sign_release.main(["--rehearse=" + run])
+
 
 class Mac(Folder):
     LISTING = ("SHA-256 hash: C656A279ABA94F535D6FCF9AFF1CE05CD51295AEA52295677AE5E1F1D7D77794\n"

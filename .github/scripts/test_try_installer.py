@@ -149,6 +149,8 @@ class TheReport(Quiet):
 
 
 class TheRun(Quiet):
+    CODE = "{01234567-89AB-CDEF-0123-456789ABCDEF}"
+
     def test_it_stops_before_touching_anything_off_windows_or_without_the_rights(self):
         args = types.SimpleNamespace(cleanup=False, tag=f"v{VERSION}-dev.7", archives="a", work="w", window=False,
                                      kit_only=False, kit=None)
@@ -181,7 +183,7 @@ class TheRun(Quiet):
 
         with unittest.mock.patch.object(build_msi, "payload_files", lambda archives, tag: laid), \
                 unittest.mock.patch.object(build_msi, "build", build), \
-                unittest.mock.patch.object(build_msi, "product_code", lambda path: "{C}"):
+                unittest.mock.patch.object(build_msi, "product_code", lambda path: self.CODE):
             built = try_installer.build_kit(f"v{VERSION}-dev.7", "archives", kit)
         for label, _ in try_installer.TRIALS:
             self.assertTrue(os.path.isabs(built["installers"][label]["path"]))
@@ -202,11 +204,21 @@ class TheRun(Quiet):
             os.makedirs(os.path.join(folder, label))
             with open(os.path.join(folder, label, "x.msi"), "wb") as handle:
                 handle.write(b"msi")
-            installers[label] = {"path": os.path.join(label, "x.msi"), "version": trial, "code": "{C}", "files": {}}
+            installers[label] = {"path": os.path.join(label, "x.msi"), "version": trial, "code": self.CODE, "files": {}}
         described = {"product": "P", "publisher": "Q", "programs_version": VERSION, "shortcut": "p.exe",
                      "command_line": "c", "settings": "s", "installers": installers}
         with open(os.path.join(folder, try_installer.KIT), "w", encoding="utf-8") as handle:
             json.dump(described, handle)
+        for key, value in (("path", os.path.join("..", "x.msi")), ("path", os.path.join(folder, "old", "x.msi")),
+                           ("path", os.path.join("old", "..", "new", "x.msi")), ("path", os.path.join("new", "x.msi")),
+                           ("path", os.path.join("old", "x.exe")), ("code", "/i"), ("code", self.CODE + " /i x.msi"),
+                           ("code", "")):
+            with self.subTest(key=key, value=value):
+                changed = dict(installers, old=dict(installers["old"], **{key: value}))
+                with unittest.mock.patch.object(try_installer.json, "load",
+                                                lambda handle, changed=changed: dict(described, installers=changed)):
+                    with self.assertRaises(try_installer.Refused):
+                        try_installer.load_kit(folder)
         read = try_installer.load_kit(folder)
         self.assertEqual(read["installers"]["old"]["path"], os.path.join(folder, "old", "x.msi"))
         os.remove(os.path.join(folder, "same", "x.msi"))
