@@ -64,7 +64,7 @@ env:
   CARGO_NET_RETRY: "10"
   PYTHONDONTWRITEBYTECODE: "1"
   # The same Node as ci.yml, which builds and tests the window's pages.
-  NODE_VERSION: "26.14.0"
+  NODE_VERSION: "26.15.0"
 
 jobs:
   check:
