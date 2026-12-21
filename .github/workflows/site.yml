@@ -32,7 +32,7 @@ on:
   # branch CI ran on, which a fork chooses. The build job below therefore
   # starts only for CI that passed on a push to this repository, and nothing
   # here passes text from that run to a shell.
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] guarded by the condition of the build job
     workflows: ["Build and test"]
     types: [completed]
     branches: [main]

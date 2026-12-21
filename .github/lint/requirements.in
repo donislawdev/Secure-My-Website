@@ -1,0 +1,12 @@
+# The linters .github/workflows/lint.yml runs over the scripts, the workflows and the
+# texts. They run on a runner only and are never shipped.
+#
+#   ruff    MIT                 the Python under .github
+#   typos   MIT or Apache-2.0   spelling everywhere, with _typos.toml
+#   zizmor  MIT                 the security of the workflows
+#
+# requirements.txt is made from this file with the command .github/semgrep/requirements.in
+# gives, and Dependabot proposes the new versions of both.
+ruff==0.17.7
+typos==1.52.2
+zizmor==1.33.1

@@ -8,8 +8,8 @@
 #
 # What it does not do: GitHub never asks the author of a pull request to review
 # it, and nobody can approve their own. A branch rule that requires a review from
-# code owners would therefore block every change the owner writes. If a branch
-# rule is ever added here, leave that setting off.
+# code owners would therefore block every change the owner writes, so the rule on
+# main (.github/rulesets/main.json) leaves that setting off.
 #
 # The guard on the code is CI (.github/workflows/ci.yml), which builds and tests
 # the workspace on Windows, Linux and macOS for every pull request and every push

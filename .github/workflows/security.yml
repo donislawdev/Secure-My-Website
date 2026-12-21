@@ -1,0 +1,113 @@
+name: Security
+
+# Three questions asked of every change, before it can be merged.
+#
+#   semgrep            does the code hold a pattern that is known to be dangerous
+#   dependency-review  does the change add a package with a vulnerability GitHub knows
+#   osv-scanner        does it add one the OSV database knows, RustSec included
+#
+# The last two stop a change only for what it brings in itself. What is on main already is
+# asked every week by weekly.yml, where a new advisory turns up without any commit.
+#
+# No verdict is an exit code of a scanner. .github/scripts/semgrep_gate.py and osv_gate.py
+# read the reports, say at their top what blocks, and refuse a report that read nothing.
+# Each first has to stop something that is bad on purpose.
+#
+# There is no paths filter, on purpose: main requires these checks, and a required check
+# that never starts blocks a merge for good.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # The rules of Semgrep are fetched when it runs, so they change with no change here. A
+  # Monday run hears about a new one before the next pull request does.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Checked on 2026-12-21: Semgrep 1.189.0 has no build for Python 3.15.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install Semgrep
+        run: |
+          python -m pip install --disable-pip-version-check --quiet \
+            --require-hashes --only-binary :all: --requirement .github/semgrep/requirements.txt
+      - name: The gate stops a planted file
+        run: |
+          python .github/scripts/semgrep_gate.py --plant "$RUNNER_TEMP/planted"
+          semgrep scan --config p/default --metrics off --disable-version-check --json \
+            --output "$RUNNER_TEMP/planted.json" "$RUNNER_TEMP/planted"
+          python .github/scripts/semgrep_gate.py --canary "$RUNNER_TEMP/planted.json"
+      # The public rules, with no account, so a pull request from a fork gets the same
+      # answer. The scan runs here, and neither the code nor usage data is sent anywhere.
+      - name: Scan
+        run: |
+          semgrep scan --oss-only --metrics off --disable-version-check \
+            --config p/default --config p/rust --config p/typescript --config p/react \
+            --config p/python --config p/github-actions \
+            --json --output "$RUNNER_TEMP/semgrep.json" .
+      - name: Decide
+        run: python .github/scripts/semgrep_gate.py "$RUNNER_TEMP/semgrep.json"
+
+  dependency-review:
+    # GitHub answers this for two commits of a pull request, so a push has nothing to ask.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Licences are decided by deny.toml and .github/scripts/contents.py in ci.yml, which
+      # read the packages themselves. This action passes a licence it could not find out.
+      #
+      # The advisories allowed are those of .github/semgrep/osv-scanner.toml, which gives
+      # the reason for each. A test keeps the two lists equal.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          license-check: false
+          comment-summary-in-pr: never
+          allow-ghsas: GHSA-5h93-6whr-6q8j, GHSA-84m7-p3x7-pcfv, GHSA-qx49-fqc8-xw99, GHSA-rwrf-2pqf-9j8j, GHSA-w4fh-qvv9-3v23, GHSA-53pm-wgxf-c6qf
+
+  osv-scanner:
+    # The merge commit of a pull request and its first parent, the main it merges into.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install the scanner, held to its checksum
+        run: python .github/scripts/osv_gate.py install "$RUNNER_TEMP/osv"
+      - name: Compare the change with main
+        run: |
+          git worktree add --quiet --detach "$RUNNER_TEMP/main" HEAD^1
+          python .github/scripts/osv_gate.py change --scanner "$RUNNER_TEMP/osv/osv-scanner" --base "$RUNNER_TEMP/main"

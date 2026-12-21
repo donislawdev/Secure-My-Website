@@ -152,11 +152,13 @@ class Commands(unittest.TestCase):
     def test_nothing_is_built_from_a_cache_or_with_flags_from_the_environment(self):
         self.assertNotIn("RUSTFLAGS", self.text)
         self.assertNotRegex(self.text, r"uses: (Swatinem/rust-cache|actions/cache)")
-        # setup-node restores a cache of the npm packages when it is given one.
+        # setup-node restores a cache of the npm packages when it is given one, and
+        # picks one on its own once package.json names a packageManager.
         nodes = [s for job in self.jobs.values() for s in steps(job) if "uses: actions/setup-node@" in s]
         self.assertGreaterEqual(len(nodes), 2)
         for step in nodes:
-            self.assertNotIn("cache:", step)
+            self.assertNotRegex(step, r"(?m)^\s+cache:")
+            self.assertIn("package-manager-cache: false", step)
 
     def test_the_platforms_come_from_archives_toml_and_not_from_this_file(self):
         build = self.jobs["build"]
@@ -403,7 +405,7 @@ class RequiredWorkflows(unittest.TestCase):
     def test_every_workflow_a_release_waits_for_runs_on_every_push_to_main(self):
         # A workflow that does not run on a push to main never has a run on the
         # commit a tag points at, and a release would wait for it for good.
-        self.assertEqual(release.REQUIRED_WORKFLOWS, ("ci.yml",))
+        self.assertEqual(release.REQUIRED_WORKFLOWS, ("ci.yml", "lint.yml", "security.yml"))
         for name in release.REQUIRED_WORKFLOWS:
             with self.subTest(workflow=name):
                 on = block(read(os.path.join(WORKFLOWS, name)), "on:", 0)

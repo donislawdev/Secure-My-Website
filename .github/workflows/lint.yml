@@ -1,0 +1,64 @@
+name: Lint
+
+# Reads what no build of the program checks: the workflows, the Python that makes a
+# release, and the spelling. Clippy and the linter of the window run in ci.yml, because
+# they need the code built or its packages installed.
+#
+# One job, because each of the four takes seconds and the runner takes longer to start.
+# Every one of them runs even when one before it failed, so a pull request learns
+# everything at once.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install ruff, typos and zizmor
+        run: |
+          python -m pip install --disable-pip-version-check --quiet \
+            --require-hashes --only-binary :all: --requirement .github/lint/requirements.txt
+
+      # The mistakes GitHub reports only once a workflow runs, and with shellcheck, which
+      # the runner has, the scripts inside the steps. Go checks the module against its
+      # public checksum database. .github/scripts/tool_versions.py watches the version.
+      - name: Workflows are valid
+        if: ${{ !cancelled() }}
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint" -color
+
+      # Everything zizmor knows, from its lowest severity up. The token lets it ask GitHub
+      # whether a pinned commit is really the version its comment says.
+      - name: Workflows are safe
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --no-progress --config .github/zizmor.yml .github
+
+      - name: Python scripts
+        if: ${{ !cancelled() }}
+        run: ruff check --config .github/ruff.toml --output-format github .github
+
+      - name: Spelling
+        if: ${{ !cancelled() }}
+        run: typos

@@ -1,0 +1,71 @@
+# New versions of everything the project depends on, proposed as pull requests.
+#
+# This asks whether a newer version exists. Whether one we use has a known vulnerability is
+# asked by .github/workflows/weekly.yml, and GitHub proposes the fix for one at once: the
+# week below never delays a security update.
+#
+# A version waits a week before it is proposed. A stolen or a broken release is usually
+# found by somebody within days, and nothing here is in a hurry.
+#
+# Packages that only work together are in one group, and the small updates of the rest in
+# another, so a week is a handful of pull requests somebody reads. A major version of
+# anything else comes alone, because it is a decision of its own.
+#
+# What it cannot read, such as the version of Hugo or of Node.js inside a workflow, is
+# watched by .github/scripts/tool_versions.py.
+
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "build" }
+    open-pull-requests-limit: 5
+    groups:
+      # Tauri also has packages in npm, and Dependabot cannot put both in one pull request.
+      # Its command line refuses to build the window when the two disagree on a minor
+      # version, so such a pair is merged by hand as one change.
+      tauri:
+        patterns: ["tauri", "tauri-build", "tauri-plugin-*", "tauri-winres"]
+      connections:
+        patterns: ["rustls*", "tokio-rustls", "rcgen", "quinn*", "h2", "h3*", "http", "reqwest", "tokio"]
+      small:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "build" }
+    open-pull-requests-limit: 5
+    groups:
+      tauri:
+        patterns: ["@tauri-apps/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # The type-aware rules read the code with the compiler of one TypeScript version.
+      typescript:
+        patterns: ["typescript", "oxlint", "oxlint-tsgolint"]
+      small:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Every action is pinned to a commit, which never moves on its own.
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "build" }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The tools of lint.yml and security.yml. A new Semgrep may no longer pin the packages
+  # .github/semgrep/osv-scanner.toml makes an exception for, and then the exception goes.
+  - package-ecosystem: pip
+    directories: ["/.github/lint", "/.github/semgrep"]
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "build" }

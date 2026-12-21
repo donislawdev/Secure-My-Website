@@ -1,0 +1,76 @@
+name: Weekly checks
+
+# What changes in the world while nothing changes here: an advisory published for a
+# package this project has used for months, a version its author withdrew, a new release
+# of a tool pinned by hand. No commit starts a run for any of them.
+#
+# A red run is the notice. The findings of OSV-Scanner are also under Security on GitHub,
+# where each stays until a later run no longer reports it.
+
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-${{ github.ref }}
+
+jobs:
+  osv-scanner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # to file the findings under Security
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install the scanner, held to its checksum
+        run: python .github/scripts/osv_gate.py install "$RUNNER_TEMP/osv"
+      - name: Every package in the lock files
+        run: python .github/scripts/osv_gate.py tree --scanner "$RUNNER_TEMP/osv/osv-scanner" --sarif "$RUNNER_TEMP/osv.sarif"
+      # Also after a red verdict, which is when there is something to file.
+      - name: File the findings under Security
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/osv.sarif
+          category: osv-scanner
+
+  # The question a release asks on its tag, asked before there is a tag to stop. OSV has
+  # the same advisories, and only this one knows a version its author withdrew.
+  advisories:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories
+          arguments: --workspace --all-features
+
+  tool-versions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Tools pinned by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/scripts/tool_versions.py

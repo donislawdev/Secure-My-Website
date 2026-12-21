@@ -169,10 +169,16 @@ new release. The program is GPL-3.0-only, so the code that produced a release is
 ## Dependencies and automation
 
 `Cargo.lock` and `package-lock.json` are tracked, so the same commit builds from the same
-dependencies, and `rust-toolchain.toml` pins the Rust version. The CI workflow in
-`.github/workflows` starts from a read-only token and uses no secret, so a pull request from a fork
-gets the same checks as one from the owner. `deny.toml` lists the licences the programs may carry,
-and CI checks every crate against it.
+dependencies, and `rust-toolchain.toml` pins the Rust version. The checks in `.github/workflows`
+start from a read-only token and use no secret, so a pull request from a fork gets the same checks as
+one from the owner. `deny.toml` lists the licences the programs may carry, and CI checks every crate
+against it.
+
+`main` takes changes only from a pull request, the owner's included. It is not merged while a test
+fails on Windows or Linux, while Semgrep or CodeQL reports dangerous code, or while it adds a
+dependency with a known vulnerability. The dependencies already in use are asked about every week,
+in the OSV database and in the RustSec one. A new version of a dependency is proposed once it has
+been out for a week, and a fix for a known vulnerability at once.
 
 ## Code of conduct
 

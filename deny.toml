@@ -1,11 +1,11 @@
 # Rules for `cargo deny`.
 #
-# The release workflow asks the advisories question of the dependency tree on
-# every tag, because the database of advisories changes with no change in this
-# repository. .github/scripts/contents.py reads the licence list below to choose
-# the licence each crate is shipped under, in the order it is written, and
-# refuses a release that would ship a crate under none of them. That check runs
-# in CI on every push.
+# The advisories question is asked every week and on every tag of a release,
+# because the database of advisories changes with no change in this repository.
+# .github/scripts/contents.py reads the licence list below to choose the licence
+# each crate is shipped under, in the order it is written, and refuses a release
+# that would ship a crate under none of them. That check runs in CI on every
+# change.
 #
 # The licence question is the untouchable rule 5 of this project written as a
 # check instead of a promise: a dependency is admitted only if its licence can

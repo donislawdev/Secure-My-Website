@@ -1,0 +1,9 @@
+# Settings of zizmor, which .github/workflows/lint.yml runs over the workflows.
+
+rules:
+  # Asks for `$/` in place of `./` in the path of an action of this repository, so that no
+  # step before it can replace the file. actionlint 1.7.12 refuses the new form. Nothing
+  # here writes into .github before the action runs. Switch this back on when actionlint
+  # takes `$/`.
+  self-repository:
+    disable: true

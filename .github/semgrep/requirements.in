@@ -1,0 +1,13 @@
+# Semgrep, which .github/workflows/security.yml runs over the code. It runs on a
+# runner only and is never shipped. Its engine is under LGPL-2.1.
+#
+# In a folder of its own, because it brings about seventy packages with it and
+# osv-scanner.toml beside this file is about those alone.
+#
+# requirements.txt is this file with every package under it, each held to one version
+# and to the hashes of its files. After a change here, in this folder on Linux:
+#
+#   pip-compile --generate-hashes --strip-extras --no-emit-index-url --output-file=requirements.txt requirements.in
+#
+# Dependabot runs the same command when it proposes a new version.
+semgrep==1.189.0

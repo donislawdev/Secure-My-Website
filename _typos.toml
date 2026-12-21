@@ -1,0 +1,24 @@
+# Spelling, checked by .github/workflows/lint.yml everywhere but in the files below.
+# A word added here has its reason. A real typo is fixed instead.
+
+[files]
+extend-exclude = [
+    # Polish.
+    "resources/pl.json",
+    "web/content/pl/",
+    "web/i18n/pl.toml",
+    # Licences, quoted exactly as their authors wrote them.
+    "THIRD_PARTY_NOTICES.md",
+]
+
+[default]
+extend-ignore-re = [
+    # Words cut by an escape, in tests of text that is not ASCII.
+    '(?i)caf(%C3|\\u|\\x)',
+    'exampl\\x',
+    # A header name in mixed case, and the made-up nonces of the examples.
+    'aUThOrIzAtIoN',
+    "'nonce-[^']+'",
+    # A Polish word the language guard looks for.
+    '"sie"',
+]
