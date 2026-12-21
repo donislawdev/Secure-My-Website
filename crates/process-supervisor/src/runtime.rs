@@ -450,6 +450,81 @@ impl Drop for WorkerGuard {
     }
 }
 
+/// Waits for the next process to start. There is none once the runtime closes. A request
+/// that was stopped before its start is finished here. Fails when another thread
+/// panicked while it held the lock.
+fn next_request(shared: &Shared) -> Result<Option<Request>, RuntimeControlError> {
+    loop {
+        let Ok(mut control) = shared.control() else {
+            return Ok(None);
+        };
+        while control.pending.is_none() {
+            if shared.closing.load(Ordering::Acquire)
+                && control.snapshot.slot != SlotPhase::Reserved
+            {
+                return Ok(None);
+            }
+            control = shared
+                .ready
+                .wait(control)
+                .map_err(|_| RuntimeControlError::Unavailable)?;
+        }
+        let request = control.pending.take();
+        if !shared.closing.load(Ordering::Acquire) && !shared.stop.load(Ordering::Acquire) {
+            control.snapshot.slot = SlotPhase::Starting;
+            return Ok(request);
+        }
+        control.snapshot.slot = SlotPhase::Stopping;
+        drop(control);
+        drop(request);
+        if let Ok(mut control) = shared.control() {
+            control.snapshot.slot = SlotPhase::Finished;
+            control.snapshot.observation = Some(RunObservation::CancelledBeforeSpawn);
+        }
+    }
+}
+
+/// Runs one process until it settles, and passes a stop on to it once.
+fn drive<D: OwnedDriver>(
+    runtime: &tokio::runtime::Runtime,
+    shared: &Shared,
+    mut owner: D,
+    generation: u64,
+) {
+    let set_waker = |waker| {
+        *shared
+            .wake
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = waker;
+    };
+    let mut stop_sent = false;
+    runtime.block_on(poll_fn(|cx| {
+        set_waker(Some(cx.waker().clone()));
+        if !stop_sent
+            && (shared.stop.load(Ordering::Acquire) || shared.closing.load(Ordering::Acquire))
+        {
+            stop_sent = true;
+            owner.stop();
+        }
+        let polled = owner.poll(cx);
+        let snapshot = owner.snapshot();
+        if let Ok(mut control) = shared.control() {
+            debug_assert_eq!(control.snapshot.generation, generation);
+            control.snapshot.record(shared, &polled, snapshot);
+        }
+        if matches!(polled, Poll::Ready(DriveResult::Settled(_))) {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    }));
+    drop(owner);
+    set_waker(None);
+    if let Ok(mut control) = shared.control() {
+        control.snapshot.slot = SlotPhase::Finished;
+    }
+}
+
 fn worker<F: Factory>(shared: Arc<Shared>, mut factory: F) {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_io()
@@ -477,36 +552,11 @@ fn worker<F: Factory>(shared: Arc<Shared>, mut factory: F) {
         };
     }
     loop {
-        let request = {
-            let Ok(mut control) = shared.control() else {
-                break;
-            };
-            while control.pending.is_none() {
-                if shared.closing.load(Ordering::Acquire)
-                    && control.snapshot.slot != SlotPhase::Reserved
-                {
-                    break;
-                }
-                let Ok(next) = shared.ready.wait(control) else {
-                    return;
-                };
-                control = next;
-            }
-            let Some(request) = control.pending.take() else {
-                break;
-            };
-            if shared.closing.load(Ordering::Acquire) || shared.stop.load(Ordering::Acquire) {
-                control.snapshot.slot = SlotPhase::Stopping;
-                drop(control);
-                drop(request);
-                if let Ok(mut control) = shared.control() {
-                    control.snapshot.slot = SlotPhase::Finished;
-                    control.snapshot.observation = Some(RunObservation::CancelledBeforeSpawn);
-                }
-                continue;
-            }
-            control.snapshot.slot = SlotPhase::Starting;
-            request
+        let request = match next_request(&shared) {
+            Ok(Some(request)) => request,
+            Ok(None) => break,
+            // The guard reports the runtime as failed.
+            Err(_) => return,
         };
         let generation = request.generation;
         let launched = {
@@ -514,41 +564,7 @@ fn worker<F: Factory>(shared: Arc<Shared>, mut factory: F) {
             factory.launch(request)
         };
         match launched {
-            Ok(mut owner) => {
-                let mut stop_sent = false;
-                runtime.block_on(poll_fn(|cx| {
-                    *shared
-                        .wake
-                        .lock()
-                        .unwrap_or_else(|error| error.into_inner()) = Some(cx.waker().clone());
-                    if !stop_sent
-                        && (shared.stop.load(Ordering::Acquire)
-                            || shared.closing.load(Ordering::Acquire))
-                    {
-                        stop_sent = true;
-                        owner.stop();
-                    }
-                    let polled = owner.poll(cx);
-                    let snapshot = owner.snapshot();
-                    if let Ok(mut control) = shared.control() {
-                        debug_assert_eq!(control.snapshot.generation, generation);
-                        control.snapshot.record(&shared, &polled, snapshot);
-                    }
-                    if matches!(polled, Poll::Ready(DriveResult::Settled(_))) {
-                        Poll::Ready(())
-                    } else {
-                        Poll::Pending
-                    }
-                }));
-                drop(owner);
-                *shared
-                    .wake
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner()) = None;
-                if let Ok(mut control) = shared.control() {
-                    control.snapshot.slot = SlotPhase::Finished;
-                }
-            }
+            Ok(owner) => drive(&runtime, &shared, owner, generation),
             Err(error) => {
                 shared.closing.store(true, Ordering::Release);
                 if let Ok(mut control) = shared.control() {

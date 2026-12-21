@@ -65,115 +65,87 @@ impl ObservedSettings {
     }
 
     /// Localized display of validated settings, shared by text and Markdown.
-    pub fn rows(&self, check: &str, language: Language) -> Vec<(&'static str, String)> {
-        let t = |key| language.text(key);
-        let mut rows = Vec::new();
-        match check {
-            "hsts" => {
-                if let Some(hsts) = &self.hsts {
-                    rows.push(hsts_row(hsts, language));
-                }
-            }
-            "nosniff" => {
-                if let Some(declared) = &self.content_type {
-                    rows.push(("contentType.label", declared.display(language)));
-                }
-                if let Some(key) = self.nosniff {
-                    rows.push(("finding.observed", t(key).to_owned()));
-                }
-            }
-            "cors" => {
-                if let Some(origin) = &self.cors_origin {
-                    rows.push(("finding.corsOrigin", origin.clone()));
-                }
-                if let Some(exposure) = &self.cors_exposure {
-                    rows.extend(exposure.exposure_rows(language));
-                }
-            }
-            "redirect" => {
-                if let Some(entry) = &self.http_entry {
-                    rows.extend(entry.display_rows(language));
-                }
-            }
-            "csp" => {
-                if let Some(page) = &self.page {
-                    rows.extend(page.display_rows(language));
-                }
-            }
-            "referrer" => {
-                if let Some(policy) = self.page.as_ref().and_then(|p| p.referrer_meta.clone()) {
-                    rows.push(("page.referrerMeta", policy));
-                }
-            }
-            "mixed" => {
-                if let Some(page) = &self.page {
-                    rows.extend(page.mixed_rows(language));
-                }
-            }
-            "integrity" => {
-                if let Some(page) = &self.page {
-                    rows.extend(page.integrity_rows(language));
-                }
-                if let Some(policies) = &self.integrity_policy {
-                    rows.extend(policies.display_rows(language));
-                }
-            }
-            "cspload" => {
-                if let Some(page) = &self.page {
-                    rows.extend(page.csp_load_rows(language));
-                }
-            }
-            "reporting" => {
-                if let Some(found) = &self.reporting {
-                    rows.extend(found.display_rows(language));
-                }
-            }
-            "securitytxt" => {
-                if let Some(found) = &self.security_txt {
-                    rows.extend(found.display_rows(language));
-                }
-            }
-            "https" => {
-                if let Some(certificate) = &self.certificate {
-                    rows.extend(certificate_rows(certificate, language));
-                }
-            }
-            _ => {}
-        }
+    pub fn rows(&self, check: &str, language: Language) -> Vec<Row> {
+        let mut rows = self.rows_before_facts(check, language);
         for group in self.facts.chunk_by(|a, b| a.label_key == b.label_key) {
             if group[0].belongs_to(check) {
-                rows.push((
-                    group[0].label_key,
-                    group
-                        .iter()
-                        .map(|f| t(f.value_key))
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                ));
+                let values: Vec<_> = group.iter().map(|f| language.text(f.value_key)).collect();
+                rows.push((group[0].label_key, values.join(", ")));
             }
         }
-        if check == "cache"
-            && let Some(cache) = &self.cache
-        {
-            rows.extend(cache.rows(language));
-        }
-        if check == "cors" {
-            if let Some(age) = &self.cors_max_age {
-                rows.extend(age.rows(language));
-            }
-            if let Some(lists) = &self.cors_requests {
-                rows.extend(lists.rows(language));
-            }
-            if let Some(probe) = &self.cors_probe {
-                rows.extend(probe.display_rows(language));
-            }
-        }
+        rows.extend(self.rows_after_facts(check, language));
         rows
+    }
+
+    fn rows_before_facts(&self, check: &str, language: Language) -> Vec<Row> {
+        let page = self.page.as_ref();
+        match check {
+            "hsts" => rows_of(self.hsts.as_ref(), |hsts| vec![hsts_row(hsts, language)]),
+            "https" => rows_of(self.certificate.as_ref(), |c| certificate_rows(c, language)),
+            "nosniff" => {
+                let mut rows = rows_of(self.content_type.as_ref(), |declared| {
+                    vec![("contentType.label", declared.display(language))]
+                });
+                rows.extend(
+                    self.nosniff
+                        .map(|key| ("finding.observed", language.text(key).to_owned())),
+                );
+                rows
+            }
+            "cors" => {
+                let origin = |origin: &String| vec![("finding.corsOrigin", origin.clone())];
+                let mut rows = rows_of(self.cors_origin.as_ref(), origin);
+                rows.extend(rows_of(self.cors_exposure.as_ref(), |exposure| {
+                    exposure.exposure_rows(language)
+                }));
+                rows
+            }
+            "csp" => rows_of(page, |page| page.display_rows(language)),
+            "mixed" => rows_of(page, |page| page.mixed_rows(language)),
+            "cspload" => rows_of(page, |page| page.csp_load_rows(language)),
+            "integrity" => {
+                let mut rows = rows_of(page, |page| page.integrity_rows(language));
+                rows.extend(rows_of(self.integrity_policy.as_ref(), |policies| {
+                    policies.display_rows(language)
+                }));
+                rows
+            }
+            "referrer" => rows_of(page.and_then(|page| page.referrer_meta.as_ref()), |meta| {
+                vec![("page.referrerMeta", meta.clone())]
+            }),
+            "redirect" => rows_of(self.http_entry.as_ref(), |e| e.display_rows(language)),
+            "reporting" => rows_of(self.reporting.as_ref(), |r| r.display_rows(language)),
+            "securitytxt" => rows_of(self.security_txt.as_ref(), |s| s.display_rows(language)),
+            _ => Vec::new(),
+        }
+    }
+
+    fn rows_after_facts(&self, check: &str, language: Language) -> Vec<Row> {
+        match check {
+            "cache" => rows_of(self.cache.as_ref(), |cache| cache.rows(language)),
+            "cors" => {
+                let mut rows = rows_of(self.cors_max_age.as_ref(), |age| age.rows(language));
+                rows.extend(rows_of(self.cors_requests.as_ref(), |l| l.rows(language)));
+                rows.extend(rows_of(self.cors_probe.as_ref(), |p| {
+                    p.display_rows(language)
+                }));
+                rows
+            }
+            _ => Vec::new(),
+        }
     }
 }
 
+/// The key of a label and the text next to it.
+type Row = (&'static str, String);
+
+/// The rows of a setting, or none when the report does not have it.
+fn rows_of<T>(setting: Option<&T>, rows: impl FnOnce(&T) -> Vec<Row>) -> Vec<Row> {
+    setting.map(rows).unwrap_or_default()
+}
+
 /// What the HSTS header asks browsers to remember.
-fn hsts_row(hsts: &ObservedHsts, language: Language) -> (&'static str, String) {
+fn hsts_row(hsts: &ObservedHsts, language: Language) -> Row {
     let t = |key| language.text(key);
     let seconds = hsts.max_age_seconds.as_deref();
     let subdomains = if hsts.include_subdomains {
@@ -189,10 +161,7 @@ fn hsts_row(hsts: &ObservedHsts, language: Language) -> (&'static str, String) {
     )
 }
 
-fn certificate_rows(
-    certificate: &CertificateSummary,
-    language: Language,
-) -> Vec<(&'static str, String)> {
+fn certificate_rows(certificate: &CertificateSummary, language: Language) -> Vec<Row> {
     let t = |key| language.text(key);
     let unassessed = || t("value.unassessed").to_owned();
     let mut rows = vec![

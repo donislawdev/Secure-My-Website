@@ -251,7 +251,7 @@ fn inspect_list(
     let mut result = Inspection::EMPTY;
     let mut policies = 0;
     let mut directives = 0;
-    let mut nonempty_policies = 0;
+    let mut enforced = 0;
     for value in headers.get_all(header) {
         let value = value.to_str().map_err(|_| Issue::Uncertain)?;
         // Preserve the framing inspector's supported syntax and fail closed on
@@ -268,70 +268,94 @@ fn inspect_list(
             if policies > MAX_POLICIES {
                 return Err(Issue::Limited);
             }
-            let mut sources = [None; DIRECTIVES.len()];
-            let mut duplicates = [0_u16; DIRECTIVES.len()];
-            let mut nonempty = false;
-            let mut other_directives = false;
-            for directive in policy.split(';') {
-                directives += 1;
-                if directives > MAX_DIRECTIVES {
-                    return Err(Issue::Limited);
-                }
-                let directive = directive.trim_matches([' ', '\t']);
-                if directive.is_empty() {
-                    continue;
-                }
-                let (name, value) = directive.split_once([' ', '\t']).unwrap_or((directive, ""));
-                if !name
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-                {
-                    return Err(Issue::Uncertain);
-                }
-                nonempty = true;
-                if let Some(index) = DIRECTIVES
-                    .iter()
-                    .position(|known| name.eq_ignore_ascii_case(known))
-                {
-                    if sources[index].is_some() {
-                        // The shared directive budget bounds every counter.
-                        duplicates[index] += 1;
-                    } else {
-                        sources[index] = Some(value);
-                    }
-                } else {
-                    other_directives = true;
-                }
+            let policy = ReadPolicy::read(policy, &mut directives)?;
+            if policy.empty {
+                continue;
             }
-            if nonempty {
-                inventory.record(&sources, &duplicates, other_directives);
-                if !assess_enforcement {
-                    continue;
-                }
-                nonempty_policies += 1;
-                result.single_policy = nonempty_policies == 1;
-                // Report the literal token only for one enforcing policy and a
-                // declared element source list (including its standard fallback).
-                result.element_wildcard = if nonempty_policies == 1 {
-                    sources[2]
-                        .or(sources[1])
-                        .or(sources[0])
-                        .map(|list| has_keyword(Some(list), "*"))
-                } else {
-                    None
-                };
-                result.script = if nonempty_policies == 1 {
-                    script_verdict(&sources)
-                } else {
-                    (Status::Review, "detail.cspMultiple")
-                };
-            }
-            if let Some(value) = sources[4] {
-                result.frames = result.frames.max(frame_ancestors(value));
+            inventory.record(&policy.sources, &policy.duplicates, policy.other_directives);
+            if assess_enforcement {
+                enforced += 1;
+                result.add(&policy.sources, enforced == 1);
             }
         }
     }
     Ok(result)
+}
+
+type Sources<'a> = [Option<&'a str>; DIRECTIVES.len()];
+
+/// One policy of a header, by the places of [`DIRECTIVES`].
+struct ReadPolicy<'a> {
+    /// The value of the first declaration, the only one browsers read.
+    sources: Sources<'a>,
+    duplicates: [u16; DIRECTIVES.len()],
+    other_directives: bool,
+    empty: bool,
+}
+
+impl<'a> ReadPolicy<'a> {
+    /// `directives` counts the directives of the whole header, empty ones included.
+    fn read(policy: &'a str, directives: &mut usize) -> Result<Self, Issue> {
+        let mut read = Self {
+            sources: [None; DIRECTIVES.len()],
+            duplicates: [0; DIRECTIVES.len()],
+            other_directives: false,
+            empty: true,
+        };
+        for directive in policy.split(';') {
+            *directives += 1;
+            if *directives > MAX_DIRECTIVES {
+                return Err(Issue::Limited);
+            }
+            let directive = directive.trim_matches([' ', '\t']);
+            if !directive.is_empty() {
+                read.add(directive)?;
+            }
+        }
+        Ok(read)
+    }
+
+    fn add(&mut self, directive: &'a str) -> Result<(), Issue> {
+        let (name, value) = directive.split_once([' ', '\t']).unwrap_or((directive, ""));
+        if !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err(Issue::Uncertain);
+        }
+        self.empty = false;
+        match DIRECTIVES
+            .iter()
+            .position(|known| name.eq_ignore_ascii_case(known))
+        {
+            None => self.other_directives = true,
+            // The shared directive budget bounds every counter.
+            Some(index) if self.sources[index].is_some() => self.duplicates[index] += 1,
+            Some(index) => self.sources[index] = Some(value),
+        }
+        Ok(())
+    }
+}
+
+impl Inspection {
+    /// Adds an enforcing policy. `only` is false when there was another before it.
+    fn add(&mut self, sources: &Sources, only: bool) {
+        self.single_policy = only;
+        // Report the literal token only for one enforcing policy and a declared
+        // element source list (including its standard fallback).
+        let elements = sources[2].or(sources[1]).or(sources[0]);
+        self.element_wildcard = elements
+            .filter(|_| only)
+            .map(|list| has_keyword(Some(list), "*"));
+        self.script = if only {
+            script_verdict(sources)
+        } else {
+            (Status::Review, "detail.cspMultiple")
+        };
+        if let Some(value) = sources[4] {
+            self.frames = self.frames.max(frame_ancestors(value));
+        }
+    }
 }
 
 fn frame_ancestors(value: &str) -> FrameAncestors {
@@ -357,7 +381,7 @@ fn frame_ancestors(value: &str) -> FrameAncestors {
 /// The script verdict of one enforcing policy. The weights follow the Mozilla HTTP
 /// Observatory: unsafe-inline, broad sources and no script restriction at all leave
 /// the page open to injected scripts, unsafe-eval weakens it less.
-fn script_verdict(sources: &[Option<&str>; DIRECTIVES.len()]) -> (Status, &'static str) {
+fn script_verdict(sources: &Sources) -> (Status, &'static str) {
     let [
         default_src,
         script_src,

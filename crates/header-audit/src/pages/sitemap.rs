@@ -3,7 +3,12 @@
 
 use crate::MAX_TARGET_BYTES;
 use flate2::read::GzDecoder;
-use quick_xml::{Reader, escape::resolve_predefined_entity, events::Event};
+use quick_xml::{
+    Reader,
+    escape::resolve_predefined_entity,
+    events::{BytesRef, Event},
+    name::{Prefix, QName},
+};
 use std::io::{self, BufRead, BufReader, Read};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,87 +101,108 @@ fn parse<R: BufRead>(
     entry: &mut dyn FnMut(Kind, Option<&str>),
 ) -> Result<Kind, SitemapError> {
     let mut buf = Vec::new();
-    let mut kind = None;
-    let mut root_prefix: Option<String> = None;
-    let mut depth = 0usize;
-    let mut in_entry = false;
-    let mut loc: Option<Loc> = None;
+    let mut place = Place::default();
     loop {
         let event = xml.read_event_into(&mut buf).map_err(|error| match error {
             quick_xml::Error::Io(_) => SitemapError::Read,
             _ => SitemapError::Xml,
         })?;
         match event {
-            Event::Start(start) => {
-                depth += 1;
-                let (local, prefix) = start.name().decompose();
-                let prefix = prefix.map(|prefix| prefix.as_ref().to_owned());
-                match depth {
-                    1 => {
-                        kind = Some(root_kind(local.as_ref())?);
-                        root_prefix = prefix;
-                    }
-                    2 => {
-                        in_entry =
-                            prefix == root_prefix && Some(local.as_ref()) == kind.map(entry_name);
-                    }
-                    3 if in_entry && prefix == root_prefix && local.as_ref() == "loc" => {
-                        loc = Some(Some(String::new()));
-                    }
-                    _ => {}
-                }
+            Event::Start(start) => place.open(start.name())?,
+            // An empty root element: a sitemap without entries.
+            Event::Empty(empty) if place.depth == 0 => {
+                return root_kind(empty.name().local_name().as_ref());
             }
             Event::Empty(empty) => {
-                let (local, prefix) = empty.name().decompose();
-                let prefix = prefix.map(|prefix| prefix.as_ref().to_owned());
-                if depth == 0 {
-                    // An empty root element: a sitemap without entries.
-                    return root_kind(local.as_ref());
-                }
-                if depth == 2
-                    && in_entry
-                    && prefix == root_prefix
-                    && local.as_ref() == "loc"
-                    && let Some(kind) = kind
+                if let Some(kind) = place.kind
+                    && place.is_loc(place.depth + 1, empty.name())
                 {
                     entry(kind, None);
                 }
             }
-            Event::Text(text) => append(&mut loc, &text),
-            Event::CData(data) => append(&mut loc, &data),
-            Event::GeneralRef(reference) => {
-                if let Some(Some(value)) = &mut loc {
-                    match reference.resolve_char_ref() {
-                        Ok(Some(ch)) => value.push(ch),
-                        Ok(None) => match resolve_predefined_entity(&reference) {
-                            Some(text) => value.push_str(text),
-                            None => loc = Some(None),
-                        },
-                        Err(_) => loc = Some(None),
-                    }
-                }
-            }
+            Event::Text(text) => append(&mut place.loc, &text),
+            Event::CData(data) => append(&mut place.loc, &data),
+            Event::GeneralRef(reference) => place.refer(&reference),
             Event::End(_) => {
-                if depth == 3
-                    && let Some(value) = loc.take()
-                    && let Some(kind) = kind
+                if let Some(loc) = place.close()
+                    && let Some(kind) = place.kind
                 {
-                    entry(
-                        kind,
-                        value.as_deref().map(str::trim).filter(|v| !v.is_empty()),
-                    );
+                    let address = loc.as_deref().map(str::trim);
+                    entry(kind, address.filter(|address| !address.is_empty()));
                 }
-                if depth == 2 {
-                    in_entry = false;
-                }
-                depth = depth.saturating_sub(1);
             }
             Event::Eof => break,
             _ => {}
         }
         buf.clear();
     }
-    kind.ok_or(SitemapError::NotSitemap)
+    place.kind.ok_or(SitemapError::NotSitemap)
+}
+
+/// Where the reader stands: the root is at depth 1, its entries at 2, their `<loc>` at 3.
+#[derive(Default)]
+struct Place {
+    kind: Option<Kind>,
+    root_prefix: Option<String>,
+    depth: usize,
+    in_entry: bool,
+    loc: Option<Loc>,
+}
+
+impl Place {
+    fn open(&mut self, name: QName) -> Result<(), SitemapError> {
+        self.depth += 1;
+        let (local, prefix) = name.decompose();
+        match self.depth {
+            1 => {
+                self.kind = Some(root_kind(local.as_ref())?);
+                self.root_prefix = prefix.map(|prefix| prefix.as_ref().to_owned());
+            }
+            2 => {
+                self.in_entry = self.is_root_prefix(prefix)
+                    && Some(local.as_ref()) == self.kind.map(entry_name);
+            }
+            depth if self.is_loc(depth, name) => self.loc = Some(Some(String::new())),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Ends an element, and gives the `<loc>` when it was one.
+    fn close(&mut self) -> Option<Loc> {
+        let loc = (self.depth == 3).then(|| self.loc.take()).flatten();
+        if self.depth == 2 {
+            self.in_entry = false;
+        }
+        self.depth = self.depth.saturating_sub(1);
+        loc
+    }
+
+    fn is_loc(&self, depth: usize, name: QName) -> bool {
+        let (local, prefix) = name.decompose();
+        depth == 3 && self.in_entry && local.as_ref() == "loc" && self.is_root_prefix(prefix)
+    }
+
+    fn is_root_prefix(&self, prefix: Option<Prefix>) -> bool {
+        prefix.as_ref().map(AsRef::as_ref) == self.root_prefix.as_deref()
+    }
+
+    /// Adds the character a reference stands for. Any other entity makes the address
+    /// unusable.
+    fn refer(&mut self, reference: &BytesRef) {
+        let Some(Some(value)) = &mut self.loc else {
+            return;
+        };
+        let text = match reference.resolve_char_ref() {
+            Ok(Some(character)) => Some(character.to_string()),
+            Ok(None) => resolve_predefined_entity(reference).map(str::to_owned),
+            Err(_) => None,
+        };
+        match text {
+            Some(text) => value.push_str(&text),
+            None => self.loc = Some(None),
+        }
+    }
 }
 
 fn root_kind(name: &str) -> Result<Kind, SitemapError> {
