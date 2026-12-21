@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import en from "../../../resources/en.json";
 import { probeResultKey } from "./model";
@@ -79,7 +79,7 @@ export function useAudit(exporting: boolean) {
     setImported(fromFile);
   }
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (active.current || exporting) return;
     // Empty rows are left out. Positions in errors still count the rows on screen.

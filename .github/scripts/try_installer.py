@@ -57,7 +57,6 @@ adds its entry and removes it, and a PATH that did not come back is a FAILED
 line, with the value it had before written into the work folder.
 """
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -252,7 +251,7 @@ def powershell():
 def shortcut_of(path):
     """Where a Start menu entry points, read by the shell that follows it."""
     done = subprocess.run([powershell(), "-NoProfile", "-NonInteractive", "-Command", SHORTCUT_SCRIPT],
-                          capture_output=True, text=True, env={**os.environ, "SETUP_LINK": path})
+                          capture_output=True, text=True, env={**os.environ, "SETUP_LINK": path}, check=False)
     if done.returncode != 0 or not done.stdout.strip():
         return None
     return json.loads(done.stdout)
@@ -287,7 +286,9 @@ def msiexec(verb, target, log):
     command = [os.path.join(os.environ["SystemRoot"], "System32", "msiexec.exe"), verb, target,
                "/qn", "/norestart", "/l*v", os.path.normpath(log)]
     try:
-        code = subprocess.run(command, timeout=MSI_TIMEOUT).returncode
+        # The program is msiexec in the folder Windows is in, and no shell reads the list.
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+        code = subprocess.run(command, timeout=MSI_TIMEOUT, check=False).returncode
     except subprocess.TimeoutExpired:
         code = None
     return code, time.monotonic() - started
@@ -404,7 +405,7 @@ class Machine:
         r = self.report
         name = self.command_line
         environment = new_terminal_environment()
-        where = subprocess.run(["where.exe", name], capture_output=True, text=True, env=environment)
+        where = subprocess.run(["where.exe", name], capture_output=True, text=True, env=environment, check=False)
         lines = [line.strip() for line in where.stdout.splitlines() if line.strip()]
         ours = os.path.join(self.folder, name + ".exe").casefold()
         r.check(ours in [line.casefold() for line in lines], "a new terminal finds %s on PATH (%s)"
@@ -414,7 +415,7 @@ class Machine:
                                  "another %s comes first on PATH: %s" % (name, lines[0]))
             return
         said = subprocess.run(["cmd.exe", "/d", "/c", name + " --version"], capture_output=True, text=True,
-                              env=environment)
+                              env=environment, check=False)
         first = (said.stdout.splitlines() or [""])[0].strip()
         wanted = "%s %s" % (name, self.programs_version)
         r.check(first == wanted, "%s --version, found by name, answers %s (%r)" % (name, wanted, first))

@@ -214,7 +214,7 @@ class FeedsTest(unittest.TestCase):
         made = Release(self.folder)
         copy = os.path.join(self.temp, "templates")
         shutil.copytree(feeds.FEEDS, copy)
-        package = feeds.packages(INSTALLER.product, "A sentence", VERSION, TAG, made.digests, ARCHIVES, INSTALLER,
+        package = feeds.packages(INSTALLER.product, "A sentence", VERSION, made.digests, ARCHIVES, INSTALLER,
                                  "https://example.invalid/download")[1]
         shared = {key: "x" for key in ("VERSION", "RELEASE_DATE", "WINGET_SCHEMA", "PUBLISHER", "REPO_URL",
                                        "ISSUES_URL", "PROJECT_URL", "LICENSE", "LICENSE_URL", "COPYRIGHT",

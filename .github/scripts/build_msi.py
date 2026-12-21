@@ -94,7 +94,7 @@ def fitting(version, what):
     found = re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version or "")
     if not found:
         raise Refused(["%s %r is not three numbers, such as 0.1.0" % (what, version)])
-    if any(int(n) > limit for n, limit in zip(found.groups(), LIMITS)):
+    if any(int(n) > limit for n, limit in zip(found.groups(), LIMITS, strict=True)):
         raise Refused(["%s %s does not fit an installer version, which holds at most 255 for the first "
                        "two numbers and 65535 for the third" % (what, version)])
     return version
@@ -433,7 +433,7 @@ def build(tag, archives_dir, out_dir, trial=None, files=None):
         command = [wix, "build", wxs, "-arch", "x64", "-pdbtype", "none",
                    "-d", "PayloadDir=" + payload, "-d", "IconFile=" + ICON, "-o", built]
         say("    $ " + " ".join(command))
-        done = subprocess.run(command)
+        done = subprocess.run(command, check=False)
         if done.returncode != 0 or not os.path.isfile(built):
             raise Refused(["wix build exited %d, and nothing was written to %s. What it said is above"
                            % (done.returncode, out_dir)])

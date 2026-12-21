@@ -19,7 +19,7 @@ pub const MAX_TEXT_BYTES: usize = 2048;
 pub const MAX_NAME_BYTES: usize = 64;
 const MAX_DOMAIN_BYTES: usize = 253;
 /// Set-Cookie fields one audit can see: every field of every followed response.
-pub const MAX_OBSERVED: u16 = (crate::MAX_FIELDS * (crate::MAX_REDIRECTS + 1)) as u16;
+pub const MAX_OBSERVED: usize = crate::MAX_FIELDS * (crate::MAX_REDIRECTS + 1);
 const MAX_PAIR_BYTES: usize = 4096;
 const MAX_ATTRIBUTE_VALUE_BYTES: usize = 1024;
 /// Browsers shorten longer lifetimes to 400 days (section 5.5).
@@ -468,7 +468,6 @@ fn record(url: &Url, field: &[u8], now: i64) -> CookieRecord {
     let lifetime = found
         .max_age
         .or_else(|| found.expires.map(|time| time.saturating_sub(now)));
-    let limit = i64::from(MAX_LIFETIME_SECONDS);
     match lifetime {
         Some(seconds) if seconds <= 0 => {
             record.effect = Effect::Removal;
@@ -477,8 +476,11 @@ fn record(url: &Url, field: &[u8], now: i64) -> CookieRecord {
         }
         Some(seconds) => {
             record.effect = Effect::Persistent;
-            record.seconds = Some(seconds.min(limit) as u32);
-            if seconds > limit {
+            let kept = u32::try_from(seconds).map_or(MAX_LIFETIME_SECONDS, |seconds| {
+                seconds.min(MAX_LIFETIME_SECONDS)
+            });
+            record.seconds = Some(kept);
+            if seconds > i64::from(kept) {
                 record.notes.push(CookieNote::LifetimeCapped);
             }
         }
@@ -639,7 +641,7 @@ impl CookieInventory {
     /// A recorded inventory this audit could have produced.
     pub(crate) fn valid(&self) -> bool {
         self.observed > 0
-            && self.observed <= MAX_OBSERVED
+            && usize::from(self.observed) <= MAX_OBSERVED
             && self.records.len() <= MAX_RECORDS
             && self.records.len() <= usize::from(self.observed)
             && self

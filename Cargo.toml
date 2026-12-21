@@ -30,6 +30,46 @@ too_many_lines = "warn"
 cognitive_complexity = "warn"
 excessive_nesting = "warn"
 
+# Mistakes Clippy knows and does not look for by default. The set is short on purpose:
+# each one is a failure this program can have, and each was measured on the whole
+# workspace on 2026-12-21 before it was turned on. A linter that shouts at correct code
+# is switched off within a month.
+#
+# Left behind by accident.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+# A number that silently changes on the way: a size, a count or a date in a report.
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+# An error dropped with `.ok();`, which nobody reading the code can tell from a mistake.
+unused_result_ok = "warn"
+# A list that is filled and never read, and a path that `push` replaces instead of extends.
+collection_is_never_read = "warn"
+path_buf_push_overwrite = "warn"
+# A lock held for longer than it looks, which is how a window stops answering.
+significant_drop_in_scrutinee = "warn"
+# `_ =>` where one variant is left, so a variant added later is handled by nobody's decision.
+match_wildcard_for_single_variants = "warn"
+# An exception and an unsafe block each say why.
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+#
+# Measured the same day and left off, with how many places in the programs they name:
+#   arithmetic_side_effects (213) and indexing_slicing (121): sizes checked in the code
+#     around them. A list this long is read by nobody.
+#   string_slice (21): each was read, and each cuts at an ASCII character it found or at a
+#     boundary it looked for.
+#   map_err_ignore (83): an error becomes the key of a text on purpose, so that a report
+#     never repeats what the system or a server said.
+#   let_underscore_must_use (43): mostly writing to a String, which cannot fail.
+#   wildcard_enum_match_arm (36): mostly enums of other crates, which may grow.
+#   expect_used (19): each says what is always true, such as a text built into the program.
+#
+# unwrap, panic! and exit are allowed in tests and refused in the programs, by a step of
+# its own in .github/workflows/ci.yml.
+
 [package]
 name = "audit-core"
 edition = "2024"

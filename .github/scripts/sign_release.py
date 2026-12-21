@@ -66,7 +66,6 @@ import argparse
 import contextlib
 import dataclasses
 import datetime
-import hashlib
 import io
 import json
 import os
@@ -77,7 +76,6 @@ import subprocess
 import sys
 import tarfile
 import time
-import tomllib
 
 import contents
 import release
@@ -109,7 +107,7 @@ def say(text):
 def run(command, **kw):
     """Run something and let it print, a failure refused with its command."""
     say("    $ " + " ".join(str(c) for c in command))
-    if subprocess.run(command, **kw).returncode != 0:
+    if subprocess.run(command, check=False, **kw).returncode != 0:
         raise Refused(["%s failed" % " ".join(str(c) for c in command)])
 
 
@@ -659,7 +657,7 @@ def upload(directory, tag, repository):
     files = [os.path.join(directory, n) for n in release.published_files(tag)]
     run(["gh", "release", "upload", tag, "--repo", repository, "--clobber"] + files)
     view = json.loads(subprocess.run(["gh", "release", "view", tag, "--repo", repository, "--json",
-                                      "assets,isDraft"], capture_output=True, text=True).stdout or "{}")
+                                      "assets,isDraft"], capture_output=True, text=True, check=False).stdout or "{}")
     back = os.path.join(directory, "confirm")
     run(["gh", "release", "download", tag, "--repo", repository, "--pattern", SUMS, "--dir", back, "--clobber"])
     with open(os.path.join(back, SUMS), "rb") as one, open(os.path.join(directory, SUMS), "rb") as two:
@@ -799,7 +797,8 @@ def rehearsal_tag(run_id, repository):
     """The label the build of a run started by hand on main carries, and the
     commit it was built from."""
     done = subprocess.run(["gh", "run", "view", str(run_id), "--repo", repository, "--json",
-                           "event,headBranch,conclusion,workflowName,headSha"], capture_output=True, text=True)
+                           "event,headBranch,conclusion,workflowName,headSha"], capture_output=True, text=True,
+                          check=False)
     if done.returncode != 0:
         raise Refused(["gh cannot read run %s:\n%s" % (run_id, done.stderr.strip())])
     view = json.loads(done.stdout)
@@ -807,7 +806,7 @@ def rehearsal_tag(run_id, repository):
             ("workflow_dispatch", "main", "success", "Release"):
         raise Refused(["run %s is not a successful run of Release started by hand on main: %s" % (run_id, view)])
     names = subprocess.run(["gh", "api", "repos/%s/actions/runs/%s/artifacts" % (repository, run_id),
-                            "--jq", ".artifacts[].name"], capture_output=True, text=True).stdout.split()
+                            "--jq", ".artifacts[].name"], capture_output=True, text=True, check=False).stdout.split()
     builds = [n for n in names if n.startswith("unsigned-build-")]
     if len(builds) != 1:
         raise Refused(["run %s hands over %s, and phase B needs one build" % (run_id, builds)])
@@ -887,7 +886,7 @@ def main(argv=None):
         tag, commit = (args.tag, None) if args.tag else rehearsal_tag(args.rehearse, repository)
         contents.version_of_tag(tag, contents.load_workspace())
         pins = load_pins()
-        today = datetime.date.today()
+        today = datetime.datetime.now().astimezone().date()
         directory = os.path.join(ROOT, "target", "signing", tag)
         # Beside the folder of files for the page, never inside it: everything
         # in there gets a checksum and goes on the page.

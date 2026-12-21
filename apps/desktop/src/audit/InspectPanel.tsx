@@ -82,7 +82,11 @@ export function InspectPanel({
       help={help(t("inspect.description"))}
       busy={project.busy}
     >
-      <form className="inspect" onSubmit={audit.submit} aria-busy={audit.busy}>
+      <form
+        className="inspect"
+        onSubmit={(event) => void audit.submit(event)}
+        aria-busy={audit.busy}
+      >
         <FormGrid>
           <FormRow
             label={t(audit.targets.length > 1 ? "scan.addresses" : "app.inputLabel")}

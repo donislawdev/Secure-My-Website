@@ -267,7 +267,7 @@ class Publication(Folder):
         asked = []
         for state in ("missing", "published"):
             with self.subTest(state=state):
-                with unittest.mock.patch.object(release, "release_state", lambda tag: state), \
+                with unittest.mock.patch.object(release, "release_state", lambda tag, state=state: state), \
                         unittest.mock.patch.object(sign_release, "run", asked.append):
                     with self.assertRaises(contents.Refused):
                         sign_release.upload(self.root, self.TAG, "owner/repo")
@@ -462,7 +462,7 @@ class Mac(Folder):
     def test_a_missing_profile_and_a_locked_keychain_are_told_apart(self):
         for said, says in (("Error: No Keychain password item found for profile", "no notary profile"),
                            ("Error: keychainLocked", "locked itself again")):
-            run = lambda command, **_: subprocess.CompletedProcess(command, 1, "", said)
+            run = lambda command, said=said, **_: subprocess.CompletedProcess(command, 1, "", said)
             with self.subTest(says=says):
                 with self.assertRaises(sign_macos.Refused) as caught:
                     sign_macos.check_profile("p", run)

@@ -101,7 +101,7 @@ def run_clippy(thresholds: dict[str, int]) -> list[Finding]:
         for lint in thresholds:
             command += ["-W", f"clippy::{lint}"]
         environment = dict(os.environ, CLIPPY_CONF_DIR=folder)
-        result = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True)
+        result = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, check=False)
     if result.returncode != 0:
         sys.exit("shape: clippy did not finish, so nothing was measured\n"
                  + result.stderr.decode("utf-8", "replace")[-4000:])

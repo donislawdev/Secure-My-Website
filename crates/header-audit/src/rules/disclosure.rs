@@ -26,7 +26,7 @@ pub const MAX_TEXT_BYTES: usize = 2048;
 /// The longest value a report shows.
 pub const MAX_VALUE_BYTES: usize = 256;
 /// Distinct fields one audit can see: every field of every followed response.
-pub const MAX_OBSERVED: u16 = (crate::MAX_FIELDS * (crate::MAX_REDIRECTS + 1) + 1) as u16;
+pub const MAX_OBSERVED: usize = crate::MAX_FIELDS * (crate::MAX_REDIRECTS + 1) + 1;
 /// The catalog name of the page's generator meta element.
 const GENERATOR: &str = "<meta name=\"generator\">";
 
@@ -313,7 +313,7 @@ impl DisclosureInventory {
                     .any(|earlier| earlier.header == record.header && earlier.value == record.value)
         });
         self.observed > 0
-            && self.observed <= MAX_OBSERVED
+            && usize::from(self.observed) <= MAX_OBSERVED
             && !records.is_empty()
             && records.len() <= MAX_RECORDS
             && records.len() <= usize::from(self.observed)

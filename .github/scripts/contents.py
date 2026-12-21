@@ -922,7 +922,7 @@ def read_text(path):
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        raise Refused(["%s is not UTF-8, and a notice has to quote it exactly" % path])
+        raise Refused(["%s is not UTF-8, and a notice has to quote it exactly" % path]) from None
     return text.replace("\r\n", "\n").replace("\r", "\n").rstrip() + "\n"
 
 
@@ -987,7 +987,8 @@ class Part:
 
 
 def cargo(*args, root=ROOT):
-    done = subprocess.run(["cargo", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(["cargo", *args], cwd=root, capture_output=True, text=True,
+                          encoding="utf-8", check=False)
     if done.returncode != 0:
         raise Refused(["cargo %s failed:\n%s" % (" ".join(args), done.stderr.strip())])
     return done.stdout
@@ -1467,7 +1468,8 @@ def purl(name, version):
 
 def commit_time(root=ROOT):
     """When the commit being described was made, so two runs on one tag agree."""
-    done = subprocess.run(["git", "log", "-1", "--format=%cI"], cwd=root, capture_output=True, text=True)
+    done = subprocess.run(["git", "log", "-1", "--format=%cI"], cwd=root, capture_output=True, text=True,
+                          check=False)
     if done.returncode != 0 or not done.stdout.strip():
         raise Refused(["git cannot say when HEAD was committed:\n%s" % done.stderr.strip()])
     when = datetime.datetime.fromisoformat(done.stdout.strip()).astimezone(datetime.timezone.utc)
@@ -1475,7 +1477,9 @@ def commit_time(root=ROOT):
 
 
 def commit_of(root=ROOT):
-    done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
+    done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False)
+    if done.returncode != 0 or not done.stdout.strip():
+        raise Refused(["git cannot say which commit HEAD is:\n%s" % done.stderr.strip()])
     return done.stdout.strip()
 
 

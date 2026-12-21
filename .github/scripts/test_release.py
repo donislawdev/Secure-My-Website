@@ -271,7 +271,7 @@ class Builds(unittest.TestCase):
             with self.subTest(os=os_name):
                 self.assertEqual(commands[0], ["/bin/npm", "run", "build:ui"])
                 self.assertEqual(len(commands), 3)
-                for command, archive in zip(commands[1:], archives):
+                for command, archive in zip(commands[1:], archives, strict=True):
                     self.assertEqual(command.count("-p"), 1)
                     self.assertEqual(command[command.index("-p") + 1], archive.package)
                     self.assertEqual(command[command.index("--target") + 1], archive.target)
@@ -472,7 +472,7 @@ class Packing(Folder):
             os.symlink("x", os.path.join(self.root, "probe"))
         except OSError:
             self.skipTest("this system cannot make a symbolic link, so a tar with one cannot be unpacked here")
-        done = subprocess.run(["tar", "-xzf", path, "-C", unpacked], capture_output=True, text=True)
+        done = subprocess.run(["tar", "-xzf", path, "-C", unpacked], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(release.unpacked_names(unpacked), release.expected_names(archive))
         self.assertTrue(os.path.islink(os.path.join(unpacked, "secure-my-website")))

@@ -1,5 +1,5 @@
 //! A single report as a scan of its origin, for contract tests about one report.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each contract test uses a part of it")]
 
 use header_audit::{
     Report,

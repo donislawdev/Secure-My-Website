@@ -1,0 +1,30 @@
+# ruff reads the Python under .github, the scripts that make a release and hold the
+# gates of CI. It runs in .github/workflows/lint.yml.
+#
+# The set is short on purpose. Each rule answers a mistake one of these scripts can
+# have, and each was measured on all of them on 2026-12-21 before it was turned on.
+# How the code is laid out is nobody's business here, so no rule of style is on.
+
+[lint]
+select = [
+    "E9",       # A file Python cannot read.
+    "F",        # Names that do not exist, imports and variables nobody uses.
+    "B",        # Shapes that rarely mean what they say, such as a lambda over a loop variable.
+    "PLE",      # Calls that fail when they run.
+    "PLW1510",  # A command whose failure nobody decided about. `check=False` says somebody did.
+    "ARG001",   # A parameter nobody reads.
+    "DTZ",      # A date without its time zone.
+    "T10",      # A debugger left behind.
+]
+
+# Not here, with the reason: "S", the security rules, because Semgrep and CodeQL ask the
+# same questions and three lists of exceptions would have to agree. "UP", "PTH", "SIM"
+# and "PL" as a whole, because their thousand findings were all about taste.
+
+[lint.per-file-ignores]
+# A stand-in takes the parameters of what it stands in for.
+"test_*.py" = ["ARG001"]
+
+[lint.flake8-bugbear]
+# A path put together once, when the module loads, is a constant.
+extend-immutable-calls = ["os.path.join"]

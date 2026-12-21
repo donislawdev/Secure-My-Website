@@ -336,7 +336,7 @@ impl SupervisedProcess {
             }
             ReadStep::Failed => self.stop(ProcessStop::StderrReadFailed),
             ReadStep::Limited => self.stop(ProcessStop::StderrLimit),
-            _ => {}
+            ReadStep::Pending => {}
         }
         self.stderr.clear_chunk();
 

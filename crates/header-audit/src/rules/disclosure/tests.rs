@@ -345,7 +345,7 @@ fn the_reader_rejects_records_an_audit_cannot_produce() {
         final_response: true,
     };
     let inventory = |records: Vec<DisclosureRecord>| DisclosureInventory {
-        observed: records.len() as u16,
+        observed: u16::try_from(records.len()).unwrap(),
         records,
     };
     let valid = inventory(vec![
@@ -403,7 +403,7 @@ fn the_reader_rejects_records_an_audit_cannot_produce() {
     more_listed.observed = 3;
     assert!(!more_listed.valid());
     let mut too_many = valid.clone();
-    too_many.observed = MAX_OBSERVED + 1;
+    too_many.observed = u16::try_from(MAX_OBSERVED + 1).unwrap();
     assert!(!too_many.valid());
 }
 

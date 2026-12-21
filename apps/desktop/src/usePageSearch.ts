@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Language } from "./i18n.ts";
 import type { useAudit } from "./useAudit";
@@ -88,7 +88,7 @@ export function usePageSearch(audit: ReturnType<typeof useAudit>, language: Lang
     }
   }
 
-  function submitSearch(event: FormEvent) {
+  function submitSearch(event: SubmitEvent) {
     event.preventDefault();
     const address = site.trim();
     if (address === "") return;

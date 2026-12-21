@@ -12,8 +12,11 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.14.0
@@ -25,12 +28,17 @@ jobs:
       - uses: ./.github/actions/linux-libraries
       - run: npm ci --ignore-scripts
       - run: npm run format:check
+      - run: npm run lint
       - run: npm run build:ui
       - run: npm run test:ui
       - run: cargo fmt --all --check
       - run: cargo test --locked --workspace --exclude secure-my-website-desktop
       - run: cargo test --locked -p secure-my-website-desktop
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # In a test, stopping at once is the point. In a program it closes the window on
+      # somebody's work, so there an error has to be handled or said to be impossible.
+      - name: The programs do not stop on an error
+        run: cargo clippy --locked --workspace --lib --bins -- -D clippy::unwrap_used -D clippy::panic -D clippy::exit
       # Once is enough: the ceilings are numbers in one file, and the functions that
       # reach them are compiled on every system.
       - name: Every shape ceiling is still reached
@@ -44,6 +52,7 @@ jobs:
   # unless this workflow passed on its commit.
   release-scripts:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,11 +79,13 @@ jobs:
         run: python .github/scripts/contents.py check
 
   # The licence of every crate the programs are built from, under deny.toml, and
-  # that each comes from crates.io. Advisories are asked by the release itself,
-  # because the database changes with no change in this repository, and a new
-  # advisory would turn every commit red at once.
+  # that each comes from crates.io. Advisories are not asked here, because the
+  # database changes with no change in this repository, and a new one would turn
+  # every commit red at once. security.yml asks what a change brings in,
+  # weekly.yml asks about everything, and a release asks once more on its tag.
   dependencies:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -757,7 +757,7 @@ function isCertificate(value: unknown): boolean {
     Array.isArray(cert.sanNames) &&
     cert.sanNames.length <= 32 &&
     cert.sanNames.every(
-      (v: unknown) => typeof v === "string" && /^[a-z0-9*.:\-]{1,253}$/i.test(v),
+      (v: unknown) => typeof v === "string" && /^[a-z0-9*.:-]{1,253}$/i.test(v),
     ) &&
     (cert.issuerCommonName === null ||
       (typeof cert.issuerCommonName === "string" &&

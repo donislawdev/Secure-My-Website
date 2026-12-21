@@ -173,7 +173,7 @@ export function cookieLifetime(record: CookieRecord, t: (key: string) => string)
       return t("cookie.removal");
     case "rejected":
       return t("cookie.rejected");
-    default:
+    case "session":
       return t("cookie.session");
   }
 }

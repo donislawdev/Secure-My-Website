@@ -57,7 +57,7 @@ test("the contrast formula fails a pair below the threshold", () => {
   assert.ok(contrast("#777777", "#888888") < 3);
 });
 
-const both = (name: string, body: () => void) =>
+function both(name: string, body: () => void) {
   test(name, () => {
     for (const scheme of ["dark", "light"] as const) {
       colours = schemes[scheme];
@@ -65,6 +65,7 @@ const both = (name: string, body: () => void) =>
       body();
     }
   });
+}
 
 both("text colours are readable on every surface they are drawn on", () => {
   const surfaces = ["sunken", "page", "surface", "raised", "hovered"];

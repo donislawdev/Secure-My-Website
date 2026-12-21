@@ -5,8 +5,9 @@
   "type": "module",
   "license": "GPL-3.0-only",
   "scripts": {
-    "format:check": "prettier --check apps/desktop/src apps/desktop/index.html apps/desktop/vite.config.ts apps/desktop/tsconfig.json apps/desktop/tsconfig.test.json apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/capabilities/main.json resources package.json",
+    "format:check": "prettier --check apps/desktop/src apps/desktop/index.html apps/desktop/vite.config.ts apps/desktop/tsconfig.json apps/desktop/tsconfig.test.json apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/capabilities/main.json resources package.json .oxlintrc.json",
     "dev": "vite --config apps/desktop/vite.config.ts",
+    "lint": "oxlint apps/desktop",
     "check:ui": "tsc --noEmit -p apps/desktop/tsconfig.json",
     "test:ui": "tsc --noEmit -p apps/desktop/tsconfig.test.json && node --test apps/desktop/src/model.test.ts",
     "build:ui": "npm run check:ui && vite build --config apps/desktop/vite.config.ts",
@@ -23,6 +24,8 @@
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.10.2",
     "typescript": "7.0.2",
     "vite": "8.4.2"

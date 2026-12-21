@@ -526,7 +526,7 @@ pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::Cl
         .retry(retry::never())
         .no_proxy()
         .referer(false)
-        .http2_max_header_list_size(MAX_HEADER_BYTES as u32)
+        .http2_max_header_list_size(u32::try_from(MAX_HEADER_BYTES).unwrap_or(u32::MAX))
         .http1_max_headers(MAX_FIELDS)
         .pool_max_idle_per_host(0)
         .connect_timeout(Duration::from_secs(5))

@@ -27,6 +27,7 @@ const UNTRACKED: &[&str] = &[
     ".codex",
     ".git",
     ".idea",
+    ".ruff_cache",
     ".vscode",
     "dist",
     "docs",

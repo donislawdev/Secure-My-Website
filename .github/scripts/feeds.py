@@ -196,7 +196,7 @@ def program_out_of(archive_path, program, scratch):
                 shutil.copyfileobj(source, target)
             return copy
     except zipfile.BadZipFile:
-        raise Refused(["%s is not a ZIP archive" % name])
+        raise Refused(["%s is not a ZIP archive" % name]) from None
 
 
 VERSION_SCRIPT = "(Get-Item -LiteralPath $env:SMW_PROGRAM).VersionInfo.ProductVersion"
@@ -247,7 +247,7 @@ def icon_in_tag(tag, run=subprocess.run):
 # what the packages say
 # --------------------------------------------------------------------------- #
 
-def packages(product, shortcut, version, tag, digests, archives, installer, download):
+def packages(product, shortcut, version, digests, archives, installer, download):
     """The two packages and the values each has of its own."""
     window = next(a for a in archives if a.program == installer.shortcut)
     cli = next(a for a in archives if a.program != installer.shortcut)
@@ -418,7 +418,7 @@ def write_all(out, files):
         try:
             os.rename(work, out)
         except OSError as error:
-            raise Refused(["%s could not be made from the rendered folder, so nothing was put there: %s" % (out, error)])
+            raise Refused(["%s could not be made from the rendered folder, so nothing was put there: %s" % (out, error)]) from error
         work = None
     finally:
         if work and os.path.isdir(work):
@@ -470,7 +470,7 @@ def render(tag, directory, out, checks=None, run=subprocess.run, root=ROOT):
         "ICON_URL": "https://cdn.jsdelivr.net/gh/%s@%s/%s" % (release.repository_name(workspace), tag, ICON),
     }
     files = {}
-    for package in packages(installer.product, shortcut, version, tag, digests, archives, installer, download):
+    for package in packages(installer.product, shortcut, version, digests, archives, installer, download):
         files.update(rendered_files(package, shared, version))
     write_all(out, files)
     return sorted(files)

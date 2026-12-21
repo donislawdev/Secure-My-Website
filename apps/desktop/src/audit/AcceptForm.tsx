@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
 import { DateInput, FormGrid, FormRow, SegmentedControl, TextInput, unfinished } from "../ui/Form";
@@ -35,7 +35,7 @@ export function AcceptForm({
   const lastDayField = useRef<HTMLInputElement>(null);
   const id = (part: string) => `accept-${finding.id}-${part}`;
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     // An unfinished date leaves the value empty, which must not read as "no last day".
     const checked = { ...draft, lastDayComplete: !unfinished(lastDayField.current) };

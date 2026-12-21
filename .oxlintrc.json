@@ -1,0 +1,38 @@
+// The linter of the window's code, run by `npm run lint`.
+//
+// Everything in the linter's "correctness" group is an error, with the types of
+// TypeScript in view, plus the rules named below. Each rule that is off was read on
+// this code on 2026-12-21 and has its reason here. A rule left out in silence looks
+// the same as a rule nobody thought of.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "jsx-a11y", "promise", "oxc", "unicorn"],
+  "categories": { "correctness": "error" },
+  "options": { "typeAware": true },
+  "rules": {
+    // A promise nobody waits for loses its error, and a test that forgets one passes.
+    // `test()` of Node gives one back that its runner waits for.
+    "typescript/no-floating-promises": [
+      "error",
+      { "allowForKnownSafeCalls": [{ "from": "package", "name": "test", "package": "node:test" }] }
+    ],
+    "typescript/no-misused-promises": "error",
+    // A status or an effect added later has to be answered everywhere it is read.
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-deprecated": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+
+    // Three places, each on purpose: the clock of a scan that starts again, a hint
+    // measured before it is painted, and a line a new scan makes out of date.
+    "react/set-state-in-effect": "off",
+    // role="status" and role="group" say the same to a screen reader as the tags the
+    // rule prefers, and those tags bring styles of their own.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Reports a table cell that holds a disclosure as a control without a label.
+    "jsx-a11y/control-has-associated-label": "off",
+    // `[...text].length` counts characters the way Rust does, so the window and the
+    // command line refuse the same reason as too long.
+    "typescript/no-misused-spread": "off"
+  }
+}

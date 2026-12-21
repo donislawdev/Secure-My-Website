@@ -492,7 +492,7 @@ fn a_saved_inventory_must_be_one_this_audit_could_produce() {
     let cases: Vec<Change> = vec![
         Box::new(|c| c.observed = 0),
         Box::new(|c| c.observed = 1),
-        Box::new(|c| c.observed = MAX_OBSERVED + 1),
+        Box::new(|c| c.observed = u16::try_from(MAX_OBSERVED + 1).unwrap()),
         Box::new(|c| c.records[0].seconds = None),
         Box::new(|c| c.records[0].seconds = Some(0)),
         Box::new(|c| c.records[0].seconds = Some(MAX_LIFETIME_SECONDS + 1)),

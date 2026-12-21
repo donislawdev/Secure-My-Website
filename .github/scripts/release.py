@@ -61,7 +61,7 @@ from contents import ROOT, Refused
 # commit a release is built from. By file, not "every check of the commit": a
 # question about every check is answered by whatever happened to report, so a
 # workflow that never ran reads exactly like one that passed.
-REQUIRED_WORKFLOWS = ("ci.yml",)
+REQUIRED_WORKFLOWS = ("ci.yml", "lint.yml", "security.yml")
 MAIN = "main"
 # A tag is often pushed right after a merge, while CI on that commit still runs.
 WAIT_SECONDS = 25 * 60
@@ -298,7 +298,7 @@ def wait_for_green(sha, run=subprocess.run, sleep=time.sleep, clock=time.monoton
     while True:
         answers = {w: verdict(runs_of(w, sha, run)) for w in workflows}
         waiting = [w for w, (done, _) in answers.items() if not done]
-        for workflow, (done, answer) in answers.items():
+        for workflow, (_, answer) in answers.items():
             say("  %-20s %s" % (workflow, answer))
         if not waiting:
             break
@@ -459,7 +459,7 @@ def command_build(args):
     environment = build_environment(archives, os.environ)
     for command in build_commands(archives):
         say("+ " + " ".join(command))
-        if subprocess.run(command, cwd=ROOT, env=environment).returncode != 0:
+        if subprocess.run(command, cwd=ROOT, env=environment, check=False).returncode != 0:
             raise Refused(["%s failed" % " ".join(command)])
     return 0
 

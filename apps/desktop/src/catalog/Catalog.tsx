@@ -8,7 +8,7 @@
  * Hover and keyboard focus are real states of the real controls: they are
  * checked by pointing at and tabbing to them here, never imitated with a class.
  */
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type SubmitEvent, type ReactNode } from "react";
 import en from "../../../../resources/en.json";
 import pl from "../../../../resources/pl.json";
 import fixture from "./fixture-report.json";
@@ -368,7 +368,7 @@ function sceneAudit(partial: Partial<Audit>): Audit {
     comparison: null,
     comparisonSides: "saved",
     closeComparison: noop,
-    submit: async (event: FormEvent) => event.preventDefault(),
+    submit: async (event: SubmitEvent) => event.preventDefault(),
     projectRequest: () => ({ rows: [], bearer: false, probeHttp3: false }),
     loadProject: noop,
     loadAddresses: noop,
@@ -443,7 +443,7 @@ function scenePages(partial: Partial<PageSearch> = {}): PageSearch {
     status: { kind: "idle" },
     busy: false,
     stopping: false,
-    submitSearch: (event: FormEvent) => event.preventDefault(),
+    submitSearch: (event: SubmitEvent) => event.preventDefault(),
     openFile: noop,
     stop: noop,
     filter: "",

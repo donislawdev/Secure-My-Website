@@ -182,13 +182,14 @@ fn hms(token: &[u8]) -> Option<(i64, i64, i64)> {
 
 fn month_number(token: &[u8]) -> Option<i64> {
     let prefix = token.get(..3)?;
-    [
+    let names = [
         b"jan", b"feb", b"mar", b"apr", b"may", b"jun", b"jul", b"aug", b"sep", b"oct", b"nov",
         b"dec",
-    ]
-    .iter()
-    .position(|name| prefix.eq_ignore_ascii_case(*name))
-    .map(|index| index as i64 + 1)
+    ];
+    (1..)
+        .zip(names)
+        .find(|(_, name)| prefix.eq_ignore_ascii_case(*name))
+        .map(|(number, _)| number)
 }
 
 const fn days_in_month(year: i64, month: i64) -> i64 {
