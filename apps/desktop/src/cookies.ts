@@ -1,4 +1,5 @@
 import type { FindingStatus } from "./model.ts";
+import { isRecord } from "./savedValues.ts";
 
 /** The cookies the responses of one audit set. Mirrors CookieInventory in Rust. */
 export interface CookieInventory {
@@ -77,10 +78,6 @@ const recordKeys = new Set([
   "status",
   "notes",
 ]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const isName = (name: unknown) =>
   name === null ||

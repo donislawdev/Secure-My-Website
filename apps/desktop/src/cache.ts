@@ -1,4 +1,5 @@
 import { isDecimalSeconds } from "./decimalSeconds.ts";
+import { isRecord } from "./savedValues.ts";
 
 /** Cache-Control directives the app understands, in RFC spelling. Mirrors Directive in Rust. */
 export const cacheDirectives = [
@@ -49,10 +50,6 @@ export interface CachePolicy {
   /** What shared caches may do with the cookie the final response sets. Absent without one. */
   sharedCookie?: CacheReuse | null;
   notes: CacheNote[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const reuseWords: readonly unknown[] = ["notStored", "afterCheck", "perToken", "heuristic"];

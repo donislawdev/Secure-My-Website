@@ -1,3 +1,4 @@
+import { isRecord } from "./savedValues.ts";
 /** Inspected headers, in report order. Mirrors LegacyHeader::ALL in Rust. */
 export const legacyHeaders = [
   "X-XSS-Protection",
@@ -27,10 +28,6 @@ const headerKeys: Record<LegacyHeader, string> = {
   "Expect-CT": "legacy.expectCt",
   "Feature-Policy": "legacy.featurePolicy",
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const order = (header: unknown) => (legacyHeaders as readonly unknown[]).indexOf(header);
 

@@ -1,5 +1,6 @@
 import en from "../../../resources/en.json" with { type: "json" };
 import { isObservedSettings, type ObservedSettings } from "./observedSettings.ts";
+import { isRecord } from "./savedValues.ts";
 export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
 export type FindingStatus = (typeof statuses)[number];
 /** Every check of an audit, in the order the audit reports them. Mirrors CHECK_IDS in Rust. */
@@ -62,10 +63,6 @@ export interface Report extends ResponseContext {
 
 export function probeResultKey(value: Report["http3Probe"]): string {
   return value === "timedOut" ? "protocol.timeout" : `protocol.${value}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function isResponseContext(r: unknown): r is ResponseContext {

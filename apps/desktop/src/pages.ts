@@ -1,6 +1,7 @@
 import en from "../../../resources/en.json" with { type: "json" };
 import { maxScanAddresses } from "./scan.ts";
 import { fill, type Translate } from "./i18n.ts";
+import { isRecord } from "./savedValues.ts";
 
 /** Mirrors MAX_FOUND_PAGES in Rust. */
 export const maxFoundPages = 10_000;
@@ -48,10 +49,6 @@ export interface PageChoice {
 export interface PagesError {
   key: string;
   count?: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const isCount = (value: unknown): value is number =>

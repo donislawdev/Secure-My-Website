@@ -1,4 +1,5 @@
 import catalog from "../../../resources/disclosure-headers.json" with { type: "json" };
+import { isRecord } from "./savedValues.ts";
 
 /** Headers that name software or a component. Mirrors DisclosureInventory in Rust. */
 export interface DisclosureInventory {
@@ -32,10 +33,6 @@ const maxValueBytes = 256;
 const maxObserved = 769;
 
 const kinds = new Map(catalog.map((entry) => [entry.name, entry.kind]));
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const isValue = (value: string) =>
   value.length > 0 &&
