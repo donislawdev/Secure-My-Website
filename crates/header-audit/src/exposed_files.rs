@@ -287,31 +287,12 @@ impl FileKind {
             Self::WpConfig => {
                 plain() && text().is_some_and(|t| php_source(t) && t.contains("DB_PASSWORD"))
             }
-            Self::JoomlaConfig => {
-                plain()
-                    && text().is_some_and(|t| {
-                        php_source(t)
-                            && t.contains("class JConfig")
-                            && t.contains("public $password")
-                    })
-            }
-            // A line of its own, not the example in a comment of default.settings.php.
-            Self::DrupalSettings => {
-                plain()
-                    && text().is_some_and(|t| {
-                        php_source(t) && line_starts(t, "$databases['default']['default']")
-                    })
-            }
+            Self::JoomlaConfig => plain() && text().is_some_and(joomla_config),
+            Self::DrupalSettings => plain() && text().is_some_and(drupal_settings),
             Self::MediaWikiSettings => {
                 plain() && text().is_some_and(|t| php_source(t) && line_starts(t, "$wgDBpassword"))
             }
-            // Filled in, not the template that ships with Magento.
-            Self::MagentoLocalXml => {
-                plain()
-                    && contains(bytes, b"<default_setup>")
-                    && contains(bytes, b"<crypt>")
-                    && !contains(bytes, b"{{db_pass}}")
-            }
+            Self::MagentoLocalXml => plain() && magento_local_xml(bytes),
             Self::SymfonyParameters => plain() && text().is_some_and(symfony_parameters),
             Self::RailsDatabase => plain() && text().is_some_and(rails_database),
             Self::GitCredentials => plain() && text().is_some_and(git_credentials),
@@ -338,12 +319,7 @@ impl FileKind {
             Self::SvnDb | Self::SqliteDatabase => bytes.starts_with(SQLITE),
             Self::SqlDump => plain() && sql_dump(bytes),
             Self::SqlDumpGz => gunzipped(bytes, sql_dump),
-            // The signature of a local file header, after the marker a split
-            // archive starts with (PKWARE APPNOTE 4.3.7 and 8.5.3). An archive
-            // with no file starts with the end of the directory instead.
-            Self::ZipArchive => {
-                bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x07\x08PK\x03\x04")
-            }
+            Self::ZipArchive => zip_archive(bytes),
             // The magic of a ustar header, at byte 257 of the first block (POSIX
             // pax). GNU tar writes "ustar  " and others "ustar" and a NUL.
             Self::TarGzArchive => gunzipped(bytes, |inner| {
@@ -374,11 +350,7 @@ impl FileKind {
             // A discovery page that links a heap dump. One that links only health,
             // as Spring Boot does by default, is not counted.
             Self::Actuator => contains(bytes, b"\"_links\"") && contains(bytes, b"\"heapdump\""),
-            // The page mod_status writes.
-            Self::ServerStatus => {
-                contains(bytes, b"<title>Apache Status</title>")
-                    || contains(bytes, b"<h1>Apache Server Status for")
-            }
+            Self::ServerStatus => server_status(bytes),
             // The page mod_info writes.
             Self::ServerInfoPage => {
                 contains(bytes, b"<title>Server Information</title>")
@@ -2067,6 +2039,35 @@ fn laravel_log(text: &str) -> bool {
                 });
             dated && level
         })
+}
+
+fn joomla_config(text: &str) -> bool {
+    php_source(text) && text.contains("class JConfig") && text.contains("public $password")
+}
+
+/// A line of its own, not the example in a comment of default.settings.php.
+fn drupal_settings(text: &str) -> bool {
+    php_source(text) && line_starts(text, "$databases['default']['default']")
+}
+
+/// Filled in, not the template that ships with Magento.
+fn magento_local_xml(bytes: &[u8]) -> bool {
+    contains(bytes, b"<default_setup>")
+        && contains(bytes, b"<crypt>")
+        && !contains(bytes, b"{{db_pass}}")
+}
+
+/// The page mod_status writes.
+fn server_status(bytes: &[u8]) -> bool {
+    contains(bytes, b"<title>Apache Status</title>")
+        || contains(bytes, b"<h1>Apache Server Status for")
+}
+
+/// The signature of a local file header, after the marker a split archive starts with
+/// (PKWARE APPNOTE 4.3.7 and 8.5.3). An archive with no file starts with the end of the
+/// directory instead.
+fn zip_archive(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x07\x08PK\x03\x04")
 }
 
 /// A Compose file: a services: section at the start of a line and an image or a

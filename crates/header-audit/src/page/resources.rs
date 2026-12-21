@@ -358,78 +358,11 @@ impl Collector {
     pub(crate) fn start(&mut self, tag: &Tag, meta_before: u32) {
         let attribute = |name: &str| attribute(tag, name);
         match &*tag.name {
-            // Unlike a CSP, these count anywhere in the document (HTML standard,
-            // "Standard metadata names"). The last valid referrer policy wins.
-            "meta" => {
-                let name = attribute("name").unwrap_or_default();
-                let content = attribute("content").unwrap_or_default();
-                if name.eq_ignore_ascii_case("referrer") {
-                    if let Some(policy) = meta_referrer(content) {
-                        self.referrer = Some(policy);
-                    }
-                } else if name.eq_ignore_ascii_case("generator") && self.generator.is_none() {
-                    let content = content.trim_ascii();
-                    if !content.is_empty() {
-                        let mut end = content.len().min(MAX_GENERATOR_BYTES);
-                        while !content.is_char_boundary(end) {
-                            end -= 1;
-                        }
-                        self.generator = Some(content[..end].to_owned());
-                    }
-                }
-            }
-            "base" => {
-                // Only the first base element with an address counts.
-                if !self.base_seen
-                    && let Some(href) = attribute("href")
-                {
-                    self.base_seen = true;
-                    self.base = self.page.join(href.trim_ascii()).ok();
-                }
-            }
-            "script" => {
-                let Some(kind) = script_kind(attribute("type")) else {
-                    return;
-                };
-                if let Some(src) = attribute("src") {
-                    let cors = kind == ScriptKind::Module || attribute("crossorigin").is_some();
-                    let url = self.code(ResourceKind::Script, src, attribute("integrity"), cors);
-                    // A src that does not resolve loads nothing and runs nothing.
-                    if let Some(url) = url {
-                        let item =
-                            Self::code_item(tag, CodeKind::Script, Some(url), meta_before, cors);
-                        self.push_code(item);
-                    }
-                } else {
-                    let item = Self::code_item(tag, CodeKind::Script, None, meta_before, false);
-                    self.inline = Some((item, false));
-                }
-            }
-            "style" => {
-                let css = attribute("type").is_none_or(|value| {
-                    let value = value.trim_ascii();
-                    value.is_empty() || value.eq_ignore_ascii_case("text/css")
-                });
-                if css {
-                    let item = Self::code_item(tag, CodeKind::Style, None, meta_before, false);
-                    self.inline = Some((item, false));
-                }
-            }
-            "link" => {
-                let stylesheet = attribute("rel").is_some_and(|rel| {
-                    rel.split_ascii_whitespace()
-                        .any(|token| token.eq_ignore_ascii_case("stylesheet"))
-                });
-                if stylesheet && let Some(href) = attribute("href") {
-                    let cors = attribute("crossorigin").is_some();
-                    let url = self.code(ResourceKind::Style, href, attribute("integrity"), cors);
-                    if let Some(url) = url {
-                        let item =
-                            Self::code_item(tag, CodeKind::Style, Some(url), meta_before, cors);
-                        self.push_code(item);
-                    }
-                }
-            }
+            "meta" => self.meta(tag),
+            "base" => self.set_base(attribute("href")),
+            "script" => self.script(tag, meta_before),
+            "style" => self.style(tag, meta_before),
+            "link" => self.link(tag, meta_before),
             "iframe" | "frame" => self.load(ResourceKind::Frame, attribute("src")),
             "object" => self.load(ResourceKind::Object, attribute("data")),
             "embed" => self.load(ResourceKind::Object, attribute("src")),
@@ -449,6 +382,82 @@ impl Collector {
             "form" => self.load(ResourceKind::Form, attribute("action")),
             "button" | "input" => self.load(ResourceKind::Form, attribute("formaction")),
             _ => {}
+        }
+    }
+
+    /// Unlike a CSP, these count anywhere in the document (HTML standard, "Standard
+    /// metadata names"). The last valid referrer policy wins.
+    fn meta(&mut self, tag: &Tag) {
+        let name = attribute(tag, "name").unwrap_or_default();
+        let content = attribute(tag, "content").unwrap_or_default();
+        if name.eq_ignore_ascii_case("referrer") {
+            if let Some(policy) = meta_referrer(content) {
+                self.referrer = Some(policy);
+            }
+        } else if name.eq_ignore_ascii_case("generator") && self.generator.is_none() {
+            let content = content.trim_ascii();
+            if !content.is_empty() {
+                let mut end = content.len().min(MAX_GENERATOR_BYTES);
+                while !content.is_char_boundary(end) {
+                    end -= 1;
+                }
+                self.generator = Some(content[..end].to_owned());
+            }
+        }
+    }
+
+    /// Only the first base element with an address counts.
+    fn set_base(&mut self, href: Option<&str>) {
+        if !self.base_seen
+            && let Some(href) = href
+        {
+            self.base_seen = true;
+            self.base = self.page.join(href.trim_ascii()).ok();
+        }
+    }
+
+    fn script(&mut self, tag: &Tag, meta_before: u32) {
+        let Some(kind) = script_kind(attribute(tag, "type")) else {
+            return;
+        };
+        let Some(src) = attribute(tag, "src") else {
+            let item = Self::code_item(tag, CodeKind::Script, None, meta_before, false);
+            self.inline = Some((item, false));
+            return;
+        };
+        let cors = kind == ScriptKind::Module || attribute(tag, "crossorigin").is_some();
+        let integrity = attribute(tag, "integrity");
+        // A src that does not resolve loads nothing and runs nothing.
+        if let Some(url) = self.code(ResourceKind::Script, src, integrity, cors) {
+            let item = Self::code_item(tag, CodeKind::Script, Some(url), meta_before, cors);
+            self.push_code(item);
+        }
+    }
+
+    fn style(&mut self, tag: &Tag, meta_before: u32) {
+        let css = attribute(tag, "type").is_none_or(|value| {
+            let value = value.trim_ascii();
+            value.is_empty() || value.eq_ignore_ascii_case("text/css")
+        });
+        if css {
+            let item = Self::code_item(tag, CodeKind::Style, None, meta_before, false);
+            self.inline = Some((item, false));
+        }
+    }
+
+    fn link(&mut self, tag: &Tag, meta_before: u32) {
+        let stylesheet = attribute(tag, "rel").is_some_and(|rel| {
+            rel.split_ascii_whitespace()
+                .any(|token| token.eq_ignore_ascii_case("stylesheet"))
+        });
+        let Some(href) = attribute(tag, "href").filter(|_| stylesheet) else {
+            return;
+        };
+        let cors = attribute(tag, "crossorigin").is_some();
+        let integrity = attribute(tag, "integrity");
+        if let Some(url) = self.code(ResourceKind::Style, href, integrity, cors) {
+            let item = Self::code_item(tag, CodeKind::Style, Some(url), meta_before, cors);
+            self.push_code(item);
         }
     }
 

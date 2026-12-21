@@ -1,7 +1,7 @@
 //! The command line, read and checked before anything is opened, read or sent.
 
 use header_audit::{Status, export::ReportFormat};
-use std::{ffi::OsString, path::PathBuf};
+use std::{ffi::OsString, path::PathBuf, slice::Iter};
 
 #[derive(Default)]
 pub struct Options {
@@ -38,81 +38,7 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
     let mut arguments = args.iter();
     while let Some(arg) = arguments.next() {
         let arg = arg.to_str().ok_or("error.arguments")?;
-        if matches!(arg, "--json" | "--markdown" | "--html") && options.format.is_none() {
-            options.format = Some(match arg {
-                "--json" => ReportFormat::Json,
-                "--markdown" => ReportFormat::Markdown,
-                _ => ReportFormat::Html,
-            });
-        } else if arg == "--include-token" && !options.include_token {
-            options.include_token = true;
-        } else if arg == "--dry-run" && !options.dry_run {
-            options.dry_run = true;
-        } else if arg == "--probe-http3" && !options.probe_http3 {
-            options.probe_http3 = true;
-        } else if arg == "--exposed-files" && !options.exposed_files {
-            options.exposed_files = true;
-        } else if arg == "--bearer-stdin" && !options.bearer_stdin {
-            options.bearer_stdin = true;
-        } else if arg == "--status" && options.status_filter.is_none() {
-            options.status_filter = Some(match arguments.next().and_then(|value| value.to_str()) {
-                Some("pass") => Status::Pass,
-                Some("warning") => Status::Warning,
-                Some("review") => Status::Review,
-                Some("info") => Status::Info,
-                Some("not-applicable") => Status::NotApplicable,
-                _ => return Err("error.statusFilter"),
-            });
-        } else if arg == "--output" && options.output_path.is_none() {
-            let path = arguments.next().ok_or("error.arguments")?;
-            if path.is_empty()
-                || path
-                    .to_str()
-                    .is_some_and(|s| s != "-" && s.starts_with('-'))
-            {
-                return Err("error.arguments");
-            }
-            options.output_path = Some(PathBuf::from(path));
-        } else if arg == "--sitemap" && options.sitemap.is_none() {
-            let address = arguments
-                .next()
-                .and_then(|value| value.to_str())
-                .filter(|value| !value.is_empty() && !value.starts_with('-'))
-                .ok_or("error.arguments")?;
-            options.sitemap = Some(address.to_owned());
-        } else if matches!(
-            arg,
-            "--report"
-                | "--compare"
-                | "--baseline"
-                | "--url-list"
-                | "--project"
-                | "--save-project"
-                | "--pages-from"
-                | "--save-url-list"
-                | "--exposed-files-from"
-        ) {
-            let slot = match arg {
-                "--report" => &mut options.report_path,
-                "--compare" => &mut options.comparison_path,
-                "--baseline" => &mut options.baseline_path,
-                "--url-list" => &mut options.list_path,
-                "--project" => &mut options.project_path,
-                "--pages-from" => &mut options.pages_path,
-                "--save-url-list" => &mut options.save_list_path,
-                "--exposed-files-from" => &mut options.own_paths_path,
-                _ => &mut options.save_project_path,
-            };
-            let path = arguments.next().ok_or("error.arguments")?;
-            if slot.is_some() || path.is_empty() || path.as_encoded_bytes().starts_with(b"-") {
-                return Err("error.arguments");
-            }
-            *slot = Some(PathBuf::from(path));
-        } else if arg.starts_with('-') {
-            return Err("error.arguments");
-        } else {
-            options.targets.push(arg.to_owned());
-        }
+        options.read(arg, &mut arguments)?;
     }
     // A file of paths turns on the requests it adds to, so every rule about
     // --exposed-files holds for it too.
@@ -121,7 +47,93 @@ pub fn parse(args: &[OsString]) -> Result<Options, &'static str> {
     Ok(options)
 }
 
+/// Fills an option, or refuses it when it was given before.
+fn once<T>(
+    slot: &mut Option<T>,
+    value: impl FnOnce() -> Result<T, &'static str>,
+) -> Result<(), &'static str> {
+    if slot.is_some() {
+        return Err("error.arguments");
+    }
+    *slot = Some(value()?);
+    Ok(())
+}
+
+const fn turn_on(flag: &mut bool) -> Result<(), &'static str> {
+    if *flag {
+        return Err("error.arguments");
+    }
+    *flag = true;
+    Ok(())
+}
+
+fn status(value: Option<&OsString>) -> Result<Status, &'static str> {
+    match value.and_then(|value| value.to_str()) {
+        Some("pass") => Ok(Status::Pass),
+        Some("warning") => Ok(Status::Warning),
+        Some("review") => Ok(Status::Review),
+        Some("info") => Ok(Status::Info),
+        Some("not-applicable") => Ok(Status::NotApplicable),
+        _ => Err("error.statusFilter"),
+    }
+}
+
+/// A file to read or write.
+fn file(value: Option<&OsString>) -> Result<PathBuf, &'static str> {
+    value
+        .filter(|path| !path.is_empty() && !path.as_encoded_bytes().starts_with(b"-"))
+        .map(PathBuf::from)
+        .ok_or("error.arguments")
+}
+
+/// Where the report goes: a file, or `-` for standard output.
+fn output(value: Option<&OsString>) -> Result<PathBuf, &'static str> {
+    if value.is_some_and(|path| path == "-") {
+        return Ok(PathBuf::from("-"));
+    }
+    file(value)
+}
+
+fn address(value: Option<&OsString>) -> Result<String, &'static str> {
+    value
+        .and_then(|value| value.to_str())
+        .filter(|value| !value.is_empty() && !value.starts_with('-'))
+        .map(str::to_owned)
+        .ok_or("error.arguments")
+}
+
 impl Options {
+    /// Takes in one argument, and its value from the `rest` when it has one.
+    fn read(&mut self, arg: &str, rest: &mut Iter<OsString>) -> Result<(), &'static str> {
+        match arg {
+            "--json" => once(&mut self.format, || Ok(ReportFormat::Json)),
+            "--markdown" => once(&mut self.format, || Ok(ReportFormat::Markdown)),
+            "--html" => once(&mut self.format, || Ok(ReportFormat::Html)),
+            "--include-token" => turn_on(&mut self.include_token),
+            "--dry-run" => turn_on(&mut self.dry_run),
+            "--probe-http3" => turn_on(&mut self.probe_http3),
+            "--exposed-files" => turn_on(&mut self.exposed_files),
+            "--bearer-stdin" => turn_on(&mut self.bearer_stdin),
+            "--status" => once(&mut self.status_filter, || status(rest.next())),
+            "--output" => once(&mut self.output_path, || output(rest.next())),
+            "--sitemap" => once(&mut self.sitemap, || address(rest.next())),
+            "--report" => once(&mut self.report_path, || file(rest.next())),
+            "--compare" => once(&mut self.comparison_path, || file(rest.next())),
+            "--baseline" => once(&mut self.baseline_path, || file(rest.next())),
+            "--url-list" => once(&mut self.list_path, || file(rest.next())),
+            "--project" => once(&mut self.project_path, || file(rest.next())),
+            "--save-project" => once(&mut self.save_project_path, || file(rest.next())),
+            "--pages-from" => once(&mut self.pages_path, || file(rest.next())),
+            "--save-url-list" => once(&mut self.save_list_path, || file(rest.next())),
+            "--exposed-files-from" => once(&mut self.own_paths_path, || file(rest.next())),
+            _ if arg.starts_with('-') => Err("error.arguments"),
+            _ => {
+                self.targets.push(arg.to_owned());
+                Ok(())
+            }
+        }
+    }
+
     /// Options that cannot work together are refused before any file is read.
     fn check(&self) -> Result<(), &'static str> {
         let output_file = self

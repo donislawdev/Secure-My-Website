@@ -430,93 +430,63 @@ fn record(url: &Url, field: &[u8], now: i64) -> CookieRecord {
     if name.is_empty() && value.is_empty() {
         return reject(record, CookieNote::RejectedEmpty);
     }
-    let domain = found.domain.unwrap_or_default();
-    let host_only = domain.is_empty();
-    if !host_only {
-        let matched = std::str::from_utf8(&domain)
-            .ok()
-            .filter(|domain| domain.len() <= MAX_DOMAIN_BYTES && domain_matches(url, domain));
-        let Some(domain) = matched else {
-            return reject(record, CookieNote::RejectedDomain);
-        };
-        // An IP address matches only itself, so it has no subdomains to share with.
-        if url.domain().is_some() {
-            record.domain = Some(domain.to_owned());
-        }
+    match shared_domain(url, &found) {
+        Ok(domain) => record.domain = domain,
+        Err(note) => return reject(record, note),
     }
-    if found.secure && channel == Channel::Http {
-        return reject(record, CookieNote::RejectedSecureOverHttp);
-    }
-    if found.same_site == SameSite::None && !found.secure {
-        return reject(record, CookieNote::RejectedSameSiteNone);
-    }
-    if starts_with_ignore_case(name, b"__Secure-") && !found.secure {
-        return reject(record, CookieNote::RejectedSecurePrefix);
-    }
-    if starts_with_ignore_case(name, b"__Host-")
-        && !(found.secure && host_only && found.path_root == Some(true))
-    {
-        return reject(record, CookieNote::RejectedHostPrefix);
-    }
-    if name.is_empty()
-        && (starts_with_ignore_case(value, b"__Secure-")
-            || starts_with_ignore_case(value, b"__Host-"))
-    {
-        return reject(record, CookieNote::RejectedNamelessPrefix);
+    if let Some(note) = rejection(channel, name, value, &found) {
+        return reject(record, note);
     }
     // Max-Age wins over Expires. Both are shortened to the lifetime limit.
     let lifetime = found
         .max_age
         .or_else(|| found.expires.map(|time| time.saturating_sub(now)));
-    match lifetime {
-        Some(seconds) if seconds <= 0 => {
-            record.effect = Effect::Removal;
-            record.status = Status::Info;
-            return record;
-        }
-        Some(seconds) => {
-            record.effect = Effect::Persistent;
-            let kept = u32::try_from(seconds).map_or(MAX_LIFETIME_SECONDS, |seconds| {
-                seconds.min(MAX_LIFETIME_SECONDS)
-            });
-            record.seconds = Some(kept);
-            if seconds > i64::from(kept) {
-                record.notes.push(CookieNote::LifetimeCapped);
-            }
-        }
-        None => record.effect = Effect::Session,
+    record.keep(lifetime);
+    if record.effect != Effect::Removal {
+        record.describe(url, &found);
     }
-    let notes = &mut record.notes;
-    match channel {
-        Channel::Http => notes.insert(0, CookieNote::SetOverHttp),
-        Channel::Https if !found.secure => notes.insert(0, CookieNote::NotSecure),
-        Channel::Https => {}
-    }
-    if !found.http_only {
-        notes.push(CookieNote::ScriptReadable);
-    }
-    match found.same_site {
-        SameSite::Absent => notes.push(CookieNote::SameSiteAbsent),
-        SameSite::Unrecognized => notes.push(CookieNote::SameSiteUnrecognized),
-        SameSite::None => notes.push(CookieNote::SameSiteNone),
-        SameSite::Strict | SameSite::Lax => {}
-    }
-    if let Some(domain) = &record.domain {
-        notes.push(CookieNote::SharedWithSubdomains);
-        if !domain.contains('.') && url.host_str() != Some(domain) {
-            notes.push(CookieNote::DomainTopLevel);
-        }
-    }
-    if found.lifetime_ignored {
-        notes.push(CookieNote::LifetimeIgnored);
-    }
-    notes.sort_by_key(|note| severity(note.status()));
-    record.status = notes
-        .first()
-        .map(|note| note.status())
-        .filter(|status| *status != Status::Info)
-        .unwrap_or(Status::Pass);
     record
+}
+
+/// The domain whose hosts all receive the cookie, or none when one host does.
+fn shared_domain(url: &Url, found: &Attributes) -> Result<Option<String>, CookieNote> {
+    let domain = found.domain.as_deref().unwrap_or_default();
+    if domain.is_empty() {
+        return Ok(None);
+    }
+    let domain = std::str::from_utf8(domain)
+        .ok()
+        .filter(|domain| domain.len() <= MAX_DOMAIN_BYTES && domain_matches(url, domain))
+        .ok_or(CookieNote::RejectedDomain)?;
+    // An IP address matches only itself, so it has no subdomains to share with.
+    Ok(url.domain().map(|_| domain.to_owned()))
+}
+
+/// Why a browser refuses the attributes of a cookie, or the prefix of its name.
+fn rejection(
+    channel: Channel,
+    name: &[u8],
+    value: &[u8],
+    found: &Attributes,
+) -> Option<CookieNote> {
+    if found.secure && channel == Channel::Http {
+        return Some(CookieNote::RejectedSecureOverHttp);
+    }
+    if found.same_site == SameSite::None && !found.secure {
+        return Some(CookieNote::RejectedSameSiteNone);
+    }
+    if starts_with_ignore_case(name, b"__Secure-") && !found.secure {
+        return Some(CookieNote::RejectedSecurePrefix);
+    }
+    let host_only = found.domain.as_ref().is_none_or(Vec::is_empty);
+    if starts_with_ignore_case(name, b"__Host-")
+        && !(found.secure && host_only && found.path_root == Some(true))
+    {
+        return Some(CookieNote::RejectedHostPrefix);
+    }
+    let prefixed =
+        starts_with_ignore_case(value, b"__Secure-") || starts_with_ignore_case(value, b"__Host-");
+    (name.is_empty() && prefixed).then_some(CookieNote::RejectedNamelessPrefix)
 }
 
 /// Most severe first.
@@ -530,6 +500,61 @@ const fn severity(status: Status) -> u8 {
 }
 
 impl CookieRecord {
+    /// How long a browser keeps the cookie. A lifetime that is over removes it.
+    fn keep(&mut self, lifetime: Option<i64>) {
+        let Some(seconds) = lifetime else {
+            self.effect = Effect::Session;
+            return;
+        };
+        if seconds <= 0 {
+            self.effect = Effect::Removal;
+            self.status = Status::Info;
+            return;
+        }
+        self.effect = Effect::Persistent;
+        let kept = u32::try_from(seconds).map_or(MAX_LIFETIME_SECONDS, |seconds| {
+            seconds.min(MAX_LIFETIME_SECONDS)
+        });
+        self.seconds = Some(kept);
+        if seconds > i64::from(kept) {
+            self.notes.push(CookieNote::LifetimeCapped);
+        }
+    }
+
+    /// Notes what the attributes of a stored cookie mean, and judges it by the worst.
+    fn describe(&mut self, url: &Url, found: &Attributes) {
+        let notes = &mut self.notes;
+        match self.channel {
+            Channel::Http => notes.insert(0, CookieNote::SetOverHttp),
+            Channel::Https if !found.secure => notes.insert(0, CookieNote::NotSecure),
+            Channel::Https => {}
+        }
+        if !found.http_only {
+            notes.push(CookieNote::ScriptReadable);
+        }
+        match found.same_site {
+            SameSite::Absent => notes.push(CookieNote::SameSiteAbsent),
+            SameSite::Unrecognized => notes.push(CookieNote::SameSiteUnrecognized),
+            SameSite::None => notes.push(CookieNote::SameSiteNone),
+            SameSite::Strict | SameSite::Lax => {}
+        }
+        if let Some(domain) = &self.domain {
+            notes.push(CookieNote::SharedWithSubdomains);
+            if !domain.contains('.') && url.host_str() != Some(domain) {
+                notes.push(CookieNote::DomainTopLevel);
+            }
+        }
+        if found.lifetime_ignored {
+            notes.push(CookieNote::LifetimeIgnored);
+        }
+        notes.sort_by_key(|note| severity(note.status()));
+        self.status = notes
+            .first()
+            .map(|note| note.status())
+            .filter(|status| *status != Status::Info)
+            .unwrap_or(Status::Pass);
+    }
+
     fn text_bytes(&self) -> usize {
         self.name.as_ref().map_or(0, String::len) + self.domain.as_ref().map_or(0, String::len)
     }
