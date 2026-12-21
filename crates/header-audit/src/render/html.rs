@@ -3,7 +3,7 @@
 //! The page carries its whole stylesheet and no script, font, image or link to
 //! anything outside it, and its own Content-Security-Policy forbids loading any,
 //! so opening it never contacts a third party. Every text, from the program or
-//! from the response, is escaped; nothing from the response reaches an attribute.
+//! from the response, is escaped, and nothing from the response reaches an attribute.
 //! The colours, sizes and status marks are the window's (resources/), so a saved
 //! report looks like the result it came from.
 

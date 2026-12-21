@@ -22,33 +22,33 @@ it was made.
 
 What it does, in order, and what it refuses
 -------------------------------------------
- 0. before anything is downloaded: the pinned Windows certificate is in this
+ 0. Before anything is downloaded: the pinned Windows certificate is in this
     machine's store and has not expired, signtool is here, the Mac answers
     with a Python that can run its half and holds the pinned certificate with
     its key, and build_msi.py from the tree of the tag says this machine can
     build the installer. A missing piece found after the card has signed would
-    leave half a release;
- 1. downloads the build phase A handed over;
- 2. verifies the statement phase A made about every file of it before touching
+    leave half a release.
+ 1. Downloads the build phase A handed over.
+ 2. Verifies the statement phase A made about every file of it before touching
     any: built by release.yml in this repository, from this tag, on a runner
     GitHub hosts. Signing something nobody checked is how a supply chain gets a
-    signature on it;
- 3. signs the two Windows programs with an RFC 3161 timestamp, and reads the
+    signature on it.
+ 3. Signs the two Windows programs with an RFC 3161 timestamp, and reads the
     certificate back out of each signed file. A second code signing
     certificate on this machine signs just as willingly. Each signed program
     goes back into its archive with release.py, so the archive is written by
-    the same code that wrote it in phase A, and only the signed file differs;
- 4. builds the Windows installer from those signed archives, with
+    the same code that wrote it in phase A, and only the signed file differs.
+ 4. Builds the Windows installer from those signed archives, with
     build_msi.py as the tag has it, and signs it the same way, under the name
     of the product, which Windows shows when the installer asks to be run as
-    an administrator. A release candidate gets no installer;
- 5. hands the two macOS bundles to the Mac, which signs, notarises and staples
-    them (sign_macos.py), and puts them back into their archives;
- 6. writes verify-SHA256SUMS.txt over everything that will be on the page;
- 7. uploads to the DRAFT and checks the draft holds what was signed;
- 8. starts phase C (attest-release.yml) from the code of the tag, with the
-    digest of the checksums, to make the statement about the signed files;
- 9. waits for it, stopping at once if that run fails, then checks the draft is
+    an administrator. A release candidate gets no installer.
+ 5. Hands the two macOS bundles to the Mac, which signs, notarises and staples
+    them (sign_macos.py), and puts them back into their archives.
+ 6. Writes verify-SHA256SUMS.txt over everything that will be on the page.
+ 7. Uploads to the DRAFT and checks the draft holds what was signed.
+ 8. Starts phase C (attest-release.yml) from the code of the tag, with the
+    digest of the checksums, to make the statement about the signed files.
+ 9. Waits for it, stopping at once if that run fails, then checks the draft is
     the whole release: every file and no other, each the one signed here, the
     statement describing every archive by the command README.md gives, and
     still a draft. A draft missing one file looks almost exactly like a

@@ -4,11 +4,11 @@
 `InputStart::AfterStdoutSteps { first_stdout_bytes, first_input_bytes }` with the
 concatenated expected stdout and input bytes. Both split points must be strictly
 inside their corresponding nonempty byte sequences. Existing total limits of
-8192 bytes still apply; no additional unbounded message queue is created.
+8192 bytes still apply, and no additional unbounded message queue is created.
 
 The first verified stdout prefix admits the first input. After its flush, stdin
 stays open. The second input requires both its verified stdout prefix and the
-first flush. A later stdout prefix can arrive while that flush is still pending;
+first flush. A later stdout prefix can arrive while that flush is still pending, and
 it does not authorize an early second write. Only the final flush closes stdin.
 The execution deadline covers both steps and is not renewed between them.
 

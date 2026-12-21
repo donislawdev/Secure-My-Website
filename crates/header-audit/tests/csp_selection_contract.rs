@@ -28,6 +28,17 @@ struct Case {
     expected: Vec<Option<String>>,
 }
 
+/// Whether a line of `value` names the context, after the note's own words if it has any.
+fn names_context(value: &str, note_prefix: Option<&str>, context: &str) -> bool {
+    value.lines().any(|line| {
+        let contexts = match note_prefix {
+            Some(prefix) => line.strip_prefix(prefix),
+            None => Some(line),
+        };
+        contexts.is_some_and(|names| names.split(", ").any(|name| name == context))
+    })
+}
+
 #[test]
 fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
     let cases: Vec<Case> =
@@ -89,14 +100,7 @@ fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
                         .iter()
                         .filter(|(actual, value)| {
                             actual == &label
-                                && value.lines().any(|line| {
-                                    let contexts = if let Some(prefix) = &note_prefix {
-                                        line.strip_prefix(prefix)
-                                    } else {
-                                        Some(line)
-                                    };
-                                    contexts.is_some_and(|s| s.split(", ").any(|c| c == context))
-                                })
+                                && names_context(value, note_prefix.as_deref(), &context)
                         })
                         .collect();
                     assert_eq!(matches.len(), 1, "{}: {context}", case.name);

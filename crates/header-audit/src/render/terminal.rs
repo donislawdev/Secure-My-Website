@@ -3,7 +3,7 @@
 //! A report opens with its answer and the problems to fix first, then lists its
 //! checks in groups, problems first, and ends with the technical details. Facts
 //! line up in a column, and every status is a glyph and a word. Colour is an extra the caller turns on only for a terminal
-//! that understands it; without it nothing is lost, and nothing in a pipe or a
+//! that understands it. Without it nothing is lost, and nothing in a pipe or a
 //! file carries escape codes.
 
 use super::{
@@ -391,6 +391,67 @@ fn write_report(
     accepted: Option<Judge<'_>>,
     style: Style,
 ) -> io::Result<()> {
+    write_answer(out, report, page, accepted, style)?;
+    write_notices(out, report, page, style)?;
+
+    let groups = groups(&report.findings);
+    writeln!(out)?;
+    style.strong(out, LANGUAGE.text("checks.title"))?;
+    write!(out, "  ")?;
+    write_group_counts(out, &groups, style)?;
+    writeln!(out)?;
+    if let Some(status) = filter {
+        write_filter_note(out, report, status, style)?;
+    }
+    let shown = |finding: &&Finding| filter.is_none_or(|status| finding.status == status);
+    for group in &groups {
+        let findings: Vec<_> = group.findings.iter().copied().filter(shown).collect();
+        if findings.is_empty() {
+            continue;
+        }
+        writeln!(out)?;
+        let title = group_title(group, findings.len());
+        if group.folded {
+            style.strong(out, &title)?;
+        } else {
+            style.status(out, group.statuses[0], &title)?;
+        }
+        writeln!(out)?;
+        for (index, finding) in findings.into_iter().enumerate() {
+            if index > 0 && asks_for_action(finding.status) {
+                writeln!(out)?;
+            }
+            let judgement = judged(accepted, Some(page.address), finding);
+            write_finding(out, finding, group.mixed(), judgement, style)?;
+        }
+    }
+
+    writeln!(out)?;
+    style.strong(out, LANGUAGE.text("finding.technical"))?;
+    writeln!(out)?;
+    write!(out, "  ")?;
+    style.strong(out, LANGUAGE.text("result.responseDetails"))?;
+    writeln!(out)?;
+    write!(out, "{INDENT}")?;
+    style.muted(out, LANGUAGE.text("report.lead"))?;
+    writeln!(out)?;
+    write_facts(out, &response_facts(report, LANGUAGE), INDENT, style)?;
+    for group in &groups {
+        for finding in group.findings.iter().copied().filter(shown) {
+            write_evidence(out, report, finding, style)?;
+        }
+    }
+    Ok(())
+}
+
+/// The result in one sentence and the findings to start with.
+fn write_answer(
+    out: &mut impl Write,
+    report: &Report,
+    page: Page,
+    accepted: Option<Judge<'_>>,
+    style: Style,
+) -> io::Result<()> {
     let t = |key| LANGUAGE.text(key);
     let summary = summary::summary_with(report, |finding| {
         accepted.is_some_and(|judge| judge.applies(page.address, finding))
@@ -422,6 +483,16 @@ fn write_report(
         )?;
         writeln!(out)?;
     }
+    Ok(())
+}
+
+/// What limits the meaning of the result, and the origin the page moved to.
+fn write_notices(
+    out: &mut impl Write,
+    report: &Report,
+    page: Page,
+    style: Style,
+) -> io::Result<()> {
     for notice in notices(report, LANGUAGE) {
         writeln!(out)?;
         if notice.tone == Tone::Caution {
@@ -439,109 +510,91 @@ fn write_report(
         writeln!(out)?;
         write_facts(out, &[origin], "", style)?;
     }
+    Ok(())
+}
 
-    let groups = groups(&report.findings);
-    writeln!(out)?;
-    style.strong(out, t("checks.title"))?;
-    write!(out, "  ")?;
-    write_group_counts(out, &groups, style)?;
-    writeln!(out)?;
-    let shown = |finding: &&Finding| filter.is_none_or(|status| finding.status == status);
-    if let Some(status) = filter {
-        let warnings = report
-            .findings
-            .iter()
-            .filter(|finding| finding.status == Status::Warning)
-            .count();
-        let visible = report.findings.iter().filter(shown).count();
-        style.muted(
-            out,
-            &t("filter.summary")
-                .replace("{status}", t(status.key()))
-                .replace("{shown}", &visible.to_string())
-                .replace("{total}", &report.findings.len().to_string())
-                .replace("{warnings}", &warnings.to_string()),
-        )?;
-        writeln!(out)?;
-    }
-    for group in &groups {
-        let findings: Vec<_> = group.findings.iter().copied().filter(shown).collect();
-        if findings.is_empty() {
-            continue;
-        }
-        writeln!(out)?;
-        let title = group_title(group, findings.len());
-        if group.folded {
-            style.strong(out, &title)?;
-        } else {
-            style.status(out, group.statuses[0], &title)?;
-        }
-        writeln!(out)?;
-        for (index, finding) in findings.into_iter().enumerate() {
-            if index > 0 && asks_for_action(finding.status) {
-                writeln!(out)?;
-            }
-            let judgement = judged(accepted, Some(page.address), finding);
-            write!(out, "  ")?;
-            style.strong(out, t(finding.title_key))?;
-            if group.mixed() {
-                write!(out, "  ")?;
-                style.status(
-                    out,
-                    finding.status,
-                    &format!("({})", status_label(finding.status)),
-                )?;
-            }
-            if let Some(judgement) = judgement {
-                write_accepted_tag(out, judgement, style)?;
-            }
-            writeln!(out)?;
-            write!(out, "{INDENT}")?;
-            lines(out, t(finding.detail_key), INDENT.len())?;
-            if asks_for_action(finding.status) {
-                write!(out, "{INDENT}")?;
-                style.strong(out, &format!("{}:", t("finding.nextStep")))?;
-                write!(out, " ")?;
-                lines(out, t(finding.guidance_key), INDENT.len())?;
-            }
-            if let Some(judgement) = judgement {
-                write_accepted_line(out, judgement, style)?;
-            }
-        }
-    }
+/// How many checks the status filter shows, so hidden warnings are never silent.
+fn write_filter_note(
+    out: &mut impl Write,
+    report: &Report,
+    status: Status,
+    style: Style,
+) -> io::Result<()> {
+    let count = |status| {
+        let findings = report.findings.iter();
+        findings.filter(|f| f.status == status).count().to_string()
+    };
+    style.muted(
+        out,
+        &LANGUAGE
+            .text("filter.summary")
+            .replace("{status}", LANGUAGE.text(status.key()))
+            .replace("{shown}", &count(status))
+            .replace("{total}", &report.findings.len().to_string())
+            .replace("{warnings}", &count(Status::Warning)),
+    )?;
+    writeln!(out)
+}
 
-    writeln!(out)?;
-    style.strong(out, t("finding.technical"))?;
-    writeln!(out)?;
+/// One check: its name, what was found and, when there is something to do, what.
+fn write_finding(
+    out: &mut impl Write,
+    finding: &Finding,
+    name_status: bool,
+    judgement: Option<Judgement<'_>>,
+    style: Style,
+) -> io::Result<()> {
+    let t = |key| LANGUAGE.text(key);
     write!(out, "  ")?;
-    style.strong(out, t("result.responseDetails"))?;
+    style.strong(out, t(finding.title_key))?;
+    if name_status {
+        write!(out, "  ")?;
+        let label = format!("({})", status_label(finding.status));
+        style.status(out, finding.status, &label)?;
+    }
+    if let Some(judgement) = judgement {
+        write_accepted_tag(out, judgement, style)?;
+    }
     writeln!(out)?;
     write!(out, "{INDENT}")?;
-    style.muted(out, t("report.lead"))?;
+    lines(out, t(finding.detail_key), INDENT.len())?;
+    if asks_for_action(finding.status) {
+        write!(out, "{INDENT}")?;
+        style.strong(out, &format!("{}:", t("finding.nextStep")))?;
+        write!(out, " ")?;
+        lines(out, t(finding.guidance_key), INDENT.len())?;
+    }
+    if let Some(judgement) = judgement {
+        write_accepted_line(out, judgement, style)?;
+    }
+    Ok(())
+}
+
+/// The technical details of one check. Nothing when it recorded none.
+fn write_evidence(
+    out: &mut impl Write,
+    report: &Report,
+    finding: &Finding,
+    style: Style,
+) -> io::Result<()> {
+    let rows = evidence(report, finding, LANGUAGE);
+    let note = evidence_note(finding, &rows);
+    if rows.is_empty() && note.is_none() {
+        return Ok(());
+    }
+    write!(out, "  ")?;
+    style.strong(out, LANGUAGE.text(finding.title_key))?;
     writeln!(out)?;
-    write_facts(out, &response_facts(report, LANGUAGE), INDENT, style)?;
-    for group in &groups {
-        for finding in group.findings.iter().copied().filter(shown) {
-            let rows = evidence(report, finding, LANGUAGE);
-            let note = evidence_note(finding, &rows);
-            if rows.is_empty() && note.is_none() {
-                continue;
-            }
-            write!(out, "  ")?;
-            style.strong(out, t(finding.title_key))?;
-            writeln!(out)?;
-            if let Some(note) = note {
-                write!(out, "{INDENT}")?;
-                style.muted(out, t(note))?;
-                writeln!(out)?;
-            }
-            for (label, value) in &rows {
-                write!(out, "{INDENT}")?;
-                style.muted(out, &format!("{label}:"))?;
-                write!(out, " ")?;
-                lines(out, value, INDENT.len() * 2)?;
-            }
-        }
+    if let Some(note) = note {
+        write!(out, "{INDENT}")?;
+        style.muted(out, LANGUAGE.text(note))?;
+        writeln!(out)?;
+    }
+    for (label, value) in &rows {
+        write!(out, "{INDENT}")?;
+        style.muted(out, &format!("{label}:"))?;
+        write!(out, " ")?;
+        lines(out, value, INDENT.len() * 2)?;
     }
     Ok(())
 }

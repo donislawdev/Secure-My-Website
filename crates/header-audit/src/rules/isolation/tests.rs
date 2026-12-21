@@ -1,4 +1,5 @@
 use super::*;
+use DocumentType::{Html, NoDocument, Other, Unknown};
 use IsolationDeclaration::{Missing, Repeated, Unrecognized, Value};
 use IsolationHeader::{Embedder, EmbedderReportOnly, Opener, OpenerReportOnly, Resource};
 use IsolationValue::*;
@@ -144,248 +145,250 @@ fn a_secure_context_is_https_or_localhost() {
     }
 }
 
+const COOP: &str = "cross-origin-opener-policy";
+const COOP_RO: &str = "cross-origin-opener-policy-report-only";
+const COEP: &str = "cross-origin-embedder-policy";
+const COEP_RO: &str = "cross-origin-embedder-policy-report-only";
+const CORP: &str = "cross-origin-resource-policy";
+const HTTPS: &str = "https://example.test/";
+const HTTP: &str = "http://example.test/";
+/// The address, the type and the fields of a response, then its result and explanation.
+type Case = (
+    &'static str,
+    DocumentType,
+    &'static [(&'static str, &'static [u8])],
+    Status,
+    &'static str,
+);
+
+const RESULTS: [Case; 30] = [
+    (
+        HTTPS,
+        Html,
+        &[],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"unsafe-none")],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin")],
+        Status::Pass,
+        "detail.isolationOpener",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin-allow-popups")],
+        Status::Pass,
+        "detail.isolationOpener",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"noopener-allow-popups")],
+        Status::Pass,
+        "detail.isolationOpener",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin"), (COEP, b"require-corp")],
+        Status::Pass,
+        "detail.isolationIsolated",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin"), (COEP, b"credentialless")],
+        Status::Pass,
+        "detail.isolationIsolated",
+    ),
+    // Only same-origin isolates, and Report-Only applies nothing.
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin-allow-popups"), (COEP, b"require-corp")],
+        Status::Pass,
+        "detail.isolationOpener",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin"), (COEP_RO, b"require-corp")],
+        Status::Pass,
+        "detail.isolationOpener",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COEP, b"require-corp")],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP_RO, b"same-origin")],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(CORP, b"same-origin")],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    // A declaration browsers ignore outranks the policies they apply.
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"Same-Origin")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin"), (COOP, b"same-origin")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[
+            (COOP, b"same-origin"),
+            (COEP, b"require-corp"),
+            (CORP, b"Same-Site"),
+        ],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COOP, b"same-origin"), (COOP_RO, b"noopener-allow-popups")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTPS,
+        Html,
+        &[(COEP_RO, b"require-corp, credentialless")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    // Without a secure context the opener and embedder policies do nothing.
+    (
+        HTTP,
+        Html,
+        &[(COOP, b"same-origin")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTP,
+        Html,
+        &[(COEP_RO, b"credentialless")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTP,
+        Html,
+        &[(COOP, b"unsafe-none"), (COEP, b"unsafe-none")],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    (
+        HTTP,
+        Html,
+        &[(CORP, b"same-origin")],
+        Status::Info,
+        "detail.isolationOpenerDefault",
+    ),
+    (
+        "http://localhost:8080/",
+        Html,
+        &[(COOP, b"same-origin"), (COEP, b"require-corp")],
+        Status::Pass,
+        "detail.isolationIsolated",
+    ),
+    // Other responses are judged by the resource policy alone.
+    (
+        HTTPS,
+        Other,
+        &[],
+        Status::Info,
+        "detail.isolationResourceOpen",
+    ),
+    (
+        HTTPS,
+        Other,
+        &[(CORP, b"cross-origin")],
+        Status::Info,
+        "detail.isolationResourceOpen",
+    ),
+    (
+        HTTPS,
+        Other,
+        &[(CORP, b"same-site")],
+        Status::Pass,
+        "detail.isolationResource",
+    ),
+    (
+        HTTP,
+        Other,
+        &[
+            (CORP, b"same-origin"),
+            (COOP, b"same-origin"),
+            (COEP, b"bogus"),
+        ],
+        Status::Pass,
+        "detail.isolationResource",
+    ),
+    (
+        HTTPS,
+        Other,
+        &[(CORP, b"same-origin"), (CORP, b"same-origin")],
+        Status::Review,
+        "detail.isolationIgnored",
+    ),
+    (
+        HTTPS,
+        Unknown,
+        &[],
+        Status::Review,
+        "detail.isolationTypeUncertain",
+    ),
+    (
+        HTTPS,
+        Unknown,
+        &[(COOP, b"same-origin"), (CORP, b"same-origin")],
+        Status::Review,
+        "detail.isolationTypeUncertain",
+    ),
+    (
+        HTTPS,
+        NoDocument,
+        &[(CORP, b"same-origin")],
+        Status::NotApplicable,
+        "detail.isolationNoDocument",
+    ),
+];
+
 #[test]
 fn the_result_follows_the_response_type_and_what_browsers_apply() {
-    const COOP: &str = "cross-origin-opener-policy";
-    const COOP_RO: &str = "cross-origin-opener-policy-report-only";
-    const COEP: &str = "cross-origin-embedder-policy";
-    const COEP_RO: &str = "cross-origin-embedder-policy-report-only";
-    const CORP: &str = "cross-origin-resource-policy";
-    const HTTPS: &str = "https://example.test/";
-    const HTTP: &str = "http://example.test/";
-    use DocumentType::{Html, NoDocument, Other, Unknown};
-    type Case = (
-        &'static str,
-        DocumentType,
-        &'static [(&'static str, &'static [u8])],
-        Status,
-        &'static str,
-    );
-    let cases: [Case; 30] = [
-        (
-            HTTPS,
-            Html,
-            &[],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"unsafe-none")],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin")],
-            Status::Pass,
-            "detail.isolationOpener",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin-allow-popups")],
-            Status::Pass,
-            "detail.isolationOpener",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"noopener-allow-popups")],
-            Status::Pass,
-            "detail.isolationOpener",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin"), (COEP, b"require-corp")],
-            Status::Pass,
-            "detail.isolationIsolated",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin"), (COEP, b"credentialless")],
-            Status::Pass,
-            "detail.isolationIsolated",
-        ),
-        // Only same-origin isolates, and Report-Only applies nothing.
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin-allow-popups"), (COEP, b"require-corp")],
-            Status::Pass,
-            "detail.isolationOpener",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin"), (COEP_RO, b"require-corp")],
-            Status::Pass,
-            "detail.isolationOpener",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COEP, b"require-corp")],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP_RO, b"same-origin")],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(CORP, b"same-origin")],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        // A declaration browsers ignore outranks the policies they apply.
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"Same-Origin")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin"), (COOP, b"same-origin")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[
-                (COOP, b"same-origin"),
-                (COEP, b"require-corp"),
-                (CORP, b"Same-Site"),
-            ],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COOP, b"same-origin"), (COOP_RO, b"noopener-allow-popups")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTPS,
-            Html,
-            &[(COEP_RO, b"require-corp, credentialless")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        // Without a secure context the opener and embedder policies do nothing.
-        (
-            HTTP,
-            Html,
-            &[(COOP, b"same-origin")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTP,
-            Html,
-            &[(COEP_RO, b"credentialless")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTP,
-            Html,
-            &[(COOP, b"unsafe-none"), (COEP, b"unsafe-none")],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        (
-            HTTP,
-            Html,
-            &[(CORP, b"same-origin")],
-            Status::Info,
-            "detail.isolationOpenerDefault",
-        ),
-        (
-            "http://localhost:8080/",
-            Html,
-            &[(COOP, b"same-origin"), (COEP, b"require-corp")],
-            Status::Pass,
-            "detail.isolationIsolated",
-        ),
-        // Other responses are judged by the resource policy alone.
-        (
-            HTTPS,
-            Other,
-            &[],
-            Status::Info,
-            "detail.isolationResourceOpen",
-        ),
-        (
-            HTTPS,
-            Other,
-            &[(CORP, b"cross-origin")],
-            Status::Info,
-            "detail.isolationResourceOpen",
-        ),
-        (
-            HTTPS,
-            Other,
-            &[(CORP, b"same-site")],
-            Status::Pass,
-            "detail.isolationResource",
-        ),
-        (
-            HTTP,
-            Other,
-            &[
-                (CORP, b"same-origin"),
-                (COOP, b"same-origin"),
-                (COEP, b"bogus"),
-            ],
-            Status::Pass,
-            "detail.isolationResource",
-        ),
-        (
-            HTTPS,
-            Other,
-            &[(CORP, b"same-origin"), (CORP, b"same-origin")],
-            Status::Review,
-            "detail.isolationIgnored",
-        ),
-        (
-            HTTPS,
-            Unknown,
-            &[],
-            Status::Review,
-            "detail.isolationTypeUncertain",
-        ),
-        (
-            HTTPS,
-            Unknown,
-            &[(COOP, b"same-origin"), (CORP, b"same-origin")],
-            Status::Review,
-            "detail.isolationTypeUncertain",
-        ),
-        (
-            HTTPS,
-            NoDocument,
-            &[(CORP, b"same-origin")],
-            Status::NotApplicable,
-            "detail.isolationNoDocument",
-        ),
-    ];
-    for (url, document, fields, status, detail) in cases {
+    for (url, document, fields, status, detail) in RESULTS {
         let (found, key, _) = run(url, document, fields);
         assert_eq!((found, key), (status, detail), "{url} {fields:?}");
     }

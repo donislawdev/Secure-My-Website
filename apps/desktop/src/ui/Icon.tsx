@@ -1,7 +1,7 @@
 import "./icon.css";
 
 /**
- * Line icons drawn on a 16-unit grid. The geometry is the icon itself; its stroke
+ * Line icons drawn on a 16-unit grid. The geometry is the icon itself. Its stroke
  * weight and size come from tokens through icon.css.
  */
 const paths = {

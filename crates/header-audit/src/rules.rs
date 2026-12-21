@@ -1218,7 +1218,7 @@ mod tests {
                 Some("max-age=31536000"),
                 "detail.hstsPreloadFirstResponse",
             ),
-            // Over http a redirect cannot carry HSTS; the final response is the first https one.
+            // Over http a redirect cannot carry HSTS. The final response is the first https one.
             (&plain, None, "detail.hstsPreloadHeader"),
         ] {
             let mut chain = Chain::new(RequestAuthentication::None);

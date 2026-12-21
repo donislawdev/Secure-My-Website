@@ -54,7 +54,7 @@
 }
 
 /* One segment per check, in the same order as the list. The counters above
-   carry the numbers and words; the bar is the same data at a glance. */
+   carry the numbers and words, and the bar is the same data at a glance. */
 .summary__bar {
   display: flex;
   gap: var(--line-focus);

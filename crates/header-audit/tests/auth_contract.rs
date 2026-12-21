@@ -1,6 +1,7 @@
 use header_audit::{
-    AuditError, audit_with_bearer,
+    AuditError,
     auth::{BearerToken, MAX_TOKEN_BYTES},
+    inspect,
 };
 use std::{io::Cursor, net::TcpListener};
 
@@ -89,8 +90,9 @@ fn bearer_refuses_cleartext_before_contacting_even_a_loopback_target() {
     let trap = TcpListener::bind("127.0.0.1:0").unwrap();
     trap.set_nonblocking(true).unwrap();
     let url = format!("http://{}/private", trap.local_addr().unwrap());
-    let result = audit_with_bearer(&url, BearerToken::new("synthetic-canary".into()).unwrap());
-    assert_eq!(result.unwrap_err(), AuditError::BearerRequiresHttps);
+    let token = BearerToken::new("synthetic-canary".into()).unwrap();
+    let failure = inspect(&url, Some(&token), false).unwrap_err();
+    assert_eq!(failure.key, AuditError::BearerRequiresHttps.key());
     assert_eq!(
         trap.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock

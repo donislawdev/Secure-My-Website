@@ -89,14 +89,6 @@ export function permissionPolicyTable(
     });
 }
 
-export function hiddenPermissionFeatures(settings: PermissionPolicies, t: (key: string) => string) {
-  const count = additionalFeatures.filter((feature) => {
-    const scopes = additionalScopes(settings, feature.name);
-    return scopes.some((scope) => scope !== undefined) && !scopes.some(isDeclared);
-  }).length;
-  return count ? t("permissions.hiddenFeatures").replace("{count}", String(count)) : "";
-}
-
 function additionalScopes(settings: PermissionPolicies, name: string) {
   return [settings.enforced, settings.reportOnly].map((policy) =>
     typeof policy === "string" ? undefined : policy.parsed.additional[name],

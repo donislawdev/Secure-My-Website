@@ -21,7 +21,7 @@ pub enum ProcessStartError {
 ///
 /// Absolute paths do not establish filesystem locality, provenance or a sandbox.
 /// Inheritance is disabled. Windows receives only a validated host SystemRoot
-/// and the same value as WINDIR; other platforms receive no environment entries.
+/// and the same value as WINDIR. Other platforms receive no environment entries.
 pub struct ProcessLaunch {
     command: Command,
     argument_count: usize,

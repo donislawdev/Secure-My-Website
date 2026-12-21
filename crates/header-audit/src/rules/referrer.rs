@@ -26,7 +26,7 @@ pub(super) fn evaluate(headers: &HeaderMap, meta: Option<&str>) -> Finding {
     };
     let mut selected = None;
     for (index, token) in value.split(',').enumerate() {
-        // Empty segments count too; a recognized policy does not end the scan.
+        // Empty segments count too. A recognized policy does not end the scan.
         if index >= MAX_POLICY_TOKENS {
             return finding("referrer", Status::Review, "detail.referrerLimited");
         }

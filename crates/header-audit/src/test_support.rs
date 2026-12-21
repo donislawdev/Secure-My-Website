@@ -1,12 +1,16 @@
 //! A single report as a scan of its origin, for tests about one report.
 
 use crate::{
-    Report,
+    ObservedSettings, Report,
+    auth::RequestAuthentication,
+    evaluate,
     export::{ExportError, ReportFormat, render_scan},
     import::{ImportError, parse_scan},
+    protocol::Http3Probe,
     scan::{ScanOutcome, ScanRun},
     text::Language,
 };
+use reqwest::{Url, header::HeaderMap};
 use serde_json::{Value, json};
 
 pub(crate) fn scan_of(report: &Report) -> ScanRun {
@@ -19,6 +23,24 @@ pub(crate) fn render_report(
     language: Language,
 ) -> Result<Vec<u8>, ExportError> {
     render_scan(&scan_of(report), format, language)
+}
+
+/// The report of https://example.test with these headers and what was read from them.
+pub(crate) fn audited(settings: ObservedSettings, headers: &HeaderMap) -> Report {
+    let origin = "https://example.test";
+    Report {
+        settings,
+        http_version: None,
+        http3_probe: Http3Probe::NotTested,
+        authentication: RequestAuthentication::None,
+        origin: origin.into(),
+        http_status: 200,
+        redirects_followed: 0,
+        redirect_stopped: false,
+        header_count: headers.len(),
+        elapsed_ms: 0,
+        findings: evaluate(&Url::parse(origin).unwrap(), 200, headers, false).unwrap(),
+    }
 }
 
 /// The report of a saved scan of one address.

@@ -211,12 +211,8 @@ mod tests {
     }
 
     #[test]
-    fn imported_reports_are_read_only_and_cancelled_imports_preserve_the_snapshot() {
+    fn a_cancelled_import_preserves_the_snapshot() {
         let state = ApplicationState::default();
-        assert!(matches!(
-            state.begin_comparison(),
-            Err("error.compareSource")
-        ));
         let audit = state.begin_audit().unwrap();
         state.complete_audit(&scan(), None).unwrap();
         assert!(matches!(state.begin_import(), Err("error.busy")));
@@ -227,6 +223,17 @@ mod tests {
         assert!(matches!(state.begin_import(), Err("error.busy")));
         drop(open); // Cancelled dialog or rejected file, without a replacement.
         assert!(state.begin_export(false).is_ok());
+    }
+
+    #[test]
+    fn a_comparison_takes_an_audit_or_an_opened_report_and_blocks_other_work() {
+        let state = ApplicationState::default();
+        assert!(matches!(
+            state.begin_comparison(),
+            Err("error.compareSource")
+        ));
+        drop(state.begin_audit().unwrap());
+        state.complete_audit(&scan(), None).unwrap();
         // An audit result can be compared too, as the newer side.
         let (comparison, audited, opened) = state.begin_comparison().unwrap();
         assert_eq!((origin(&audited), opened), ("https://example.test", false));
@@ -236,20 +243,25 @@ mod tests {
         state.complete_import(&scan()).unwrap();
         drop(open);
         let (comparison, first, opened) = state.begin_comparison().unwrap();
-        assert_eq!(origin(&first), "https://example.test");
-        assert!(opened);
+        assert_eq!((origin(&first), opened), ("https://example.test", true));
         assert!(matches!(state.begin_import(), Err("error.busy")));
         assert!(matches!(state.begin_audit(), Err("error.busy")));
         drop(comparison);
-        assert!(matches!(
-            state.begin_export(false),
-            Err("error.importReadOnly")
-        ));
+    }
+
+    #[test]
+    fn an_imported_report_is_read_only_until_the_next_audit() {
+        let state = ApplicationState::default();
+        let open = state.begin_import().unwrap();
+        state.complete_import(&scan()).unwrap();
+        drop(open);
+        let refused = |state: &ApplicationState| {
+            matches!(state.begin_export(false), Err("error.importReadOnly"))
+        };
+        assert!(refused(&state));
+        // A cancelled second import changes nothing.
         drop(state.begin_import().unwrap());
-        assert!(matches!(
-            state.begin_export(false),
-            Err("error.importReadOnly")
-        ));
+        assert!(refused(&state));
         let audit = state.begin_audit().unwrap();
         state.complete_audit(&scan(), None).unwrap();
         drop(audit);

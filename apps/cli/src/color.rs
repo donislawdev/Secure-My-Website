@@ -21,6 +21,7 @@ fn console_interprets_escapes() -> bool {
 }
 
 #[cfg(windows)]
+#[allow(unsafe_code)] // Windows has no safe call that reads the console mode.
 fn console_interprets_escapes() -> bool {
     use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
     use windows_sys::Win32::System::Console::{

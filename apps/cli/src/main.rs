@@ -1,15 +1,16 @@
 mod color;
+mod dry_run;
 mod options;
 
 use color::color_output;
 use header_audit::{
-    Status,
+    InspectionFailure, Status,
     accepted::{self, AcceptedWarnings, Judge},
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
-    exposed_files::{self, FILES as EXPOSED_FILES, MISSING_PAGE, OwnPaths},
-    pages::{self, FoundPages, PagesError},
-    project::{self, ProjectError, SaveMode, ScanProject},
+    exposed_files::{self, OwnPaths},
+    pages::{self, FoundPages},
+    project::{self, SaveMode, ScanProject},
     render::terminal::{
         ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
     },
@@ -18,7 +19,10 @@ use header_audit::{
 };
 use options::Options;
 use std::{
+    ffi::OsString,
     io::{self, IsTerminal, Write},
+    ops::ControlFlow::{self, Break, Continue},
+    path::Path,
     process::ExitCode,
     sync::atomic::AtomicBool,
 };
@@ -26,324 +30,302 @@ use std::{
 /// Exit code of a scan in which at least one address has no report.
 const INCOMPLETE: u8 = 3;
 
+/// What a step hands to the next one, or the exit code of a run that ends with it.
+type Next<T> = Result<ControlFlow<u8, T>, &'static str>;
+
+/// The scan the options, a project or found pages describe.
+struct Job {
+    plan: ScanPlan,
+    probe_http3: bool,
+    accepted: AcceptedWarnings,
+}
+
 fn run() -> Result<u8, &'static str> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.is_empty() || (args.len() == 1 && (args[0] == "--help" || args[0] == "-h")) {
-        writeln!(io::stdout().lock(), "{}", t("cli.help")).map_err(|_| "error.output")?;
+    if let Some(text) = about(&args) {
+        writeln!(io::stdout().lock(), "{text}").map_err(|_| "error.output")?;
         return Ok(0);
     }
-    if args.len() == 1 && args[0] == "--version" {
+    let options = options::parse(&args)?;
+    if let Some(path) = &options.report_path {
+        return show_saved(path, &options);
+    }
+    let found = match find_pages(&options)? {
+        Continue(found) => found,
+        Break(code) => return Ok(code),
+    };
+    let job = match prepare(&options, found.as_ref())? {
+        Continue(job) => job,
+        Break(code) => return Ok(code),
+    };
+    if let Some(path) = &options.save_project_path {
+        return save_project(job, path);
+    }
+    // Read before the token and the network, so a wrong path costs no request.
+    let own_paths = match &options.own_paths_path {
+        Some(path) => match exposed_files::read_own_paths(path) {
+            Ok(paths) => paths,
+            Err(error) => return report_problem(&error.message(Language::En)),
+        },
+        None => OwnPaths::default(),
+    };
+    // Read before the token and the network, so a missing or invalid baseline costs nothing.
+    let baseline = options
+        .baseline_path
+        .as_ref()
+        .map(|path| header_audit::import::load_scan(path).map_err(|e| e.key()))
+        .transpose()?;
+    // One day for the whole run, so a scan that passes midnight judges every warning alike.
+    let judge = job.accepted.on(accepted::today());
+    if options.dry_run {
+        dry_run::explain(&options, &job, &own_paths, judge)?;
+        return Ok(0);
+    }
+    let token = options.bearer_stdin.then(read_token).transpose()?;
+    if let Some(found) = &found {
+        let count = found.suggested.len().to_string();
+        note(&t("cli.pagesChecking").replace("{count}", &count))?;
+    }
+    let scan = scan::run(
+        &job.plan,
+        token.as_ref(),
+        ScanOptions {
+            probe_http3: job.probe_http3,
+            exposed_files: options.exposed_files.then_some(own_paths),
+        },
+        &AtomicBool::new(false),
+        |progress| show_progress(&progress),
+    );
+    // A scan of one address that failed has nothing to report.
+    if let Some(failure) = scan.only_failure() {
+        return report_failure(failure);
+    }
+    finish(&scan, &options, token.as_ref(), baseline.as_ref(), judge)
+}
+
+/// The text of `--help` and `--version`, which work only on their own.
+fn about(args: &[OsString]) -> Option<String> {
+    match args {
+        [] => Some(t("cli.help").to_owned()),
+        [arg] if arg == "--help" || arg == "-h" => Some(t("cli.help").to_owned()),
         // Every format the program writes, so a CI log shows what produced a file.
-        let line = t("cli.version")
-            .replace("{version}", env!("CARGO_PKG_VERSION"))
-            .replace("{report}", &scan::SCHEMA_VERSION.to_string())
-            .replace("{project}", &project::PROJECT_SCHEMA_VERSION.to_string());
-        writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
-        return Ok(0);
+        [arg] if arg == "--version" => Some(
+            t("cli.version")
+                .replace("{version}", env!("CARGO_PKG_VERSION"))
+                .replace("{report}", &scan::SCHEMA_VERSION.to_string())
+                .replace("{project}", &project::PROJECT_SCHEMA_VERSION.to_string()),
+        ),
+        _ => None,
     }
-    let Options {
-        format,
-        output_path,
-        report_path,
-        comparison_path,
-        baseline_path,
-        list_path,
-        project_path,
-        save_project_path,
-        sitemap,
-        pages_path,
-        save_list_path,
-        status_filter,
-        dry_run,
-        bearer_stdin,
-        include_token,
-        probe_http3,
-        exposed_files,
-        own_paths_path,
-        targets,
-    } = options::parse(&args)?;
-    if let Some(path) = report_path {
-        let report = header_audit::import::load_scan(&path).map_err(|e| e.key())?;
-        if let Some(second_path) = comparison_path {
-            let second = header_audit::import::load_scan(&second_path).map_err(|e| e.key())?;
-            return print_comparison(&report, &second, ComparisonSides::Files, None);
-        }
-        if let Some(baseline_path) = baseline_path {
-            let baseline = header_audit::import::load_scan(&baseline_path).map_err(|e| e.key())?;
-            return print_comparison(&baseline, &report, ComparisonSides::SavedBaseline, None);
-        }
-        return print_scan(&report, true, status_filter, None);
+}
+
+/// Shows a saved report, alone or compared with a second one. Sends nothing.
+fn show_saved(path: &Path, options: &Options) -> Result<u8, &'static str> {
+    let load = |path: &Path| header_audit::import::load_scan(path).map_err(|e| e.key());
+    let report = load(path)?;
+    if let Some(second) = &options.comparison_path {
+        return print_comparison(&report, &load(second)?, ComparisonSides::Files, None);
     }
-    // Pages found in a sitemap or a file stand in for the address list.
-    let found = if let Some(address) = &sitemap {
-        if dry_run {
+    if let Some(baseline) = &options.baseline_path {
+        let baseline = load(baseline)?;
+        return print_comparison(&baseline, &report, ComparisonSides::SavedBaseline, None);
+    }
+    print_scan(&report, true, options.status_filter, None)
+}
+
+/// Pages found in a sitemap or a file, which stand in for the address list. The run
+/// ends here when nothing was found or the pages were only to be saved as a list.
+fn find_pages(options: &Options) -> Next<Option<FoundPages>> {
+    let result = if let Some(address) = &options.sitemap {
+        if options.dry_run {
             // A dry run sends nothing, so only the address is checked.
             header_audit::parse_target(address).map_err(|error| error.key())?;
             let line = t("cli.dryRunSitemap").replace("{address}", address);
             writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
-            return Ok(0);
+            return Ok(Break(0));
         }
-        let line = t("cli.pagesSearching").replace("{address}", address);
-        writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
-        match pages::find_on_site(address, &AtomicBool::new(false)) {
-            Ok(found) => Some(found),
-            Err(error) => return report_pages_error(error),
-        }
-    } else if let Some(path) = &pages_path {
-        match pages::read_pages_file(path) {
-            Ok(found) => Some(found),
-            Err(error) => return report_pages_error(error),
-        }
+        note(&t("cli.pagesSearching").replace("{address}", address))?;
+        pages::find_on_site(address, &AtomicBool::new(false))
+    } else if let Some(path) = &options.pages_path {
+        pages::read_pages_file(path)
     } else {
-        None
+        return Ok(Continue(None));
     };
-    if let Some(found) = &found {
-        if !explain_found(found)? {
-            return Ok(2);
-        }
-        if let Some(path) = &save_list_path {
-            if let Err(error) = pages::save_url_list(found, path) {
-                return report_pages_error(error);
-            }
-            let line = t("cli.pagesSaved").replace("{count}", &found.suggested.len().to_string());
-            writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
-            return Ok(0);
-        }
+    let found = match result {
+        Ok(found) => found,
+        Err(error) => return report_problem(&error.message()).map(Break),
+    };
+    if !explain_found(&found)? {
+        return Ok(Break(2));
     }
-    let (plan, probe_http3, accepted) = if let Some(path) = &project_path {
-        let project = match project::load_project(path) {
-            Ok(project) => project,
-            Err(error) => return report_project_error(&error),
-        };
-        // The token flag must say what the project does, so a token is never read for
-        // a project that sends none, and never missing from one that needs it.
-        match (project.plan().authentication(), bearer_stdin) {
-            (RequestAuthentication::Bearer, false) => return Err("error.projectToken"),
-            (RequestAuthentication::None, true) => return Err("error.projectNoToken"),
-            _ => {}
-        }
-        (
-            project.plan().clone(),
-            project.probe_http3(),
-            project.accepted().clone(),
-        )
-    } else if let Some(found) = &found {
-        match ScanPlan::new(&found.suggested_addresses(), bearer_stdin) {
-            Ok(plan) => (plan, probe_http3, AcceptedWarnings::default()),
-            Err(error) => return report_plan_error(error, None),
-        }
-    } else {
-        let listed = list_path
-            .map(|path| scan::read_address_list(&path))
-            .transpose()?;
-        let inputs: Vec<&str> = match &listed {
-            Some(listed) => listed.iter().map(|item| item.address.as_str()).collect(),
-            None => targets.iter().map(String::as_str).collect(),
-        };
-        match ScanPlan::new(&inputs, bearer_stdin) {
-            Ok(plan) => (plan, probe_http3, AcceptedWarnings::default()),
-            Err(error) => return report_plan_error(error, listed.as_deref()),
-        }
+    let Some(path) = &options.save_list_path else {
+        return Ok(Continue(Some(found)));
     };
-    // One day for the whole run, so a scan that passes midnight judges every warning alike.
-    let judge = accepted.on(accepted::today());
-    if let Some(path) = save_project_path {
-        let project = ScanProject::new(plan, probe_http3, accepted);
-        if let Err(error) = project::save_project(&project, &path, SaveMode::NewFile) {
-            return report_project_error(&error);
-        }
-        writeln!(io::stderr().lock(), "{}", t("cli.projectSaved")).map_err(|_| "error.output")?;
-        return Ok(0);
+    if let Err(error) = pages::save_url_list(&found, path) {
+        return report_problem(&error.message()).map(Break);
     }
-    // Read before the token and the network, so a wrong path costs no request.
-    let own_paths = match own_paths_path.map(|path| exposed_files::read_own_paths(&path)) {
-        Some(Err(error)) => {
-            writeln!(io::stderr().lock(), "{}", error.message(Language::En))
-                .map_err(|_| "error.output")?;
-            return Ok(2);
-        }
-        Some(Ok(paths)) => paths,
-        None => OwnPaths::default(),
-    };
-    // Read before the token and the network, so a missing or invalid baseline costs nothing.
-    let baseline = baseline_path
+    let count = found.suggested.len().to_string();
+    note(&t("cli.pagesSaved").replace("{count}", &count))?;
+    Ok(Break(0))
+}
+
+/// The addresses and settings of the scan, checked before anything is sent.
+fn prepare(options: &Options, found: Option<&FoundPages>) -> Next<Job> {
+    if let Some(path) = &options.project_path {
+        return open_project(path, options.bearer_stdin);
+    }
+    let listed = options
+        .list_path
         .as_ref()
-        .map(|path| header_audit::import::load_scan(path).map_err(|e| e.key()))
+        .map(|path| scan::read_address_list(path))
         .transpose()?;
-    if dry_run {
-        let addresses: Vec<String> = plan
-            .addresses()
-            .iter()
-            .enumerate()
-            .map(|(index, address)| format!("  {}. {address}", index + 1))
-            .collect();
-        let mut out = io::stdout().lock();
-        let mut line = |text: &str| writeln!(out, "{text}").map_err(|_| "error.output");
-        line(
-            &t("cli.dryRun")
-                .replace("{count}", &plan.addresses().len().to_string())
-                .replace(
-                    "{addresses}",
-                    &addresses.join(
-                        "
-",
-                    ),
-                )
-                .replace("{authentication}", t(plan.authentication().key())),
-        )?;
-        if let Some(path) = &project_path {
-            line(&t("cli.dryRunProject").replace("{path}", &format!("{:?}", path.as_os_str())))?;
-        }
-        match (format, &output_path) {
-            (Some(format), Some(path)) => line(
-                &t("cli.dryRunFile")
-                    .replace("{format}", format.extension())
-                    .replace("{destination}", &format!("{:?}", path.as_os_str())),
-            )?,
-            _ => line(t("cli.dryRunText"))?,
-        }
-        line(t("cli.dryRunLimits"))?;
-        if !accepted.is_empty() {
-            let count = accepted.as_slice().len().to_string();
-            line(&t("cli.dryRunAccepted").replace("{count}", &count))?;
-            let ended = judge.ended();
-            if ended > 0 {
-                line(&t("cli.dryRunAcceptedEnded").replace("{count}", &ended.to_string()))?;
-            }
-        }
-        if probe_http3 {
-            line(t("protocol.probeHelp"))?;
-        }
-        if exposed_files {
-            let paths: Vec<_> = std::iter::once(MISSING_PAGE)
-                .chain(EXPOSED_FILES.iter().map(|file| file.path))
-                .collect();
-            line(&t("exposedFiles.dryRun").replace("{paths}", &paths.join(", ")))?;
-            if !own_paths.is_empty() {
-                let own = own_paths.as_slice().join(", ");
-                line(&t("exposedFiles.dryRunOwn").replace("{paths}", &own))?;
-            }
-            // The folders and the scripts come from each page, so a dry run cannot
-            // name them.
-            line(
-                &t("exposedFiles.dryRunListings")
-                    .replace("{count}", &exposed_files::MAX_LISTING_FOLDERS.to_string()),
-            )?;
-            line(
-                &t("exposedFiles.dryRunSourceMaps")
-                    .replace("{count}", &exposed_files::MAX_SOURCE_MAPS.to_string()),
-            )?;
-        }
-        if include_token {
-            line(t("export.includeToken"))?;
-        }
-        if let Some(path) = &baseline_path {
-            line(&t("cli.dryRunBaseline").replace("{path}", &format!("{:?}", path.as_os_str())))?;
-        }
-        return Ok(0);
+    let inputs: Vec<&str> = match (found, &listed) {
+        (Some(found), _) => found.suggested_addresses(),
+        (None, Some(listed)) => listed.iter().map(|item| item.address.as_str()).collect(),
+        (None, None) => options.targets.iter().map(String::as_str).collect(),
+    };
+    match ScanPlan::new(&inputs, options.bearer_stdin) {
+        Ok(plan) => Ok(Continue(Job {
+            plan,
+            probe_http3: options.probe_http3,
+            accepted: AcceptedWarnings::default(),
+        })),
+        Err(error) => report_plan_error(error, listed.as_deref()).map(Break),
     }
-    let token = if bearer_stdin {
-        let stdin = io::stdin();
-        if stdin.is_terminal() {
-            return Err("error.tokenTerminal");
+}
+
+fn open_project(path: &Path, bearer_stdin: bool) -> Next<Job> {
+    let project = match project::load_project(path) {
+        Ok(project) => project,
+        Err(error) => return report_problem(&error.message(Language::En)).map(Break),
+    };
+    // The token flag must say what the project does, so a token is never read for
+    // a project that sends none, and never missing from one that needs it.
+    match (project.plan().authentication(), bearer_stdin) {
+        (RequestAuthentication::Bearer, false) => return Err("error.projectToken"),
+        (RequestAuthentication::None, true) => return Err("error.projectNoToken"),
+        _ => {}
+    }
+    Ok(Continue(Job {
+        plan: project.plan().clone(),
+        probe_http3: project.probe_http3(),
+        accepted: project.accepted().clone(),
+    }))
+}
+
+fn save_project(job: Job, path: &Path) -> Result<u8, &'static str> {
+    let project = ScanProject::new(job.plan, job.probe_http3, job.accepted);
+    if let Err(error) = project::save_project(&project, path, SaveMode::NewFile) {
+        return report_problem(&error.message(Language::En));
+    }
+    note(t("cli.projectSaved"))?;
+    Ok(0)
+}
+
+fn read_token() -> Result<BearerToken, &'static str> {
+    let stdin = io::stdin();
+    if stdin.is_terminal() {
+        return Err("error.tokenTerminal");
+    }
+    BearerToken::read_from(&mut stdin.lock()).map_err(|e| e.key())
+}
+
+/// A line on stderr for each address of several, and at the start of each list of
+/// exposed files, which can take a minute, so a long scan shows where it is. Single
+/// requests and each request of a list say nothing.
+fn show_progress(progress: &Progress) {
+    let line = match &progress.step {
+        Step::Page if progress.total > 1 => t("cli.progress")
+            .replace("{position}", &progress.position.to_string())
+            .replace("{total}", &progress.total.to_string())
+            .replace("{address}", &progress.address),
+        Step::ExposedFiles {
+            place,
+            sent: 0,
+            total,
+        } => t("cli.progressExposedFiles")
+            .replace("{place}", place)
+            .replace("{total}", &total.to_string()),
+        Step::Listings { sent: 0, total } => {
+            t("cli.progressListings").replace("{total}", &total.to_string())
         }
-        let token = BearerToken::read_from(&mut stdin.lock()).map_err(|e| e.key())?;
-        Some(token)
+        Step::SourceMaps { sent: 0, total } => {
+            t("cli.progressSourceMaps").replace("{total}", &total.to_string())
+        }
+        _ => return,
+    };
+    // A closed stderr must not stop a scan whose result goes elsewhere.
+    let _ = writeln!(io::stderr().lock(), "{line}");
+}
+
+/// Why the only address of a scan has no report, with its HTTP/3 answer if one came.
+fn report_failure(failure: &InspectionFailure) -> Result<u8, &'static str> {
+    let Some(probe) = failure.initial_origin_probe else {
+        return Err(failure.key);
+    };
+    note(t(failure.key))?;
+    note(&format!(
+        "{}: {}",
+        t("protocol.initialProbe"),
+        t(header_audit::protocol::probe_key(probe))
+    ))?;
+    Ok(2)
+}
+
+/// Writes the result where the options say: text on stdout, a report on stdout, or a
+/// report file.
+fn finish(
+    scan: &ScanRun,
+    options: &Options,
+    token: Option<&BearerToken>,
+    baseline: Option<&ScanRun>,
+    judge: Judge<'_>,
+) -> Result<u8, &'static str> {
+    let compare =
+        |baseline| print_comparison(baseline, scan, ComparisonSides::AuditBaseline, Some(judge));
+    let Some(format) = options.format else {
+        return match baseline {
+            Some(baseline) => compare(baseline),
+            None => print_scan(scan, false, options.status_filter, Some(judge)),
+        };
+    };
+    let code = scan_code(scan, judge.review(scan).open() > 0);
+    let file = options
+        .output_path
+        .as_ref()
+        .filter(|p| p.as_os_str() != "-");
+    let Some(path) = file else {
+        let bytes = render_scan(scan, format, Language::En).map_err(|e| e.key())?;
+        io::stdout()
+            .lock()
+            .write_all(&bytes)
+            .map_err(|_| "error.output")?;
+        explain_accepted(scan, judge)?;
+        return Ok(code);
+    };
+    if options.include_token {
+        let token = token.ok_or("error.tokenExport")?;
+        save_scan_with_token(scan, format, Language::En, path, token)
     } else {
-        None
-    };
-    if let Some(found) = &found {
-        let line = t("cli.pagesChecking").replace("{count}", &found.suggested.len().to_string());
-        writeln!(io::stderr().lock(), "{line}").map_err(|_| "error.output")?;
+        save_scan(scan, format, Language::En, path)
     }
-    let scan = scan::run(
-        &plan,
-        token.as_ref(),
-        ScanOptions {
-            probe_http3,
-            exposed_files: exposed_files.then_some(own_paths),
-        },
-        &AtomicBool::new(false),
-        |progress: Progress| {
-            // A line on stderr for each address of several, and at the start of each
-            // list of exposed files, which can take a minute, so a long scan shows
-            // where it is. Single requests and each request of a list say nothing.
-            let line = match &progress.step {
-                Step::Page if progress.total > 1 => t("cli.progress")
-                    .replace("{position}", &progress.position.to_string())
-                    .replace("{total}", &progress.total.to_string())
-                    .replace("{address}", &progress.address),
-                Step::ExposedFiles {
-                    place,
-                    sent: 0,
-                    total,
-                } => t("cli.progressExposedFiles")
-                    .replace("{place}", place)
-                    .replace("{total}", &total.to_string()),
-                Step::Listings { sent: 0, total } => {
-                    t("cli.progressListings").replace("{total}", &total.to_string())
-                }
-                Step::SourceMaps { sent: 0, total } => {
-                    t("cli.progressSourceMaps").replace("{total}", &total.to_string())
-                }
-                _ => return,
-            };
-            let _ = writeln!(io::stderr().lock(), "{line}");
-        },
-    );
-    // A scan of one address that failed has nothing to report.
-    if let Some(failure) = scan.only_failure() {
-        let Some(probe) = failure.initial_origin_probe else {
-            return Err(failure.key);
-        };
-        let mut err = io::stderr().lock();
-        writeln!(err, "{}", t(failure.key)).map_err(|_| "error.output")?;
-        writeln!(
-            err,
-            "{}: {}",
-            t("protocol.initialProbe"),
-            t(header_audit::protocol::probe_key(probe))
-        )
-        .map_err(|_| "error.output")?;
-        return Ok(2);
+    .map_err(|e| e.key())?;
+    note(t("export.saved"))?;
+    match baseline {
+        Some(baseline) => compare(baseline),
+        None => explain_accepted(scan, judge).map(|()| code),
     }
-    let Some(format) = format else {
-        return match &baseline {
-            Some(baseline) => {
-                print_comparison(baseline, &scan, ComparisonSides::AuditBaseline, Some(judge))
-            }
-            None => print_scan(&scan, false, status_filter, Some(judge)),
-        };
-    };
-    let code = scan_code(&scan, judge.review(&scan).open() > 0);
-    if let Some(path) = output_path.filter(|p| p.as_os_str() != "-") {
-        if include_token {
-            save_scan_with_token(
-                &scan,
-                format,
-                Language::En,
-                &path,
-                token.as_ref().ok_or("error.tokenExport")?,
-            )
-        } else {
-            save_scan(&scan, format, Language::En, &path)
-        }
-        .map_err(|e| e.key())?;
-        writeln!(io::stderr().lock(), "{}", t("export.saved")).map_err(|_| "error.output")?;
-        return match &baseline {
-            Some(baseline) => {
-                print_comparison(baseline, &scan, ComparisonSides::AuditBaseline, Some(judge))
-            }
-            None => explain_accepted(&scan, judge).map(|()| code),
-        };
-    }
-    let bytes = render_scan(&scan, format, Language::En).map_err(|e| e.key())?;
-    io::stdout()
-        .lock()
-        .write_all(&bytes)
-        .map_err(|_| "error.output")?;
-    explain_accepted(&scan, judge)?;
-    Ok(code)
+}
+
+/// One line on stderr, beside a result that goes to stdout or a file.
+fn note(text: &str) -> Result<(), &'static str> {
+    writeln!(io::stderr().lock(), "{text}").map_err(|_| "error.output")
+}
+
+/// Says what in a file or on a site is wrong and ends the run.
+fn report_problem(message: &str) -> Result<u8, &'static str> {
+    note(message)?;
+    Ok(2)
 }
 
 /// A report file keeps every warning. When the project accepts some of them, stderr
@@ -387,17 +369,6 @@ fn explain_found(found: &FoundPages) -> Result<bool, &'static str> {
         return Ok(false);
     }
     Ok(true)
-}
-
-fn report_pages_error(error: PagesError) -> Result<u8, &'static str> {
-    writeln!(io::stderr().lock(), "{}", error.message()).map_err(|_| "error.output")?;
-    Ok(2)
-}
-
-/// Says what in the project is wrong: the setting, the line or the address.
-fn report_project_error(error: &ProjectError) -> Result<u8, &'static str> {
-    writeln!(io::stderr().lock(), "{}", error.message(Language::En)).map_err(|_| "error.output")?;
-    Ok(2)
 }
 
 /// An address without a report makes the scan incomplete, which outranks warnings,

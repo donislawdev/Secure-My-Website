@@ -366,6 +366,55 @@ fn certificate_dates_reach_the_https_result_of_a_real_audit() {
     }
 }
 
+/// Answers /entry with a redirect to https, /middle with one to /last, and /last with
+/// a page, or with a redirect back to http:// when `stopped`. /entry comes over plain
+/// HTTP when `http_entry`, everything else over TLS.
+fn serve_upgrade(
+    listener: TcpListener,
+    config: Arc<ServerConfig>,
+    http_entry: bool,
+    stopped: bool,
+) -> thread::JoinHandle<()> {
+    // Both default-port origins resolve to this one ephemeral listener.
+    let last_response = if stopped {
+        "301 Moved Permanently\r\nLocation: http://upgrade.test/out"
+    } else {
+        "200 OK\r\nStrict-Transport-Security: max-age=31536000\r\nX-Content-Type-Options: nosniff\r\nContent-Type: application/json"
+    };
+    thread::spawn(move || {
+        for (path, response) in [
+            (
+                "/entry",
+                "302 Found\r\nLocation: https://upgrade.test/middle",
+            ),
+            ("/middle", "307 Temporary Redirect\r\nLocation: /last"),
+            ("/last", last_response),
+        ] {
+            let mut socket = accept(&listener);
+            if path == "/entry" && http_entry {
+                reply(&mut socket, path, response);
+            } else {
+                let tls = ServerConnection::new(Arc::clone(&config)).unwrap();
+                reply(&mut StreamOwned::new(tls, socket), path, response);
+            }
+        }
+    })
+}
+
+/// The saved report names the certificate and its own HTTPS result, and no path the
+/// redirects went through.
+fn assert_saved_without_paths(report: &Report, https: (Status, &str)) {
+    let bytes = render_report(report, ReportFormat::Json, Language::En).unwrap();
+    let json = std::str::from_utf8(&bytes).unwrap();
+    assert!(json.contains("Ephemeral audit test CA"));
+    for private_path in ["/entry", "/middle", "/last", "/out"] {
+        assert!(!json.contains(private_path));
+    }
+    let saved = crate::test_support::parse_report(&bytes).unwrap();
+    let viewed = saved.findings.iter().find(|f| f.id == "https").unwrap();
+    assert_eq!((viewed.status, viewed.detail_key), https);
+}
+
 #[test]
 fn transport_remembers_http_entry_after_verified_tls_redirects() {
     const HOST: &str = "upgrade.test";
@@ -378,31 +427,12 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
             .resolve(HOST, listener.local_addr().unwrap())
             .build()
             .unwrap();
-        let config = Arc::clone(&config);
-        let worker = thread::spawn(move || {
-            // Both default-port origins resolve to this one ephemeral listener.
-            let last_response = if stopped {
-                "301 Moved Permanently\r\nLocation: http://upgrade.test/out"
-            } else {
-                "200 OK\r\nStrict-Transport-Security: max-age=31536000\r\nX-Content-Type-Options: nosniff\r\nContent-Type: application/json"
-            };
-            for (path, response) in [
-                (
-                    "/entry",
-                    "302 Found\r\nLocation: https://upgrade.test/middle",
-                ),
-                ("/middle", "307 Temporary Redirect\r\nLocation: /last"),
-                ("/last", last_response),
-            ] {
-                let mut socket = accept(&listener);
-                if path == "/entry" && entry_scheme == "http" {
-                    reply(&mut socket, path, response);
-                } else {
-                    let tls = ServerConnection::new(Arc::clone(&config)).unwrap();
-                    reply(&mut StreamOwned::new(tls, socket), path, response);
-                }
-            }
-        });
+        let worker = serve_upgrade(
+            listener,
+            Arc::clone(&config),
+            entry_scheme == "http",
+            stopped,
+        );
         let entry = parse_target(&format!("{entry_scheme}://{HOST}/entry")).unwrap();
         let result = collect(entry, None, client, Instant::now());
         worker.join().unwrap();
@@ -465,15 +495,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
             // A redirect to HTTPS is not a warning, HSTS judges the first request.
             assert!(report.findings.iter().all(|f| f.status != Status::Warning));
         }
-        let bytes = render_report(&report, ReportFormat::Json, Language::En).unwrap();
-        let json = std::str::from_utf8(&bytes).unwrap();
-        assert!(json.contains("Ephemeral audit test CA"));
-        for private_path in ["/entry", "/middle", "/last", "/out"] {
-            assert!(!json.contains(private_path));
-        }
-        let saved = crate::test_support::parse_report(&bytes).unwrap();
-        let viewed = saved.findings.iter().find(|f| f.id == "https").unwrap();
-        assert_eq!((viewed.status, viewed.detail_key), expected);
+        assert_saved_without_paths(&report, expected);
     }
 }
 

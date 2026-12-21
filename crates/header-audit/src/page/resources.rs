@@ -359,7 +359,7 @@ impl Collector {
         let attribute = |name: &str| attribute(tag, name);
         match &*tag.name {
             // Unlike a CSP, these count anywhere in the document (HTML standard,
-            // "Standard metadata names"); the last valid referrer policy wins.
+            // "Standard metadata names"). The last valid referrer policy wins.
             "meta" => {
                 let name = attribute("name").unwrap_or_default();
                 let content = attribute("content").unwrap_or_default();

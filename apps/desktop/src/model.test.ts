@@ -2,11 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkIds, type Finding, isReport, isReportComparison } from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
-import {
-  hiddenPermissionFeatures,
-  permissionPolicyTable,
-  type PermissionPolicies,
-} from "./permissionSettings.ts";
+import { permissionPolicyTable, type PermissionPolicies } from "./permissionSettings.ts";
 import permissionFeatures from "../../../resources/permission-features.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -875,10 +871,6 @@ test("additional permission features cover the catalog and align different polic
     assert.equal(
       brief.find((r) => r.key === "permissions.displayCapture")?.reportOnly,
       t("permissions.empty"),
-    );
-    assert.equal(
-      hiddenPermissionFeatures(policies, t),
-      t("permissions.hiddenFeatures").replace("{count}", "18"),
     );
   }
   const { usb: _usb, ...incomplete } = undeclaredFeatures;

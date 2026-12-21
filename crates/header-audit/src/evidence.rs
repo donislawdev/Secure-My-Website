@@ -1,5 +1,5 @@
 //! Small, closed categories for the configuration visible in a response.
-use crate::{ObservedSettings, text::Language};
+use crate::{ObservedHsts, ObservedSettings, certificate::CertificateSummary, text::Language};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -71,24 +71,7 @@ impl ObservedSettings {
         match check {
             "hsts" => {
                 if let Some(hsts) = &self.hsts {
-                    rows.push((
-                        "finding.observed",
-                        t("observed.hstsSettings")
-                            .replace(
-                                "{seconds}",
-                                hsts.max_age_seconds
-                                    .as_deref()
-                                    .unwrap_or(t("observed.ageOverflow")),
-                            )
-                            .replace(
-                                "{subdomains}",
-                                t(if hsts.include_subdomains {
-                                    "observed.included"
-                                } else {
-                                    "observed.omitted"
-                                }),
-                            ),
-                    ));
+                    rows.push(hsts_row(hsts, language));
                 }
             }
             "nosniff" => {
@@ -151,30 +134,8 @@ impl ObservedSettings {
                 }
             }
             "https" => {
-                if let Some(cert) = &self.certificate {
-                    rows.push(("cert.issued", cert.issued_utc.clone()));
-                    rows.push(("cert.expires", cert.expires_utc.clone()));
-                    if !cert.san_names.is_empty() {
-                        rows.push(("cert.sanList", cert.san_names.join(", ")));
-                    }
-                    rows.push((
-                        "cert.issuer",
-                        cert.issuer_common_name
-                            .as_deref()
-                            .unwrap_or(t("value.unassessed"))
-                            .to_owned(),
-                    ));
-                    rows.push((
-                        "cert.san",
-                        cert.san_counts
-                            .as_ref()
-                            .map(|counts| {
-                                t("cert.sanCounts")
-                                    .replace("{dns}", &counts.dns.to_string())
-                                    .replace("{ip}", &counts.ip.to_string())
-                            })
-                            .unwrap_or_else(|| t("value.unassessed").to_owned()),
-                    ));
+                if let Some(certificate) = &self.certificate {
+                    rows.extend(certificate_rows(certificate, language));
                 }
             }
             _ => {}
@@ -209,6 +170,47 @@ impl ObservedSettings {
         }
         rows
     }
+}
+
+/// What the HSTS header asks browsers to remember.
+fn hsts_row(hsts: &ObservedHsts, language: Language) -> (&'static str, String) {
+    let t = |key| language.text(key);
+    let seconds = hsts.max_age_seconds.as_deref();
+    let subdomains = if hsts.include_subdomains {
+        "observed.included"
+    } else {
+        "observed.omitted"
+    };
+    (
+        "finding.observed",
+        t("observed.hstsSettings")
+            .replace("{seconds}", seconds.unwrap_or(t("observed.ageOverflow")))
+            .replace("{subdomains}", t(subdomains)),
+    )
+}
+
+fn certificate_rows(
+    certificate: &CertificateSummary,
+    language: Language,
+) -> Vec<(&'static str, String)> {
+    let t = |key| language.text(key);
+    let unassessed = || t("value.unassessed").to_owned();
+    let mut rows = vec![
+        ("cert.issued", certificate.issued_utc.clone()),
+        ("cert.expires", certificate.expires_utc.clone()),
+    ];
+    if !certificate.san_names.is_empty() {
+        rows.push(("cert.sanList", certificate.san_names.join(", ")));
+    }
+    let issuer = certificate.issuer_common_name.clone();
+    rows.push(("cert.issuer", issuer.unwrap_or_else(unassessed)));
+    let counts = certificate.san_counts.as_ref().map(|counts| {
+        t("cert.sanCounts")
+            .replace("{dns}", &counts.dns.to_string())
+            .replace("{ip}", &counts.ip.to_string())
+    });
+    rows.push(("cert.san", counts.unwrap_or_else(unassessed)));
+    rows
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

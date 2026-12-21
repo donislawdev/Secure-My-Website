@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     ObservedSettings,
     export::ReportFormat,
-    test_support::{parse_report, render_report},
+    test_support::{audited, parse_report, render_report},
     text::Language,
 };
 use reqwest::header::HeaderValue;
@@ -26,6 +26,30 @@ struct Case {
     downloads: bool,
     navigation: Option<String>,
     duplicates: u16,
+}
+
+/// The notes a case shows in one mode.
+fn expected_notes(case: &Case, report_only: bool) -> Vec<String> {
+    let mut expected = vec!["csp.sandboxScope".to_owned()];
+    if report_only {
+        expected.push("csp.sandboxIgnored".into());
+    } else if case.unknown {
+        expected.push("csp.sandboxUnknown".into());
+    } else {
+        for (allowed, name) in [
+            (case.scripts, "Scripts"),
+            (case.forms, "Forms"),
+            (case.origin, "Origin"),
+            (case.popups, "Popups"),
+            (case.downloads, "Downloads"),
+        ] {
+            let effect = if allowed { "Exception" } else { "Restricted" };
+            expected.push(format!("csp.sandbox{name}{effect}"));
+        }
+        let navigation = case.navigation.as_ref().unwrap();
+        expected.push(format!("csp.sandboxNavigation.{navigation}"));
+    }
+    expected
 }
 
 #[test]
@@ -74,25 +98,7 @@ fn csp_sandbox_survives_json_and_markdown_with_independent_modes() {
                     .is_none()
             );
         }
-        let report = crate::Report {
-            settings,
-            http_version: None,
-            http3_probe: crate::protocol::Http3Probe::NotTested,
-            authentication: crate::auth::RequestAuthentication::None,
-            origin: "https://example.test".into(),
-            http_status: 200,
-            redirects_followed: 0,
-            redirect_stopped: false,
-            header_count: headers.len(),
-            elapsed_ms: 0,
-            findings: crate::evaluate(
-                &reqwest::Url::parse("https://example.test").unwrap(),
-                200,
-                &headers,
-                false,
-            )
-            .unwrap(),
-        };
+        let report = audited(settings, &headers);
         let json = render_report(&report, ReportFormat::Json, Language::En).unwrap();
         assert!(!String::from_utf8_lossy(&json).contains("secret"));
         let reopened = parse_report(&json).unwrap();
@@ -116,29 +122,7 @@ fn csp_sandbox_survives_json_and_markdown_with_independent_modes() {
                     )
                     .replace("{name}", "sandbox");
                 let text = &rows.iter().find(|(k, _)| k == &label).unwrap().1;
-                let mut expected = vec!["csp.sandboxScope".to_owned()];
-                if mode == "value.reportOnly" {
-                    expected.push("csp.sandboxIgnored".into());
-                } else if case.unknown {
-                    expected.push("csp.sandboxUnknown".into());
-                } else {
-                    for (allowed, name) in [
-                        (case.scripts, "Scripts"),
-                        (case.forms, "Forms"),
-                        (case.origin, "Origin"),
-                        (case.popups, "Popups"),
-                        (case.downloads, "Downloads"),
-                    ] {
-                        expected.push(format!(
-                            "csp.sandbox{name}{}",
-                            if allowed { "Exception" } else { "Restricted" }
-                        ));
-                    }
-                    expected.push(format!(
-                        "csp.sandboxNavigation.{}",
-                        case.navigation.as_ref().unwrap()
-                    ));
-                }
+                let expected = expected_notes(&case, mode == "value.reportOnly");
                 for key in expected {
                     assert_ne!(language.text(&key), key);
                     assert!(

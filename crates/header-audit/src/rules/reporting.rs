@@ -198,162 +198,215 @@ fn push_name(list: &mut Vec<String>, name: &str, truncated: &mut bool) {
 /// Reads the reporting setup of a response. `headers` already holds the CSP of
 /// the page's meta elements. None when nothing in it asks for reports.
 pub(super) fn inspect(headers: &HeaderMap, page: &Url) -> Option<Reporting> {
-    let mut found = Reporting::default();
-    let mut any = false;
-    let joined = |name: &str| {
-        let values: Vec<&str> = headers
+    let mut reader = Reader {
+        headers,
+        page,
+        found: Reporting::default(),
+        any: false,
+    };
+    reader.read_endpoints();
+    reader.read_legacy_groups();
+    reader.read_error_logging();
+    reader.read_content_policies();
+    reader.read_integrity_policies();
+    reader.read_isolation_policies();
+    reader.any.then_some(reader.found)
+}
+
+struct Reader<'a> {
+    headers: &'a HeaderMap,
+    page: &'a Url,
+    found: Reporting,
+    /// Something in the response asks for reports.
+    any: bool,
+}
+
+impl<'a> Reader<'a> {
+    fn values(&self, name: &str) -> Vec<&'a str> {
+        self.headers
             .get_all(name)
             .iter()
             .filter_map(|value| value.to_str().ok())
-            .collect();
+            .collect()
+    }
+
+    fn joined(&self, name: &str) -> Option<String> {
+        let values = self.values(name);
         (!values.is_empty()).then(|| values.join(", "))
-    };
-    if let Some(value) = joined("reporting-endpoints") {
-        any = true;
-        match dictionary(&value) {
-            Some(members) => {
-                for (name, value) in members {
-                    // Browsers skip a member whose value is not a string. A number
-                    // such as a max_age copied from Report-To changes nothing
-                    // (www.dropbox.com, 2026-12-10), but an address without quotes
-                    // is a mistake that loses the endpoint.
-                    let address = match value {
-                        Item::Text(address) => address,
-                        Item::Token(token) if token.contains("://") => {
-                            found.endpoints_unreadable = true;
-                            continue;
-                        }
-                        _ => continue,
-                    };
-                    let secure = page.join(&address).is_ok_and(|url| secure_url(&url));
-                    let list = if secure {
-                        &mut found.endpoints
-                    } else {
-                        &mut found.insecure_endpoints
-                    };
-                    push_name(list, &name, &mut found.truncated);
+    }
+
+    fn read_endpoints(&mut self) {
+        let Some(value) = self.joined("reporting-endpoints") else {
+            return;
+        };
+        self.any = true;
+        let Some(members) = dictionary(&value) else {
+            self.found.endpoints_unreadable = true;
+            return;
+        };
+        for (name, value) in members {
+            // Browsers skip a member whose value is not a string. A number
+            // such as a max_age copied from Report-To changes nothing
+            // (www.dropbox.com, 2026-12-10), but an address without quotes
+            // is a mistake that loses the endpoint.
+            let address = match value {
+                Item::Text(address) => address,
+                Item::Token(token) if token.contains("://") => {
+                    self.found.endpoints_unreadable = true;
+                    continue;
                 }
-            }
-            None => found.endpoints_unreadable = true,
+                _ => continue,
+            };
+            let list = if self.reaches_securely(&address) {
+                &mut self.found.endpoints
+            } else {
+                &mut self.found.insecure_endpoints
+            };
+            push_name(list, &name, &mut self.found.truncated);
         }
     }
-    if let Some(value) = joined("report-to") {
-        any = true;
+
+    fn read_legacy_groups(&mut self) {
+        let Some(value) = self.joined("report-to") else {
+            return;
+        };
+        self.any = true;
         for group in json_objects(&value) {
             let name = group
                 .get("group")
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("default");
             if shown_name(name) {
-                push_name(&mut found.legacy_groups, name, &mut found.truncated);
+                push_name(
+                    &mut self.found.legacy_groups,
+                    name,
+                    &mut self.found.truncated,
+                );
             }
         }
     }
-    let target = |found: &mut Reporting, source: ReportSource, name: &str| {
-        if !shown_name(name) {
-            found.other_targets = found.other_targets.saturating_add(1);
-        } else if !found
-            .targets
-            .iter()
-            .any(|t| t.source == source && t.name == name)
-        {
-            if found.targets.len() < MAX_NAMES {
-                found.targets.push(ReportTarget {
-                    source,
-                    name: name.to_owned(),
-                });
-            } else {
-                found.truncated = true;
-            }
-        }
-    };
-    if let Some(value) = joined("nel") {
-        any = true;
+
+    fn read_error_logging(&mut self) {
+        let Some(value) = self.joined("nel") else {
+            return;
+        };
+        self.any = true;
         for policy in json_objects(&value) {
             if let Some(name) = policy.get("report_to").and_then(serde_json::Value::as_str) {
-                target(&mut found, ReportSource::Nel, name);
+                self.add_target(ReportSource::Nel, name);
             }
         }
     }
-    for (header, source) in [
-        ("content-security-policy", ReportSource::Csp),
-        (
-            "content-security-policy-report-only",
-            ReportSource::CspReportOnly,
-        ),
-    ] {
-        for value in headers
-            .get_all(header)
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-        {
-            for policy in value.split(',') {
-                let mut seen = (false, false);
-                for directive in policy.split(';') {
-                    let mut tokens = directive.split_ascii_whitespace();
-                    let Some(name) = tokens.next() else { continue };
-                    if name.eq_ignore_ascii_case("report-to") && !seen.0 {
-                        seen.0 = true;
-                        any = true;
-                        if let Some(endpoint) = tokens.next() {
-                            target(&mut found, source, endpoint);
-                        }
-                    } else if name.eq_ignore_ascii_case("report-uri") && !seen.1 {
-                        seen.1 = true;
-                        any = true;
-                        for address in tokens {
-                            found.report_uri = found.report_uri.saturating_add(1);
-                            if !page.join(address).is_ok_and(|url| secure_url(&url)) {
-                                found.report_uri_insecure =
-                                    found.report_uri_insecure.saturating_add(1);
-                            }
-                        }
+
+    fn read_content_policies(&mut self) {
+        for (header, source) in [
+            ("content-security-policy", ReportSource::Csp),
+            (
+                "content-security-policy-report-only",
+                ReportSource::CspReportOnly,
+            ),
+        ] {
+            for value in self.values(header) {
+                for policy in value.split(',') {
+                    self.read_content_policy(source, policy);
+                }
+            }
+        }
+    }
+
+    /// The first report-to and the first report-uri of one policy. Browsers ignore
+    /// a repeated directive.
+    fn read_content_policy(&mut self, source: ReportSource, policy: &str) {
+        let mut directive = |wanted: &str| {
+            let mut directives = policy.split(';').map(str::split_ascii_whitespace);
+            let found = directives.find_map(|mut tokens| {
+                tokens
+                    .next()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(wanted))
+                    .then_some(tokens)
+            });
+            self.any |= found.is_some();
+            found
+        };
+        let report_to = directive("report-to");
+        let report_uri = directive("report-uri");
+        if let Some(endpoint) = report_to.and_then(|mut tokens| tokens.next()) {
+            self.add_target(source, endpoint);
+        }
+        for address in report_uri.into_iter().flatten() {
+            self.found.report_uri = self.found.report_uri.saturating_add(1);
+            if !self.reaches_securely(address) {
+                self.found.report_uri_insecure = self.found.report_uri_insecure.saturating_add(1);
+            }
+        }
+    }
+
+    fn read_integrity_policies(&mut self) {
+        for (header, source) in [
+            ("integrity-policy", ReportSource::IntegrityPolicy),
+            (
+                "integrity-policy-report-only",
+                ReportSource::IntegrityPolicyReportOnly,
+            ),
+        ] {
+            let members = self.joined(header).and_then(|value| dictionary(&value));
+            for (key, value) in members.into_iter().flatten() {
+                if let ("endpoints", Item::List(names)) = (key.as_str(), value) {
+                    for name in names {
+                        self.any = true;
+                        self.add_target(source, &name);
                     }
                 }
             }
         }
     }
-    for (header, source) in [
-        ("integrity-policy", ReportSource::IntegrityPolicy),
-        (
-            "integrity-policy-report-only",
-            ReportSource::IntegrityPolicyReportOnly,
-        ),
-    ] {
-        let members = joined(header).and_then(|value| dictionary(&value));
-        for (key, value) in members.into_iter().flatten() {
-            if let ("endpoints", Item::List(names)) = (key.as_str(), value) {
-                for name in names {
-                    any = true;
-                    target(&mut found, source, &name);
+
+    fn read_isolation_policies(&mut self) {
+        for (header, source) in [
+            ("cross-origin-opener-policy", ReportSource::Coop),
+            (
+                "cross-origin-opener-policy-report-only",
+                ReportSource::CoopReportOnly,
+            ),
+            ("cross-origin-embedder-policy", ReportSource::Coep),
+            (
+                "cross-origin-embedder-policy-report-only",
+                ReportSource::CoepReportOnly,
+            ),
+        ] {
+            for value in self.values(header) {
+                if let Some(name) = report_to_parameter(value) {
+                    self.any = true;
+                    self.add_target(source, &name);
                 }
             }
         }
     }
-    for (header, source) in [
-        ("cross-origin-opener-policy", ReportSource::Coop),
-        (
-            "cross-origin-opener-policy-report-only",
-            ReportSource::CoopReportOnly,
-        ),
-        ("cross-origin-embedder-policy", ReportSource::Coep),
-        (
-            "cross-origin-embedder-policy-report-only",
-            ReportSource::CoepReportOnly,
-        ),
-    ] {
-        for value in headers
-            .get_all(header)
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-        {
-            if let Some(name) = report_to_parameter(value) {
-                any = true;
-                target(&mut found, source, &name);
-            }
+
+    fn add_target(&mut self, source: ReportSource, name: &str) {
+        let found = &mut self.found;
+        if !shown_name(name) {
+            found.other_targets = found.other_targets.saturating_add(1);
+            return;
+        }
+        let known = |t: &ReportTarget| t.source == source && t.name == name;
+        if found.targets.iter().any(known) {
+            return;
+        }
+        if found.targets.len() < MAX_NAMES {
+            found.targets.push(ReportTarget {
+                source,
+                name: name.to_owned(),
+            });
+        } else {
+            found.truncated = true;
         }
     }
-    any.then_some(found)
+
+    /// Whether browsers send reports to this address, which may be relative to the page.
+    fn reaches_securely(&self, address: &str) -> bool {
+        self.page.join(address).is_ok_and(|url| secure_url(&url))
+    }
 }
 
 pub(super) fn evaluate(found: Option<&Reporting>) -> Finding {

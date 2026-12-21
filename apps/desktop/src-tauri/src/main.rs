@@ -13,7 +13,7 @@ use header_audit::{
     text::Language,
 };
 use state::ApplicationState;
-use std::path::Path;
+use std::{io::Write, path::Path};
 use tauri::{Manager, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
@@ -414,7 +414,9 @@ fn main() {
         ])
         .run(tauri::generate_context!());
     if result.is_err() {
-        eprintln!("{}", header_audit::text::english("error.desktopStartup"));
+        // Without a console there is nowhere to write, which must not hide the exit code.
+        let reason = header_audit::text::english("error.desktopStartup");
+        let _ = writeln!(std::io::stderr(), "{reason}");
         std::process::exit(2);
     }
 }

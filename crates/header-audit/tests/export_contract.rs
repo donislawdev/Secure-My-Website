@@ -2,8 +2,11 @@ mod support;
 use support::*;
 
 use header_audit::{
-    Report, Status, evaluate,
+    CspHostSource, CspInventory, CspPolicy, ObservedSettings, PolicyList, Report, Status,
+    auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
+    evaluate,
     export::{ExportError, ReportFormat},
+    import::MAX_REPORT_BYTES,
     text::Language,
 };
 use reqwest::{
@@ -336,65 +339,99 @@ fn cookie_names_are_shown_as_text_in_every_format_and_values_never() {
     }
 }
 
-#[test]
-fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token() {
-    use header_audit::{
-        CspHostSource, CspInventory, CspPolicy, ObservedSettings, PolicyList,
-        auth::{BearerToken, MAX_TOKEN_BYTES, RequestAuthentication},
-        certificate::CertificateSummary,
-        evidence::{
-            PermissionPolicies, PermissionPolicy, PermissionScope, Permissions,
-            additional_permission_features,
-        },
+/// Two host names in each of 32 policies, beside the categories of two more lists.
+fn policies_with_hosts() -> PolicyList {
+    let policy = |index: usize| {
+        let mut policy = CspPolicy::default();
+        for name in ["script-src-elem", "style-src-attr"] {
+            let other = vec!["value.otherExpressions".to_owned()];
+            policy.directives.insert(name.to_owned(), other);
+        }
+        for (slot, name) in ["script-src-attr", "style-src-elem"]
+            .into_iter()
+            .enumerate()
+        {
+            let source = format!("h{index:02}{slot}{}.test", "a".repeat(23));
+            assert_eq!(source.len(), 32);
+            let hosts = vec!["value.cspHosts".to_owned()];
+            policy.directives.insert(name.to_owned(), hosts);
+            policy.host_sources.insert(
+                name.to_owned(),
+                vec![CspHostSource {
+                    source,
+                    path_omitted: true,
+                }],
+            );
+        }
+        policy
     };
-    let directives: std::collections::BTreeMap<String, Vec<String>> = [
-        "script-src-attr",
-        "script-src-elem",
-        "style-src-attr",
-        "style-src-elem",
+    PolicyList::Policies((0..32).map(policy).collect())
+}
+
+/// The same policies enforced and in Report-Only.
+fn in_both_modes(list: PolicyList) -> CspInventory {
+    CspInventory {
+        enforced: Some(list.clone()),
+        report_only: Some(list),
+    }
+}
+
+/// A host name of the greatest length DNS allows.
+fn longest_name() -> String {
+    ["a", "b", "c", "d"]
+        .map(|letter| letter.repeat(if letter == "d" { 61 } else { 63 }))
+        .join(".")
+}
+
+fn largest_cors_probe() -> header_audit::cors_probe::CorsProbe {
+    use header_audit::cors_probe::{
+        CorsAnswer, CorsProbe, CorsResult, CorsTest, LOOK_ALIKE_SUFFIX, OTHER_SITE,
+    };
+    let name = longest_name();
+    let answers = [
+        (CorsTest::OtherSite, OTHER_SITE.to_owned()),
+        (CorsTest::Null, "null".to_owned()),
+        (
+            CorsTest::Prefix,
+            format!("https://{name}{LOOK_ALIKE_SUFFIX}"),
+        ),
+        (CorsTest::Http, format!("http://{name}:65535")),
     ]
-    .map(|name| (name.to_owned(), vec!["value.otherExpressions".to_owned()]))
-    .into();
-    let list = PolicyList::Policies(
-        (0..32)
-            .map(|index| {
-                let mut directives = directives.clone();
-                let mut host_sources = std::collections::BTreeMap::new();
-                for (slot, name) in ["script-src-attr", "style-src-elem"]
-                    .into_iter()
-                    .enumerate()
-                {
-                    directives.insert(name.to_owned(), vec!["value.cspHosts".to_owned()]);
-                    let source = format!("h{index:02}{slot}{}.test", "a".repeat(23));
-                    assert_eq!(source.len(), 32);
-                    host_sources.insert(
-                        name.to_owned(),
-                        vec![CspHostSource {
-                            source,
-                            path_omitted: true,
-                        }],
-                    );
-                }
-                CspPolicy {
-                    directives,
-                    other_directives: false,
-                    host_sources,
-                    duplicate_directives: Default::default(),
-                    trusted_types_policy_names: None,
-                }
-            })
-            .collect(),
-    );
-    let name = [
-        "a".repeat(63),
-        "b".repeat(63),
-        "c".repeat(63),
-        "d".repeat(61),
-    ]
-    .join(".");
-    let mut r = report();
-    r.authentication = RequestAuthentication::Bearer;
-    let permission_features = Permissions {
+    .map(|(test, origin)| CorsAnswer {
+        test,
+        origin,
+        status: None,
+        result: CorsResult::Failed {
+            key: "error.headersLimit".into(),
+        },
+    });
+    CorsProbe {
+        answers: answers.into(),
+    }
+}
+
+fn largest_cors_request_lists() -> header_audit::CorsRequestLists {
+    let names = (0..64)
+        .map(|i| match i {
+            0 => "*".to_owned(),
+            1 => "authorization".to_owned(),
+            63 => format!("x{i:02}{}", "a".repeat(79)),
+            _ => format!("x{i:02}{}", "a".repeat(29)),
+        })
+        .collect();
+    let list = header_audit::CorsTokenList::Names(names);
+    header_audit::CorsRequestLists {
+        methods: list.clone(),
+        headers: list,
+    }
+}
+
+fn largest_permission_policies() -> header_audit::evidence::PermissionPolicies {
+    use header_audit::evidence::{
+        PermissionPolicies, PermissionPolicy, PermissionScope, Permissions,
+        additional_permission_features,
+    };
+    let features = Permissions {
         additional: additional_permission_features()
             .iter()
             .map(|f| (f.name.clone(), PermissionScope::Undeclared))
@@ -407,437 +444,346 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
         },
         ..Default::default()
     };
-    let request_names = || {
-        header_audit::CorsTokenList::Names(
-            (0..64)
-                .map(|i| match i {
-                    0 => "*".to_owned(),
-                    1 => "authorization".to_owned(),
-                    63 => format!("x{i:02}{}", "a".repeat(79)),
-                    _ => format!("x{i:02}{}", "a".repeat(29)),
-                })
-                .collect(),
-        )
-    };
-    let cors_probe = {
-        use header_audit::cors_probe::{
-            CorsAnswer, CorsProbe, CorsResult, CorsTest, LOOK_ALIKE_SUFFIX, OTHER_SITE,
-        };
-        let failed = |test, origin: String| CorsAnswer {
-            test,
-            origin,
-            status: None,
-            result: CorsResult::Failed {
-                key: "error.headersLimit".into(),
-            },
-        };
-        CorsProbe {
-            answers: vec![
-                failed(CorsTest::OtherSite, OTHER_SITE.into()),
-                failed(CorsTest::Null, "null".into()),
-                failed(
-                    CorsTest::Prefix,
-                    format!("https://{name}{LOOK_ALIKE_SUFFIX}"),
-                ),
-                failed(CorsTest::Http, format!("http://{name}:65535")),
-            ],
-        }
-    };
-    r.settings = ObservedSettings {
-        cors_probe: Some(cors_probe),
-        cors_max_age: Some(header_audit::CorsMaxAge::Seconds(u64::MAX.to_string())),
-        cors_requests: Some(header_audit::CorsRequestLists {
-            methods: request_names(),
-            headers: request_names(),
+    PermissionPolicies {
+        enforced: PermissionPolicy::Parsed(features.clone()),
+        report_only: PermissionPolicy::Parsed(features),
+    }
+}
+
+fn largest_isolation_policies() -> header_audit::IsolationPolicies {
+    use header_audit::{IsolationDeclaration::Value, IsolationPolicies, IsolationValue};
+    IsolationPolicies {
+        opener: Value(IsolationValue::SameOriginAllowPopups),
+        opener_report_only: Value(IsolationValue::SameOriginAllowPopups),
+        embedder: Value(IsolationValue::Credentialless),
+        embedder_report_only: Value(IsolationValue::Credentialless),
+        resource: Value(IsolationValue::CrossOrigin),
+        secure_context: false,
+    }
+}
+
+fn largest_legacy_headers() -> header_audit::LegacyHeaders {
+    let modes = serde_json::json!(["block", "filter", "off", "unreadable"]);
+    header_audit::LegacyHeaders {
+        headers: header_audit::LegacyHeader::ALL.to_vec(),
+        xss_protection: Some(header_audit::XssProtection {
+            modes: serde_json::from_value(modes).unwrap(),
+            repeated: true,
         }),
+    }
+}
+
+/// A report with every inventory at its largest, sent with a token.
+fn fullest_report() -> Report {
+    let mut report = report();
+    report.authentication = RequestAuthentication::Bearer;
+    report.settings = ObservedSettings {
+        cors_probe: Some(largest_cors_probe()),
+        cors_max_age: Some(header_audit::CorsMaxAge::Seconds(u64::MAX.to_string())),
+        cors_requests: Some(largest_cors_request_lists()),
         cors_exposure: Some(header_audit::CorsExposure::Names(
             (0..64)
                 .map(|i| format!("x{i:02}{}", "a".repeat(29)))
                 .collect(),
         )),
-        permission_policies: Some(PermissionPolicies {
-            enforced: PermissionPolicy::Parsed(permission_features.clone()),
-            report_only: PermissionPolicy::Parsed(permission_features),
-        }),
-        csp: Some(CspInventory {
-            enforced: Some(list.clone()),
-            report_only: Some(list),
-        }),
-        certificate: Some(CertificateSummary {
+        permission_policies: Some(largest_permission_policies()),
+        csp: Some(in_both_modes(policies_with_hosts())),
+        certificate: Some(header_audit::certificate::CertificateSummary {
             issued_utc: "2029-10-01T00:00:00Z".into(),
             expires_utc: "2030-01-01T00:00:00Z".into(),
             issuer_common_name: Some("E".repeat(128)),
             san_counts: None,
-            san_names: vec![name; 32],
+            san_names: vec![longest_name(); 32],
         }),
         cookies: Some(largest_cookie_inventory()),
         disclosure: Some(largest_disclosure_inventory()),
         cache: Some(largest_cache_policy()),
-        exposed_files: Some(largest_exposed_files(&r.origin)),
-        isolation: Some(header_audit::IsolationPolicies {
-            opener: header_audit::IsolationDeclaration::Value(
-                header_audit::IsolationValue::SameOriginAllowPopups,
-            ),
-            opener_report_only: header_audit::IsolationDeclaration::Value(
-                header_audit::IsolationValue::SameOriginAllowPopups,
-            ),
-            embedder: header_audit::IsolationDeclaration::Value(
-                header_audit::IsolationValue::Credentialless,
-            ),
-            embedder_report_only: header_audit::IsolationDeclaration::Value(
-                header_audit::IsolationValue::Credentialless,
-            ),
-            resource: header_audit::IsolationDeclaration::Value(
-                header_audit::IsolationValue::CrossOrigin,
-            ),
-            secure_context: false,
-        }),
-        legacy: Some(header_audit::LegacyHeaders {
-            headers: header_audit::LegacyHeader::ALL.to_vec(),
-            xss_protection: Some(header_audit::XssProtection {
-                modes: serde_json::from_value(serde_json::json!([
-                    "block",
-                    "filter",
-                    "off",
-                    "unreadable"
-                ]))
-                .unwrap(),
-                repeated: true,
-            }),
-        }),
+        exposed_files: Some(largest_exposed_files(&report.origin)),
+        isolation: Some(largest_isolation_policies()),
+        legacy: Some(largest_legacy_headers()),
         ..Default::default()
     };
-    let token = BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap();
+    report
+}
+
+fn longest_token() -> BearerToken {
+    BearerToken::new("x".repeat(MAX_TOKEN_BYTES)).unwrap()
+}
+
+/// Saves the report with its token in a new file and returns what it holds.
+fn saved_with_token(report: &Report, format: ReportFormat, language: Language) -> Vec<u8> {
     let directory = tempfile::tempdir().unwrap();
-    for format in [ReportFormat::Json, ReportFormat::Markdown] {
-        let path = directory.path().join(format.extension());
-        save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
-        if matches!(format, ReportFormat::Markdown) {
-            let bytes = fs::read(&path).unwrap();
-            assert!((65_537..=262_144).contains(&bytes.len()));
-            let text = String::from_utf8(bytes).unwrap().replace('\\', "");
-            assert!(text.contains("h310"));
-            assert!(text.contains("h311"));
-            assert!(text.contains(Language::Pl.text("csp.sourceScope")));
-            assert!(text.contains(Language::Pl.text("cors.requestMethodsWildcardNote")));
-            assert!(text.contains(Language::Pl.text("cors.requestHeadersWildcardNote")));
-            assert!(text.contains(&"x".repeat(MAX_TOKEN_BYTES)));
-        }
-        if matches!(format, ReportFormat::Json) {
-            let bytes = fs::read(&path).unwrap();
-            assert!(bytes.len() <= header_audit::import::MAX_REPORT_BYTES);
-            // The largest audit with its token still keeps the readable layout.
-            assert!(bytes.iter().filter(|b| **b == b'\n').count() > 1);
-            // An indented form over the limit is written again without indentation.
-            let indented = render_report(&r, ReportFormat::Json, Language::En)
-                .unwrap()
-                .len();
-            let mut padded = r.clone();
-            // The origin appears twice, in the address and in the report.
-            padded.origin.push_str(
-                &"a".repeat((header_audit::import::MAX_REPORT_BYTES - indented + 1000) / 2),
-            );
-            let compact = render_report(&padded, ReportFormat::Json, Language::En).unwrap();
-            assert!(compact.len() <= header_audit::import::MAX_REPORT_BYTES);
-            assert_eq!(compact.iter().filter(|b| **b == b'\n').count(), 1);
-            let reopened = load_report(&path).unwrap();
-            assert_eq!(reopened.settings.cookies, r.settings.cookies);
-            assert_eq!(reopened.settings.disclosure, r.settings.disclosure);
-            assert_eq!(reopened.settings.cache, r.settings.cache);
-            assert_eq!(reopened.settings.legacy, r.settings.legacy);
-            assert_eq!(reopened.settings.isolation, r.settings.isolation);
-            assert_eq!(reopened.settings.exposed_files, r.settings.exposed_files);
-            assert_eq!(reopened.settings.cors_requests, r.settings.cors_requests);
-            assert_eq!(reopened.settings.cors_exposure, r.settings.cors_exposure);
-            assert_eq!(reopened.settings.cors_probe, r.settings.cors_probe);
-            assert_eq!(
-                reopened.settings.permission_policies,
-                r.settings.permission_policies
-            );
-            assert_eq!(
-                reopened.settings.display_rows("csp", Language::Pl).len(),
-                580
-            );
-        }
+    let path = directory.path().join(format.extension());
+    save_report_with_token(report, format, language, &path, &longest_token()).unwrap();
+    fs::read(path).unwrap()
+}
+
+/// The fullest report with 32 copies of `policy` in each mode, as every language and
+/// format shows it after saving: the CSP rows of a reopened JSON, or the Markdown.
+fn full_report_texts(policy: CspPolicy) -> Vec<(Language, String)> {
+    let mut report = fullest_report();
+    report.settings.csp = Some(in_both_modes(PolicyList::Policies(vec![policy; 32])));
+    let mut texts = Vec::new();
+    for language in [Language::En, Language::Pl] {
+        let json = saved_with_token(&report, ReportFormat::Json, language);
+        let rows = parse_report(&json)
+            .unwrap()
+            .settings
+            .display_rows("csp", language);
+        let values: Vec<_> = rows.into_iter().map(|(_, value)| value).collect();
+        texts.push((language, values.join("\n")));
+        let markdown = saved_with_token(&report, ReportFormat::Markdown, language);
+        let markdown = String::from_utf8(markdown).unwrap().replace('\\', "");
+        texts.push((language, markdown));
     }
+    texts
+}
+
+/// A policy with these directives, each with its source categories.
+fn policy_of(directives: &[(&str, &[&str])]) -> CspPolicy {
+    CspPolicy {
+        directives: directives
+            .iter()
+            .map(|(name, values)| {
+                let values = values.iter().map(|value| (*value).to_owned()).collect();
+                ((*name).to_owned(), values)
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+fn assert_counts(text: &str, language: Language, expected: &[(&str, usize)]) {
+    for (key, count) in expected {
+        assert_eq!(text.matches(language.text(key)).count(), *count, "{key}");
+    }
+}
+
+#[test]
+fn the_fullest_report_fits_and_reopens_unchanged_with_an_opted_in_token() {
+    let report = fullest_report();
+    let bytes = saved_with_token(&report, ReportFormat::Json, Language::Pl);
+    assert!(bytes.len() <= MAX_REPORT_BYTES);
+    // The largest audit with its token still keeps the readable layout.
+    assert!(bytes.iter().filter(|b| **b == b'\n').count() > 1);
+    let reopened = parse_report(&bytes).unwrap().settings;
+    let saved = &report.settings;
+    assert_eq!(reopened.cookies, saved.cookies);
+    assert_eq!(reopened.disclosure, saved.disclosure);
+    assert_eq!(reopened.cache, saved.cache);
+    assert_eq!(reopened.legacy, saved.legacy);
+    assert_eq!(reopened.isolation, saved.isolation);
+    assert_eq!(reopened.exposed_files, saved.exposed_files);
+    assert_eq!(reopened.cors_requests, saved.cors_requests);
+    assert_eq!(reopened.cors_exposure, saved.cors_exposure);
+    assert_eq!(reopened.cors_probe, saved.cors_probe);
+    assert_eq!(reopened.permission_policies, saved.permission_policies);
+    assert_eq!(reopened.display_rows("csp", Language::Pl).len(), 580);
+
+    // An indented form over the limit is written again without indentation.
+    let indented = render_report(&report, ReportFormat::Json, Language::En)
+        .unwrap()
+        .len();
+    let mut padded = report;
+    // The origin appears twice, in the address and in the report.
+    let padding = "a".repeat((MAX_REPORT_BYTES - indented + 1000) / 2);
+    padded.origin.push_str(&padding);
+    let compact = render_report(&padded, ReportFormat::Json, Language::En).unwrap();
+    assert!(compact.len() <= MAX_REPORT_BYTES);
+    assert_eq!(compact.iter().filter(|b| **b == b'\n').count(), 1);
+}
+
+#[test]
+fn the_fullest_markdown_keeps_every_host_note_and_the_opted_in_token() {
+    let language = Language::Pl;
+    let bytes = saved_with_token(&fullest_report(), ReportFormat::Markdown, language);
+    assert!((65_537..=262_144).contains(&bytes.len()));
+    let text = String::from_utf8(bytes).unwrap().replace('\\', "");
+    for expected in [
+        "h310",
+        "h311",
+        language.text("csp.sourceScope"),
+        language.text("cors.requestMethodsWildcardNote"),
+        language.text("cors.requestHeadersWildcardNote"),
+        &"x".repeat(MAX_TOKEN_BYTES),
+    ] {
+        assert!(text.contains(expected), "{expected}");
+    }
+}
+
+#[test]
+fn a_full_report_explains_every_none_beside_other_sources() {
     // Keep the category budget at 128 per mode while exercising 64 mixed lists per mode
     // alongside the same certificate, permission inventories and opted-in token.
-    let inventory = r.settings.csp.as_mut().unwrap();
-    for list in [&mut inventory.enforced, &mut inventory.report_only] {
-        let Some(PolicyList::Policies(policies)) = list else {
-            panic!("missing fixture policies")
-        };
-        for policy in policies {
-            policy
-                .directives
-                .retain(|name, _| policy.host_sources.contains_key(name));
-            for values in policy.directives.values_mut() {
-                values.push("value.cspNone".to_owned());
-            }
+    let mut report = fullest_report();
+    let mut list = policies_with_hosts();
+    let PolicyList::Policies(policies) = &mut list else {
+        panic!("missing fixture policies")
+    };
+    for policy in policies {
+        policy
+            .directives
+            .retain(|name, _| policy.host_sources.contains_key(name));
+        for values in policy.directives.values_mut() {
+            values.push("value.cspNone".to_owned());
         }
     }
-    for format in [ReportFormat::Json, ReportFormat::Markdown] {
-        let path = directory
-            .path()
-            .join(format!("mixed-none.{}", format.extension()));
-        save_report_with_token(&r, format, Language::Pl, &path, &token).unwrap();
-        if matches!(format, ReportFormat::Json) {
-            let reopened = load_report(&path).unwrap();
-            let rows = reopened.settings.display_rows("csp", Language::Pl);
-            assert_eq!(
-                rows.iter()
-                    .filter(|(_, value)| value.contains(Language::Pl.text("csp.noneMixed")))
-                    .count(),
-                128
-            );
-        } else {
-            let text = fs::read_to_string(path).unwrap().replace('\\', "");
-            assert_eq!(
-                text.matches(Language::Pl.text("csp.noneMixed")).count(),
-                128
-            );
-        }
+    report.settings.csp = Some(in_both_modes(list));
+    let language = Language::Pl;
+    let note = language.text("csp.noneMixed");
+    let json = saved_with_token(&report, ReportFormat::Json, language);
+    let rows = parse_report(&json)
+        .unwrap()
+        .settings
+        .display_rows("csp", language);
+    let noted = rows.iter().filter(|(_, value)| value.contains(note));
+    assert_eq!(noted.count(), 128);
+    let markdown = saved_with_token(&report, ReportFormat::Markdown, language);
+    let text = String::from_utf8(markdown).unwrap().replace('\\', "");
+    assert_eq!(text.matches(note).count(), 128);
+}
+
+#[test]
+fn a_full_report_keeps_inline_strict_dynamic_and_attribute_notes() {
+    let policy = policy_of(&[(
+        "default-src",
+        &[
+            "value.cspUnsafeHashes",
+            "value.cspInline",
+            "value.cspHash",
+            "value.cspStrictDynamic",
+        ],
+    )]);
+    for (language, text) in full_report_texts(policy) {
+        assert_counts(
+            &text,
+            language,
+            &[
+                ("csp.inlineAttributes", 64),
+                ("csp.strictDynamicScripts", 64),
+                ("csp.strictDynamicTrust", 64),
+                ("csp.strictDynamicHandlers", 64),
+                ("csp.strictDynamicNoSeed", 0),
+                ("csp.unsafeHashesNoHash", 0),
+            ],
+        );
+        let note = language.text("csp.inlineOverride");
+        let prefix = note.split("{contexts}").next().unwrap();
+        assert_eq!(text.matches(prefix).count(), 64);
+        let contexts = format!(
+            "{}, {}",
+            language.text("csp.context.handlers"),
+            language.text("csp.context.styleAttributes")
+        );
+        let attribute_note = language
+            .text("csp.unsafeHashesAttributes")
+            .replace("{contexts}", &contexts);
+        assert_eq!(text.matches(&attribute_note).count(), 64);
     }
-    // Exercise the full category budget with inline, strict-dynamic and attribute notes.
-    let policy = CspPolicy {
-        directives: [(
-            "default-src".to_owned(),
-            [
-                "value.cspUnsafeHashes",
-                "value.cspInline",
-                "value.cspHash",
-                "value.cspStrictDynamic",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-        )]
-        .into(),
-        ..Default::default()
-    };
-    let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.csp = Some(CspInventory {
-        enforced: Some(list.clone()),
-        report_only: Some(list),
-    });
-    for language in [Language::En, Language::Pl] {
-        for format in [ReportFormat::Json, ReportFormat::Markdown] {
-            let path = directory.path().join(format!(
-                "inline-{}.{}",
-                language.text("csp.inline.scripts"),
-                format.extension()
-            ));
-            save_report_with_token(&r, format, language, &path, &token).unwrap();
-            let bytes = fs::read(path).unwrap();
-            let text = if matches!(format, ReportFormat::Json) {
-                parse_report(&bytes)
-                    .unwrap()
-                    .settings
-                    .display_rows("csp", language)
-                    .into_iter()
-                    .map(|(_, v)| v)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            } else {
-                String::from_utf8(bytes.to_vec()).unwrap().replace('\\', "")
-            };
-            for key in [
-                "csp.inlineAttributes",
-                "csp.strictDynamicScripts",
-                "csp.strictDynamicTrust",
-                "csp.strictDynamicHandlers",
-            ] {
-                assert_eq!(text.matches(language.text(key)).count(), 64);
-            }
-            assert!(!text.contains(language.text("csp.strictDynamicNoSeed")));
-            let prefix = language
-                .text("csp.inlineOverride")
-                .split("{contexts}")
-                .next()
-                .unwrap();
-            assert_eq!(text.matches(prefix).count(), 64);
-            let attribute_note = language.text("csp.unsafeHashesAttributes").replace(
-                "{contexts}",
-                &format!(
-                    "{}, {}",
-                    language.text("csp.context.handlers"),
-                    language.text("csp.context.styleAttributes")
-                ),
-            );
-            assert_eq!(text.matches(&attribute_note).count(), 64);
-            assert!(!text.contains(language.text("csp.unsafeHashesNoHash")));
-        }
+}
+
+#[test]
+fn a_full_report_keeps_compilation_and_missing_hash_notes() {
+    // All 128 categories per mode combine the compilation notes with attribute hashes
+    // and strict-dynamic, including their missing-hash notes.
+    let policy = policy_of(&[(
+        "default-src",
+        &[
+            "value.cspEval",
+            "value.cspWasmEval",
+            "value.cspUnsafeHashes",
+            "value.cspStrictDynamic",
+        ],
+    )]);
+    for (language, text) in full_report_texts(policy) {
+        assert_counts(
+            &text,
+            language,
+            &[
+                ("csp.evalBroad", 64),
+                ("csp.evalWasmRedundant", 64),
+                ("csp.evalScope", 64),
+                ("csp.unsafeHashesNoHash", 64),
+                ("csp.strictDynamicNoSeed", 64),
+            ],
+        );
     }
-    // Keep all 128 categories per mode while combining the compilation notes
-    // with attribute hashes and strict-dynamic, including their missing-hash notes.
-    let policy = CspPolicy {
-        directives: [(
-            "default-src".to_owned(),
-            [
-                "value.cspEval",
-                "value.cspWasmEval",
-                "value.cspUnsafeHashes",
-                "value.cspStrictDynamic",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-        )]
-        .into(),
-        ..Default::default()
-    };
-    let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.csp = Some(CspInventory {
-        enforced: Some(list.clone()),
-        report_only: Some(list),
-    });
-    for language in [Language::En, Language::Pl] {
-        for format in [ReportFormat::Json, ReportFormat::Markdown] {
-            let path = directory.path().join(format!(
-                "compilation-{}.{}",
-                language.text("csp.inline.scripts"),
-                format.extension()
-            ));
-            save_report_with_token(&r, format, language, &path, &token).unwrap();
-            let bytes = fs::read(path).unwrap();
-            let text = if matches!(format, ReportFormat::Json) {
-                parse_report(&bytes)
-                    .unwrap()
-                    .settings
-                    .display_rows("csp", language)
-                    .into_iter()
-                    .map(|(_, v)| v)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            } else {
-                String::from_utf8(bytes).unwrap().replace('\\', "")
-            };
-            for key in [
-                "csp.evalBroad",
-                "csp.evalWasmRedundant",
-                "csp.evalScope",
-                "csp.unsafeHashesNoHash",
-                "csp.strictDynamicNoSeed",
-            ] {
-                assert_eq!(text.matches(language.text(key)).count(), 64);
-            }
-        }
-    }
-    // Fill the category budget with sandbox and upgrades alongside the same
-    // certificate, permissions and token. No details may disappear on export.
-    let policy = CspPolicy {
-        directives: [
-            (
-                "sandbox".to_owned(),
-                [
-                    "value.sandboxScripts",
-                    "value.sandboxSameOrigin",
-                    "value.sandboxEscape",
-                ]
-                .map(str::to_owned)
-                .to_vec(),
-            ),
-            (
-                "upgrade-insecure-requests".to_owned(),
-                vec!["value.cspUpgradeArguments".to_owned()],
-            ),
-        ]
-        .into(),
-        ..Default::default()
-    };
-    let list = PolicyList::Policies(vec![policy; 32]);
-    r.settings.csp = Some(CspInventory {
-        enforced: Some(list.clone()),
-        report_only: Some(list),
-    });
-    for language in [Language::En, Language::Pl] {
-        for format in [ReportFormat::Json, ReportFormat::Markdown] {
-            let path = directory.path().join(format!(
-                "sandbox-{}.{}",
-                language.text("csp.inline.scripts"),
-                format.extension()
-            ));
-            save_report_with_token(&r, format, language, &path, &token).unwrap();
-            let bytes = fs::read(path).unwrap();
-            let text = if matches!(format, ReportFormat::Json) {
-                parse_report(&bytes)
-                    .unwrap()
-                    .settings
-                    .display_rows("csp", language)
-                    .into_iter()
-                    .map(|(_, value)| value)
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            } else {
-                String::from_utf8(bytes).unwrap().replace('\\', "")
-            };
-            for key in [
-                "csp.sandboxScriptsException",
-                "csp.sandboxScriptsOrigin",
-                "csp.sandboxTokenEscape",
-                "csp.sandboxIgnored",
-                "csp.upgradeReview",
-                "csp.upgradeIgnored",
-            ] {
-                assert_eq!(text.matches(language.text(key)).count(), 32);
-            }
-            for key in ["csp.upgradeArguments", "csp.upgradeScope"] {
-                assert_eq!(text.matches(language.text(key)).count(), 64);
-            }
-        }
-    }
-    // Exercise the same full report with two Trusted Types categories per policy.
-    let policy = CspPolicy {
-        directives: [
-            (
-                "require-trusted-types-for".to_owned(),
-                vec![
-                    "value.cspTrustedTypesScript".to_owned(),
-                    "value.cspTrustedTypesOther".to_owned(),
-                ],
-            ),
-            (
-                "upgrade-insecure-requests".to_owned(),
-                vec!["value.cspUpgrade".to_owned()],
-            ),
-            (
-                "sandbox".to_owned(),
-                vec!["value.sandboxAllRestrictions".to_owned()],
-            ),
-        ]
-        .into(),
-        ..Default::default()
-    };
-    let creation = CspPolicy {
-        directives: [(
-            "trusted-types".to_owned(),
-            [
-                "value.cspPolicyNone",
-                "value.cspPolicyWildcard",
-                "value.cspPolicyDuplicates",
-                "value.cspPolicyNames",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-        )]
-        .into(),
-        trusted_types_policy_names: Some(vec!["a".repeat(32), "B".repeat(32)]),
-        ..Default::default()
-    };
-    for (scenario, policy, expected) in [
+}
+
+#[test]
+fn a_full_report_keeps_sandbox_and_upgrade_notes() {
+    let policy = policy_of(&[
         (
-            "requirements",
-            policy,
-            vec![
+            "sandbox",
+            &[
+                "value.sandboxScripts",
+                "value.sandboxSameOrigin",
+                "value.sandboxEscape",
+            ],
+        ),
+        ("upgrade-insecure-requests", &["value.cspUpgradeArguments"]),
+    ]);
+    for (language, text) in full_report_texts(policy) {
+        assert_counts(
+            &text,
+            language,
+            &[
+                ("csp.sandboxScriptsException", 32),
+                ("csp.sandboxScriptsOrigin", 32),
+                ("csp.sandboxTokenEscape", 32),
+                ("csp.sandboxIgnored", 32),
+                ("csp.upgradeReview", 32),
+                ("csp.upgradeIgnored", 32),
+                ("csp.upgradeArguments", 64),
+                ("csp.upgradeScope", 64),
+            ],
+        );
+    }
+}
+
+#[test]
+fn a_full_report_keeps_trusted_types_requirements() {
+    let policy = policy_of(&[
+        (
+            "require-trusted-types-for",
+            &["value.cspTrustedTypesScript", "value.cspTrustedTypesOther"],
+        ),
+        ("upgrade-insecure-requests", &["value.cspUpgrade"]),
+        ("sandbox", &["value.sandboxAllRestrictions"]),
+    ]);
+    for (language, text) in full_report_texts(policy) {
+        assert_counts(
+            &text,
+            language,
+            &[
                 ("csp.trustedTypesRequired", 32),
                 ("csp.trustedTypesReported", 32),
                 ("csp.trustedTypesOther", 64),
                 ("csp.trustedTypesInput", 64),
                 ("csp.trustedTypesScope", 64),
             ],
-        ),
-        (
-            "creation",
-            creation,
-            vec![
+        );
+    }
+}
+
+#[test]
+fn a_full_report_keeps_trusted_types_policy_names() {
+    let names = ["a".repeat(32), "B".repeat(32)];
+    let mut policy = policy_of(&[(
+        "trusted-types",
+        &[
+            "value.cspPolicyNone",
+            "value.cspPolicyWildcard",
+            "value.cspPolicyDuplicates",
+            "value.cspPolicyNames",
+        ],
+    )]);
+    policy.trusted_types_policy_names = Some(names.to_vec());
+    for (language, text) in full_report_texts(policy) {
+        assert_counts(
+            &text,
+            language,
+            &[
                 ("csp.policyAnyName", 64),
                 ("csp.policyDuplicates", 64),
                 ("csp.policyReportOnly", 32),
@@ -845,58 +791,16 @@ fn full_policy_inventories_fit_alongside_certificate_names_and_an_opted_in_token
                 ("csp.policyNoneMixed", 64),
                 ("csp.policyScope", 64),
             ],
-        ),
-    ] {
-        let list = PolicyList::Policies(vec![policy; 32]);
-        r.settings.csp = Some(CspInventory {
-            enforced: Some(list.clone()),
-            report_only: Some(list),
-        });
-        for language in [Language::En, Language::Pl] {
-            for format in [ReportFormat::Json, ReportFormat::Markdown] {
-                let path = directory.path().join(format!(
-                    "trusted-types-{scenario}-{}.{}",
-                    language.text("csp.inline.scripts"),
-                    format.extension()
-                ));
-                save_report_with_token(&r, format, language, &path, &token).unwrap();
-                let bytes = fs::read(path).unwrap();
-                eprintln!(
-                    "Trusted Types {scenario} full report: {language:?}, {format:?}, {} bytes",
-                    bytes.len()
-                );
-                let text = if matches!(format, ReportFormat::Json) {
-                    parse_report(&bytes)
-                        .unwrap()
-                        .settings
-                        .display_rows("csp", language)
-                        .into_iter()
-                        .map(|(_, value)| value)
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                } else {
-                    String::from_utf8(bytes).unwrap().replace('\\', "")
-                };
-                for (key, count) in &expected {
-                    assert_eq!(text.matches(language.text(key)).count(), *count);
-                }
-                if scenario == "creation" {
-                    for name in ["a".repeat(32), "B".repeat(32)] {
-                        assert_eq!(
-                            text.matches(&language.text("csp.policyName").replace("{name}", &name))
-                                .count(),
-                            64
-                        );
-                    }
-                }
-            }
+        );
+        for name in &names {
+            let shown = language.text("csp.policyName").replace("{name}", name);
+            assert_eq!(text.matches(&shown).count(), 64);
         }
     }
 }
 
 #[test]
 fn bearer_file_opt_in_is_per_export_and_import_never_restores_credentials() {
-    use header_audit::auth::{BearerToken, RequestAuthentication};
     let temp = tempfile::tempdir().unwrap();
     let token = BearerToken::new("test-export.fixture_token".into()).unwrap();
     let mut r = report();
@@ -995,7 +899,7 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
             text.lines().filter(|l| l.starts_with("#### ")).count(),
             asking.len()
         );
-        // A stopped redirect explains the response; a failed status without one does.
+        // A stopped redirect explains the response. A failed status without one does.
         let failure =
             String::from_utf8(render_report(&failed, ReportFormat::Markdown, language).unwrap())
                 .unwrap();
@@ -1075,7 +979,6 @@ fn markdown_treats_embedded_markup_as_text_and_rejects_oversized_output() {
 
 #[test]
 fn oversized_token_exports_publish_nothing_for_either_format() {
-    use header_audit::auth::{BearerToken, RequestAuthentication};
     let directory = tempfile::tempdir().unwrap();
     let mut r = report();
     r.authentication = RequestAuthentication::Bearer;

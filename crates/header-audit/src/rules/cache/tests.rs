@@ -62,11 +62,26 @@ fn seconds(value: &str) -> Reuse {
     Reuse::Reuses(value.to_owned())
 }
 
+const CC: &str = "cache-control";
+
+fn judge_token_responses(cases: Vec<Case>) {
+    for (name, status, fields, browser, shared, result, detail) in cases {
+        let (finding, policy) = run(true, status, &fields);
+        assert_eq!(policy.browser, browser, "{name}: browser");
+        assert_eq!(policy.shared, shared, "{name}: shared");
+        assert_eq!(
+            (finding.status, finding.detail_key),
+            (result, detail),
+            "{name}"
+        );
+        assert_eq!(finding.id, "cache");
+    }
+}
+
 #[test]
-fn token_responses_follow_rfc_9111_storage_and_reuse() {
+fn token_responses_follow_rfc_9111_storage() {
     use Reuse::*;
-    const CC: &str = "cache-control";
-    let cases: Vec<Case> = vec![
+    judge_token_responses(vec![
         (
             "nothing declared",
             200,
@@ -160,6 +175,13 @@ fn token_responses_follow_rfc_9111_storage_and_reuse() {
             Status::Review,
             "detail.cacheSharedCopy",
         ),
+    ]);
+}
+
+#[test]
+fn token_responses_follow_rfc_9111_reuse() {
+    use Reuse::*;
+    judge_token_responses(vec![
         (
             "no-cache",
             200,
@@ -244,6 +266,13 @@ fn token_responses_follow_rfc_9111_storage_and_reuse() {
             Status::Review,
             "detail.cacheSharedCopy",
         ),
+    ]);
+}
+
+#[test]
+fn token_responses_follow_the_declared_lifetime() {
+    use Reuse::*;
+    judge_token_responses(vec![
         (
             "first of repeated values",
             200,
@@ -342,6 +371,13 @@ fn token_responses_follow_rfc_9111_storage_and_reuse() {
             Status::Warning,
             "detail.cacheShared",
         ),
+    ]);
+}
+
+#[test]
+fn token_responses_follow_combined_and_malformed_fields() {
+    use Reuse::*;
+    judge_token_responses(vec![
         (
             "fields combine",
             200,
@@ -378,24 +414,12 @@ fn token_responses_follow_rfc_9111_storage_and_reuse() {
             Status::Review,
             "detail.cacheBrowser",
         ),
-    ];
-    for (name, status, fields, browser, shared, result, detail) in cases {
-        let (finding, policy) = run(true, status, &fields);
-        assert_eq!(policy.browser, browser, "{name}: browser");
-        assert_eq!(policy.shared, shared, "{name}: shared");
-        assert_eq!(
-            (finding.status, finding.detail_key),
-            (result, detail),
-            "{name}"
-        );
-        assert_eq!(finding.id, "cache");
-    }
+    ]);
 }
 
 #[test]
 fn notes_explain_what_changed_the_reading() {
     use Note::*;
-    const CC: &str = "cache-control";
     let cases: Vec<(Fields, Vec<Note>)> = vec![
         (
             vec![(CC, "no-store, must-understand")],
@@ -495,165 +519,13 @@ fn directives_are_listed_once_in_order_without_values() {
     );
 }
 
-#[test]
-fn a_cookie_marks_a_response_sent_without_a_token() {
-    use Reuse::*;
-    const CC: &str = "cache-control";
-    const SHARED: (Status, &str) = (Status::Review, "detail.cacheCookieShared");
-    const COPY: (Status, &str) = (Status::Review, "detail.cacheCookieCopy");
-    const KEPT_OUT: (Status, &str) = (Status::Pass, "detail.cacheCookieNotShared");
-    type CookieCase = (
-        &'static str,
-        u16,
-        Fields,
-        Reuse,
-        Reuse,
-        (Status, &'static str),
-    );
-    // A name, the status code and response fields, then the expected shared
-    // reuse, what shared caches may do with the cookie, and the result.
-    let cases: Vec<CookieCase> = vec![
-        (
-            "nothing declared",
-            200,
-            vec![],
-            Heuristic,
-            Heuristic,
-            SHARED,
-        ),
-        (
-            "public with lifetime",
-            200,
-            vec![(CC, "public, max-age=3600")],
-            seconds("3600"),
-            seconds("3600"),
-            SHARED,
-        ),
-        ("redirect", 301, vec![], Heuristic, Heuristic, SHARED),
-        (
-            // The next visitor without a cookie matches the stored response.
-            "vary cookie",
-            200,
-            vec![(CC, "max-age=60"), ("vary", "Cookie")],
-            seconds("60"),
-            seconds("60"),
-            SHARED,
-        ),
-        (
-            "private names another field",
-            200,
-            vec![(CC, "private=\"x-session\", max-age=60")],
-            seconds("60"),
-            seconds("60"),
-            SHARED,
-        ),
-        (
-            // Escapes are not decoded, so the name is not recognized.
-            "escaped name",
-            200,
-            vec![(CC, "private=\"set\\-cookie\", max-age=60")],
-            seconds("60"),
-            seconds("60"),
-            SHARED,
-        ),
-        (
-            "no-cache",
-            200,
-            vec![(CC, "no-cache")],
-            AfterCheck,
-            AfterCheck,
-            COPY,
-        ),
-        (
-            "expired",
-            200,
-            vec![(CC, "max-age=0")],
-            AfterCheck,
-            AfterCheck,
-            COPY,
-        ),
-        (
-            "vary star",
-            200,
-            vec![(CC, "max-age=60"), ("vary", "*")],
-            AfterCheck,
-            AfterCheck,
-            COPY,
-        ),
-        (
-            "no-cache names the cookie",
-            200,
-            vec![(CC, "no-cache=\"set-cookie\", max-age=60")],
-            seconds("60"),
-            AfterCheck,
-            COPY,
-        ),
-        (
-            "no-cache names the cookie without a lifetime",
-            200,
-            vec![(CC, "no-cache=\"Set-Cookie\"")],
-            Heuristic,
-            AfterCheck,
-            COPY,
-        ),
-        (
-            "no-cache names the cookie on an error",
-            500,
-            vec![(CC, "no-cache=\"set-cookie\"")],
-            NotStored,
-            NotStored,
-            KEPT_OUT,
-        ),
-        (
-            "private names the cookie",
-            200,
-            vec![(CC, "private=\"set-cookie\", public, max-age=60")],
-            seconds("60"),
-            NotStored,
-            KEPT_OUT,
-        ),
-        (
-            "private lists the cookie among other fields",
-            200,
-            vec![(CC, "private=\" X-A ,\tSET-COOKIE \", max-age=60")],
-            seconds("60"),
-            NotStored,
-            KEPT_OUT,
-        ),
-        (
-            "private names the cookie in token form",
-            200,
-            vec![(CC, "max-age=60, private=Set-Cookie")],
-            seconds("60"),
-            NotStored,
-            KEPT_OUT,
-        ),
-        (
-            "private",
-            200,
-            vec![(CC, "private")],
-            NotStored,
-            NotStored,
-            KEPT_OUT,
-        ),
-        (
-            "no-store",
-            200,
-            vec![(CC, "no-store")],
-            NotStored,
-            NotStored,
-            KEPT_OUT,
-        ),
-        (
-            "error without lifetime",
-            500,
-            vec![],
-            NotStored,
-            NotStored,
-            KEPT_OUT,
-        ),
-    ];
-    for (name, status, fields, shared, cookie, expected) in cases {
+/// A name, the status code and response fields, then the expected shared reuse and
+/// what shared caches may do with the cookie.
+type CookieCase = (&'static str, u16, Fields, Reuse, Reuse);
+
+/// Judges responses that set a cookie and came without a token.
+fn judge_cookie_responses(expected: (Status, &'static str), cases: Vec<CookieCase>) {
+    for (name, status, fields, shared, cookie) in cases {
         let (finding, policy) = run_with(false, true, status, &fields);
         assert_eq!(policy.shared, shared, "{name}: shared");
         assert_eq!(policy.shared_cookie, Some(cookie), "{name}: cookie");
@@ -666,6 +538,143 @@ fn a_cookie_marks_a_response_sent_without_a_token() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn shared_caches_may_hand_a_cookie_to_other_visitors() {
+    use Reuse::*;
+    let expected = (Status::Review, "detail.cacheCookieShared");
+    judge_cookie_responses(
+        expected,
+        vec![
+            ("nothing declared", 200, vec![], Heuristic, Heuristic),
+            (
+                "public with lifetime",
+                200,
+                vec![(CC, "public, max-age=3600")],
+                seconds("3600"),
+                seconds("3600"),
+            ),
+            ("redirect", 301, vec![], Heuristic, Heuristic),
+            (
+                // The next visitor without a cookie matches the stored response.
+                "vary cookie",
+                200,
+                vec![(CC, "max-age=60"), ("vary", "Cookie")],
+                seconds("60"),
+                seconds("60"),
+            ),
+            (
+                "private names another field",
+                200,
+                vec![(CC, "private=\"x-session\", max-age=60")],
+                seconds("60"),
+                seconds("60"),
+            ),
+            (
+                // Escapes are not decoded, so the name is not recognized.
+                "escaped name",
+                200,
+                vec![(CC, "private=\"set\\-cookie\", max-age=60")],
+                seconds("60"),
+                seconds("60"),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn shared_caches_keep_a_cookie_but_ask_the_server_first() {
+    use Reuse::*;
+    let expected = (Status::Review, "detail.cacheCookieCopy");
+    judge_cookie_responses(
+        expected,
+        vec![
+            (
+                "no-cache",
+                200,
+                vec![(CC, "no-cache")],
+                AfterCheck,
+                AfterCheck,
+            ),
+            (
+                "expired",
+                200,
+                vec![(CC, "max-age=0")],
+                AfterCheck,
+                AfterCheck,
+            ),
+            (
+                "vary star",
+                200,
+                vec![(CC, "max-age=60"), ("vary", "*")],
+                AfterCheck,
+                AfterCheck,
+            ),
+            (
+                "no-cache names the cookie",
+                200,
+                vec![(CC, "no-cache=\"set-cookie\", max-age=60")],
+                seconds("60"),
+                AfterCheck,
+            ),
+            (
+                "no-cache names the cookie without a lifetime",
+                200,
+                vec![(CC, "no-cache=\"Set-Cookie\"")],
+                Heuristic,
+                AfterCheck,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn shared_caches_do_not_keep_the_cookie() {
+    use Reuse::*;
+    let expected = (Status::Pass, "detail.cacheCookieNotShared");
+    judge_cookie_responses(
+        expected,
+        vec![
+            (
+                "no-cache names the cookie on an error",
+                500,
+                vec![(CC, "no-cache=\"set-cookie\"")],
+                NotStored,
+                NotStored,
+            ),
+            (
+                "private names the cookie",
+                200,
+                vec![(CC, "private=\"set-cookie\", public, max-age=60")],
+                seconds("60"),
+                NotStored,
+            ),
+            (
+                "private lists the cookie among other fields",
+                200,
+                vec![(CC, "private=\" X-A ,\tSET-COOKIE \", max-age=60")],
+                seconds("60"),
+                NotStored,
+            ),
+            (
+                "private names the cookie in token form",
+                200,
+                vec![(CC, "max-age=60, private=Set-Cookie")],
+                seconds("60"),
+                NotStored,
+            ),
+            ("private", 200, vec![(CC, "private")], NotStored, NotStored),
+            (
+                "no-store",
+                200,
+                vec![(CC, "no-store")],
+                NotStored,
+                NotStored,
+            ),
+            ("error without lifetime", 500, vec![], NotStored, NotStored),
+        ],
+    );
 }
 
 #[test]

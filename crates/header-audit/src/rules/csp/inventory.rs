@@ -349,160 +349,60 @@ impl CspInventory {
             ("value.enforcement", &self.enforced),
             ("value.reportOnly", &self.report_only),
         ] {
-            let Some(list) = list else { continue };
-            let status = match list {
-                PolicyList::Unsupported => Some("csp.unsupported"),
-                PolicyList::Limit => Some("csp.limit"),
-                PolicyList::Policies(policies) if policies.is_empty() => Some("csp.empty"),
-                PolicyList::Policies(_) => None,
-            };
-            if let Some(key) = status {
-                rows.push((t(mode).to_owned(), t(key).to_owned()));
-            }
-            if let PolicyList::Policies(policies) = list {
-                for (index, policy) in policies.iter().enumerate() {
-                    let label = t("csp.policy")
-                        .replace("{mode}", t(mode))
-                        .replace("{number}", &(index + 1).to_string());
-                    let notes = super::selection::source_notes(policy, language);
-                    let assessments = notes.assessments;
-                    for (name, sources) in &policy.directives {
-                        if matches!(
-                            name.as_str(),
-                            "sandbox"
-                                | "upgrade-insecure-requests"
-                                | "require-trusted-types-for"
-                                | "trusted-types"
-                        ) {
-                            let (uses, explanations) = if name == "sandbox" {
-                                super::sandbox::notes(sources, mode == "value.reportOnly")
-                            } else if name == "require-trusted-types-for" {
-                                super::trusted_types::notes(sources, mode == "value.reportOnly")
-                            } else if name == "trusted-types" {
-                                super::trusted_policies::notes(
-                                    sources,
-                                    policy
-                                        .trusted_types_policy_names
-                                        .as_deref()
-                                        .unwrap_or_default(),
-                                    mode == "value.reportOnly",
-                                )
-                            } else {
-                                super::upgrade::notes(sources, mode == "value.reportOnly")
-                            };
-                            rows.push((
-                                t("csp.directive")
-                                    .replace("{policy}", &label)
-                                    .replace("{name}", name),
-                                sources
-                                    .iter()
-                                    .flat_map(|key| {
-                                        if key == "value.cspPolicyNames" {
-                                            policy
-                                                .trusted_types_policy_names
-                                                .as_deref()
-                                                .unwrap_or_default()
-                                                .iter()
-                                                .map(|name| {
-                                                    t("csp.policyName").replace("{name}", name)
-                                                })
-                                                .collect()
-                                        } else {
-                                            vec![t(key).to_owned()]
-                                        }
-                                    })
-                                    .chain(uses.into_iter().map(|key| t(key).to_owned()))
-                                    .chain(explanations.into_iter().map(|key| t(key).to_owned()))
-                                    .collect::<Vec<_>>()
-                                    .join("\n"),
-                            ));
-                            continue;
+            match list {
+                None => {}
+                Some(PolicyList::Unsupported) => {
+                    rows.push((t(mode).to_owned(), t("csp.unsupported").to_owned()));
+                }
+                Some(PolicyList::Limit) => {
+                    rows.push((t(mode).to_owned(), t("csp.limit").to_owned()));
+                }
+                Some(PolicyList::Policies(policies)) if policies.is_empty() => {
+                    rows.push((t(mode).to_owned(), t("csp.empty").to_owned()));
+                }
+                Some(PolicyList::Policies(policies)) => {
+                    for (index, policy) in policies.iter().enumerate() {
+                        let label = t("csp.policy")
+                            .replace("{mode}", t(mode))
+                            .replace("{number}", &(index + 1).to_string());
+                        PolicyRows {
+                            policy,
+                            label: &label,
+                            report_only: mode == "value.reportOnly",
+                            language,
                         }
-                        rows.push((
-                            t("csp.directive")
-                                .replace("{policy}", &label)
-                                .replace("{name}", name),
-                            sources
-                                .iter()
-                                .map(|key| {
-                                    if key == "value.cspHosts" {
-                                        policy
-                                            .host_sources
-                                            .get(name)
-                                            .map(|hosts| {
-                                                hosts
-                                                    .iter()
-                                                    .map(|host| host.display(language))
-                                                    .collect::<Vec<_>>()
-                                                    .join(", ")
-                                            })
-                                            .unwrap_or_else(|| t("value.unassessed").to_owned())
-                                    } else {
-                                        language.text(key).to_owned()
-                                    }
-                                })
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                                + &none_note(sources, language)
-                                + notes
-                                    .directives
-                                    .get(name.as_str())
-                                    .map(String::as_str)
-                                    .unwrap_or(""),
-                        ));
+                        .append(rows);
                     }
-                    for (key, mut value) in assessments {
-                        if mode == "value.reportOnly" {
-                            value.push('\n');
-                            value.push_str(t("csp.reportOnlyNotice"));
-                        }
-                        rows.push((t(key).replace("{policy}", &label), value));
-                    }
-                    if policy.other_directives {
-                        rows.push((label.clone(), t("csp.otherDirectives").to_owned()));
-                    }
-                    if let Some(contexts) = notes.absent {
-                        rows.push((t("csp.sourceAbsent").replace("{policy}", &label), contexts));
-                    }
-                    let counts = &policy.duplicate_directives;
-                    let repeats = if counts.is_empty() {
-                        t("csp.duplicatesNone").to_owned()
-                    } else {
-                        counts
-                            .iter()
-                            .map(|(name, count)| {
-                                t("csp.duplicateCount")
-                                    .replace("{name}", name)
-                                    .replace("{count}", &count.to_string())
-                            })
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    };
-                    rows.push((
-                        t("csp.duplicatesLabel").replace("{policy}", &label),
-                        repeats,
-                    ));
                 }
             }
         }
-        if [&self.enforced, &self.report_only].into_iter().any(
-            |list| matches!(list, Some(PolicyList::Policies(policies)) if !policies.is_empty()),
-        ) {
+        self.append_scope_rows(rows, language);
+    }
+
+    /// What the rows above cannot say, once for the whole check.
+    fn append_scope_rows(&self, rows: &mut Vec<(String, String)>, language: crate::text::Language) {
+        let policies = || {
+            [&self.enforced, &self.report_only]
+                .into_iter()
+                .filter_map(|list| match list {
+                    Some(PolicyList::Policies(policies)) => Some(policies),
+                    _ => None,
+                })
+                .flatten()
+        };
+        let mut push = |label, text| {
             rows.push((
-                t("csp.urlScopeLabel").to_owned(),
-                t("csp.urlScope").to_owned(),
+                language.text(label).to_owned(),
+                language.text(text).to_owned(),
             ));
-            rows.push((
-                t("csp.sourceScopeLabel").to_owned(),
-                t("csp.sourceScope").to_owned(),
-            ));
-            rows.push((
-                t("csp.duplicatesScopeLabel").to_owned(),
-                t("csp.duplicatesScope").to_owned(),
-            ));
+        };
+        if policies().next().is_some() {
+            push("csp.urlScopeLabel", "csp.urlScope");
+            push("csp.sourceScopeLabel", "csp.sourceScope");
+            push("csp.duplicatesScopeLabel", "csp.duplicatesScope");
         }
-        if [&self.enforced, &self.report_only].into_iter().any(|list| matches!(list, Some(PolicyList::Policies(policies)) if policies.iter().any(|p| !p.host_sources.is_empty()))) {
-            rows.push((t("csp.hostScopeLabel").to_owned(), t("csp.hostScope").to_owned()));
+        if policies().any(|policy| !policy.host_sources.is_empty()) {
+            push("csp.hostScopeLabel", "csp.hostScope");
         }
     }
 
@@ -510,6 +410,120 @@ impl CspInventory {
         (self.enforced.is_some() || self.report_only.is_some())
             && self.enforced.as_ref().is_none_or(PolicyList::valid)
             && self.report_only.as_ref().is_none_or(PolicyList::valid)
+    }
+}
+
+/// One policy as rows of the check's technical details.
+struct PolicyRows<'a> {
+    policy: &'a Policy,
+    /// The mode and the number of the policy, such as "Enforced policy 1".
+    label: &'a str,
+    report_only: bool,
+    language: crate::text::Language,
+}
+
+impl PolicyRows<'_> {
+    fn append(&self, rows: &mut Vec<(String, String)>) {
+        let t = |key| self.language.text(key);
+        let notes = super::selection::source_notes(self.policy, self.language);
+        for (name, sources) in &self.policy.directives {
+            let label = t("csp.directive")
+                .replace("{policy}", self.label)
+                .replace("{name}", name);
+            let value = self.special(name, sources).unwrap_or_else(|| {
+                self.sources(name, sources)
+                    + &none_note(sources, self.language)
+                    + notes
+                        .directives
+                        .get(name.as_str())
+                        .map_or("", String::as_str)
+            });
+            rows.push((label, value));
+        }
+        for (key, mut value) in notes.assessments {
+            if self.report_only {
+                value.push('\n');
+                value.push_str(t("csp.reportOnlyNotice"));
+            }
+            rows.push((self.labelled(key), value));
+        }
+        if self.policy.other_directives {
+            rows.push((self.label.to_owned(), t("csp.otherDirectives").to_owned()));
+        }
+        if let Some(contexts) = notes.absent {
+            rows.push((self.labelled("csp.sourceAbsent"), contexts));
+        }
+        rows.push((self.labelled("csp.duplicatesLabel"), self.repeats()));
+    }
+
+    fn labelled(&self, key: &str) -> String {
+        self.language.text(key).replace("{policy}", self.label)
+    }
+
+    /// The value of a directive that holds settings rather than sources: each setting,
+    /// then what it is used for and what limits it, one per line.
+    fn special(&self, name: &str, values: &[String]) -> Option<String> {
+        let names = self
+            .policy
+            .trusted_types_policy_names
+            .as_deref()
+            .unwrap_or_default();
+        let (uses, explanations) = match name {
+            "sandbox" => super::sandbox::notes(values, self.report_only),
+            "upgrade-insecure-requests" => super::upgrade::notes(values, self.report_only),
+            "require-trusted-types-for" => super::trusted_types::notes(values, self.report_only),
+            "trusted-types" => super::trusted_policies::notes(values, names, self.report_only),
+            _ => return None,
+        };
+        let t = |key: &str| self.language.text(key).to_owned();
+        let mut lines = Vec::new();
+        for key in values {
+            if key == "value.cspPolicyNames" {
+                let named = |name: &String| t("csp.policyName").replace("{name}", name);
+                lines.extend(names.iter().map(named));
+            } else {
+                lines.push(t(key));
+            }
+        }
+        lines.extend(uses.into_iter().map(t));
+        lines.extend(explanations.into_iter().map(t));
+        Some(lines.join("\n"))
+    }
+
+    fn sources(&self, name: &str, sources: &[String]) -> String {
+        let hosts = || match self.policy.host_sources.get(name) {
+            Some(hosts) => {
+                let hosts: Vec<_> = hosts.iter().map(|h| h.display(self.language)).collect();
+                hosts.join(", ")
+            }
+            None => self.language.text("value.unassessed").to_owned(),
+        };
+        let shown: Vec<_> = sources
+            .iter()
+            .map(|key| match key.as_str() {
+                "value.cspHosts" => hosts(),
+                key => self.language.text(key).to_owned(),
+            })
+            .collect();
+        shown.join(", ")
+    }
+
+    /// Directives the policy repeats, which browsers ignore after the first.
+    fn repeats(&self) -> String {
+        let counts = &self.policy.duplicate_directives;
+        if counts.is_empty() {
+            return self.language.text("csp.duplicatesNone").to_owned();
+        }
+        let repeats: Vec<_> = counts
+            .iter()
+            .map(|(name, count)| {
+                self.language
+                    .text("csp.duplicateCount")
+                    .replace("{name}", name)
+                    .replace("{count}", &count.to_string())
+            })
+            .collect();
+        repeats.join(", ")
     }
 }
 

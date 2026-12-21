@@ -652,7 +652,7 @@ mod tests {
     #[test]
     fn referrer_and_generator_meta_elements_are_read_as_the_html_standard_says() {
         let read = |html: &str| page(html, "https://shop.test/");
-        // The last valid policy wins, anywhere in the document; legacy names map.
+        // The last valid policy wins, anywhere in the document. Legacy names map.
         let found = read(
             r#"<head><meta name="Referrer" content="unsafe-url"><meta name="generator" content=" WordPress 6.1 "></head>
             <body><meta name="referrer" content="NEVER"><meta name="referrer" content="bogus">

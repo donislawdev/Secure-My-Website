@@ -1,6 +1,6 @@
 //! Integrity-Policy and Integrity-Policy-Report-Only (Subresource Integrity,
 //! "processing an integrity policy" and "should request be blocked by
-//! integrity policy"). Only some browsers support them; where they do, a
+//! integrity policy"). Only some browsers support them. Where they do, a
 //! script or stylesheet of a covered kind loads only with integrity metadata
 //! and a CORS request, even from the same site.
 
@@ -241,7 +241,7 @@ mod tests {
         )
         .unwrap();
         let enforced = found.enforced.unwrap();
-        // The same-site script counts too; the inline one is never requested.
+        // The same-site script counts too. The inline one is never requested.
         assert_eq!(
             (enforced.destinations.as_slice(), enforced.blocked),
             ([Destination::Script].as_slice(), Some(1))

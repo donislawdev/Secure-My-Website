@@ -3,7 +3,7 @@
 //!
 //! Without a browser there is no telling what was actually loaded or blocked, so
 //! the texts say what browsers do with such an address, not what happened. A
-//! problem found in part of a page is a problem; finding none in part of a page is
+//! problem found in part of a page is a problem. Finding none in part of a page is
 //! only that.
 
 use super::finding;
@@ -380,7 +380,7 @@ mod tests {
             );
         }
         assert_eq!(integrity(None, None).detail_key, "detail.pageNotRead");
-        // An Integrity-Policy that blocks part of the page comes first; one that
+        // An Integrity-Policy that blocks part of the page comes first. One that
         // only reports follows elements the browser refuses on its own.
         use super::super::integrity_policy::{IntegrityPolicies, IntegrityPolicy};
         let blocking = |blocked| IntegrityPolicy {

@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     ObservedSettings,
     export::ReportFormat,
-    test_support::{parse_report, render_report},
+    test_support::{audited, parse_report, render_report},
     text::Language,
 };
 use reqwest::header::HeaderValue;
@@ -15,6 +15,33 @@ struct Case {
     names: Vec<String>,
     duplicates: u16,
     summary: String,
+}
+
+/// The notes each language shows for a case, with how often: once per mode, or never.
+fn expected_notes(case: &Case) -> [(&str, usize); 7] {
+    let has = |key: &str| case.values.iter().any(|value| value == key);
+    let in_both_modes = |shown: bool| if shown { 2 } else { 0 };
+    let default = has("value.cspPolicyWildcard") || case.names.iter().any(|n| n == "default");
+    let duplicates = if has("value.cspPolicyDuplicates") {
+        "csp.policyDuplicates"
+    } else {
+        "csp.policyUnique"
+    };
+    [
+        (case.summary.as_str(), 2),
+        ("csp.policyReportOnly", 1),
+        (
+            "csp.policyNoneMixed",
+            in_both_modes(has("value.cspPolicyNone") && case.values.len() > 1),
+        ),
+        ("csp.policyDefault", in_both_modes(default)),
+        ("csp.policyScope", 2),
+        (
+            "csp.policyOther",
+            in_both_modes(has("value.cspPolicyOther")),
+        ),
+        (duplicates, 2),
+    ]
 }
 
 #[test]
@@ -69,98 +96,32 @@ fn csp_trusted_policies_survive_saved_reports_with_case_sensitive_names_and_inde
                     .is_none()
             );
         }
-        let r = crate::Report {
-            settings,
-            http_version: None,
-            http3_probe: crate::protocol::Http3Probe::NotTested,
-            authentication: crate::auth::RequestAuthentication::None,
-            origin: "https://example.test".into(),
-            http_status: 200,
-            redirects_followed: 0,
-            redirect_stopped: false,
-            header_count: headers.len(),
-            elapsed_ms: 0,
-            findings: crate::evaluate(
-                &reqwest::Url::parse("https://example.test").unwrap(),
-                200,
-                &headers,
-                false,
-            )
-            .unwrap(),
-        };
+        let r = audited(settings, &headers);
         let json = render_report(&r, ReportFormat::Json, Language::En).unwrap();
         assert!(!String::from_utf8_lossy(&json).contains("secret"));
         let reopened = parse_report(&json).unwrap();
         assert_eq!(reopened.findings, r.findings);
         for language in [Language::En, Language::Pl] {
             let rows = reopened.settings.display_rows("csp", language);
+            let rows_with = |line: &str| {
+                rows.iter()
+                    .filter(|(_, text)| text.lines().any(|shown| shown == line))
+                    .count()
+            };
             let md = String::from_utf8(
                 render_report(&reopened, ReportFormat::Markdown, language).unwrap(),
             )
             .unwrap()
             .replace('\\', "");
-            let wildcard = c.values.iter().any(|v| v == "value.cspPolicyWildcard");
-            for (key, count) in [
-                (c.summary.as_str(), 2),
-                ("csp.policyReportOnly", 1),
-                (
-                    "csp.policyNoneMixed",
-                    if c.values.iter().any(|v| v == "value.cspPolicyNone") && c.values.len() > 1 {
-                        2
-                    } else {
-                        0
-                    },
-                ),
-                (
-                    "csp.policyDefault",
-                    if wildcard || c.names.iter().any(|n| n == "default") {
-                        2
-                    } else {
-                        0
-                    },
-                ),
-                ("csp.policyScope", 2),
-                (
-                    "csp.policyOther",
-                    if c.values.iter().any(|v| v == "value.cspPolicyOther") {
-                        2
-                    } else {
-                        0
-                    },
-                ),
-                (
-                    if c.values.iter().any(|v| v == "value.cspPolicyDuplicates") {
-                        "csp.policyDuplicates"
-                    } else {
-                        "csp.policyUnique"
-                    },
-                    2,
-                ),
-            ] {
-                assert_ne!(language.text(key), key);
-                assert_eq!(
-                    rows.iter()
-                        .filter(|(_, text)| text.lines().any(|line| line == language.text(key)))
-                        .count(),
-                    count,
-                    "{}: {key}",
-                    c.input
-                );
-                assert_eq!(
-                    md.matches(language.text(key)).count(),
-                    count,
-                    "{}: {key}",
-                    c.input
-                );
+            for (key, count) in expected_notes(&c) {
+                let note = language.text(key);
+                assert_ne!(note, key);
+                assert_eq!(rows_with(note), count, "{}: {key}", c.input);
+                assert_eq!(md.matches(note).count(), count, "{}: {key}", c.input);
             }
             for name in &c.names {
                 let expected = language.text("csp.policyName").replace("{name}", name);
-                assert_eq!(
-                    rows.iter()
-                        .filter(|(_, text)| text.lines().any(|line| line == expected))
-                        .count(),
-                    2
-                );
+                assert_eq!(rows_with(&expected), 2);
                 assert!(md.contains(&expected));
             }
             assert!(!md.contains(language.text("csp.noneMixed")));

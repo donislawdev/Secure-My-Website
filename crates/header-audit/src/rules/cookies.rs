@@ -580,7 +580,7 @@ impl CookieRecord {
         let mut lines = vec![
             format!(
                 "{} {}",
-                crate::render::status_mark(self.status).text,
+                crate::status_marks::status_mark(self.status).text,
                 t(self.status.key())
             ),
             t("cookie.attributesLine")

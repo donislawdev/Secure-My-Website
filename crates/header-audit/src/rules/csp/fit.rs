@@ -140,7 +140,7 @@ struct Lists<'a> {
 
 impl<'a> Lists<'a> {
     fn read(policy: &'a str) -> Self {
-        // The first directive of a name counts; browsers ignore repeats.
+        // The first directive of a name counts. Browsers ignore repeats.
         let mut found: [Option<&str>; 6] = [None; 6];
         const NAMES: [&str; 6] = [
             "script-src-elem",

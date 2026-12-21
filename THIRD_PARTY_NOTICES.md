@@ -306,7 +306,7 @@ The CLI reads the Windows console mode through windows-sys 0.101.0 and windows-l
 
 The preview adds reqwest 0.13.5, Tauri 2.13.1, tauri-build 2.8.1, serde and serde_json to the Rust graph. The frontend uses React/React DOM 19.3.1 and @tauri-apps/api 2.13.0. Build tools include Vite 8.4.2, TypeScript 7.0.2 and @tauri-apps/cli 2.13.1. Exact resolved dependencies, including platform-specific packages, are recorded in Cargo.lock and package-lock.json. The MIT option is selected for the listed dual MIT/Apache dependencies. TypeScript is Apache-2.0.
 
-The following unmodified MIT texts cover the bundled frontend libraries. Build tools and system webview/TLS components have their own notices. This source preview does not provide an installer or claim a complete target-specific binary distribution notice bundle; packaging must include all notices applicable to the actual shipped dependency graph.
+The following unmodified MIT texts cover the bundled frontend libraries. Build tools and system webview/TLS components have their own notices. This source preview does not provide an installer or claim a complete target-specific binary distribution notice bundle. Packaging must include all notices applicable to the actual shipped dependency graph.
 
 ### react/LICENSE
 

@@ -2,6 +2,8 @@
 //! The target document is never executed. Only the HTML of the final page is
 //! read, within the limits of `page`.
 
+#![forbid(unsafe_code)]
+
 pub mod accepted;
 pub mod auth;
 pub mod certificate;
@@ -24,6 +26,7 @@ pub mod protocol;
 pub mod render;
 mod rules;
 pub mod scan;
+mod status_marks;
 pub mod text;
 mod tls;
 
@@ -339,11 +342,6 @@ pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
 /// Limits here do not claim to bound allocations made inside the HTTP parser.
 pub fn audit(input: &str) -> Result<Report, AuditError> {
     inspect_response(input, None).map(|(report, _)| report)
-}
-
-/// Sends the token only to the exact supplied HTTPS URL. No redirects are followed.
-pub fn audit_with_bearer(input: &str, token: BearerToken) -> Result<Report, AuditError> {
-    inspect_response(input, Some(&token)).map(|(report, _)| report)
 }
 
 #[derive(Clone, Debug, Serialize)]

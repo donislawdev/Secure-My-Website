@@ -21,11 +21,11 @@ quiet otherwise, measured on the owner's Mac for another project on 2026-08-28:
     errSecInternalComponent and leaves the bundle UNSIGNED. An ssh session is a
     security session of its own, so a keychain unlocked in the Mac's own Terminal
     is still locked here, and whether it is locked cannot even be asked over ssh,
-    so the password is asked every time, on the terminal;
+    so the password is asked every time, on the terminal,
   * a notary profile that does not answer, told apart from a locked keychain,
-    which reports the same error;
-  * a certificate that is not the pinned one, read back out of the signed bundle;
-  * a notarisation that came back anything but Accepted;
+    which reports the same error,
+  * a certificate that is not the pinned one, read back out of the signed bundle,
+  * a notarisation that came back anything but Accepted,
   * a ticket that did not staple, a bundle that does not verify strictly, and a
     bundle Gatekeeper rejects when Gatekeeper is on.
 

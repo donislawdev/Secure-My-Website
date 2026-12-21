@@ -670,32 +670,29 @@ fn compare_rejects_invalid_files_and_incompatible_modes_without_partial_output()
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
 }
 
+/// Runs the program and checks that it never prints the names of the report files.
+fn cli_without_paths(args: &[&str]) -> (Option<i32>, String, String) {
+    let (code, stdout, stderr) = cli(args);
+    assert!(!stdout.contains("private-"), "{stdout}");
+    (code, stdout, stderr)
+}
+
+/// The page of [`SCAN_PAGE`] with a cookie browsers reject, which is one more warning.
+const REJECTED_COOKIE_PAGE: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: __Host-sid=private-canary; Secure; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+fn new_warnings(count: usize) -> String {
+    header_audit::text::english("compare.newWarnings").replace("{count}", &count.to_string())
+}
+
 #[test]
 fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     use header_audit::text::english;
-    const PLAIN: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-    const REJECTED_COOKIE: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: __Host-sid=private-canary; Secure; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     let directory = tempfile::tempdir().unwrap();
     let baseline = directory.path().join("private-baseline.json");
     let current = directory.path().join("private-current.json");
     let (baseline, current) = (baseline.to_str().unwrap(), current.to_str().unwrap());
-    let run = |args: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
-            .args(args)
-            .output()
-            .unwrap();
-        let stdout = String::from_utf8(output.stdout).unwrap();
-        assert!(!stdout.contains("private-"), "{stdout}");
-        (
-            output.status.code(),
-            stdout,
-            String::from_utf8(output.stderr).unwrap(),
-        )
-    };
-    let summary =
-        |count: usize| english("compare.newWarnings").replace("{count}", &count.to_string());
-    let (address, worker) = serve_in_order(&[PLAIN, PLAIN, REJECTED_COOKIE]);
-    let (code, stdout, _) = run(&[&address, "--json", "--output", baseline]);
+    let (address, worker) = serve_in_order(&[SCAN_PAGE, SCAN_PAGE, REJECTED_COOKIE_PAGE]);
+    let (code, stdout, _) = cli_without_paths(&[&address, "--json", "--output", baseline]);
     assert_eq!((code, stdout.as_str()), (Some(1), ""));
     let saved: serde_json::Value = report_of(&std::fs::read(baseline).unwrap());
     let warnings = saved["findings"]
@@ -708,14 +705,14 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     let repeated = english("compare.repeatedWarnings").replace("{count}", &warnings.to_string());
 
     // Known warnings alone keep exit code 0, and the output says they are still there.
-    let (code, stdout, stderr) = run(&[&address, "--baseline", baseline]);
+    let (code, stdout, stderr) = cli_without_paths(&[&address, "--baseline", baseline]);
     assert_eq!(code, Some(0), "{stdout}{stderr}");
     for expected in [
         english("compare.baselineTitle"),
         english("compare.baselineNotice"),
         english("compare.thisAudit"),
         english("compare.noChanges"),
-        &summary(0),
+        &new_warnings(0),
         &repeated,
     ] {
         assert!(stdout.contains(expected), "{expected}\n{stdout}");
@@ -724,25 +721,14 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     assert!(!stdout.contains(english("compare.differentContext")));
 
     // The comparison owns stdout, so a report format must go to a file.
-    let (code, stdout, stderr) = run(&[
-        &address,
-        "--baseline",
-        baseline,
-        "--markdown",
-        "--output",
-        "-",
-    ]);
+    let gate = [address.as_str(), "--baseline", baseline];
+    let (code, stdout, stderr) =
+        cli_without_paths(&[&gate[..], &["--markdown", "--output", "-"]].concat());
     assert_eq!((code, stdout.as_str()), (Some(2), ""));
     assert!(stderr.contains(english("error.baselineOutput")));
 
-    let (code, stdout, stderr) = run(&[
-        &address,
-        "--baseline",
-        baseline,
-        "--json",
-        "--output",
-        current,
-    ]);
+    let (code, stdout, stderr) =
+        cli_without_paths(&[&gate[..], &["--json", "--output", current]].concat());
     worker.join().unwrap();
     assert_eq!(code, Some(1), "{stdout}");
     assert!(stderr.contains(english("export.saved")));
@@ -753,25 +739,43 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     let tag = format!("|  {}", english("compare.newWarning"));
     assert!(tagged.ends_with(&tag), "{tagged}");
     assert_eq!(stdout.matches(&tag).count(), 1);
-    assert!(stdout.contains(&summary(1)) && stdout.contains(&repeated));
+    assert!(stdout.contains(&new_warnings(1)) && stdout.contains(&repeated));
     assert!(stdout.contains("Checks with differences: 1 of 20"));
-    let saved = std::fs::read(current).unwrap();
-    assert!(!String::from_utf8_lossy(&saved).contains("private-canary"));
+    let saved = std::fs::read_to_string(current).unwrap();
+    assert!(!saved.contains("private-canary"));
+}
 
-    // The same rule offline, in both directions, while plain comparison stays exit 0.
-    let (code, stdout, _) = run(&["--report", current, "--baseline", baseline]);
+#[test]
+fn baseline_gate_holds_for_saved_reports_in_both_directions() {
+    use header_audit::text::english;
+    let directory = tempfile::tempdir().unwrap();
+    let baseline = directory.path().join("private-baseline.json");
+    let current = directory.path().join("private-current.json");
+    let (baseline, current) = (baseline.to_str().unwrap(), current.to_str().unwrap());
+    let (address, worker) = serve_in_order(&[SCAN_PAGE, REJECTED_COOKIE_PAGE]);
+    for path in [baseline, current] {
+        let (code, stdout, _) = cli_without_paths(&[&address, "--json", "--output", path]);
+        assert_eq!((code, stdout.as_str()), (Some(1), ""));
+    }
+    worker.join().unwrap();
+    let saved = std::fs::read(current).unwrap();
+
+    let (code, stdout, _) = cli_without_paths(&["--report", current, "--baseline", baseline]);
     assert_eq!(code, Some(1));
-    assert!(stdout.contains(english("compare.currentReport")) && stdout.contains(&summary(1)));
+    assert!(stdout.contains(english("compare.currentReport")));
+    assert!(stdout.contains(&new_warnings(1)));
     assert!(stdout.contains(english("import.notice")));
-    let (code, stdout, _) = run(&["--report", baseline, "--baseline", current]);
+    let (code, stdout, _) = cli_without_paths(&["--report", baseline, "--baseline", current]);
     assert_eq!(code, Some(0));
-    assert!(stdout.contains(&summary(0)) && !stdout.contains(&tag));
-    let (code, stdout, _) = run(&["--report", current, "--compare", baseline]);
+    assert!(stdout.contains(&new_warnings(0)));
+    let tag = format!("|  {}", english("compare.newWarning"));
+    assert!(!stdout.contains(&tag));
+    // A plain comparison is no gate.
+    let (code, stdout, _) = cli_without_paths(&["--report", current, "--compare", baseline]);
     assert_eq!(code, Some(0));
     assert!(stdout.contains(english("compare.title")));
-    assert!(
-        !stdout.contains(english("compare.baselineTitle")) && !stdout.contains("New warnings:")
-    );
+    assert!(!stdout.contains(english("compare.baselineTitle")));
+    assert!(!stdout.contains("New warnings:"));
     assert_eq!(std::fs::read(current).unwrap(), saved);
 }
 

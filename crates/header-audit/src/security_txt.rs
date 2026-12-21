@@ -1,7 +1,7 @@
 //! The site's security.txt (RFC 9116), read once per host in a scan.
 //!
 //! One GET of https://<origin>/.well-known/security.txt, without a token.
-//! Redirects are followed with the audit's limits, but only inside the origin; any
+//! Redirects are followed with the audit's limits, but only inside the origin. Any
 //! other target is recorded and not requested (RFC 9116 section 5.2). The file is
 //! read within the limits RFC 9116 section 5.4 suggests, and only its fields are
 //! kept: the first contacts, the expiry as written, and counts.

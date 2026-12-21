@@ -10,7 +10,7 @@ pub(crate) fn stdout_admitted(start: InputStart, through: usize, input_accepted:
     }
 }
 
-/// Project admission from verified observations; this owns no I/O or byte copies.
+/// Project admission from verified observations. This owns no I/O or byte copies.
 pub(crate) fn input_gate(
     start: InputStart,
     stdout_bytes: usize,

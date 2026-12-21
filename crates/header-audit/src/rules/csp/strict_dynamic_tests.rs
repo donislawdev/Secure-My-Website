@@ -1,5 +1,10 @@
 use super::*;
-use crate::{ObservedSettings, export::ReportFormat, test_support::parse_report, text::Language};
+use crate::{
+    ObservedSettings,
+    export::ReportFormat,
+    test_support::{audited, parse_report},
+    text::Language,
+};
 use reqwest::header::HeaderValue;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -49,25 +54,7 @@ fn csp_strict_dynamic_notes_follow_selected_lists_through_saved_reports() {
             "{}",
             case.input
         );
-        let report = crate::Report {
-            settings,
-            http_version: None,
-            http3_probe: crate::protocol::Http3Probe::NotTested,
-            authentication: crate::auth::RequestAuthentication::None,
-            origin: "https://example.test".into(),
-            http_status: 200,
-            redirects_followed: 0,
-            redirect_stopped: false,
-            header_count: headers.len(),
-            elapsed_ms: 0,
-            findings: crate::evaluate(
-                &reqwest::Url::parse("https://example.test").unwrap(),
-                200,
-                &headers,
-                false,
-            )
-            .unwrap(),
-        };
+        let report = audited(settings, &headers);
         let json =
             crate::test_support::render_report(&report, ReportFormat::Json, Language::En).unwrap();
         assert!(

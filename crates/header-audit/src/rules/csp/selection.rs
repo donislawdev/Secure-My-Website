@@ -42,19 +42,153 @@ pub(super) struct SourceNotes {
     pub(super) assessments: Vec<(&'static str, String)>,
 }
 
+/// Label keys of the uses one source list answers for, in catalog order.
+type Labels<'a> = Vec<&'a str>;
+
 #[derive(Default)]
 struct AttributeHashNotes<'a> {
-    labels: Vec<&'a str>,
+    labels: Labels<'a>,
     no_hash: bool,
-    broad_labels: Vec<&'a str>,
+    broad_labels: Labels<'a>,
+}
+
+/// The catalog's uses, gathered under the directive whose source list answers for each.
+#[derive(Default)]
+struct Selection<'a> {
+    /// Directive (none when no list applies), whether it is a fallback, and the uses.
+    groups: Vec<(Option<&'a str>, bool, Labels<'a>)>,
+    /// Uses where a nonce or hash overrides 'unsafe-inline', and whether one is an attribute.
+    inline: BTreeMap<&'a str, (Labels<'a>, bool)>,
+    strict_dynamic: BTreeMap<&'a str, Vec<&'a str>>,
+    attribute_hashes: BTreeMap<&'a str, AttributeHashNotes<'a>>,
+    /// The directive that decides whether scripts may compile code from strings.
+    compilation: Option<&'a str>,
+}
+
+fn has(values: &[String], key: &str) -> bool {
+    values.iter().any(|value| value == key)
+}
+
+fn has_nonce_or_hash(values: &[String]) -> bool {
+    has(values, "value.cspNonce") || has(values, "value.cspHash")
+}
+
+impl<'a> Selection<'a> {
+    fn add(&mut self, context: &'a Context, name: Option<&'a str>, fallback: bool) {
+        match self
+            .groups
+            .iter_mut()
+            .find(|(n, f, _)| *n == name && *f == fallback)
+        {
+            Some(group) => group.2.push(&context.label_key),
+            None => self.groups.push((name, fallback, vec![&context.label_key])),
+        }
+        if context.compilation {
+            self.compilation = name;
+        }
+    }
+
+    /// What the keywords of the selected list mean for this use.
+    fn add_keywords(&mut self, context: &'a Context, name: &'a str, values: &[String]) {
+        if context.inline_attribute && has(values, "value.cspUnsafeHashes") {
+            self.add_attribute_hashes(context, name, values);
+        }
+        // This keyword has effects even when no nonce or hash was recognized.
+        if let Some(key) = &context.strict_dynamic_note_key
+            && has(values, "value.cspStrictDynamic")
+        {
+            let keys = self.strict_dynamic.entry(name).or_default();
+            keys.push(key);
+            if !context.inline_attribute {
+                keys.push("csp.strictDynamicTrust");
+                if !has_nonce_or_hash(values) {
+                    keys.push("csp.strictDynamicNoSeed");
+                }
+            }
+        }
+        // Grammar categories establish this override, not content matches or strength.
+        if let Some(label) = &context.inline_label_key
+            && has(values, "value.cspInline")
+            && has_nonce_or_hash(values)
+        {
+            let (labels, attributes) = self.inline.entry(name).or_default();
+            labels.push(label);
+            *attributes |= context.inline_attribute;
+        }
+    }
+
+    fn add_attribute_hashes(&mut self, context: &'a Context, name: &'a str, values: &[String]) {
+        let group = self.attribute_hashes.entry(name).or_default();
+        group.labels.push(&context.label_key);
+        group.no_hash = !has(values, "value.cspHash");
+        // A style attribute does not inherit script strict-dynamic rules.
+        let inline_overridden = has_nonce_or_hash(values)
+            || (context.strict_dynamic_note_key.is_some() && has(values, "value.cspStrictDynamic"));
+        if has(values, "value.cspInline") && !inline_overridden {
+            group.broad_labels.push(&context.label_key);
+        }
+    }
+}
+
+/// The notes of one policy, each on its own line under its directive.
+struct NoteWriter {
+    language: Language,
+    directives: BTreeMap<&'static str, String>,
+}
+
+impl NoteWriter {
+    fn push(&mut self, name: &'static str, note: &str) {
+        let text = self.directives.entry(name).or_default();
+        text.push('\n');
+        text.push_str(note);
+    }
+
+    fn push_key(&mut self, name: &'static str, key: &str) {
+        self.push(name, self.language.text(key));
+    }
+
+    fn push_with_contexts(&mut self, name: &'static str, key: &str, labels: &[&str]) {
+        let contexts = self.contexts(labels);
+        let note = self.language.text(key).replace("{contexts}", &contexts);
+        self.push(name, &note);
+    }
+
+    fn contexts(&self, labels: &[&str]) -> String {
+        let labels: Vec<_> = labels.iter().map(|key| self.language.text(key)).collect();
+        labels.join(", ")
+    }
+
+    /// What 'unsafe-eval' and 'wasm-unsafe-eval' do in each directive that has them.
+    fn push_compilation(&mut self, policy: &Policy, compilation: Option<&str>) {
+        for name in super::DIRECTIVES {
+            let Some(values) = policy.directives.get(name) else {
+                continue;
+            };
+            let broad = has(values, "value.cspEval");
+            let wasm = has(values, "value.cspWasmEval");
+            if !broad && !wasm {
+                continue;
+            }
+            if Some(name) != compilation {
+                self.push_key(name, "csp.evalNotSelected");
+                continue;
+            }
+            let effect = if broad {
+                "csp.evalBroad"
+            } else {
+                "csp.evalWasm"
+            };
+            self.push_key(name, effect);
+            if broad && wasm {
+                self.push_key(name, "csp.evalWasmRedundant");
+            }
+            self.push_key(name, "csp.evalScope");
+        }
+    }
 }
 
 pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
-    let mut groups: Vec<(Option<&str>, bool, Vec<&str>)> = Vec::new();
-    let mut inline_groups: BTreeMap<&str, (Vec<&str>, bool)> = BTreeMap::new();
-    let mut strict_dynamic_groups: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    let mut hash_groups: BTreeMap<&str, AttributeHashNotes<'_>> = BTreeMap::new();
-    let mut compilation_source = None;
+    let mut selection = Selection::default();
     let mut assessments = Vec::new();
     for context in contexts() {
         // Presence, not the source-list contents, stops fallback resolution.
@@ -63,191 +197,75 @@ pub(super) fn source_notes(policy: &Policy, language: Language) -> SourceNotes {
             .iter()
             .position(|name| policy.directives.contains_key(name));
         let name = selected.map(|i| context.chain[i].as_str());
-        let fallback = selected.is_some_and(|i| i > 0);
         if let Some(assessment) = &context.url_assessment {
-            let value = name.map_or_else(
-                || language.text(&assessment.missing_key).to_owned(),
-                |name| {
-                    language
-                        .text("csp.urlSelected")
-                        .replace(
-                            "{assessment}",
-                            language.text(url_assessment_key(&policy.directives[name])),
-                        )
-                        .replace("{name}", name)
-                },
-            );
+            let value = assess_urls(assessment, name, policy, language);
             assessments.push((assessment.label_key.as_str(), value));
         }
-        if context.compilation {
-            compilation_source = name;
-        }
-        if let Some(name) = name.filter(|_| context.inline_attribute) {
-            let values = &policy.directives[name];
-            if values.iter().any(|key| key == "value.cspUnsafeHashes") {
-                let has_hash = values.iter().any(|key| key == "value.cspHash");
-                let group = hash_groups.entry(name).or_default();
-                group.labels.push(&context.label_key);
-                group.no_hash = !has_hash;
-                // A style attribute does not inherit script strict-dynamic rules.
-                let inline_overridden = has_hash
-                    || values.iter().any(|key| key == "value.cspNonce")
-                    || (context.strict_dynamic_note_key.is_some()
-                        && values.iter().any(|key| key == "value.cspStrictDynamic"));
-                if values.iter().any(|key| key == "value.cspInline") && !inline_overridden {
-                    group.broad_labels.push(&context.label_key);
-                }
-            }
-        }
-        if let (Some(name), Some(key)) = (name, &context.strict_dynamic_note_key) {
-            let values = &policy.directives[name];
-            // This keyword has effects even when no nonce or hash was recognized.
-            if values.iter().any(|value| value == "value.cspStrictDynamic") {
-                let keys = strict_dynamic_groups.entry(name).or_default();
-                keys.push(key);
-                if !context.inline_attribute {
-                    keys.push("csp.strictDynamicTrust");
-                    if !values
-                        .iter()
-                        .any(|value| matches!(value.as_str(), "value.cspNonce" | "value.cspHash"))
-                    {
-                        keys.push("csp.strictDynamicNoSeed");
-                    }
-                }
-            }
-        }
-        if let (Some(name), Some(label)) = (name, &context.inline_label_key) {
-            let values = &policy.directives[name];
-            // Grammar categories establish this override, not content matches or strength.
-            if values.iter().any(|key| key == "value.cspInline")
-                && values
-                    .iter()
-                    .any(|key| matches!(key.as_str(), "value.cspNonce" | "value.cspHash"))
-            {
-                let group = inline_groups.entry(name).or_default();
-                group.0.push(label);
-                group.1 |= context.inline_attribute;
-            }
-        }
-        if let Some(group) = groups
-            .iter_mut()
-            .find(|(n, f, _)| *n == name && *f == fallback)
-        {
-            group.2.push(&context.label_key);
-        } else {
-            groups.push((name, fallback, vec![&context.label_key]));
-        }
-    }
-    let mut notes = SourceNotes {
-        directives: BTreeMap::new(),
-        absent: None,
-        assessments,
-    };
-    for (name, fallback, labels) in groups {
-        let contexts = labels
-            .iter()
-            .map(|k| language.text(k))
-            .collect::<Vec<_>>()
-            .join(", ");
+        selection.add(context, name, selected.is_some_and(|i| i > 0));
         if let Some(name) = name {
-            let note = language
-                .text(if fallback {
-                    "csp.sourceFallback"
-                } else {
-                    "csp.sourceDirect"
-                })
-                .replace("{contexts}", &contexts);
-            let text = notes.directives.entry(name).or_default();
-            text.push('\n');
-            text.push_str(&note);
-        } else {
-            notes.absent = Some(contexts);
+            selection.add_keywords(context, name, &policy.directives[name]);
         }
     }
-    for (name, (labels, attributes)) in inline_groups {
-        let contexts = labels
-            .iter()
-            .map(|k| language.text(k))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let text = notes.directives.entry(name).or_default();
-        text.push('\n');
-        text.push_str(
-            &language
-                .text("csp.inlineOverride")
-                .replace("{contexts}", &contexts),
-        );
+
+    let mut notes = NoteWriter {
+        language,
+        directives: BTreeMap::new(),
+    };
+    let mut absent = None;
+    for (name, fallback, labels) in selection.groups {
+        let key = if fallback {
+            "csp.sourceFallback"
+        } else {
+            "csp.sourceDirect"
+        };
+        match name {
+            Some(name) => notes.push_with_contexts(name, key, &labels),
+            None => absent = Some(notes.contexts(&labels)),
+        }
+    }
+    for (name, (labels, attributes)) in selection.inline {
+        notes.push_with_contexts(name, "csp.inlineOverride", &labels);
         if attributes {
-            text.push('\n');
-            text.push_str(language.text("csp.inlineAttributes"));
+            notes.push_key(name, "csp.inlineAttributes");
         }
     }
-    for (name, keys) in strict_dynamic_groups {
-        let text = notes.directives.entry(name).or_default();
+    for (name, keys) in selection.strict_dynamic {
         for key in keys {
-            text.push('\n');
-            text.push_str(language.text(key));
+            notes.push_key(name, key);
         }
     }
-    for (
-        name,
-        AttributeHashNotes {
-            labels,
-            no_hash,
-            broad_labels,
-        },
-    ) in hash_groups
-    {
-        let text = notes.directives.entry(name).or_default();
-        for (key, labels, show) in [
-            ("csp.unsafeHashesAttributes", &labels, true),
-            ("csp.unsafeHashesNoHash", &labels, no_hash),
-            (
-                "csp.unsafeHashesBroadInline",
-                &broad_labels,
-                !broad_labels.is_empty(),
-            ),
-        ] {
-            if show {
-                let contexts = labels
-                    .iter()
-                    .map(|k| language.text(k))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                text.push('\n');
-                text.push_str(&language.text(key).replace("{contexts}", &contexts));
-            }
+    for (name, group) in selection.attribute_hashes {
+        notes.push_with_contexts(name, "csp.unsafeHashesAttributes", &group.labels);
+        if group.no_hash {
+            notes.push_with_contexts(name, "csp.unsafeHashesNoHash", &group.labels);
+        }
+        if !group.broad_labels.is_empty() {
+            notes.push_with_contexts(name, "csp.unsafeHashesBroadInline", &group.broad_labels);
         }
     }
-    for name in super::DIRECTIVES {
-        let Some(values) = policy.directives.get(name) else {
-            continue;
-        };
-        let broad = values.iter().any(|key| key == "value.cspEval");
-        let wasm = values.iter().any(|key| key == "value.cspWasmEval");
-        if !broad && !wasm {
-            continue;
-        }
-        let text = notes.directives.entry(name).or_default();
-        let mut append = |key| {
-            text.push('\n');
-            text.push_str(language.text(key));
-        };
-        if Some(name) != compilation_source {
-            append("csp.evalNotSelected");
-        } else {
-            append(if broad {
-                "csp.evalBroad"
-            } else {
-                "csp.evalWasm"
-            });
-            if broad && wasm {
-                append("csp.evalWasmRedundant");
-            }
-            append("csp.evalScope");
-        }
+    notes.push_compilation(policy, selection.compilation);
+    SourceNotes {
+        directives: notes.directives,
+        absent,
+        assessments,
     }
-    notes
+}
+
+/// Where one use may load from, in words, and the directive that says so.
+fn assess_urls(
+    assessment: &UrlAssessment,
+    name: Option<&str>,
+    policy: &Policy,
+    language: Language,
+) -> String {
+    let Some(name) = name else {
+        return language.text(&assessment.missing_key).to_owned();
+    };
+    let key = url_assessment_key(&policy.directives[name]);
+    language
+        .text("csp.urlSelected")
+        .replace("{assessment}", language.text(key))
+        .replace("{name}", name)
 }
 
 // Classify recorded URL declarations conservatively, without matching a target URL.
@@ -285,39 +303,17 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn csp_source_catalog_has_complete_translations_and_inspected_directives() {
+    fn csp_source_catalog_lists_inspected_directives_and_their_fallbacks() {
+        let count = |wanted: fn(&Context) -> bool| contexts().iter().filter(|c| wanted(c)).count();
+        assert_eq!(contexts().len(), 15);
+        assert_eq!(count(|c| c.url_assessment.is_some()), 3);
+        assert_eq!(count(|c| c.compilation), 1);
+        assert_eq!(count(|c| c.inline_label_key.is_some()), 4);
+        assert_eq!(count(|c| c.inline_attribute), 2);
+        assert_eq!(count(|c| c.strict_dynamic_note_key.is_some()), 2);
         let mut labels = BTreeSet::new();
         let mut primaries = BTreeSet::new();
-        assert_eq!(contexts().len(), 15);
-        assert_eq!(
-            contexts()
-                .iter()
-                .filter(|c| c.url_assessment.is_some())
-                .count(),
-            3
-        );
-        assert_eq!(contexts().iter().filter(|c| c.compilation).count(), 1);
-        assert_eq!(
-            contexts()
-                .iter()
-                .filter(|c| c.inline_label_key.is_some())
-                .count(),
-            4
-        );
-        assert_eq!(contexts().iter().filter(|c| c.inline_attribute).count(), 2);
-        assert_eq!(
-            contexts()
-                .iter()
-                .filter(|c| c.strict_dynamic_note_key.is_some())
-                .count(),
-            2
-        );
         for context in contexts() {
-            if context.compilation {
-                assert_eq!(context.chain, ["script-src", "default-src"]);
-                assert!(context.inline_label_key.is_none());
-                assert!(context.strict_dynamic_note_key.is_none());
-            }
             assert!(labels.insert(&context.label_key));
             assert!(primaries.insert(&context.chain[0]));
             if matches!(context.chain[0].as_str(), "base-uri" | "form-action") {
@@ -333,31 +329,50 @@ mod tests {
             for name in &context.chain {
                 assert!(super::super::DIRECTIVES.contains(&name.as_str()));
             }
-            for language in [Language::En, Language::Pl] {
-                if let Some(assessment) = &context.url_assessment {
-                    assert_ne!(language.text(&assessment.label_key), assessment.label_key);
-                    assert_ne!(
-                        language.text(&assessment.missing_key),
-                        assessment.missing_key
-                    );
-                    assert!(matches!(
-                        context.chain[0].as_str(),
-                        "object-src" | "base-uri" | "form-action"
-                    ));
-                }
-                assert_ne!(language.text(&context.label_key), context.label_key);
-                if let Some(key) = &context.inline_label_key {
-                    assert_ne!(language.text(key), key);
-                }
-                if let Some(key) = &context.strict_dynamic_note_key {
-                    assert_ne!(language.text(key), key);
-                    assert!(matches!(
-                        context.chain[0].as_str(),
-                        "script-src-elem" | "script-src-attr"
-                    ));
-                }
+        }
+    }
+
+    #[test]
+    fn csp_source_catalog_gives_each_directive_only_the_notes_that_apply() {
+        let only = |context: &Context, directives: &[&str]| {
+            assert!(
+                directives.contains(&context.chain[0].as_str()),
+                "{:?}",
+                context.chain
+            );
+        };
+        for context in contexts() {
+            if context.compilation {
+                assert_eq!(context.chain, ["script-src", "default-src"]);
+                assert!(context.inline_label_key.is_none());
+                assert!(context.strict_dynamic_note_key.is_none());
+            }
+            if context.url_assessment.is_some() {
+                only(context, &["object-src", "base-uri", "form-action"]);
+            }
+            if context.strict_dynamic_note_key.is_some() {
+                only(context, &["script-src-elem", "script-src-attr"]);
             }
             assert!(!context.inline_attribute || context.inline_label_key.is_some());
+        }
+    }
+
+    #[test]
+    fn csp_source_catalog_has_complete_translations() {
+        for context in contexts() {
+            let assessment = context.url_assessment.as_ref();
+            let keys = [
+                Some(&context.label_key),
+                context.inline_label_key.as_ref(),
+                context.strict_dynamic_note_key.as_ref(),
+                assessment.map(|a| &a.label_key),
+                assessment.map(|a| &a.missing_key),
+            ];
+            for key in keys.into_iter().flatten() {
+                for language in [Language::En, Language::Pl] {
+                    assert_ne!(language.text(key), key);
+                }
+            }
         }
     }
 }

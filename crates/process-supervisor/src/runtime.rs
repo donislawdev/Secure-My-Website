@@ -95,6 +95,36 @@ struct Control {
     pending: Option<Request>,
 }
 
+impl RuntimeSnapshot {
+    /// Takes in what one poll of the process said. A process that is not confirmed to
+    /// have ended closes the runtime and keeps its slot until it settles.
+    fn record(&mut self, shared: &Shared, polled: &Poll<DriveResult>, running: ProcessReport) {
+        match polled {
+            Poll::Ready(DriveResult::Unconfirmed(report)) => {
+                shared.closing.store(true, Ordering::Release);
+                self.runtime = RuntimePhase::Closing;
+                self.slot = SlotPhase::Quarantined;
+                self.quarantine_latched = true;
+                self.observation = Some(RunObservation::Unconfirmed(*report));
+            }
+            Poll::Ready(DriveResult::Settled(report)) => {
+                self.observation = Some(RunObservation::Settled(*report));
+            }
+            Poll::Pending if !self.quarantine_latched => {
+                let ending =
+                    shared.stop.load(Ordering::Acquire) || shared.closing.load(Ordering::Acquire);
+                self.slot = if ending {
+                    SlotPhase::Stopping
+                } else {
+                    SlotPhase::Running
+                };
+                self.observation = Some(RunObservation::Running(running));
+            }
+            Poll::Pending => {}
+        }
+    }
+}
+
 struct JoinState {
     handle: Option<JoinHandle<()>>,
     result: RuntimeJoin,
@@ -502,33 +532,7 @@ fn worker<F: Factory>(shared: Arc<Shared>, mut factory: F) {
                     let snapshot = owner.snapshot();
                     if let Ok(mut control) = shared.control() {
                         debug_assert_eq!(control.snapshot.generation, generation);
-                        match polled {
-                            Poll::Ready(DriveResult::Unconfirmed(report)) => {
-                                shared.closing.store(true, Ordering::Release);
-                                control.snapshot.runtime = RuntimePhase::Closing;
-                                control.snapshot.slot = SlotPhase::Quarantined;
-                                control.snapshot.quarantine_latched = true;
-                                control.snapshot.observation =
-                                    Some(RunObservation::Unconfirmed(report));
-                            }
-                            Poll::Ready(DriveResult::Settled(report)) => {
-                                control.snapshot.observation =
-                                    Some(RunObservation::Settled(report));
-                            }
-                            Poll::Pending => {
-                                if !control.snapshot.quarantine_latched {
-                                    control.snapshot.slot = if shared.stop.load(Ordering::Acquire)
-                                        || shared.closing.load(Ordering::Acquire)
-                                    {
-                                        SlotPhase::Stopping
-                                    } else {
-                                        SlotPhase::Running
-                                    };
-                                    control.snapshot.observation =
-                                        Some(RunObservation::Running(snapshot));
-                                }
-                            }
-                        }
+                        control.snapshot.record(&shared, &polled, snapshot);
                     }
                     if matches!(polled, Poll::Ready(DriveResult::Settled(_))) {
                         Poll::Ready(())

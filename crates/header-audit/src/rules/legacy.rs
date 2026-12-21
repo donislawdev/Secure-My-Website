@@ -67,7 +67,7 @@ pub enum XssMode {
     Off,
     /// 1: the browser removes the parts of a page it suspects.
     Filter,
-    /// 1; mode=block: the browser does not show a page it suspects.
+    /// `1; mode=block`: the browser does not show a page it suspects.
     Block,
     /// A value outside the syntax those browsers documented.
     Unreadable,

@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     ObservedSettings,
     export::ReportFormat,
-    test_support::{parse_report, render_report},
+    test_support::{audited, parse_report, render_report},
     text::Language,
 };
 use reqwest::header::HeaderValue;
@@ -59,25 +59,7 @@ fn csp_trusted_types_survive_json_and_markdown_without_retaining_other_tokens() 
                     .is_none()
             );
         }
-        let report = crate::Report {
-            settings,
-            http_version: None,
-            http3_probe: crate::protocol::Http3Probe::NotTested,
-            authentication: crate::auth::RequestAuthentication::None,
-            origin: "https://example.test".into(),
-            http_status: 200,
-            redirects_followed: 0,
-            redirect_stopped: false,
-            header_count: headers.len(),
-            elapsed_ms: 0,
-            findings: crate::evaluate(
-                &reqwest::Url::parse("https://example.test").unwrap(),
-                200,
-                &headers,
-                false,
-            )
-            .unwrap(),
-        };
+        let report = audited(settings, &headers);
         let json = render_report(&report, ReportFormat::Json, Language::En).unwrap();
         assert!(!String::from_utf8_lossy(&json).contains("secret"));
         let reopened = parse_report(&json).unwrap();

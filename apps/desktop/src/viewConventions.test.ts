@@ -91,7 +91,7 @@ test("the guards fail on planted violations", () => {
 });
 
 test("stylesheets take every design value from the tokens", () => {
-  // tokens.css and palette.css hold the values; fonts.css names the font files.
+  // tokens.css and palette.css hold the values, and fonts.css names the font files.
   const sheets = [
     ...files(source, ".css").filter((path) => !path.endsWith(join("theme", "fonts.css"))),
     fileURLToPath(new URL("../../../resources/report.css", import.meta.url)),
@@ -105,7 +105,7 @@ test("views have no inline styles, raw HTML, colours or untranslated text", () =
   const views = files(source, ".tsx");
   assert.ok(views.length >= 15, "the guard must see the views");
   for (const path of views) {
-    // The catalogue is a developer view; its section names are not product text.
+    // The catalogue is a developer view, so its section names are not product text.
     const catalogue = relative(source, path).startsWith("catalog");
     assert.deepEqual(
       viewViolations(readFileSync(path, "utf8"), catalogue),
