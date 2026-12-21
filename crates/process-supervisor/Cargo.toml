@@ -9,7 +9,7 @@ description = "Bounded supervision of one explicitly owned child process"
 test-support = []
 
 [dependencies]
-tokio = { version = "=1.54.1", default-features = false, features = ["process", "rt", "time"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["process", "rt", "time"] }
 
 [lints]
 workspace = true
