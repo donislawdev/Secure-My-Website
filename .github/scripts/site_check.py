@@ -170,7 +170,7 @@ class Site:
         return target
 
     def pages(self) -> list[Path]:
-        return sorted(p for p in self.root.rglob("*.html"))
+        return sorted(self.root.rglob("*.html"))
 
 
 def page_problems(site: Site, path: Path, page: Page) -> list[str]:

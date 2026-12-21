@@ -588,6 +588,134 @@ impl Window {
     }
 }
 
+/// What decides how long a cache may keep the response, for a browser and for a cache
+/// shared by many visitors.
+struct Storage {
+    no_store: bool,
+    public: bool,
+    must_revalidate: bool,
+    /// RFC 9111 section 3: something lets any cache store the response.
+    storable: bool,
+    max_age: Option<u64>,
+    s_maxage: Option<u64>,
+    stale_while_revalidate: Option<u64>,
+    stale_if_error: Option<u64>,
+    expiry: Option<Expiry>,
+    /// Whether a lifetime came from Expires.
+    expires_used: bool,
+    vary: Vary,
+}
+
+impl Storage {
+    fn read(status: u16, headers: &HeaderMap, now: i64, read: &mut Directives) -> Self {
+        let no_store_sent = read.has(Directive::NoStore);
+        // RFC 9111 section 5.2.2.3: caches that know the status code ignore no-store.
+        let no_store = no_store_sent && !read.has(Directive::MustUnderstand);
+        if no_store_sent && !no_store {
+            read.note(Note::MustUnderstand);
+        }
+        let public = read.has(Directive::Public);
+        let max_age = read.lifetime(Directive::MaxAge);
+        let expiry = expiry(headers, now);
+        Self {
+            no_store,
+            public,
+            must_revalidate: read.has(Directive::MustRevalidate),
+            storable: public
+                || expiry.is_some()
+                || max_age.is_some()
+                || HEURISTIC_STATUS.contains(&status),
+            max_age,
+            s_maxage: read.lifetime(Directive::SMaxage),
+            stale_while_revalidate: read.lifetime(Directive::StaleWhileRevalidate),
+            stale_if_error: read.lifetime(Directive::StaleIfError),
+            expiry,
+            expires_used: false,
+            vary: vary(headers, read),
+        }
+    }
+
+    /// How long a stored response is used: `lifetime`, or else what Expires gives.
+    fn reuse(
+        &mut self,
+        lifetime: Option<u64>,
+        stale_allowed: bool,
+        read: &mut Directives,
+    ) -> Reuse {
+        let lifetime = lifetime.or_else(|| {
+            self.expires_used |= self.expiry.is_some();
+            self.expiry.as_ref().map(|expiry| expiry.seconds)
+        });
+        Window {
+            no_cache: read.no_cache,
+            lifetime,
+            stale_allowed: stale_allowed && !read.no_cache && !self.must_revalidate,
+            stale_while_revalidate: self.stale_while_revalidate,
+            stale_if_error: self.stale_if_error,
+        }
+        .reuse(read)
+    }
+
+    fn browser(&mut self, read: &mut Directives) -> Reuse {
+        if self.no_store || !(self.storable || read.has(Directive::Private)) {
+            Reuse::NotStored
+        } else if self.vary.all {
+            Reuse::AfterCheck
+        } else {
+            self.reuse(self.max_age, true, read)
+        }
+    }
+
+    fn shared(&mut self, token: bool, read: &mut Directives) -> Reuse {
+        let s_maxage = self.s_maxage.is_some();
+        // Section 3.5: a shared cache reuses a response to a request with
+        // Authorization only when public, s-maxage or must-revalidate allows it.
+        let refused = token && !(self.public || s_maxage || self.must_revalidate);
+        if self.no_store || read.private || refused || !(self.storable || s_maxage) {
+            Reuse::NotStored
+        } else if self.vary.all {
+            Reuse::AfterCheck
+        } else if token && self.vary.authorization {
+            Reuse::PerToken
+        } else {
+            let stale_allowed = !s_maxage && !read.has(Directive::ProxyRevalidate);
+            self.reuse(self.s_maxage.or(self.max_age), stale_allowed, read)
+        }
+    }
+
+    /// Notes what the reader should know about the headers that were used.
+    fn note(&self, stored: bool, headers: &HeaderMap, read: &mut Directives) {
+        if self.vary.all && stored {
+            read.note(Note::VaryAll);
+        }
+        if self.expires_used
+            && let Some(expiry) = &self.expiry
+        {
+            if expiry.invalid {
+                read.note(Note::InvalidLifetime);
+            }
+            if expiry.repeated {
+                read.note(Note::Repeated);
+            }
+        }
+        if !self.no_store && pragma_no_cache(headers) {
+            read.note(Note::Pragma);
+        }
+    }
+}
+
+/// How a shared cache reuses the cookie the response sets. Vary: Cookie does not help
+/// here: the next visitor without a cookie matches the stored response that sets one.
+fn cookie_reuse(shared: &Reuse, read: &Directives) -> Reuse {
+    if read.private_cookie {
+        Reuse::NotStored
+    } else if read.no_cache_cookie && matches!(shared, Reuse::Heuristic | Reuse::Reuses(_)) {
+        Reuse::AfterCheck
+    } else {
+        shared.clone()
+    }
+}
+
 /// The policy, and whether no-store applies to it.
 fn inspect(
     token: bool,
@@ -597,93 +725,12 @@ fn inspect(
     now: i64,
 ) -> (CachePolicy, bool) {
     let mut read = Directives::read(headers);
-    let no_store_sent = read.has(Directive::NoStore);
-    // RFC 9111 section 5.2.2.3: caches that know the status code ignore no-store.
-    let no_store = no_store_sent && !read.has(Directive::MustUnderstand);
-    if no_store_sent && !no_store {
-        read.note(Note::MustUnderstand);
-    }
-    let public = read.has(Directive::Public);
-    let must_revalidate = read.has(Directive::MustRevalidate);
-    let max_age = read.lifetime(Directive::MaxAge);
-    let s_maxage = read.lifetime(Directive::SMaxage);
-    let stale_while_revalidate = read.lifetime(Directive::StaleWhileRevalidate);
-    let stale_if_error = read.lifetime(Directive::StaleIfError);
-    let expiry = expiry(headers, now);
-    let vary = vary(headers, &mut read);
-    // RFC 9111 section 3: what lets any cache store the response.
-    let storable =
-        public || expiry.is_some() || max_age.is_some() || HEURISTIC_STATUS.contains(&status);
-    let mut expires_used = false;
-    let mut from_expires = || {
-        expires_used |= expiry.is_some();
-        expiry.as_ref().map(|expiry| expiry.seconds)
-    };
-
-    let browser = if no_store || !(storable || read.has(Directive::Private)) {
-        Reuse::NotStored
-    } else if vary.all {
-        Reuse::AfterCheck
-    } else {
-        Window {
-            no_cache: read.no_cache,
-            lifetime: max_age.or_else(&mut from_expires),
-            stale_allowed: !(read.no_cache || must_revalidate),
-            stale_while_revalidate,
-            stale_if_error,
-        }
-        .reuse(&mut read)
-    };
-    // Section 3.5: a shared cache reuses a response to a request with
-    // Authorization only when public, s-maxage or must-revalidate allows it.
-    let shared = if no_store
-        || read.private
-        || (token && !(public || s_maxage.is_some() || must_revalidate))
-        || !(storable || s_maxage.is_some())
-    {
-        Reuse::NotStored
-    } else if vary.all {
-        Reuse::AfterCheck
-    } else if token && vary.authorization {
-        Reuse::PerToken
-    } else {
-        Window {
-            no_cache: read.no_cache,
-            lifetime: s_maxage.or(max_age).or_else(&mut from_expires),
-            stale_allowed: !(read.no_cache
-                || must_revalidate
-                || read.has(Directive::ProxyRevalidate)
-                || s_maxage.is_some()),
-            stale_while_revalidate,
-            stale_if_error,
-        }
-        .reuse(&mut read)
-    };
-    // Vary: Cookie does not help here: the next visitor without a cookie
-    // matches the stored response that sets one.
-    let shared_cookie = sets_cookie.then(|| {
-        if read.private_cookie {
-            Reuse::NotStored
-        } else if read.no_cache_cookie && matches!(shared, Reuse::Heuristic | Reuse::Reuses(_)) {
-            Reuse::AfterCheck
-        } else {
-            shared.clone()
-        }
-    });
-    if vary.all && (browser != Reuse::NotStored || shared != Reuse::NotStored) {
-        read.note(Note::VaryAll);
-    }
-    if expires_used && let Some(expiry) = &expiry {
-        if expiry.invalid {
-            read.note(Note::InvalidLifetime);
-        }
-        if expiry.repeated {
-            read.note(Note::Repeated);
-        }
-    }
-    if !no_store && pragma_no_cache(headers) {
-        read.note(Note::Pragma);
-    }
+    let mut storage = Storage::read(status, headers, now, &mut read);
+    let browser = storage.browser(&mut read);
+    let shared = storage.shared(token, &mut read);
+    let shared_cookie = sets_cookie.then(|| cookie_reuse(&shared, &read));
+    let stored = browser != Reuse::NotStored || shared != Reuse::NotStored;
+    storage.note(stored, headers, &mut read);
     read.notes.sort_unstable();
     (
         CachePolicy {
@@ -694,7 +741,7 @@ fn inspect(
             shared_cookie,
             notes: read.notes,
         },
-        no_store,
+        storage.no_store,
     )
 }
 

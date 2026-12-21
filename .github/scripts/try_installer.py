@@ -119,7 +119,9 @@ class Report:
         self.say("note          " + what)
 
     def code(self):
-        return 1 if self.failed else 3 if self.unmeasured else 0
+        if self.failed:
+            return 1
+        return 3 if self.unmeasured else 0
 
 
 # --------------------------------------------------------------------------- #
@@ -340,6 +342,23 @@ def build_kit(tag, archives, kit):
     return described
 
 
+# What msiexec removes, by the name Windows Installer gives it.
+PRODUCT_CODE = re.compile(r"\{[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}\}")
+
+
+def check_entry(kit, label, entry):
+    """An installer runs with the rights of an administrator, and a kit comes
+    from another machine. So the installer has to be where build_kit puts it,
+    and what is removed later has to be a product code and nothing else."""
+    folder, name = os.path.split(entry["path"])
+    if folder != label or not name.endswith(".msi"):
+        raise Refused(["%s in %s names %r as the %s installer, and a kit keeps it in its own folder %s"
+                       % (KIT, kit, entry["path"], label, label)])
+    if not PRODUCT_CODE.fullmatch(entry["code"]):
+        raise Refused(["%s in %s gives the %s installer the product code %r, which is not one"
+                       % (KIT, kit, label, entry["code"])])
+
+
 def load_kit(kit):
     """A kit built earlier, its installers' paths made whole again."""
     path = os.path.join(kit, KIT)
@@ -349,6 +368,7 @@ def load_kit(kit):
         described = json.load(handle)
     for label, _ in TRIALS:
         entry = described["installers"][label]
+        check_entry(kit, label, entry)
         entry["path"] = os.path.join(kit, entry["path"])
         if not os.path.isfile(entry["path"]):
             raise Refused(["the kit has no %s installer at %s" % (label, entry["path"])])
@@ -727,7 +747,7 @@ def main(argv=None):
     parser.add_argument("--cleanup", action="store_true", help="uninstall every copy of the product and stop")
     args = parser.parse_args(argv)
     if args.cleanup:
-        pass
+        pass  # asks the machine what is installed, and needs nothing else
     elif args.kit:
         if not args.work or args.tag or args.archives or args.kit_only:
             parser.error("--kit takes --work and nothing to build from")

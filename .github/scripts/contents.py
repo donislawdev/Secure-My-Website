@@ -61,6 +61,7 @@ import argparse
 import base64
 import dataclasses
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -287,6 +288,55 @@ class Archive:
         return "%s_%s_%s_%s.%s" % (self.program, version, self.os, self.arch, self.format)
 
 
+def program_problems(name, program, bundles, root):
+    """What is wrong with one entry of [programs]. `bundles` is whether a platform
+    of the release packs the program into an .app."""
+    problems = []
+    for key in ("package", "summary", "macos-bundle-id") + (("macos-icon",) if bundles else ()):
+        if not program.get(key):
+            problems.append("program %s has no %s" % (name, key))
+    icon = program.get("macos-icon")
+    if icon and not os.path.isfile(os.path.join(root, icon)):
+        problems.append("program %s: its macos-icon %s is not there" % (name, icon))
+    features = program.get("features", [])
+    if not isinstance(features, list) or not all(isinstance(f, str) and re.fullmatch(r"[A-Za-z0-9_-]+", f)
+                                                 for f in features):
+        problems.append("program %s: features has to be a list of Cargo feature names, and is %r"
+                        % (name, features))
+    if not isinstance(program.get("frontend", False), bool):
+        problems.append("program %s: frontend has to be true or false" % name)
+    return problems
+
+
+def platform_problems(platform):
+    """What is wrong with one entry of [[platforms]]."""
+    problems = ["a platform has no %s: %r" % (key, platform)
+                for key in ("os", "arch", "target", "format", "runner") if not platform.get(key)]
+    if platform.get("format") not in ("zip", "tar.gz"):
+        problems.append("platform %s has format %r, and an archive is a zip or a tar.gz"
+                        % (platform.get("os"), platform.get("format")))
+    minimum = platform.get("minimum-os", "")
+    if platform.get("os") == MACOS and not re.fullmatch(r"\d+\.\d+", minimum):
+        problems.append("platform macos has minimum-os %r, and macOS is told a version "
+                        "such as 11.0" % platform.get("minimum-os"))
+    if platform.get("os") != MACOS and minimum:
+        problems.append("platform %s has a minimum-os, and only macOS is told one" % platform.get("os"))
+    return problems
+
+
+def archive_of(name, program, platform):
+    bundled = platform["os"] == MACOS
+    return Archive(
+        name, program["package"], program["summary"],
+        platform["os"], platform["arch"], platform["target"], platform["format"],
+        runner=platform["runner"],
+        minimum_os=platform.get("minimum-os", ""),
+        bundle_id=program["macos-bundle-id"] if bundled else "",
+        packaged=(program["macos-icon"],) if bundled else (),
+        features=tuple(program.get("features", [])),
+        frontend=program.get("frontend", False))
+
+
 def load_archives(path=os.path.join(RELEASE, "archives.toml"), root=ROOT):
     data = read_toml(path)
     problems = []
@@ -300,50 +350,19 @@ def load_archives(path=os.path.join(RELEASE, "archives.toml"), root=ROOT):
         problems.append("%s names no platforms" % relative(path))
     bundles = any(platform.get("os") == MACOS for platform in platforms)
     for name, program in programs.items():
-        for key in ("package", "summary", "macos-bundle-id") + (("macos-icon",) if bundles else ()):
-            if not program.get(key):
-                problems.append("program %s has no %s" % (name, key))
-        icon = program.get("macos-icon")
-        if icon and not os.path.isfile(os.path.join(root, icon)):
-            problems.append("program %s: its macos-icon %s is not there" % (name, icon))
-        features = program.get("features", [])
-        if not isinstance(features, list) or not all(isinstance(f, str) and re.fullmatch(r"[A-Za-z0-9_-]+", f)
-                                                     for f in features):
-            problems.append("program %s: features has to be a list of Cargo feature names, and is %r"
-                            % (name, features))
-        if not isinstance(program.get("frontend", False), bool):
-            problems.append("program %s: frontend has to be true or false" % name)
+        problems += program_problems(name, program, bundles, root)
     seen = set()
     for platform in platforms:
-        for key in ("os", "arch", "target", "format", "runner"):
-            if not platform.get(key):
-                problems.append("a platform has no %s: %r" % (key, platform))
-        if platform.get("format") not in ("zip", "tar.gz"):
-            problems.append("platform %s has format %r, and an archive is a zip or a tar.gz"
-                            % (platform.get("os"), platform.get("format")))
-        if platform.get("os") == MACOS and not re.fullmatch(r"\d+\.\d+", platform.get("minimum-os", "")):
-            problems.append("platform macos has minimum-os %r, and macOS is told a version "
-                            "such as 11.0" % platform.get("minimum-os"))
-        if platform.get("os") != MACOS and platform.get("minimum-os"):
-            problems.append("platform %s has a minimum-os, and only macOS is told one" % platform.get("os"))
+        problems += platform_problems(platform)
         key = (platform.get("os"), platform.get("arch"))
         if key in seen:
             problems.append("platform %s %s is listed twice" % key)
         seen.add(key)
     if problems:
         raise Refused(problems)
-    return [
-        Archive(name, program["package"], program["summary"],
-                platform["os"], platform["arch"], platform["target"], platform["format"],
-                runner=platform["runner"],
-                minimum_os=platform.get("minimum-os", ""),
-                bundle_id=program["macos-bundle-id"] if platform["os"] == MACOS else "",
-                packaged=(program["macos-icon"],) if platform["os"] == MACOS else (),
-                features=tuple(program.get("features", [])),
-                frontend=program.get("frontend", False))
-        for name, program in sorted(programs.items())
-        for platform in platforms
-    ]
+    return [archive_of(name, program, platform)
+            for name, program in sorted(programs.items())
+            for platform in platforms]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -403,65 +422,88 @@ class Component:
     systems: tuple = ()
 
 
+def licence_problems(name, entry, root):
+    """What is wrong with the licence a component declares."""
+    problems = []
+    licence = entry.get("licence", "")
+    try:
+        alternatives(licence)
+    except Refused as refusal:
+        problems.extend("component %r: %s" % (name, p) for p in refusal.problems)
+    text = entry.get("licence-text", "")
+    if "LicenseRef-" in licence and not text:
+        problems.append("component %r declares %s and names no licence-text to define it" % (name, licence))
+    if text and not os.path.isfile(os.path.join(root, text)):
+        problems.append("component %r: its licence-text %s is not there" % (name, text))
+    return problems
+
+
+def scope_problems(name, entry, programs, systems):
+    """What is wrong with the programs and systems a component is limited to."""
+    problems = []
+    for program in entry.get("programs", []):
+        if programs is not None and program not in programs:
+            problems.append("component %r is in program %r, which archives.toml does not list" % (name, program))
+    if "systems" in entry and not entry["systems"]:
+        problems.append("component %r names no systems - leave the field out to mean every system" % name)
+    for system in entry.get("systems", []):
+        if systems is not None and system not in systems:
+            problems.append("component %r is limited to system %r, which archives.toml does not list" % (name, system))
+    return problems
+
+
+def file_problems(name, item, root):
+    """What is wrong with one file or directory a component lists."""
+    where = item.get("path", "")
+    full = os.path.join(root, where)
+    if where.endswith("/"):
+        return [] if os.path.isdir(full) else ["component %r: the directory %s is not there" % (name, where)]
+    if not os.path.isfile(full):
+        return ["component %r: the file %s is not there" % (name, where)]
+    if item.get("sha256") and sha256_of(full) != item["sha256"]:
+        return ["component %r: %s no longer has the digest the register pins, "
+                "%s. Somebody else's bytes changed - read what changed, then "
+                "move the version and the digest together" % (name, where, item["sha256"])]
+    return []
+
+
+def component_problems(entry, root, programs, systems):
+    """Everything wrong with one [[components]] entry."""
+    name = entry.get("name", "")
+    problems = ["component %r has no %s" % (name, key)
+                for key in ("name", "licence", "source", "programs") if not entry.get(key)]
+    problems += licence_problems(name, entry, root)
+    problems += scope_problems(name, entry, programs, systems)
+    for item in entry.get("files", []):
+        problems += file_problems(name, item, root)
+    problems += ["component %r: the generated file %s is not there" % (name, where)
+                 for where in entry.get("derived", []) if not os.path.isfile(os.path.join(root, where))]
+    return problems
+
+
+def component_of(entry):
+    return Component(
+        entry.get("name", ""), entry.get("version", ""), entry.get("licence", ""),
+        entry.get("licence-text", ""), entry.get("source", ""), tuple(entry.get("programs", [])),
+        tuple((item.get("path", ""), item.get("sha256")) for item in entry.get("files", [])),
+        tuple(entry.get("derived", [])), bool(entry.get("own", False)), tuple(entry.get("systems", [])))
+
+
 def load_register(path=os.path.join(RELEASE, "components.toml"), root=ROOT, programs=None, systems=None):
     data = read_toml(path)
     problems = []
     if data.get("schema") != 1:
         problems.append("%s: schema %r, and this script reads 1" % (relative(path), data.get("schema")))
-    components = []
-    for entry in data.get("components", []):
-        name = entry.get("name", "")
-        for key in ("name", "licence", "source", "programs"):
-            if not entry.get(key):
-                problems.append("component %r has no %s" % (name, key))
-        licence = entry.get("licence", "")
-        try:
-            alternatives(licence)
-        except Refused as refusal:
-            problems.extend("component %r: %s" % (name, p) for p in refusal.problems)
-        text = entry.get("licence-text", "")
-        if "LicenseRef-" in licence and not text:
-            problems.append("component %r declares %s and names no licence-text to define it" % (name, licence))
-        if text and not os.path.isfile(os.path.join(root, text)):
-            problems.append("component %r: its licence-text %s is not there" % (name, text))
-        for program in entry.get("programs", []):
-            if programs is not None and program not in programs:
-                problems.append("component %r is in program %r, which archives.toml does not list" % (name, program))
-        if "systems" in entry and not entry["systems"]:
-            problems.append("component %r names no systems - leave the field out to mean every system" % name)
-        for system in entry.get("systems", []):
-            if systems is not None and system not in systems:
-                problems.append("component %r is limited to system %r, which archives.toml does not list" % (name, system))
-        files = []
-        for item in entry.get("files", []):
-            where = item.get("path", "")
-            full = os.path.join(root, where)
-            if where.endswith("/"):
-                if not os.path.isdir(full):
-                    problems.append("component %r: the directory %s is not there" % (name, where))
-            elif not os.path.isfile(full):
-                problems.append("component %r: the file %s is not there" % (name, where))
-            elif item.get("sha256") and sha256_of(full) != item["sha256"]:
-                problems.append("component %r: %s no longer has the digest the register pins, "
-                                "%s. Somebody else's bytes changed - read what changed, then "
-                                "move the version and the digest together" % (name, where, item["sha256"]))
-            files.append((where, item.get("sha256")))
-        for where in entry.get("derived", []):
-            if not os.path.isfile(os.path.join(root, where)):
-                problems.append("component %r: the generated file %s is not there" % (name, where))
-        components.append(Component(
-            name, entry.get("version", ""), licence, text, entry.get("source", ""),
-            tuple(entry.get("programs", [])), tuple(files), tuple(entry.get("derived", [])),
-            bool(entry.get("own", False)), tuple(entry.get("systems", []))))
+    entries = data.get("components", [])
+    for entry in entries:
+        problems += component_problems(entry, root, programs, systems)
     allowances = [(a.get("file", ""), a.get("reference", ""), a.get("reason", ""))
                   for a in data.get("not-compiled-in", [])]
-    for file, reference, reason in allowances:
-        if not (file and reference and reason):
-            problems.append("a not-compiled-in entry needs a file, a reference and a reason: %r"
-                            % ((file, reference, reason),))
+    problems += ["a not-compiled-in entry needs a file, a reference and a reason: %r" % (allowance,)
+                 for allowance in allowances if not all(allowance)]
     if problems:
         raise Refused(problems)
-    return components, allowances
+    return [component_of(entry) for entry in entries], allowances
 
 
 @dataclasses.dataclass(frozen=True)
@@ -475,6 +517,55 @@ class Reference:
 RAW_STRING = re.compile(r'(?<![A-Za-z0-9_])[bc]?r(#*)"')
 
 
+def past_block_comment(text, at):
+    """Where the block comment that starts at `at` ends. Rust nests them."""
+    nested, at = 1, at + 2
+    while at < len(text) and nested:
+        if text.startswith("/*", at):
+            nested, at = nested + 1, at + 2
+        elif text.startswith("*/", at):
+            nested, at = nested - 1, at + 2
+        else:
+            at += 1
+    return at
+
+
+def past_string(text, at):
+    """Where the string that starts at `at` ends."""
+    at += 1
+    while at < len(text) and text[at] != '"':
+        at += 2 if text[at] == "\\" else 1
+    return at + 1
+
+
+def past_quote(text, at):
+    """Where the character that starts at `at` ends, or the quote alone when it
+    starts a lifetime."""
+    if text.startswith("\\", at + 1):
+        close = text.find("'", at + 3)
+        return len(text) if close < 0 else close + 1
+    return at + 3 if text[at + 2:at + 3] == "'" else at + 1
+
+
+def past_literal(text, at):
+    """Where the comment, string or character that starts at `at` ends, which is
+    the end of the text for one that never does, or `at` when none starts there."""
+    if text.startswith("//", at):
+        newline = text.find("\n", at)
+        return len(text) if newline < 0 else newline
+    if text.startswith("/*", at):
+        return past_block_comment(text, at)
+    raw = RAW_STRING.match(text, at)
+    if raw:
+        close = text.find('"' + raw.group(1), raw.end())
+        return len(text) if close < 0 else close + 1 + len(raw.group(1))
+    if text[at] == '"':
+        return past_string(text, at)
+    if text[at] == "'":
+        return past_quote(text, at)
+    return at
+
+
 def closing_brace(text, opening):
     """Where the brace that closes the one at `opening` is.
 
@@ -483,48 +574,14 @@ def closing_brace(text, opening):
     and is refused rather than read to its end."""
     depth = 0
     at = opening
-    end = len(text)
-    while at < end:
-        if text.startswith("//", at):
-            newline = text.find("\n", at)
-            at = end if newline < 0 else newline
+    while at < len(text):
+        past = past_literal(text, at)
+        if past > at:
+            at = past
             continue
-        if text.startswith("/*", at):
-            nested, at = 1, at + 2
-            while at < end and nested:
-                if text.startswith("/*", at):
-                    nested, at = nested + 1, at + 2
-                elif text.startswith("*/", at):
-                    nested, at = nested - 1, at + 2
-                else:
-                    at += 1
-            continue
-        raw = RAW_STRING.match(text, at)
-        if raw:
-            close = text.find('"' + raw.group(1), raw.end())
-            if close < 0:
-                break
-            at = close + 1 + len(raw.group(1))
-            continue
-        character = text[at]
-        if character == '"':
-            at += 1
-            while at < end and text[at] != '"':
-                at += 2 if text[at] == "\\" else 1
-            at += 1
-            continue
-        if character == "'":
-            if text.startswith("\\", at + 1):
-                close = text.find("'", at + 3)
-                at = end if close < 0 else close + 1
-            elif at + 2 < end and text[at + 2] == "'":
-                at += 3
-            else:
-                at += 1       # a lifetime
-            continue
-        if character == "{":
+        if text[at] == "{":
             depth += 1
-        elif character == "}":
+        elif text[at] == "}":
             depth -= 1
             if depth == 0:
                 return at
@@ -582,13 +639,9 @@ def tauri_icons(source, root):
     return [(icon, os.path.join(folder, icon)) for icon in icons]
 
 
-def rust_references(folders, root=ROOT):
-    """What the Rust source of the programs compiles in: every .rs file under the
-    folders, but tests, examples, benches and the modules behind #[cfg(test)].
-    A folder may be one file, a build script, which compiles in only what it
-    hands to the resource compiler.
-
-    Returns the references and the files that say they were generated."""
+def rust_files(folders):
+    """Every .rs file under the folders but those no program is built from. A
+    folder may be one file."""
     files = []
     for folder in folders:
         if os.path.isfile(folder):
@@ -597,10 +650,35 @@ def rust_references(folders, root=ROOT):
         for base, dirs, names in os.walk(folder):
             dirs[:] = sorted(d for d in dirs if d not in NOT_SHIPPED_DIRS)
             files += [os.path.join(base, n) for n in sorted(names) if n.endswith(".rs")]
+    return files
+
+
+def compared(path):
+    """A path as two spellings of it compare."""
+    return os.path.normcase(os.path.abspath(path))
+
+
+def compiled_in(path, code, builds, root):
+    """The files one source file names, each as it writes it and where it is."""
+    code = code_lines(code)
+    named = (BUILD_SCRIPT_FILE if path in builds else INCLUDE).findall(code)
+    found = [(written, os.path.join(os.path.dirname(path), written)) for written in named]
+    if path not in builds and TAURI_CONTEXT.search(code):
+        found += tauri_icons(path, root)
+    return found
+
+
+def rust_references(folders, root=ROOT):
+    """What the Rust source of the programs compiles in: every .rs file under the
+    folders, but tests, examples, benches and the modules behind #[cfg(test)].
+    A folder may be one file, a build script, which compiles in only what it
+    hands to the resource compiler.
+
+    Returns the references and the files that say they were generated."""
     builds = {f for f in folders if os.path.isfile(f)}
     texts = {}
     tests = set()
-    for path in files:
+    for path in rust_files(folders):
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
         if path in builds:
@@ -609,29 +687,22 @@ def rust_references(folders, root=ROOT):
         code, declared = without_tests(text)
         texts[path] = (code, text.startswith(GENERATED))
         for name in declared:
-            tests.update(os.path.normcase(os.path.abspath(p)) for p in module_places(path, name))
+            tests.update(compared(place) for place in module_places(path, name))
 
     def is_test(path):
-        path = os.path.normcase(os.path.abspath(path))
-        return any(path == t or path.startswith(t + os.sep) for t in tests)
+        path = compared(path)
+        return any(path == test or path.startswith(test + os.sep) for test in tests)
 
     references = []
     generated = []
-    for path in files:
+    for path, (code, made) in texts.items():
         if is_test(path):
             continue
-        code, made = texts[path]
         source = slashed(path, root)
         if made:
             generated.append(source)
-        if path in builds:
-            found = [(w, os.path.join(os.path.dirname(path), w)) for w in BUILD_SCRIPT_FILE.findall(code_lines(code))]
-        else:
-            code = code_lines(code)
-            found = [(w, os.path.join(os.path.dirname(path), w)) for w in INCLUDE.findall(code)]
-            if TAURI_CONTEXT.search(code):
-                found += tauri_icons(path, root)
-        references += [Reference(source, w, slashed(os.path.normpath(t), root)) for w, t in found]
+        references += [Reference(source, written, slashed(os.path.normpath(target), root))
+                       for written, target in compiled_in(path, code, builds, root)]
     return references, generated
 
 
@@ -714,62 +785,77 @@ def check_page_packages(imports, npm):
     return problems
 
 
+class Coverage:
+    """What the register says about files, and which of its entries were needed."""
+
+    def __init__(self, components):
+        self.files = {}
+        self.folders = {}
+        self.derived = {}
+        for component in components:
+            for where, _ in component.files:
+                (self.folders if where.endswith("/") else self.files)[where] = component.name
+            for where in component.derived:
+                self.derived[where] = component.name
+        self.used = set()
+
+    def generated(self, source):
+        """Why a file that says it was generated is not accounted for, or None."""
+        if source in self.derived:
+            self.used.add(source)
+            return None
+        return ("%s says it was generated from somebody's data, and no component "
+                "in .github/release/components.toml lists it under derived" % source)
+
+    def packaged(self, where):
+        """Why a file an archive packs is not accounted for, or None."""
+        if where in self.files:
+            self.used.add(where)
+            return None
+        return (".github/release/archives.toml packs %s into an archive, and no "
+                "component in .github/release/components.toml names it" % where)
+
+    def compiled(self, reference):
+        """Why a file the source compiles in is not accounted for, or None."""
+        target = reference.target
+        if target in self.files:
+            self.used.add(target)
+            return None
+        folder = next((d for d in sorted(self.folders, key=len, reverse=True) if target.startswith(d)), None)
+        if folder is None:
+            return ("%s compiles in %s, and no component in "
+                    ".github/release/components.toml names it" % (reference.source, target))
+        if target.lower().endswith(OPAQUE):
+            return ("%s uses %s, a font or a picture, and only the directory entry %s of %r "
+                    "covers it. Whose it is cannot be read from it, so name it on its own in "
+                    ".github/release/components.toml" % (reference.source, target, folder, self.folders[folder]))
+        self.used.add(folder)
+        return None
+
+    def unused(self):
+        """The entries nothing needed, each with its component."""
+        entries = [*self.files.items(), *self.folders.items(), *self.derived.items()]
+        return [(where, name) for where, name in entries if where not in self.used]
+
+
 def check_register_against_source(components, allowances, references, generated=(), packaged=()):
     """The source check: every file compiled in or packed beside a program is
     accounted for, both ways. `packaged` is the files archives.toml packs."""
-    problems = []
-    covered_files = {}
-    covered_dirs = {}
-    derived = {}
-    for component in components:
-        for where, _ in component.files:
-            (covered_dirs if where.endswith("/") else covered_files)[where] = component.name
-        for where in component.derived:
-            derived[where] = component.name
+    coverage = Coverage(components)
+    found = [coverage.generated(source) for source in generated]
     used_allowances = set()
-    used_entries = set()
-    for source in generated:
-        if source in derived:
-            used_entries.add(source)
-        else:
-            problems.append("%s says it was generated from somebody's data, and no component "
-                            "in .github/release/components.toml lists it under derived" % source)
     for reference in references:
-        allowance = next((a for a in allowances if a[0] == reference.source and a[1] == reference.written), None)
+        allowance = next((a for a in allowances if a[:2] == (reference.source, reference.written)), None)
         if allowance:
             used_allowances.add(allowance)
-            continue
-        target = reference.target
-        owner = covered_files.get(target)
-        if owner is None:
-            folder = next((d for d in sorted(covered_dirs, key=len, reverse=True) if target.startswith(d)), None)
-            if folder is not None and target.lower().endswith(OPAQUE):
-                problems.append("%s uses %s, a font or a picture, and only the directory entry %s of %r "
-                                "covers it. Whose it is cannot be read from it, so name it on its own in "
-                                ".github/release/components.toml" % (reference.source, target, folder, covered_dirs[folder]))
-                continue
-            if folder is not None:
-                owner = covered_dirs[folder]
-                used_entries.add(folder)
         else:
-            used_entries.add(target)
-        if owner is None:
-            problems.append("%s compiles in %s, and no component in "
-                            ".github/release/components.toml names it" % (reference.source, target))
-    for where in sorted(set(packaged)):
-        if where in covered_files:
-            used_entries.add(where)
-        else:
-            problems.append(".github/release/archives.toml packs %s into an archive, and no "
-                            "component in .github/release/components.toml names it" % where)
-    for where, name in list(covered_files.items()) + list(covered_dirs.items()) + list(derived.items()):
-        if where not in used_entries:
-            problems.append("component %r lists %s, and nothing in the source of the programs "
-                            "compiles it in and no archive packs it" % (name, where))
-    for allowance in allowances:
-        if allowance not in used_allowances:
-            problems.append("the not-compiled-in entry for %s (%s) matches nothing any more - "
-                            "remove it" % (allowance[0], allowance[1]))
+            found.append(coverage.compiled(reference))
+    found += [coverage.packaged(where) for where in sorted(set(packaged))]
+    problems = [problem for problem in found if problem]
+    problems += ["component %r lists %s, and nothing in the source of the programs "
+                 "compiles it in and no archive packs it" % (name, where) for where, name in coverage.unused()]
+    problems += ["the not-compiled-in entry for %s (%s) matches nothing any more - "
+                 "remove it" % allowance[:2] for allowance in allowances if allowance not in used_allowances]
     return problems
 
 
@@ -803,10 +889,7 @@ def normalised(expression):
     return re.sub(r"\s*/\s*", " OR ", (expression or "").strip())
 
 
-def alternatives(expression):
-    """The expression as the choices it offers: a list of sets of terms, any one of
-    which satisfies it. `(MIT OR Apache-2.0) AND Unicode-3.0` is two choices, each
-    of two terms. A term is a licence, or a licence WITH an exception."""
+def expression_tokens(expression):
     text = normalised(expression)
     tokens = []
     position = 0
@@ -820,45 +903,82 @@ def alternatives(expression):
             position += 1
     if not tokens:
         raise Refused(["an empty licence expression"])
+    return tokens
 
-    def operator(token):
-        return token.upper() if token.upper() in ("AND", "OR", "WITH") else None
 
-    def parse_or(at):
-        choices, at = parse_and(at)
-        while at < len(tokens) and operator(tokens[at]) == "OR":
-            more, at = parse_and(at + 1)
-            choices = choices + [c for c in more if c not in choices]
-        return choices, at
+class ExpressionReader:
+    """Reads a licence expression from its tokens, one level of binding a method:
+    WITH binds closest, then AND, then OR."""
 
-    def parse_and(at):
-        choices, at = parse_primary(at)
-        while at < len(tokens) and operator(tokens[at]) == "AND":
-            more, at = parse_primary(at + 1)
+    def __init__(self, expression):
+        self.expression = expression
+        self.tokens = expression_tokens(expression)
+        self.at = 0
+
+    def refuse(self, why):
+        raise Refused(["%r %s" % (self.expression, why)])
+
+    def peek(self):
+        return self.tokens[self.at] if self.at < len(self.tokens) else None
+
+    def operator(self):
+        """The operator that comes next, or None."""
+        token = (self.peek() or "").upper()
+        return token if token in ("AND", "OR", "WITH") else None
+
+    def take(self, operator):
+        """Reads past this operator when it comes next."""
+        if self.operator() != operator:
+            return False
+        self.at += 1
+        return True
+
+    def read(self):
+        choices = self.any_of()
+        if self.at != len(self.tokens):
+            self.refuse("has %s where it should have ended" % self.peek())
+        return choices
+
+    def any_of(self):
+        choices = self.all_of()
+        while self.take("OR"):
+            choices = choices + [c for c in self.all_of() if c not in choices]
+        return choices
+
+    def all_of(self):
+        choices = self.term()
+        while self.take("AND"):
+            more = self.term()
             choices = [a | b for a in choices for b in more]
-        return choices, at
+        return choices
 
-    def parse_primary(at):
-        if at >= len(tokens):
-            raise Refused(["%r ends where a licence was expected" % expression])
-        token = tokens[at]
+    def term(self):
+        token = self.peek()
+        if token is None:
+            self.refuse("ends where a licence was expected")
+        if token == ")" or self.operator():
+            self.refuse("has %s where a licence was expected" % token)
+        self.at += 1
         if token == "(":
-            choices, at = parse_or(at + 1)
-            if at >= len(tokens) or tokens[at] != ")":
-                raise Refused(["%r opens a bracket it does not close" % expression])
-            return choices, at + 1
-        if token == ")" or operator(token):
-            raise Refused(["%r has %s where a licence was expected" % (expression, token)])
-        if at + 1 < len(tokens) and operator(tokens[at + 1]) == "WITH":
-            if at + 2 >= len(tokens) or tokens[at + 2] == "(" or operator(tokens[at + 2]):
-                raise Refused(["%r has WITH and no exception after it" % expression])
-            return [frozenset(["%s WITH %s" % (token, tokens[at + 2])])], at + 3
-        return [frozenset([token])], at + 1
+            choices = self.any_of()
+            if self.peek() != ")":
+                self.refuse("opens a bracket it does not close")
+            self.at += 1
+            return choices
+        if self.take("WITH"):
+            exception = self.peek()
+            if exception in (None, "(") or self.operator():
+                self.refuse("has WITH and no exception after it")
+            self.at += 1
+            token = "%s WITH %s" % (token, exception)
+        return [frozenset([token])]
 
-    choices, at = parse_or(0)
-    if at != len(tokens):
-        raise Refused(["%r has %s where it should have ended" % (expression, tokens[at])])
-    return choices
+
+def alternatives(expression):
+    """The expression as the choices it offers: a list of sets of terms, any one of
+    which satisfies it. `(MIT OR Apache-2.0) AND Unicode-3.0` is two choices, each
+    of two terms. A term is a licence, or a licence WITH an exception."""
+    return ExpressionReader(expression).read()
 
 
 def parts_of(term):
@@ -926,25 +1046,36 @@ def read_text(path):
     return text.replace("\r\n", "\n").replace("\r", "\n").rstrip() + "\n"
 
 
+def reuse_texts(directory):
+    """The texts a work keeps the REUSE way, in LICENSES/<licence>.txt."""
+    folder = os.path.join(directory, "LICENSES")
+    texts = {}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            texts.setdefault(os.path.splitext(name)[0], ("LICENSES/" + name, read_text(path)))
+    return texts
+
+
+def licence_files(directory, licence_file):
+    """The files beside a manifest that hold a licence, by their name or because
+    the manifest names one."""
+    names = [n for n in sorted(os.listdir(directory))
+             if LICENCE_FILE.match(n) and os.path.isfile(os.path.join(directory, n))]
+    if licence_file:
+        named = os.path.normpath(licence_file)
+        if os.path.isfile(os.path.join(directory, named)) and named not in names:
+            names.append(named)
+    return names
+
+
 def texts_shipped_in(directory, licence_file=None):
     """The licence texts a crate ships, by the licence each one holds.
 
     Returns {licence: (file name, text)} and the texts nothing recognised."""
-    known = {}
+    known = reuse_texts(directory)
     unknown = []
-    reuse = os.path.join(directory, "LICENSES")
-    if os.path.isdir(reuse):
-        for name in sorted(os.listdir(reuse)):
-            path = os.path.join(reuse, name)
-            if os.path.isfile(path):
-                known.setdefault(os.path.splitext(name)[0], ("LICENSES/" + name, read_text(path)))
-    candidates = [n for n in sorted(os.listdir(directory))
-                  if LICENCE_FILE.match(n) and os.path.isfile(os.path.join(directory, n))]
-    if licence_file:
-        named = os.path.normpath(licence_file)
-        if os.path.isfile(os.path.join(directory, named)) and named not in candidates:
-            candidates.append(named)
-    for name in candidates:
+    for name in licence_files(directory, licence_file):
         text = read_text(os.path.join(directory, name))
         holds = recognised(text)
         if not holds:
@@ -1091,67 +1222,78 @@ class Licensing:
     references: dict       # LicenseRef id -> text
 
 
+def with_own_licence(choices, known, unknown):
+    """The texts a work ships, sorted out once more: a work under one licence that
+    ships one text nothing recognises. That text is its licence as its authors
+    wrote it, and it is the one to give."""
+    if len(choices) != 1 or len(choices[0]) != 1 or len(unknown) != 1:
+        return known, unknown
+    only = next(iter(choices[0]))
+    if only in known or " WITH " in only:
+        return known, unknown
+    return {**known, only: unknown[0]}, []
+
+
+def text_given_for(licence, what, known, root_licence):
+    """What the notice gives for one licence, (licence, origin, text), or None
+    when there is no text of it anywhere."""
+    if licence == root_licence and (licence not in known or recognised(known[licence][1]) == {licence}):
+        # The program's own licence and nothing else in the file: LICENSE is
+        # already in the archive, and thirty-five kilobytes of it again, in
+        # another layout, would help nobody.
+        return licence, "the same licence as LICENSE beside this file", ""
+    if licence in known:
+        file, text = known[licence]
+        return licence, "as the %s ships it in %s" % (what, file), text
+    text = standard_text(licence)
+    if text is None:
+        return None
+    return licence, "the standard text, because the %s ships none of its own" % what, text
+
+
+def references_in(choices):
+    """Every LicenseRef an expression names, in its order."""
+    return [licence for choice in choices for term in choice for licence in parts_of(term)
+            if licence.startswith("LicenseRef-")]
+
+
 def licensing(called, what, declared, known, unknown, allowed, root_licence):
     """The choice a work is used under and the texts to give for it, from the
     texts it ships: `known` by the licence each holds, `unknown` the rest.
     `what` names the kind of work in a sentence, "crate" or "package".
 
     Returns the Licensing, or None and every refusal."""
-    problems = []
     try:
         choices = alternatives(declared)
     except Refused as refusal:
         return None, ["%s: %s" % (called, p) for p in refusal.problems]
-    known = dict(known)
-    unknown = list(unknown)
-    # A work under one licence that ships one text nothing recognises: that text is
-    # its licence as its authors wrote it, and it is the one to give.
-    if len(choices) == 1 and len(choices[0]) == 1 and len(unknown) == 1:
-        only = next(iter(choices[0]))
-        if only not in known and " WITH " not in only:
-            known[only] = unknown.pop()
+    known, unknown = with_own_licence(choices, known, unknown)
     choice = choose(choices, allowed, lambda licence: licence in known)
     if choice is None:
         return None, ["%s is offered under %s, and deny.toml allows none of its choices"
                       % (called, declared)]
+    problems = []
     texts = []
-    for term in sorted(choice, key=lambda t: allowed[t]):
-        for licence in parts_of(term):
-            if licence == root_licence and (licence not in known or recognised(known[licence][1]) == {licence}):
-                # The program's own licence and nothing else in the file: LICENSE is
-                # already in the archive, and thirty-five kilobytes of it again, in
-                # another layout, would help nobody.
-                texts.append((licence, "the same licence as LICENSE beside this file", ""))
-            elif licence in known:
-                file, text = known[licence]
-                texts.append((licence, "as the %s ships it in %s" % (what, file), text))
-            else:
-                text = standard_text(licence)
-                if text is None:
-                    problems.append("%s ships no text of %s, and %s has no standard text of it"
-                                    % (called, licence, relative(TEXTS)))
-                    continue
-                texts.append((licence, "the standard text, because the %s ships none of its own" % what, text))
+    for licence in [part for term in sorted(choice, key=lambda t: allowed[t]) for part in parts_of(term)]:
+        given = text_given_for(licence, what, known, root_licence)
+        if given is None:
+            problems.append("%s ships no text of %s, and %s has no standard text of it"
+                            % (called, licence, relative(TEXTS)))
+        else:
+            texts.append(given)
     # Whatever else the work ships about its licence and its authors goes in as it
     # is: a COPYRIGHT or COPYING statement, the short Apache notice some crates keep
     # in place of the licence, a list of third-party code inside the work. These
     # hold the copyright lines a standard text has none of, and leaving one out is
     # the one mistake a notices file must not make.
-    for file, text in unknown:
-        texts.append(("Notice", "as the %s ships it in %s" % (what, file), text))
-    references = {}
-    for choice_terms in choices:
-        for term in choice_terms:
-            for licence in parts_of(term):
-                if licence.startswith("LicenseRef-"):
-                    if licence in known:
-                        references[licence] = known[licence][1]
-                    else:
-                        problems.append("%s declares %s and ships no LICENSES/%s file, so the bill "
-                                        "of materials could not say what it is" % (called, licence, licence))
+    texts += [("Notice", "as the %s ships it in %s" % (what, file), text) for file, text in unknown]
+    named = references_in(choices)
+    problems += ["%s declares %s and ships no LICENSES/%s file, so the bill "
+                 "of materials could not say what it is" % (called, licence, licence)
+                 for licence in named if licence not in known]
     if problems:
         return None, problems
-    return Licensing(spelled(choice, allowed), texts, references), []
+    return Licensing(spelled(choice, allowed), texts, {licence: known[licence][1] for licence in named}), []
 
 
 def crate_part(name, version, crates, allowed, root_licence):
@@ -1242,6 +1384,26 @@ def npm_name(key):
     return key.rsplit("node_modules/", 1)[1]
 
 
+def installed_copies(lock):
+    """The entries of package-lock.json by package: (key, entry) for each copy."""
+    copies = {}
+    for key, entry in (lock.get("packages") or {}).items():
+        if key.startswith("node_modules/") or "/node_modules/" in key:
+            copies.setdefault(npm_name(key), []).append((key, entry))
+    return copies
+
+
+def tool_problem(tool, packages, shipped):
+    """Why an entry of written-by-build does not fit what npm installs, or None."""
+    if tool.package not in packages:
+        return ("components.toml says the build writes code of %s into the pages, and "
+                "%s does not install it" % (tool.package, PACKAGE_LOCK))
+    if tool.package in shipped:
+        return ("components.toml lists %s under written-by-build, and the pages are already "
+                "built from it, so it is described as a package. Remove the entry" % tool.package)
+    return None
+
+
 def load_npm(tools=(), root=ROOT):
     """What package-lock.json says the pages are built from: every package not
     marked as a development tool, and the tools components.toml says the build
@@ -1251,17 +1413,13 @@ def load_npm(tools=(), root=ROOT):
     problems = []
     if lock.get("lockfileVersion") != 3:
         problems.append("%s is lockfileVersion %r, and this script reads 3" % (PACKAGE_LOCK, lock.get("lockfileVersion")))
-    copies = {}
-    for key, entry in (lock.get("packages") or {}).items():
-        if key.startswith("node_modules/") or "/node_modules/" in key:
-            copies.setdefault(npm_name(key), []).append((key, entry))
-    wanted = {t.package for t in tools}
+    by_name = {tool.package: tool for tool in tools}
     packages = {}
     paths = {}
     shipped = []
-    for name, found in sorted(copies.items()):
-        used = [key for key, entry in found if not entry.get("dev")]
-        if len(found) > 1 and (used or name in wanted):
+    for name, found in sorted(installed_copies(lock).items()):
+        used = any(not entry.get("dev") for _, entry in found)
+        if len(found) > 1 and (used or name in by_name):
             # Two copies of a development tool nothing ships do not matter. Two
             # of anything the pages carry would leave the notices guessing.
             problems.append("%s installs %s %d times, at %s, and the notices would not know which "
@@ -1272,15 +1430,7 @@ def load_npm(tools=(), root=ROOT):
         paths[name] = os.path.join(root, *key.split("/"))
         if used:
             shipped.append(name)
-    by_name = {}
-    for tool in tools:
-        if tool.package not in packages:
-            problems.append("components.toml says the build writes code of %s into the pages, and "
-                            "%s does not install it" % (tool.package, PACKAGE_LOCK))
-        elif tool.package in shipped:
-            problems.append("components.toml lists %s under written-by-build, and the pages are already "
-                            "built from it, so it is described as a package. Remove the entry" % tool.package)
-        by_name[tool.package] = tool
+    problems += filter(None, [tool_problem(tool, packages, shipped) for tool in tools])
     if problems:
         raise Refused(problems)
     return Npm(packages, paths, sorted(shipped), by_name)
@@ -1312,26 +1462,57 @@ def people(manifest):
     return tuple(found)
 
 
+def npm_origin_problems(called, name, entry):
+    """Why the entry of package-lock.json does not say what the package is and
+    where it comes from."""
+    problems = []
+    expected = "%s%s/-/%s-%s.tgz" % (NPM_REGISTRY, name, name.rsplit("/", 1)[-1], entry.get("version", ""))
+    if entry.get("resolved") != expected:
+        problems.append("%s comes from %r, and a release is built from %s alone"
+                        % (called, entry.get("resolved"), NPM_REGISTRY))
+    if sha512_hex(entry.get("integrity")) is None:
+        problems.append("%s has no sha512 integrity in %s" % (called, PACKAGE_LOCK))
+    declared = entry.get("license")
+    if not isinstance(declared, str) or not declared:
+        problems.append("%s declares no licence expression in %s" % (called, PACKAGE_LOCK))
+    return problems
+
+
+def quoted(called, folder, file):
+    """The text of a file components.toml says to quote."""
+    path = os.path.join(folder, file)
+    if not os.path.isfile(path):
+        raise Refused(["%s has no %s, which components.toml says to quote" % (called, file)])
+    return read_text(path)
+
+
+def npm_texts(called, folder, tool):
+    """The licence texts of a package, as texts_shipped_in gives them. For a tool
+    whose licence file also holds other works, only the part about the tool."""
+    if not tool or not tool.licence_text:
+        return texts_shipped_in(folder)
+    text = quoted(called, folder, tool.licence_text)
+    if tool.ends_before:
+        cut = text.find("\n" + tool.ends_before)
+        if cut < 0:
+            raise Refused(["%s no longer has the line %r in %s, where components.toml says the part "
+                           "about the tool itself ends. Read the file again and move the entry with it"
+                           % (called, tool.ends_before, tool.licence_text)])
+        text = text[:cut].rstrip() + "\n"
+    known = {licence: (tool.licence_text, text) for licence in recognised(text)}
+    return known, [] if known else [(tool.licence_text, text)]
+
+
 def npm_part(name, npm, allowed, root_licence):
     """An npm package as the bill of materials and the notices describe it, or its refusals."""
     entry = npm.packages[name]
     version = entry.get("version", "")
     called = "npm package %s %s" % (name, version)
     folder = npm.paths[name]
-    problems = []
     if entry.get("link"):
         return None, ["%s is a link to %s, and a release is built from the npm registry alone"
                       % (called, entry.get("resolved"))]
-    expected = "%s%s/-/%s-%s.tgz" % (NPM_REGISTRY, name, name.rsplit("/", 1)[-1], version)
-    if entry.get("resolved") != expected:
-        problems.append("%s comes from %r, and a release is built from %s alone"
-                        % (called, entry.get("resolved"), NPM_REGISTRY))
-    checksum = sha512_hex(entry.get("integrity"))
-    if checksum is None:
-        problems.append("%s has no sha512 integrity in %s" % (called, PACKAGE_LOCK))
-    declared = entry.get("license")
-    if not isinstance(declared, str) or not declared:
-        problems.append("%s declares no licence expression in %s" % (called, PACKAGE_LOCK))
+    problems = npm_origin_problems(called, name, entry)
     manifest_path = os.path.join(folder, "package.json")
     if not os.path.isfile(manifest_path):
         return None, problems + ["%s is not installed in %s. Run `npm ci` first: the notices quote "
@@ -1343,35 +1524,20 @@ def npm_part(name, npm, allowed, root_licence):
     if problems:
         return None, problems
     tool = npm.tools.get(name)
-    if tool and tool.licence_text:
-        path = os.path.join(folder, tool.licence_text)
-        if not os.path.isfile(path):
-            return None, ["%s has no %s, which components.toml says to quote" % (called, tool.licence_text)]
-        text = read_text(path)
-        if tool.ends_before:
-            cut = text.find("\n" + tool.ends_before)
-            if cut < 0:
-                return None, ["%s no longer has the line %r in %s, where components.toml says the part "
-                              "about the tool itself ends. Read the file again and move the entry with it"
-                              % (called, tool.ends_before, tool.licence_text)]
-            text = text[:cut].rstrip() + "\n"
-        known = {licence: (tool.licence_text, text) for licence in recognised(text)}
-        unknown = [] if known else [(tool.licence_text, text)]
-    else:
-        known, unknown = texts_shipped_in(folder)
-    chosen, refusals = licensing(called, "package", declared, known, unknown, allowed, root_licence)
-    if refusals:
-        return None, refusals
-    texts = chosen.texts
-    for file in tool.also if tool else ():
-        path = os.path.join(folder, file)
-        if not os.path.isfile(path):
-            return None, ["%s has no %s, which components.toml says to quote" % (called, file)]
-        texts.append(("Notice", "as the package ships it in %s" % file, read_text(path)))
+    declared = entry["license"]
+    try:
+        known, unknown = npm_texts(called, folder, tool)
+        chosen, refusals = licensing(called, "package", declared, known, unknown, allowed, root_licence)
+        if refusals:
+            return None, refusals
+        texts = chosen.texts + [("Notice", "as the package ships it in %s" % file, quoted(called, folder, file))
+                                for file in (tool.also if tool else ())]
+    except Refused as refusal:
+        return None, refusal.problems
     part = Part(
         key="npm:%s@%s" % (name, version), name=name, version=version,
         declared=declared, concluded=chosen.concluded, texts=texts,
-        references=chosen.references, kind=NPM, checksum=checksum,
+        references=chosen.references, kind=NPM, checksum=sha512_hex(entry["integrity"]),
         download=entry["resolved"], authors=people(manifest),
         comment="Only the code the build writes into the pages: %s." % tool.writes if tool else "")
     return part, []
@@ -1384,12 +1550,7 @@ def npm_purl(name, version):
 
 def component_part(component, root=ROOT):
     text = read_text(os.path.join(root, component.licence_text)) if component.licence_text else ""
-    references = {}
-    for choice in alternatives(component.licence):
-        for term in choice:
-            for licence in parts_of(term):
-                if licence.startswith("LicenseRef-"):
-                    references[licence] = text
+    references = dict.fromkeys(references_in(alternatives(component.licence)), text)
     texts = [(component.licence, "as its authors ship it in %s" % component.licence_text, text)] if text else []
     return Part(
         key="component:%s" % component.name, name=component.name, version=component.version,
@@ -1403,46 +1564,51 @@ class Contents:
     parts: list            # Part: crates, npm packages, then the register, each sorted by name
 
 
+class Descriptions:
+    """The parts described so far. A work in several archives is described once,
+    and so are its refusals."""
+
+    def __init__(self):
+        self.made = {}
+        self.problems = []
+
+    def part(self, key, make):
+        """The part under this key, made on the first request, or None when it
+        was refused."""
+        if key not in self.made:
+            self.made[key], refusals = make()
+            self.problems.extend(refusals)
+        return self.made[key]
+
+
 def gather(archives, components, crates, allowed, npm=None, root=ROOT):
     """What each archive contains, or every reason it cannot be said. `npm` is
     needed when an archive carries the window's pages."""
     root_licence = load_workspace(root).licence
     if not os.path.isfile(os.path.join(root, "LICENSE")):
         raise Refused(["there is no LICENSE at the root, and the notices point at it"])
-    problems = []
-    made = {}
+    described = Descriptions()
     result = []
     for archive in archives:
-        parts = []
         try:
             found = crates_compiled_into(archive.package, archive.target, crates.members, root)
         except Refused as refusal:
-            problems.extend(refusal.problems)
+            described.problems.extend(refusal.problems)
             continue
-        for name, version in sorted(found):
-            key = (name, version)
-            if key not in made:
-                made[key] = crate_part(name, version, crates, allowed, root_licence)
-                problems.extend(made[key][1])
-            if made[key][0] is not None:
-                parts.append(made[key][0])
+        parts = [described.part((name, version), functools.partial(
+                     crate_part, name, version, crates, allowed, root_licence))
+                 for name, version in sorted(found)]
         if archive.frontend:
             if npm is None:
                 raise Refused(["%s carries the window's pages, and nothing read %s"
                                % (archive.program, PACKAGE_LOCK)])
-            for name in sorted(npm.shipped + list(npm.tools)):
-                key = "npm:" + name
-                if key not in made:
-                    made[key] = npm_part(name, npm, allowed, root_licence)
-                    problems.extend(made[key][1])
-                if made[key][0] is not None:
-                    parts.append(made[key][0])
-        for component in sorted(components, key=lambda c: c.name):
-            if in_archive(component, archive):
-                parts.append(component_part(component, root))
-        result.append(Contents(archive, parts))
-    if problems:
-        raise Refused(sorted(set(problems)))
+            parts += [described.part("npm:" + name, functools.partial(npm_part, name, npm, allowed, root_licence))
+                      for name in sorted(npm.shipped + list(npm.tools))]
+        parts += [component_part(component, root) for component in sorted(components, key=lambda c: c.name)
+                  if in_archive(component, archive)]
+        result.append(Contents(archive, [part for part in parts if part is not None]))
+    if described.problems:
+        raise Refused(sorted(set(described.problems)))
     return result
 
 
@@ -1483,6 +1649,78 @@ def commit_of(root=ROOT):
     return done.stdout.strip()
 
 
+def archive_entry(identifier, archive, workspace, tag, version, commit):
+    """An archive as a package of the bill of materials."""
+    name = archive.name(version)
+    return {
+        "SPDXID": identifier,
+        "name": name,
+        "versionInfo": version,
+        "downloadLocation": "%s/releases/download/%s/%s" % (workspace.repository, tag, name),
+        "filesAnalyzed": False,
+        "licenseConcluded": workspace.licence,
+        "licenseDeclared": workspace.licence,
+        "copyrightText": "NOASSERTION",
+        "supplier": SUPPLIER,
+        "primaryPackagePurpose": "APPLICATION",
+        "comment": "%s, %s, for %s on %s, built from %s at %s (%s)" % (
+            archive.program, archive.summary, archive.os, archive.arch,
+            workspace.repository, tag, commit or "commit unknown"),
+    }
+
+
+def library_entry(identifier, part):
+    """A crate or an npm package as a package of the bill of materials."""
+    crate = part.kind == CRATE
+    entry = {
+        "SPDXID": identifier,
+        "name": part.name,
+        "versionInfo": part.version,
+        "downloadLocation": part.download,
+        "filesAnalyzed": False,
+        "checksums": [{"algorithm": "SHA256" if crate else "SHA512",
+                       "checksumValue": part.checksum}],
+        "licenseConcluded": part.concluded,
+        "licenseDeclared": part.declared,
+        "copyrightText": "NOASSERTION",
+        "primaryPackagePurpose": "LIBRARY",
+        "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER",
+                          "referenceType": "purl",
+                          "referenceLocator": (purl if crate else npm_purl)(part.name, part.version)}],
+    }
+    if part.comment:
+        entry["comment"] = part.comment
+    return entry
+
+
+def component_entry(identifier, part):
+    """An entry of the register as a package of the bill of materials."""
+    entry = {
+        "SPDXID": identifier,
+        "name": part.name,
+        "downloadLocation": part.download or "NOASSERTION",
+        "filesAnalyzed": False,
+        "licenseConcluded": part.concluded,
+        "licenseDeclared": part.declared,
+        "copyrightText": "NOASSERTION",
+    }
+    if part.version:
+        entry["versionInfo"] = part.version
+    if part.own:
+        entry["supplier"] = SUPPLIER
+    return entry
+
+
+def part_id(part):
+    if part.kind == COMPONENT:
+        return spdx_id("Component", part.name)
+    return spdx_id("Crate" if part.kind == CRATE else "Npm", part.name, part.version)
+
+
+def relationship(source, kind, target):
+    return {"spdxElementId": source, "relationshipType": kind, "relatedSpdxElement": target}
+
+
 def bill_of_materials(contents, workspace, tag, version, created, commit, licence_list):
     """One SPDX 2.3 document. Each archive is a package of its own, with what it contains."""
     seen = {}
@@ -1497,68 +1735,16 @@ def bill_of_materials(contents, workspace, tag, version, created, commit, licenc
         return identifier
 
     for content in contents:
-        archive = content.archive
-        name = archive.name(version)
+        name = content.archive.name(version)
         root_id = claim(spdx_id("Archive", name), "archive:" + name)
-        packages[root_id] = {
-            "SPDXID": root_id,
-            "name": name,
-            "versionInfo": version,
-            "downloadLocation": "%s/releases/download/%s/%s" % (workspace.repository, tag, name),
-            "filesAnalyzed": False,
-            "licenseConcluded": workspace.licence,
-            "licenseDeclared": workspace.licence,
-            "copyrightText": "NOASSERTION",
-            "supplier": SUPPLIER,
-            "primaryPackagePurpose": "APPLICATION",
-            "comment": "%s, %s, for %s on %s, built from %s at %s (%s)" % (
-                archive.program, archive.summary, archive.os, archive.arch,
-                workspace.repository, tag, commit or "commit unknown"),
-        }
-        relationships.append({"spdxElementId": "SPDXRef-DOCUMENT",
-                              "relationshipType": "DESCRIBES", "relatedSpdxElement": root_id})
+        packages[root_id] = archive_entry(root_id, content.archive, workspace, tag, version, commit)
+        relationships.append(relationship("SPDXRef-DOCUMENT", "DESCRIBES", root_id))
         for part in content.parts:
-            if part.kind in (CRATE, NPM):
-                crate = part.kind == CRATE
-                identifier = claim(spdx_id("Crate" if crate else "Npm", part.name, part.version), part.key)
-                entry = {
-                    "SPDXID": identifier,
-                    "name": part.name,
-                    "versionInfo": part.version,
-                    "downloadLocation": part.download,
-                    "filesAnalyzed": False,
-                    "checksums": [{"algorithm": "SHA256" if crate else "SHA512",
-                                   "checksumValue": part.checksum}],
-                    "licenseConcluded": part.concluded,
-                    "licenseDeclared": part.declared,
-                    "copyrightText": "NOASSERTION",
-                    "primaryPackagePurpose": "LIBRARY",
-                    "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER",
-                                      "referenceType": "purl",
-                                      "referenceLocator": (purl if crate else npm_purl)(part.name, part.version)}],
-                }
-                if part.comment:
-                    entry["comment"] = part.comment
-                packages.setdefault(identifier, entry)
-            else:
-                identifier = claim(spdx_id("Component", part.name), part.key)
-                entry = {
-                    "SPDXID": identifier,
-                    "name": part.name,
-                    "downloadLocation": part.download or "NOASSERTION",
-                    "filesAnalyzed": False,
-                    "licenseConcluded": part.concluded,
-                    "licenseDeclared": part.declared,
-                    "copyrightText": "NOASSERTION",
-                }
-                if part.version:
-                    entry["versionInfo"] = part.version
-                if part.own:
-                    entry["supplier"] = SUPPLIER
-                packages.setdefault(identifier, entry)
+            identifier = claim(part_id(part), part.key)
+            describe = component_entry if part.kind == COMPONENT else library_entry
+            packages.setdefault(identifier, describe(identifier, part))
             references.update(part.references)
-            relationships.append({"spdxElementId": root_id,
-                                  "relationshipType": "CONTAINS", "relatedSpdxElement": identifier})
+            relationships.append(relationship(root_id, "CONTAINS", identifier))
 
     digest = hashlib.sha256(("%s|%s" % (tag, commit)).encode("utf-8")).hexdigest()[:16]
     document = {
@@ -1599,37 +1785,45 @@ def bill_of_materials(contents, workspace, tag, version, created, commit, licenc
     return document
 
 
-def validate(document):
-    """The checks a malformed document would fail, run before anything is written."""
+def identifier_problems(ids):
+    """What is wrong with the SPDX identifiers of the packages."""
     problems = []
-    ids = [p["SPDXID"] for p in document["packages"]]
     if not ids:
         problems.append("the bill of materials lists no packages")
     if len(set(ids)) != len(ids):
         problems.append("two packages share an SPDX identifier")
-    for identifier in ids:
-        if not re.fullmatch(r"SPDXRef-[A-Za-z0-9.-]+", identifier):
-            problems.append("%s is not an SPDX identifier" % identifier)
+    problems += ["%s is not an SPDX identifier" % identifier for identifier in ids
+                 if not re.fullmatch(r"SPDXRef-[A-Za-z0-9.-]+", identifier)]
+    return problems
+
+
+def package_problems(package, defined):
+    """What is wrong with one package. `defined` is every LicenseRef the document
+    gives the text of."""
+    problems = ["%s has no %s, which SPDX requires" % (package["SPDXID"], field)
+                for field in ("name", "downloadLocation", "licenseConcluded", "licenseDeclared", "copyrightText")
+                if not package.get(field)]
+    used = [ref for field in ("licenseConcluded", "licenseDeclared")
+            for ref in re.findall(r"LicenseRef-[A-Za-z0-9.-]+", package.get(field, ""))]
+    return problems + ["%s uses %s, which the document does not define" % (package["SPDXID"], ref)
+                       for ref in used if ref not in defined]
+
+
+def validate(document):
+    """The checks a malformed document would fail, run before anything is written."""
+    ids = [p["SPDXID"] for p in document["packages"]]
+    problems = identifier_problems(ids)
     known = set(ids) | {"SPDXRef-DOCUMENT"}
-    for relationship in document["relationships"]:
-        for end in (relationship["spdxElementId"], relationship["relatedSpdxElement"]):
-            if end not in known:
-                problems.append("a relationship points at %s, which is in no package" % end)
+    ends = [r[end] for r in document["relationships"] for end in ("spdxElementId", "relatedSpdxElement")]
+    problems += ["a relationship points at %s, which is in no package" % end for end in ends if end not in known]
     unknown_keys = sorted(set(document) - DOCUMENT_KEYS)
     if unknown_keys:
         problems.append("the document carries %s, which SPDX 2.3 JSON does not define, so a "
                         "reader would drop it without a word" % ", ".join(unknown_keys))
     defined = {e["licenseId"] for e in document.get(EXTRACTED, [])}
     for package in document["packages"]:
-        for field in ("name", "downloadLocation", "licenseConcluded", "licenseDeclared", "copyrightText"):
-            if not package.get(field):
-                problems.append("%s has no %s, which SPDX requires" % (package["SPDXID"], field))
-        for field in ("licenseConcluded", "licenseDeclared"):
-            for ref in re.findall(r"LicenseRef-[A-Za-z0-9.-]+", package.get(field, "")):
-                if ref not in defined:
-                    problems.append("%s uses %s, which the document does not define" % (package["SPDXID"], ref))
-    described = [r for r in document["relationships"] if r["relationshipType"] == "DESCRIBES"]
-    if not described:
+        problems += package_problems(package, defined)
+    if not any(r["relationshipType"] == "DESCRIBES" for r in document["relationships"]):
         problems.append("the document describes nothing")
     return problems
 
@@ -1661,54 +1855,42 @@ def notices(content, workspace, tag, version, licence_list):
         "",
     ]
     others = [p for p in content.parts if not p.own]
-    own = [p for p in content.parts if p.own and p.concluded != workspace.licence]
-    lines.append("Contents")
-    lines.append(THIN)
-    width = max(len(label(p)) for p in others) if others else 0
-    for part in others:
-        lines.append("  %s  %s" % (label(part).ljust(width), part.concluded))
-    lines.append("")
+    width = max((len(label(p)) for p in others), default=0)
+    lines += section("Contents", ["  %s  %s" % (label(p).ljust(width), p.concluded) for p in others])
     partial = [p for p in others if p.comment]
     if partial:
-        lines.append("Works the program carries only a part of")
-        lines.append(THIN)
-        for part in partial:
-            lines.extend("  " + line for line in wrapped("%s: %s" % (label(part), part.comment), 76))
-        lines.append("")
+        lines += section("Works the program carries only a part of", [
+            "  " + line for p in partial for line in wrapped("%s: %s" % (label(p), p.comment), 76)])
+    own = [p for p in content.parts if p.own and p.concluded != workspace.licence]
     if own:
-        lines.append("Parts of this program under another licence than %s" % workspace.licence)
-        lines.append(THIN)
-        for part in own:
-            lines.append("  %s: %s, https://spdx.org/licenses/%s.html"
-                         % (part.name, part.concluded, part.concluded))
-        lines.append("")
-
-    groups = {}
-    order = []
+        lines += section("Parts of this program under another licence than %s" % workspace.licence, [
+            "  %s: %s, https://spdx.org/licenses/%s.html" % (p.name, p.concluded, p.concluded) for p in own])
+    works = {}
     for part in others:
         for licence, origin, text in part.texts:
-            key = (licence, origin.startswith("the standard text"), text)
-            if key not in groups:
-                groups[key] = []
-                order.append(key)
-            groups[key].append(part)
-    for key in order:
-        licence, standard, text = key
-        members = groups[key]
-        lines.append(RULE)
-        lines.extend(wrapped(", ".join(label(p) for p in members)))
-        origins = sorted({o for p in members for (l, o, t) in p.texts if l == licence and t == text})
-        lines.append("%s, %s" % (licence, origins[0] if len(origins) == 1 else "as each of them ships it"))
-        if standard:
-            for part in members:
-                if part.kind != COMPONENT:
-                    who = ", ".join(part.authors) if part.authors else "no authors named in its manifest"
-                    lines.extend(wrapped("%s: %s" % (label(part), who)))
-        if text:
-            lines.append(THIN)
-            lines.append(text.rstrip("\n"))
-        lines.append("")
+            works.setdefault((licence, origin.startswith("the standard text"), text), []).append(part)
+    for (licence, standard, text), members in works.items():
+        lines += text_with_its_works(licence, standard, text, members)
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def section(title, lines):
+    return [title, THIN, *lines, ""]
+
+
+def text_with_its_works(licence, standard, text, members):
+    """One licence text of the notices, under the works that come with it."""
+    lines = [RULE, *wrapped(", ".join(label(p) for p in members))]
+    origins = {o for p in members for (l, o, t) in p.texts if l == licence and t == text}
+    lines.append("%s, %s" % (licence, min(origins) if len(origins) == 1 else "as each of them ships it"))
+    # The standard text names nobody, so the authors are named beside it.
+    for part in members if standard else ():
+        if part.kind != COMPONENT:
+            who = ", ".join(part.authors) if part.authors else "no authors named in its manifest"
+            lines.extend(wrapped("%s: %s" % (label(part), who)))
+    if text:
+        lines += [THIN, text.rstrip("\n")]
+    return [*lines, ""]
 
 
 def label(part):

@@ -638,8 +638,7 @@ def write_checksums(directory, tag):
 
 def draft_problems(view, expected, sums_on_page, sums_here):
     problems = []
-    names = sorted(asset["name"] for asset in view.get("assets", []))
-    missing = sorted(set(expected) - set(names))
+    missing = sorted(set(expected) - {asset["name"] for asset in view.get("assets", [])})
     if missing:
         problems.append("the draft is missing %s" % missing)
     if sums_on_page != sums_here:
@@ -829,6 +828,29 @@ def fetch(directory, tag, run_id, repository):
 # the command line
 # --------------------------------------------------------------------------- #
 
+# A host or an alias of the ssh configuration, with the account before it.
+MAC_HOST = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9_][A-Za-z0-9_.-]*")
+
+
+def mac_host(value):
+    """The Mac, by a name ssh cannot read as an option. ssh takes options that
+    run a program on this computer, the one with the card in it."""
+    if not value:
+        raise Refused(["no Mac to sign the macOS bundles on: pass --macos-host user@host or set "
+                       "SMW_MACOS_HOST. Without the bundles signed and stapled, macOS refuses "
+                       "the two archives a person downloads."])
+    if not MAC_HOST.fullmatch(value):
+        raise Refused(["%r is not the Mac to sign on: it has to read user@host" % value])
+    return value
+
+
+def run_number(text):
+    """The id of a run, which goes into commands and into an address as it is."""
+    if not re.fullmatch(r"[0-9]+", text):
+        raise argparse.ArgumentTypeError("%r is not the id of a run, which is a number" % text)
+    return text
+
+
 def rehearsed(directory, installer):
     say("\nRehearsal: signed, and stopped before uploading. The files are in %s, and the installer, which "
         "no release carries, is %s." % (directory, installer))
@@ -850,7 +872,7 @@ def attest(tag, directory, repository, wait):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("tag", nargs="?", help="the tag of the release, such as v0.1.0")
-    parser.add_argument("--rehearse", metavar="RUN_ID",
+    parser.add_argument("--rehearse", metavar="RUN_ID", type=run_number,
                         help="sign the build of a Release run started by hand on main, and stop before uploading")
     parser.add_argument("--attest-only", action="store_true",
                         help="the files are signed and on the draft already: only ask for the statement again")
@@ -879,10 +901,7 @@ def main(argv=None):
             return 0
         if not sys.platform.startswith("win"):
             raise Refused(["the card is read on Windows, so this runs there"])
-        if not args.macos_host:
-            raise Refused(["no Mac to sign the macOS bundles on: pass --macos-host user@host or set "
-                           "SMW_MACOS_HOST. Without the bundles signed and stapled, macOS refuses "
-                           "the two archives a person downloads."])
+        host = mac_host(args.macos_host)
         tag, commit = (args.tag, None) if args.tag else rehearsal_tag(args.rehearse, repository)
         contents.version_of_tag(tag, contents.load_workspace())
         pins = load_pins()
@@ -900,10 +919,10 @@ def main(argv=None):
                                     pins.windows.sha256)
         signtool = find_signtool()
         say("  the card's certificate is in the store, and signtool is %s" % signtool)
-        run(["ssh", "-o", "BatchMode=yes", args.macos_host, "%s -c %s" % (
+        run(["ssh", "-o", "BatchMode=yes", host, "%s -c %s" % (
             shlex.quote(args.macos_python), shlex.quote("import sys, tomllib\nprint(sys.version.split()[0])"))])
         with open(MAC_SCRIPT, "rb") as handle:
-            run(["ssh", "-o", "BatchMode=yes", args.macos_host, "%s - --check %s" % (
+            run(["ssh", "-o", "BatchMode=yes", host, "%s - --check %s" % (
                 shlex.quote(args.macos_python), pins.macos.sha256)], stdin=handle)
         if plan is None:
             say("  %s is a release candidate, so it gets no installer" % tag)
@@ -924,8 +943,8 @@ def main(argv=None):
         else:
             with exported_tree(plan.ref, tree):
                 installer = build_installer(tag, plan, tree, directory, (signtool, thumbprint, pins), args.dry_run)
-        say("\n[5/9] signing, notarising and stapling the macOS bundles on %s" % args.macos_host)
-        sign_macos(directory, tag, pins, args.macos_host, args.macos_python, args.dry_run)
+        say("\n[5/9] signing, notarising and stapling the macOS bundles on %s" % host)
+        sign_macos(directory, tag, pins, host, args.macos_python, args.dry_run)
         if args.dry_run:
             say("\nDry run: nothing was signed, notarised or uploaded.")
             return 0

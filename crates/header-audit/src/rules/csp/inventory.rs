@@ -228,114 +228,115 @@ impl PolicyList {
         let Self::Policies(policies) = self else {
             return true;
         };
-        if policies.len() > MAX_POLICIES {
-            return false;
-        }
-        let mut directives = 0;
-        let mut categories = 0;
-        let mut host_budget = HostBudget::default();
-        let mut name_budget = super::trusted_policies::NameBudget::default();
-        for policy in policies {
-            if let Some(names) = &policy.trusted_types_policy_names
-                && (!policy.directives.contains_key("trusted-types")
-                    || names.iter().any(|n| !name_budget.accept(n)))
-            {
-                return false;
-            }
-            for (name, count) in &policy.duplicate_directives {
-                if *count == 0
-                    || usize::from(*count) >= MAX_DIRECTIVES
-                    || !policy.directives.contains_key(name)
-                {
-                    return false;
-                }
-                directives += usize::from(*count);
-                if directives > MAX_DIRECTIVES {
-                    return false;
-                }
-            }
-            for (name, sources) in &policy.host_sources {
-                if sources.is_empty()
-                    || !policy
-                        .directives
-                        .get(name)
-                        .is_some_and(|v| v.iter().any(|k| k == "value.cspHosts"))
-                {
-                    return false;
-                }
-                for (i, host) in sources.iter().enumerate() {
-                    if !host_budget.accept(&host.source)
-                        || sources[..i].contains(host)
-                        || !host.valid()
-                    {
-                        return false;
-                    }
-                }
-            }
-            if policy.directives.is_empty() && !policy.other_directives {
-                return false;
-            }
-            directives += policy.directives.len() + usize::from(policy.other_directives);
-            for (name, values) in &policy.directives {
-                if name == "trusted-types" {
-                    if !super::trusted_policies::valid(
-                        values,
-                        policy.trusted_types_policy_names.as_deref(),
-                    ) {
-                        return false;
-                    }
-                    categories += values.len();
-                    continue;
-                }
-                if name == "require-trusted-types-for" {
-                    if !super::trusted_types::valid(values) {
-                        return false;
-                    }
-                    categories += values.len();
-                    continue;
-                }
-                if name == "upgrade-insecure-requests" {
-                    if !super::upgrade::valid(values) {
-                        return false;
-                    }
-                    categories += values.len();
-                    continue;
-                }
-                if name == "sandbox" {
-                    if !super::sandbox::valid(values) {
-                        return false;
-                    }
-                    categories += values.len();
-                    continue;
-                }
-                if !DIRECTIVES.contains(&name.as_str())
-                    || values.is_empty()
-                    || values.len() > TOKENS.len() + 4
-                    || (values.iter().any(|v| v == "value.cspHosts")
-                        && !policy.host_sources.contains_key(name))
-                {
-                    return false;
-                }
-                categories += values.len();
-                for (i, key) in values.iter().enumerate() {
-                    if values[..i].contains(key)
-                        || !(TOKENS.iter().any(|(_, known)| known == key)
-                            || matches!(
-                                key.as_str(),
-                                "value.otherExpressions"
-                                    | "value.cspNonce"
-                                    | "value.cspHash"
-                                    | "value.cspHosts"
-                            )
-                            || (key == "value.emptyList" && values.len() == 1))
-                    {
-                        return false;
-                    }
-                }
-            }
-        }
-        directives <= MAX_DIRECTIVES && categories <= MAX_SOURCE_CATEGORIES
+        policies.len() <= MAX_POLICIES
+            && within_limits(policies)
+            && policies.iter().all(Policy::valid)
     }
+}
+
+/// The limits hold for all policies of a disposition together. Checked first, so that
+/// no other check reads a list longer than a header can give.
+fn within_limits(policies: &[Policy]) -> bool {
+    let mut hosts = HostBudget::default();
+    let mut names = super::trusted_policies::NameBudget::default();
+    let directives: usize = policies.iter().map(Policy::declared).sum();
+    let categories: usize = policies
+        .iter()
+        .flat_map(|policy| policy.directives.values())
+        .map(Vec::len)
+        .sum();
+    directives <= MAX_DIRECTIVES
+        && categories <= MAX_SOURCE_CATEGORIES
+        && policies
+            .iter()
+            .flat_map(|policy| policy.host_sources.values().flatten())
+            .all(|host| hosts.accept(&host.source))
+        && policies
+            .iter()
+            .flat_map(|policy| policy.trusted_types_policy_names.iter().flatten())
+            .all(|name| names.accept(name))
+}
+
+impl Policy {
+    /// How many directives the header declared at least, repeated ones included.
+    fn declared(&self) -> usize {
+        let repeats: usize = self
+            .duplicate_directives
+            .values()
+            .map(|count| usize::from(*count))
+            .sum();
+        self.directives.len() + usize::from(self.other_directives) + repeats
+    }
+
+    fn valid(&self) -> bool {
+        (self.other_directives || !self.directives.is_empty())
+            && (self.trusted_types_policy_names.is_none()
+                || self.directives.contains_key("trusted-types"))
+            && self
+                .duplicate_directives
+                .iter()
+                .all(|(name, count)| *count > 0 && self.directives.contains_key(name))
+            && self
+                .host_sources
+                .iter()
+                .all(|(name, hosts)| self.valid_hosts(name, hosts))
+            && self
+                .directives
+                .iter()
+                .all(|(name, values)| self.valid_values(name, values))
+    }
+
+    fn valid_hosts(&self, name: &str, hosts: &[HostSource]) -> bool {
+        self.directives.get(name).is_some_and(|v| lists_hosts(v))
+            && !hosts.is_empty()
+            && distinct(hosts)
+            && hosts.iter().all(HostSource::valid)
+    }
+
+    fn valid_values(&self, name: &str, values: &[String]) -> bool {
+        match name {
+            "sandbox" => super::sandbox::valid(values),
+            "upgrade-insecure-requests" => super::upgrade::valid(values),
+            "require-trusted-types-for" => super::trusted_types::valid(values),
+            "trusted-types" => {
+                super::trusted_policies::valid(values, self.trusted_types_policy_names.as_deref())
+            }
+            _ => {
+                DIRECTIVES.contains(&name)
+                    && valid_sources(values)
+                    && (!lists_hosts(values) || self.host_sources.contains_key(name))
+            }
+        }
+    }
+}
+
+fn lists_hosts(values: &[String]) -> bool {
+    values.iter().any(|value| value == "value.cspHosts")
+}
+
+/// The categories of a source list. An empty list is a category of its own.
+fn valid_sources(values: &[String]) -> bool {
+    if let [only] = values
+        && only == "value.emptyList"
+    {
+        return true;
+    }
+    !values.is_empty() && distinct(values) && values.iter().all(|value| source_key(value))
+}
+
+fn source_key(value: &str) -> bool {
+    TOKENS.iter().any(|(_, known)| *known == value)
+        || matches!(
+            value,
+            "value.otherExpressions" | "value.cspNonce" | "value.cspHash" | "value.cspHosts"
+        )
+}
+
+fn distinct<T: PartialEq>(items: &[T]) -> bool {
+    items
+        .iter()
+        .enumerate()
+        .all(|(index, item)| !items[..index].contains(item))
 }
 
 impl CspInventory {

@@ -42,6 +42,7 @@ Exit codes: 0 done, 1 refused, and the message says which input and why.
 Nothing here signs or publishes anything.
 """
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -52,6 +53,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ElementTree
 import zipfile
+from ctypes import wintypes
 
 import contents
 import release
@@ -210,6 +212,21 @@ def source(tag, version):
 # what the installer puts down
 # --------------------------------------------------------------------------- #
 
+def packed_files(path, archive):
+    """name -> bytes of one archive, which has to hold exactly what release.py
+    packs into it."""
+    try:
+        with zipfile.ZipFile(path) as packed:
+            entries = {info.filename: info for info in packed.infolist()}
+            wanted = release.expected_names(archive)
+            if sorted(entries) != wanted:
+                raise Refused(["%s holds %s, and an archive of %s holds %s"
+                               % (os.path.basename(path), sorted(entries), archive.program, wanted)])
+            return {name: packed.read(info) for name, info in sorted(entries.items())}
+    except zipfile.BadZipFile as error:
+        raise Refused(["%s is not a zip archive it can read (%s)" % (path, error)]) from None
+
+
 def payload_files(archives_dir, tag):
     """installed name -> bytes, out of the archives of the installer's platform.
 
@@ -231,28 +248,17 @@ def payload_files(archives_dir, tag):
             problems.append("%s holds no %s. Pass the folder that holds the archives of %s" % (archives_dir, name, tag))
             continue
         try:
-            with zipfile.ZipFile(path) as packed:
-                entries = {info.filename: info for info in packed.infolist()}
-                wanted = release.expected_names(archive)
-                if sorted(entries) != wanted:
-                    problems.append("%s holds %s, and an archive of %s holds %s"
-                                    % (name, sorted(entries), archive.program, wanted))
-                    continue
-                for entry_name, info in sorted(entries.items()):
-                    data = packed.read(info)
-                    installed = NOTICES_INSTALLED % archive.program if entry_name == contents.NOTICES_NAME else entry_name
-                    key = installed.casefold()
-                    if key in came_from:
-                        first, first_name = came_from[key]
-                        if found[first_name] != data:
-                            problems.append("%s and %s both hold %s, one file on Windows, and not the same bytes. "
-                                            "One installer carries one copy - look at how the release built them"
-                                            % (first, name, installed))
-                        continue
-                    came_from[key] = (name, installed)
-                    found[installed] = data
-        except zipfile.BadZipFile as error:
-            problems.append("%s is not a zip archive it can read (%s)" % (path, error))
+            packed = packed_files(path, archive)
+        except Refused as refusal:
+            problems.extend(refusal.problems)
+            continue
+        for entry_name, data in packed.items():
+            installed = NOTICES_INSTALLED % archive.program if entry_name == contents.NOTICES_NAME else entry_name
+            first, first_name = came_from.setdefault(installed.casefold(), (name, installed))
+            if found.setdefault(first_name, data) != data:
+                problems.append("%s and %s both hold %s, one file on Windows, and not the same bytes. "
+                                "One installer carries one copy - look at how the release built them"
+                                % (first, name, installed))
     if not archives:
         problems.append("archives.toml has no archive for %s %s" % (installer.os, installer.arch))
     if problems:
@@ -294,17 +300,8 @@ def find_wix(which=shutil.which, run=subprocess.run, home=None):
     return found
 
 
-def database_rows(path, query, fields, table):
-    """The rows one query returns from an installer database, each a tuple of
-    its fields as text, read through msi.dll. A table the database does not
-    have answers with no rows, which is the answer for "no custom action" too.
-
-    Every handle is closed on every path: a view or a record left open keeps
-    the file open, and the installer could then not be moved out of staging."""
-    if not sys.platform.startswith("win"):
-        raise Refused(["an installer database is read through msi.dll, which is on Windows"])
-    import ctypes
-    from ctypes import wintypes
+def installer_library():
+    """msi.dll, told what its functions take."""
     msi = ctypes.WinDLL("msi")
     handle = wintypes.DWORD
     msi.MsiOpenDatabaseW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.POINTER(handle)]
@@ -315,47 +312,70 @@ def database_rows(path, query, fields, table):
     msi.MsiRecordGetStringW.argtypes = [handle, wintypes.UINT, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
     msi.MsiViewClose.argtypes = [handle]
     msi.MsiCloseHandle.argtypes = [handle]
-    no_more_items, more_data, table_missing = 259, 234, 2
+    return msi
 
-    database, view, rows = handle(0), handle(0), []
+
+def field_text(msi, record, field):
+    """One field of a record as text, or None when msi.dll cannot read it."""
+    more_data = 234
+    size = wintypes.DWORD(0)
+    if msi.MsiRecordGetStringW(record, field, "", ctypes.byref(size)) not in (0, more_data):
+        return None
+    size.value += 1
+    text = ctypes.create_unicode_buffer(size.value)
+    if msi.MsiRecordGetStringW(record, field, text, ctypes.byref(size)) != 0:
+        return None
+    return text.value
+
+
+def next_row(msi, view, fields, name, query):
+    """The next row a query gives, or None after the last one."""
+    no_more_items = 259
+    record = wintypes.DWORD(0)
+    answer = msi.MsiViewFetch(view, ctypes.byref(record))
+    if answer == no_more_items:
+        return None
+    if answer != 0:
+        raise Refused(["%s stopped answering %r (%d)" % (name, query, answer)])
+    try:
+        row = tuple(field_text(msi, record, field) for field in range(1, fields + 1))
+    finally:
+        msi.MsiCloseHandle(record)
+    if None in row:
+        raise Refused(["%s gave a field it cannot read" % name])
+    return row
+
+
+def database_rows(path, query, fields, table):
+    """The rows one query returns from an installer database, each a tuple of
+    its fields as text, read through msi.dll. A table the database does not
+    have answers with no rows, which is the answer for "no custom action" too.
+
+    Every handle is closed on every path: a view or a record left open keeps
+    the file open, and the installer could then not be moved out of staging."""
+    if not sys.platform.startswith("win"):
+        raise Refused(["an installer database is read through msi.dll, which is on Windows"])
+    msi = installer_library()
+    name = os.path.basename(path)
+    table_missing = 2
+    database, view = wintypes.DWORD(0), wintypes.DWORD(0)
     try:
         # A null persistence mode is MSIDBOPEN_READONLY.
         if msi.MsiOpenDatabaseW(path, None, ctypes.byref(database)) != 0:
             raise Refused(["msi.dll cannot open %s as an installer database" % path])
         if msi.MsiDatabaseIsTablePersistentW(database, table) == table_missing:
-            return rows
+            return []
         if msi.MsiDatabaseOpenViewW(database, query, ctypes.byref(view)) != 0:
-            raise Refused(["%s does not answer %r" % (os.path.basename(path), query)])
+            raise Refused(["%s does not answer %r" % (name, query)])
         if msi.MsiViewExecute(view, 0) != 0:
-            raise Refused(["%s cannot run %r" % (os.path.basename(path), query)])
-        while True:
-            record = handle(0)
-            answer = msi.MsiViewFetch(view, ctypes.byref(record))
-            if answer == no_more_items:
-                break
-            if answer != 0:
-                raise Refused(["%s stopped answering %r (%d)" % (os.path.basename(path), query, answer)])
-            try:
-                row = []
-                for field in range(1, fields + 1):
-                    size = wintypes.DWORD(0)
-                    if msi.MsiRecordGetStringW(record, field, "", ctypes.byref(size)) not in (0, more_data):
-                        raise Refused(["%s gave a field it cannot read" % os.path.basename(path)])
-                    size.value += 1
-                    text = ctypes.create_unicode_buffer(size.value)
-                    if msi.MsiRecordGetStringW(record, field, text, ctypes.byref(size)) != 0:
-                        raise Refused(["%s gave a field it cannot read" % os.path.basename(path)])
-                    row.append(text.value)
-                rows.append(tuple(row))
-            finally:
-                msi.MsiCloseHandle(record)
+            raise Refused(["%s cannot run %r" % (name, query)])
+        return list(iter(lambda: next_row(msi, view, fields, name, query), None))
     finally:
         if view.value:
             msi.MsiViewClose(view)
             msi.MsiCloseHandle(view)
         if database.value:
             msi.MsiCloseHandle(database)
-    return rows
 
 
 def database_problems(read, version, product, names):

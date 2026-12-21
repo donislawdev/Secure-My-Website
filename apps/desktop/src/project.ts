@@ -2,6 +2,7 @@ import en from "../../../resources/en.json" with { type: "json" };
 import { isAcceptedList, type AcceptedWarning } from "./accepted.ts";
 import { maxScanAddresses } from "./scan.ts";
 import { fill, type Translate } from "./i18n.ts";
+import { isRecord } from "./savedValues.ts";
 
 export type Authentication = "none" | "bearer";
 
@@ -69,10 +70,6 @@ const settingsWithValues = [
   "reason",
   "lastDay",
 ];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const isCount = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
