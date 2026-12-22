@@ -5,6 +5,11 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to a pull request ends the run of the older one, whose answer nobody needs.
+# On main every commit is checked to the end.
+concurrency:
+  group: build-and-test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   application:
     strategy:
