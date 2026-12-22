@@ -231,6 +231,7 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
             assert!(probed == origin || probed == other, "{probed}");
             Http3Probe::Unconfirmed
         }),
+        None::<fn(&reqwest::Url) -> crate::preload_list::PreloadList>,
         None::<
             crate::exposed_files::Lists<
                 fn(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,

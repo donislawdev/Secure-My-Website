@@ -105,7 +105,7 @@ fn status_filter_keeps_hidden_warnings_in_the_live_exit_code() {
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stderr.is_empty());
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains("In order - showing 0 of 21 checks."));
+    assert!(text.contains("In order - showing 0 of 24 checks."));
     assert!(!text.contains("Warnings in the full report: 0."));
     assert!(text.contains("Warnings in the full report:"));
     assert!(!text.contains("What to do:"));
@@ -143,10 +143,13 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
         "review",
         "info",
         "review",
+        "notApplicable",
+        "info",
+        "pass",
     ]) {
         finding["status"] = status.into();
     }
-    assert_eq!(findings.len(), 21, "every finding gets a status above");
+    assert_eq!(findings.len(), 24, "every finding gets a status above");
     let bytes = scan_bytes(&report);
     std::fs::write(&path, &bytes).unwrap();
     for (argument, recorded, label) in [
@@ -211,7 +214,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
         assert_eq!(rows, expected);
         assert!(text.starts_with("Saved report - read only."));
         assert!(text.contains(&format!(
-            "showing {} of 21 checks. Warnings in the full report: 2.",
+            "showing {} of 24 checks. Warnings in the full report: 2.",
             rows.len()
         )));
         let asking = if asks_for_action(&recorded.into()) {
@@ -234,7 +237,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
     assert!(
         String::from_utf8(empty.stdout)
             .unwrap()
-            .contains("showing 0 of 21 checks. Warnings in the full report: 0.")
+            .contains("showing 0 of 24 checks. Warnings in the full report: 0.")
     );
 }
 

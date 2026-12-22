@@ -238,8 +238,14 @@ fn prose_has_flat_hyphens_and_no_semicolons() {
     );
 }
 
-/// Texts of the window that quote a header or a line of configuration.
-const QUOTED: &[&str] = &["guidance.redirectMissing", "legacy.xss.block"];
+/// Texts of the window that quote a header, a DNS record or a line of configuration.
+const QUOTED: &[&str] = &[
+    "guidance.dmarcMissing",
+    "guidance.dmarcUnreadable",
+    "guidance.preloadListAtRisk",
+    "guidance.redirectMissing",
+    "legacy.xss.block",
+];
 
 #[test]
 fn the_texts_of_the_window_follow_the_same_punctuation() {

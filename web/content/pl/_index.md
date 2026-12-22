@@ -1,15 +1,15 @@
 ---
-translatedFrom: 8a6b21bddb35af152e29b4036054f261bf903998
+translatedFrom: bd1d2e83b7278f23374642b46ff70917289abbbd
 title: Secure My Website
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa strony, z poprawkami"
-description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 16 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
+description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 20 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
 hero:
   eyebrow: Sprawdzanie nagłówków bezpieczeństwa
   lead: "**Secure My Website** sprawdza nagłówki bezpieczeństwa Twojej strony i mówi prostymi słowami, co poprawić najpierw. Wysyła kilka zwykłych żądań, czyta nagłówki i HTML, które mówią przeglądarce, jak chronić odwiedzających, i przy każdym problemie podaje nagłówek i wartość do wysłania."
 checks:
-  eyebrow: Dwadzieścia jeden kontroli
+  eyebrow: Dwadzieścia cztery kontrole
   title: Wszystko, co jedna odpowiedź mówi o bezpieczeństwie odwiedzających
-  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i to, komu jej DNS pozwala wystawiać certyfikaty, a po włączeniu także to, czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
+  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i to, komu jej DNS pozwala wystawiać certyfikaty i wysyłać pocztę domeny, a po włączeniu także to, czy strona jest na liście HSTS preload i czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
   link:
     text: Co sprawdza każda kontrola
     page: /checks
@@ -51,7 +51,7 @@ why:
     - title: Ocena nie mówi, co wysłać
       text: "Skanery nagłówków w internecie odpowiadają literą dla jednej publicznej strony. Secure My Website podaje nagłówek i wartość na start i wyjaśnia, dlaczego to ważne, komuś, kto widzi to pierwszy raz."
     - title: Sięga tam, gdzie Twój komputer
-      text: "Do serwera testowego, strony na localhost albo w sieci firmy, tak samo łatwo jak do publicznej strony. Sprawdzane adresy nie trafiają nigdzie indziej."
+      text: "Do serwera testowego, strony na localhost albo w sieci firmy, tak samo łatwo jak do publicznej strony. Sprawdzane adresy nie trafiają nigdzie indziej, chyba że włączysz pytanie o listę HSTS preload."
     - title: Dla QA i małych zespołów
       text: "Do 20 stron w jednym badaniu, raporty do zgłoszenia albo pull requesta, projekty do powtarzania badania i bramka w CI, która jest zielona, dopóki coś się naprawdę nie pogorszy."
 promises:
@@ -63,7 +63,7 @@ promises:
     - title: Certyfikaty zawsze sprawdzane
       text: "Nie ma przełącznika, który wyłącza sprawdzanie certyfikatów. Token trafia tylko do wpisanych adresów HTTPS i nigdy nie idzie za przekierowaniem."
     - title: Bez konta i telemetrii
-      text: "Łączy się tylko ze sprawdzanymi stronami. Bez sprawdzania aktualizacji, bez historii badań i bez konta."
+      text: "Łączy się tylko ze sprawdzanymi stronami, pyta o nie serwery DNS Twojego komputera, a hstspreload.org tylko wtedy, gdy to włączysz. Bez sprawdzania aktualizacji, bez historii badań i bez konta."
     - title: Raporty, które nic nie uruchamiają
       text: "Raport HTML nie uruchamia skryptów i nic nie wczytuje po otwarciu. Jego własny Content-Security-Policy blokuje każde żądanie."
     - title: Twoje pliki zostają Twoje

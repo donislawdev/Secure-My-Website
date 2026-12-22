@@ -105,6 +105,8 @@ struct InputSettings {
     integrity_policy: Option<crate::IntegrityPolicies>,
     security_txt: Option<crate::security_txt::SecurityTxt>,
     caa: Option<crate::caa::Caa>,
+    mail: Option<crate::mail::Mail>,
+    preload_list: Option<crate::preload_list::PreloadList>,
     cors_origin: Option<String>,
     cors_exposure: Option<crate::CorsExposure>,
     cors_requests: Option<crate::CorsRequestLists>,
@@ -196,6 +198,8 @@ impl InputSettings {
             || self.integrity_policy.as_ref().is_some_and(|p| !p.valid())
             || self.security_txt.as_ref().is_some_and(|s| !s.valid())
             || self.caa.as_ref().is_some_and(|c| !c.valid())
+            || self.mail.as_ref().is_some_and(|m| !m.valid())
+            || self.preload_list.as_ref().is_some_and(|l| !l.valid())
         {
             return Err(ImportError::Invalid);
         }
@@ -234,6 +238,8 @@ impl InputSettings {
             integrity_policy: self.integrity_policy,
             security_txt: self.security_txt,
             caa: self.caa,
+            mail: self.mail,
+            preload_list: self.preload_list,
             cors_origin: self.cors_origin,
             cors_exposure: self.cors_exposure,
             cors_requests: self.cors_requests,

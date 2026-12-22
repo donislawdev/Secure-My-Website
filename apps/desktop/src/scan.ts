@@ -39,6 +39,8 @@ export type ScanStep =
   | { kind: "page" }
   | { kind: "http3" }
   | { kind: "host" }
+  | { kind: "mail" }
+  | { kind: "preloadList" }
   | { kind: "cors" }
   /** Files that should not be public at a site or one of its folders: requests sent and the most it sends. */
   | { kind: "exposedFiles"; place: string; sent: number; total: number }

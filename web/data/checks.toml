@@ -34,12 +34,16 @@ disclosure = ["disclosure"]
 cache = ["cache"]
 securitytxt = ["securityTxt"]
 caa = ["caa"]
+spf = ["spf"]
+dmarc = ["dmarc"]
+preloadlist = ["preloadList"]
 exposedfiles = ["exposedFiles"]
 
 # Texts for a response a check cannot judge: a redirect the audit stopped at,
 # a response that is not a page or has no content, a 304 answer, and a
 # Content-Type nobody can read. Then the texts of the checks that read the HTML
-# of the page, when it was not read or only partly.
+# of the page, when it was not read or only partly, and those of the two mail checks,
+# when the domain was not asked about or did not answer.
 [shared]
-detail = ["redirectStopped", "documentOnly", "noDocument", "notModified", "contentTypeUncertain", "pageNotRead", "pagePartial"]
-guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "pageNotRead", "pagePartial"]
+detail = ["redirectStopped", "documentOnly", "noDocument", "notModified", "contentTypeUncertain", "pageNotRead", "pagePartial", "mailNoAnswer", "mailShared", "mailNotPublic", "mailNotChecked"]
+guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "pageNotRead", "pagePartial", "mailNoAnswer", "mailShared", "mailNotPublic", "mailNotChecked"]

@@ -18,7 +18,9 @@ mod framing;
 pub(crate) mod integrity_policy;
 pub(crate) mod isolation;
 pub(crate) mod legacy;
+pub(crate) mod mail;
 mod permissions;
+pub(crate) mod preload_list;
 pub(crate) mod redirect;
 mod referrer;
 mod renewal;
@@ -187,7 +189,9 @@ pub(super) fn evaluate_response(
     results.push(redirect::pending(entry));
     results.push(securitytxt::pending(entry));
     results.push(caa::pending(entry));
-    // Only when the scan asks for them, which replaces this.
+    results.extend(mail::pending());
+    // Only when the scan asks for them, which replaces these.
+    results.push(preload_list::pending());
     results.push(exposed_files::pending());
     Ok(results)
 }

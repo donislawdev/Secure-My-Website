@@ -25,13 +25,14 @@
 words, what to fix first. It is a desktop app and a command line for QA engineers, web developers
 and small teams. Type the address of a page. It asks for the page the way a browser does and reads
 what tells browsers how to protect your visitors: HTTPS and the certificate, HSTS,
-Content-Security-Policy, frame protection, cookies, CORS and thirteen more. When you turn it on, it
+Content-Security-Policy, frame protection, cookies, CORS and sixteen more. When you turn it on, it
 also looks for files that should never be public, such as a `.env` file, a `.git` folder or a debug
 page. One sentence then says whether the page is in order, and up to three problems come first,
 each with what to change and a value to start from.
 
 It runs on your machine. It reaches your staging server, a site on localhost or one inside your
-company network as easily as a public site, and the addresses you check go nowhere else.
+company network as easily as a public site, and the addresses you check go nowhere else. The one
+exception is off until you turn it on: asking whether your site is on the HSTS preload list.
 
 ⭐ **If it found a header your site was missing, leave a star.** That is how the next person who
 wonders whether their site sends HSTS finds out it exists.
@@ -44,13 +45,14 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Twenty-one checks** - HTTPS and the certificate, with a warning before it expires, the redirect
+- **Twenty-four checks** - HTTPS and the certificate, with a warning before it expires, the redirect
   from http://, HSTS, Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame
   protection, Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the
   integrity of scripts from other hosts, whether the CSP blocks what the page loads, violation
   reporting, cookies, headers that name your server software, response caching, security.txt, who
-  may issue certificates for the site, and, when you turn it on, files that should never be public,
-  such as `/.env` and `/.git/HEAD`.
+  may issue certificates for the site, and who may send mail in the name of its domain (SPF and
+  DMARC). When you turn them on, also whether the site is on the HSTS preload list, and files that
+  should never be public, such as `/.env` and `/.git/HEAD`.
   [What each one looks at](#what-it-checks).
 - **Find files left in public, when you ask** - `.env` files, Git folders, copies of the WordPress,
   Joomla or Drupal settings, keys, error logs and debug pages, at the site and in the first folder
@@ -76,7 +78,8 @@ wonders whether their site sends HSTS finds out it exists.
 - **Windows, macOS and Linux** - one engine behind the window and the command line, so both give
   the same answer.
 - **Offline help, no account, no telemetry** - every explanation is built in. The program connects
-  only to the sites you check, and asks the DNS servers of your computer about them.
+  only to the sites you check, and asks the DNS servers of your computer about them. Only when you
+  turn it on, it also asks hstspreload.org about the HSTS preload list.
 
 <p align="center">
   <img src=".github/media/secure-my-website.webp" width="860" alt="The Secure My Website window on Windows: example.com typed and inspected, the answer with the three problems to fix first, the HSTS check opened to show what it means and what to do, the menu that saves the report as HTML, Markdown or JSON, and the same result in Polish.">
@@ -333,8 +336,9 @@ something actually gets worse.
 Every check reads the response of the page you entered, and the redirects on the way to it. A few
 checks make requests of their own: the HTTP to HTTPS redirect check asks `http://` of the same host,
 security.txt asks `/.well-known/security.txt`, and Cross-origin access (CORS) asks each `https://`
-address again as other sites would. Certificate issuers (CAA) asks the DNS servers of your computer,
-not the site. Looking for exposed files, which you turn on for a scan, asks each site and the first
+address again as other sites would. Certificate issuers (CAA) and the mail checks (SPF and DMARC) ask
+the DNS servers of your computer, not the site. The HSTS preload list, which you turn on for a scan,
+asks hstspreload.org. Looking for exposed files, which you turn on for a scan, asks each site and the first
 folder of each address for a page that does not exist and for a fixed list of files, and asks the
 folders the page loads files from whether they list them. Each result says what it means, what could
 go wrong and, for a problem, what to send instead.
@@ -361,6 +365,9 @@ go wrong and, for a problem, what to send instead.
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
 | Certificate issuers (CAA) | for an https:// address, the CAA records in the DNS of the host or its nearest parent domain that has any (RFC 8659), once per host: which certificate authorities may issue certificates for the name, and which may issue wildcard ones | a record has a value certificate authorities cannot read, so it allows nobody |
+| Mail senders (SPF) | the SPF record in the DNS of the registered domain, such as example.com for www.example.com, and the records it includes (RFC 7208), once per domain: what receivers should think of mail from a server the record does not name | any server may send, there are two records, or the record has a mistake or needs more than 10 DNS lookups, so receivers give up on it |
+| Forged mail (DMARC) | the DMARC record of the same domain, or of the ending above it (RFC 9989), once per domain: what receivers should do with mail that only pretends to come from the domain, and whether it asks for reports | there are two records, or receivers cannot read the record or its policy |
+| HSTS preload list | only when you turn it on, whether hstspreload.org says the site is on the list of sites browsers open only over HTTPS, even on the first visit, once per host | never, being on the list is optional |
 | Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs, debug pages and API descriptions, whether the error page shows debug mode or the server version, whether the folders the page loads files from show a list of their files, and whether the source maps of its scripts can be downloaded, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
@@ -401,6 +408,9 @@ that says so.
   project file, and its notes will say how.
 - **The window was tried by hand on Windows.** On macOS and Linux it is built and tested
   automatically on every change.
+- **SPF and DMARC of one domain.** The mail checks look at the registered domain of the site. When
+  your mail uses another domain, check a site under that one. DKIM is not checked, because its
+  signatures are in the messages.
 
 ---
 
@@ -429,13 +439,13 @@ you share it.
 ### How is this different from a header scanner on the web?
 
 It runs on your machine, so it reaches staging, localhost and your company network, and the
-addresses stay with you. It checks up to 20 pages of a site in one go, explains each result and
+addresses stay with you unless you turn on the question about the HSTS preload list. It checks up to 20 pages of a site in one go, explains each result and
 names the header to send. And it runs in CI, where it fails only on new warnings.
 
 ### Does it need the internet?
 
-Only to reach the sites you check and to ask your DNS servers about them. The explanations are built
-in, in English and Polish. There is no telemetry, no update check and no account. GitHub and Donate
+Only to reach the sites you check and to ask your DNS servers about them, and hstspreload.org when
+you turn on the HSTS preload list. The explanations are built in, in English and Polish. There is no telemetry, no update check and no account. GitHub and Donate
 in the top bar open a page in your browser only when you select them.
 
 ### Does it change anything on my site?
@@ -501,10 +511,11 @@ twice or more than 20 addresses stop the scan with `2`, and the message names th
 of the file. Two addresses that differ only after `?` or `#` count as one, because the report does
 not keep that part. An address without `http://` or `https://` gets `https://`.
 
-Each address has its own time. The page with its redirects, `http://` and security.txt of the site
-and the requests as other sites each stop after 15 seconds, and the DNS questions after 8, so an
-address can take about a minute, and several minutes more with exposed files. When one fails, the
-scan goes on, the report says why that address has no result, and the command line ends with `3`.
+Each address has its own time. The page with its redirects, `http://` and security.txt of the site,
+the requests as other sites and the DNS questions about mail each stop after 15 seconds, and the DNS
+question about certificates after 8, so an address can take about a minute, and several minutes more
+with exposed files. When one fails, the scan goes on, the report says why that address has no result,
+and the command line ends with `3`.
 
 When at least two addresses have a result, the list of addresses is followed by **Differences
 between addresses**: the checks whose result is not the same on every page, such as a header that
@@ -694,6 +705,12 @@ token, and the token is never decoded, checked or refreshed.
   about an IP address or a name that only works inside a network, such as `localhost` or one that
   ends in `.local` or `.internal`. The report keeps the names of the certificate authorities and
   leaves out the rest of the records, such as the number of an account.
+- It asks the same DNS servers for the SPF and DMARC records of the registered domain of each
+  address, such as `example.com` for `www.example.com`: the TXT records of the domain, of
+  `_dmarc.example.com` and `_dmarc.com`, and of the names its SPF record includes, once per domain in
+  a scan. Nothing is asked about an IP address or a name that only works inside a network. The
+  report keeps what the records say about mail from other servers and the part that is broken, not
+  the servers and the report addresses they name.
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each
   naming another site in the `Origin` header: `https://secure-my-website.invalid`, `null`, the host
   name followed by `.secure-my-website.invalid`, and `http://` of the same host. They carry no token
@@ -703,6 +720,10 @@ token, and the token is never decoded, checked or refreshed.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
+- Only when you turn on the HSTS preload list, with `--preload-list` or the box in the window, one
+  `GET` to `https://hstspreload.org` for each public host of a scan, without a token. It names the
+  host, never the rest of the address, so the service learns which sites you check. A project file
+  never turns it on.
 - Only when you turn on looking for exposed files, one `GET` for a page that does not exist, then
   one for each file of a fixed list, such as `/.env`, `/.git/HEAD`, `/wp-config.php~` and `/backup.sql`, once for
   each site the scan ends on, then the same in the first folder of each address, such as `/app/`,

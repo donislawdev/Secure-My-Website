@@ -80,13 +80,16 @@ export function useAudit(exporting: boolean) {
       if (!isTauri()) throw "error.desktopOnly";
       const onProgress = new Channel<ScanProgress>();
       onProgress.onmessage = (progress) => update({ progress });
-      const { probeHttp3, exposedFiles, ownPaths } = form;
+      const { probeHttp3, preloadList, exposedFiles, ownPaths } = form;
       const pending = invoke<unknown>("audit_scan", {
         urls: sent.map((row) => row.url),
         bearerToken,
-        probeHttp3,
-        exposedFiles,
-        ownPaths: exposedFiles && ownPaths.paths.length > 0 ? ownPaths.paths : null,
+        choices: {
+          probeHttp3,
+          preloadList,
+          exposedFiles,
+          ownPaths: exposedFiles && ownPaths.paths.length > 0 ? ownPaths.paths : null,
+        },
         onProgress,
       });
       bearerToken = null;

@@ -41,6 +41,17 @@ const results: Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKe
     detailKey: "detail.caaUnreadable",
     guidanceKey: "guidance.caaUnreadable",
   },
+  spf: { status: "warning", detailKey: "detail.spfBroken", guidanceKey: "guidance.spfBroken" },
+  dmarc: {
+    status: "review",
+    detailKey: "detail.dmarcTesting",
+    guidanceKey: "guidance.dmarcTesting",
+  },
+  preloadlist: {
+    status: "review",
+    detailKey: "detail.preloadListAtRisk",
+    guidanceKey: "guidance.preloadListAtRisk",
+  },
 };
 
 const report: unknown = {
@@ -168,6 +179,30 @@ const report: unknown = {
           unknownCritical: false,
         },
       },
+    },
+    mail: {
+      domain: "example.test",
+      end: {
+        kind: "asked",
+        spf: {
+          kind: "broken",
+          problem: { kind: "term", domain: "mail.example.test", term: "ipv4:192.0.2.10" },
+        },
+        dmarc: {
+          kind: "found",
+          record: {
+            domain: "example.test",
+            policy: "reject",
+            subdomains: "none",
+            testing: true,
+            reports: true,
+          },
+        },
+      },
+    },
+    preloadList: {
+      host: "shop.example.test",
+      end: { kind: "listed", domain: "shop.example.test", removable: true },
     },
   },
 };

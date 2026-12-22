@@ -1,5 +1,5 @@
 ---
-translatedFrom: aa0f59bf76e2ce5d357841f160014998dba24161
+translatedFrom: 9ba7d18673cf21740c34400e020897f983f38d3a
 title: Jak sprawdzić nagłówki bezpieczeństwa witryny
 seoTitle: "Jak sprawdzić nagłówki bezpieczeństwa witryny"
 description: "Trzy sposoby na sprawdzenie nagłówków bezpieczeństwa witryny: narzędzia deweloperskie przeglądarki, curl i program, który objaśnia każdy nagłówek i co poprawić."
@@ -55,7 +55,7 @@ Program czyta te same nagłówki i mówi, co znaczy każdy z nich. Secure My Web
 secure-my-website https://example.com/
 ```
 
-Odpowiada jednym zdaniem, problemami do poprawy najpierw i wynikiem każdej z [dwudziestu kontroli](/checks), każdy z nagłówkiem do wysłania. Ponieważ działa lokalnie, sięga do serwera testowego, do `localhost` albo do witryny w sieci firmowej, a adres nie trafia nigdzie indziej. Sprawdza też [kilka stron naraz](/docs/several-pages) i [działa w CI](/docs/ci).
+Odpowiada jednym zdaniem, problemami do poprawy najpierw i wynikiem każdej z [dwudziestu czterech kontroli](/checks), każdy z nagłówkiem do wysłania. Ponieważ działa lokalnie, sięga do serwera testowego, do `localhost` albo do witryny w sieci firmowej, a adres nie trafia nigdzie indziej, chyba że włączysz pytanie o listę HSTS preload. Sprawdza też [kilka stron naraz](/docs/several-pages) i [działa w CI](/docs/ci).
 
 ## Sprawdź więcej niż stronę główną
 

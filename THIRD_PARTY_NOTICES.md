@@ -513,7 +513,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## HTTP protocol checks
 
-The HTTPS client uses Rustls with the AWS-LC cryptography library through aws-lc-rs, the platform certificate verifier and h2 for HTTP/2. The optional HTTP/3 check uses h3, h3-quinn and Quinn with the same cryptography and certificate verification library. The questions to DNS servers for CAA records use Hickory DNS. The selected notices below cover part of this graph. Exact dependency versions are in Cargo.lock.
+The HTTPS client uses Rustls with the AWS-LC cryptography library through aws-lc-rs, the platform certificate verifier and h2 for HTTP/2. The optional HTTP/3 check uses h3, h3-quinn and Quinn with the same cryptography and certificate verification library. The questions to DNS servers for CAA, SPF and DMARC records use Hickory DNS. The selected notices below cover part of this graph. Exact dependency versions are in Cargo.lock.
 
 `h2-0.4.21/LICENSE`
 
@@ -618,6 +618,62 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 MIT License
 
 Copyright (c) 2022 1Password
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Registered domain names
+
+psl and psl-types tell which part of a host name somebody registered. The rules built into psl come from the [Public Suffix List](https://publicsuffix.org/), which Mozilla publishes under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). The list itself is at https://publicsuffix.org/list/public_suffix_list.dat.
+
+### psl 2.1.279
+
+```text
+MIT License
+
+Copyright (c) 2016 Rushmore Mushambi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### psl-types 2.0.11
+
+```text
+MIT License
+
+Copyright (c) 2021 Rushmore Mushambi
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

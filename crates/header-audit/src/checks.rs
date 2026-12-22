@@ -146,6 +146,15 @@ pub(crate) fn note(id: &str, evidence: bool) -> Option<&'static str> {
         .map(|note| note.text.as_str())
 }
 
+/// Every result only this check gives.
+#[cfg(test)]
+pub(crate) fn details_of(id: &str) -> Vec<&'static str> {
+    let check = table().checks.iter().find(|check| check.id == id);
+    check.map_or_else(Vec::new, |check| {
+        check.results.keys().map(String::as_str).collect()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

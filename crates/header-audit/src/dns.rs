@@ -48,6 +48,19 @@ pub(crate) fn caa(names: &[String]) -> Vec<Answer<CaaRecord>> {
     })
 }
 
+/// The TXT records of each name, in the order of `names`. A record made of several
+/// strings is one text (RFC 7208 section 3.3).
+pub(crate) fn txt(names: &[String]) -> Vec<Answer<Vec<u8>>> {
+    run(names, system_resolver, RecordType::TXT, text)
+}
+
+fn text(data: &RData) -> Option<Vec<u8>> {
+    match data {
+        RData::TXT(record) => Some(record.txt_data.concat()),
+        _ => None,
+    }
+}
+
 /// A client for the servers of the system, or none when they cannot be read.
 fn system_resolver() -> Option<TokioResolver> {
     let mut builder = TokioResolver::builder_tokio().ok()?;
@@ -132,21 +145,22 @@ async fn ask<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::{Answer, CaaRecord, RecordType, run};
+    use super::{Answer, CaaRecord, RecordType, run, text};
     use hickory_resolver::{
         TokioResolver,
-        config::{ConnectionConfig, NameServerConfig, ResolverConfig},
+        config::{NameServerConfig, ResolverConfig},
         net::runtime::TokioRuntimeProvider,
         proto::{
             op::{Message, ResponseCode},
             rr::{
                 Name, RData, Record,
-                rdata::{CAA, CNAME},
+                rdata::{CAA, CNAME, TXT},
             },
         },
     };
     use std::{
-        net::UdpSocket,
+        io::{Read, Write},
+        net::{TcpListener, UdpSocket},
         sync::{Arc, Mutex},
         time::{Duration, Instant},
     };
@@ -157,6 +171,16 @@ mod tests {
         record
     }
 
+    /// One text record made of several strings.
+    fn strings(parts: &[&str]) -> RData {
+        RData::TXT(TXT::try_new(parts.iter().map(|part| part.as_bytes())).unwrap())
+    }
+
+    /// One of the records of a domain that proves itself to many services.
+    fn large(number: usize) -> RData {
+        strings(&[&format!("service-{number}-verification={}", "x".repeat(60))])
+    }
+
     /// The records of `name`, or a code that says why there are none.
     fn zone(name: &str) -> Result<Vec<RData>, ResponseCode> {
         match name {
@@ -165,43 +189,80 @@ mod tests {
                 RData::CNAME(CNAME(Name::from_ascii("shop.test.").unwrap())),
                 RData::CAA(issue("ca.test")),
             ]),
+            "mail.test." => Ok(vec![
+                strings(&["v=spf1 ip4:192.0.2.1", "0 -all"]),
+                strings(&["other"]),
+            ]),
+            "large.test." => Ok((0..40).map(large).collect()),
             "empty.test." => Ok(Vec::new()),
             "broken.test." => Err(ResponseCode::ServFail),
             _ => Err(ResponseCode::NXDomain),
         }
     }
 
-    /// A DNS server on this computer. It keeps the names it was asked for and never
-    /// answers for `silent.test`.
+    /// The answer to a question, or none for `silent.test`.
+    fn answer(question: &[u8], asked: &Mutex<Vec<String>>) -> Option<Message> {
+        let question = Message::from_vec(question).unwrap();
+        let query = question.queries[0].clone();
+        let name = query.name().to_ascii();
+        asked.lock().unwrap().push(name.clone());
+        if name == "silent.test." {
+            return None;
+        }
+        let mut answer = Message::response(question.metadata.id, question.metadata.op_code);
+        answer.add_query(query.clone());
+        match zone(&name) {
+            Ok(records) => {
+                let owner = query.name().clone();
+                answer.add_answers(
+                    records
+                        .into_iter()
+                        .map(|data| Record::from_rdata(owner.clone(), 60, data)),
+                );
+            }
+            Err(code) => answer.metadata.response_code = code,
+        }
+        Some(answer)
+    }
+
+    /// A DNS server on this computer, over UDP and TCP on one port. It keeps the names
+    /// it was asked for. An answer too large for UDP comes empty and marked as cut.
     fn server() -> (u16, Arc<Mutex<Vec<String>>>) {
-        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
-        let port = socket.local_addr().unwrap().port();
+        let (udp, tcp) = std::iter::repeat_with(|| {
+            let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+            let tcp = TcpListener::bind(udp.local_addr().unwrap());
+            tcp.ok().map(|tcp| (udp, tcp))
+        })
+        .take(20)
+        .flatten()
+        .next()
+        .unwrap();
+        let port = udp.local_addr().unwrap().port();
         let asked = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&asked);
         std::thread::spawn(move || {
             let mut buffer = [0; 2048];
-            while let Ok((read, from)) = socket.recv_from(&mut buffer) {
-                let question = Message::from_vec(&buffer[..read]).unwrap();
-                let query = question.queries[0].clone();
-                let name = query.name().to_ascii();
-                seen.lock().unwrap().push(name.clone());
-                if name == "silent.test." {
+            while let Ok((read, from)) = udp.recv_from(&mut buffer) {
+                let Some(mut answer) = answer(&buffer[..read], &seen) else {
                     continue;
+                };
+                if answer.to_vec().unwrap().len() > 1232 {
+                    answer.answers.clear();
+                    answer.metadata.truncation = true;
                 }
-                let mut answer = Message::response(question.metadata.id, question.metadata.op_code);
-                answer.add_query(query.clone());
-                match zone(&name) {
-                    Ok(records) => {
-                        let owner = query.name().clone();
-                        answer.add_answers(
-                            records
-                                .into_iter()
-                                .map(|data| Record::from_rdata(owner.clone(), 60, data)),
-                        );
-                    }
-                    Err(code) => answer.metadata.response_code = code,
-                }
-                let _ = socket.send_to(&answer.to_vec().unwrap(), from);
+                let _ = udp.send_to(&answer.to_vec().unwrap(), from);
+            }
+        });
+        let seen = Arc::clone(&asked);
+        std::thread::spawn(move || {
+            while let Ok((mut stream, _)) = tcp.accept() {
+                let mut length = [0; 2];
+                stream.read_exact(&mut length).unwrap();
+                let mut question = vec![0; usize::from(u16::from_be_bytes(length))];
+                stream.read_exact(&mut question).unwrap();
+                let bytes = answer(&question, &seen).unwrap().to_vec().unwrap();
+                let length = u16::try_from(bytes.len()).unwrap().to_be_bytes();
+                stream.write_all(&[&length[..], &bytes].concat()).unwrap();
             }
         });
         (port, asked)
@@ -209,10 +270,10 @@ mod tests {
 
     /// A client for the server at `port`, on a system that searches `office.test`.
     fn client(port: u16) -> Option<TokioResolver> {
-        let mut connection = ConnectionConfig::udp();
-        connection.port = port;
-        let mut server = NameServerConfig::udp("127.0.0.1".parse().unwrap());
-        server.connections = vec![connection];
+        let mut server = NameServerConfig::udp_and_tcp("127.0.0.1".parse().unwrap());
+        for connection in &mut server.connections {
+            connection.port = port;
+        }
         let search = vec![Name::from_ascii("office.test.").unwrap()];
         let config = ResolverConfig::from_parts(None, search, vec![server]);
         let mut builder =
@@ -271,6 +332,30 @@ mod tests {
             asked.iter().all(|name| !name.contains("office")),
             "{asked:?}"
         );
+    }
+
+    #[test]
+    fn the_strings_of_one_text_record_are_joined_without_a_space() {
+        let (port, _) = server();
+        let answers = run(
+            &["mail.test".to_owned()],
+            || client(port),
+            RecordType::TXT,
+            text,
+        );
+        let expected = vec![b"v=spf1 ip4:192.0.2.10 -all".to_vec(), b"other".to_vec()];
+        assert_eq!(answers, [Answer::Records(expected)]);
+    }
+
+    /// Large domains have more TXT records than one UDP answer holds.
+    #[test]
+    fn an_answer_too_large_for_udp_is_asked_for_again_over_tcp() {
+        let (port, asked) = server();
+        let names = ["large.test".to_owned()];
+        let answers = run(&names, || client(port), RecordType::TXT, text);
+        let expected = (0..40).filter_map(|number| text(&large(number))).collect();
+        assert_eq!(answers, [Answer::Records(expected)]);
+        assert_eq!(*asked.lock().unwrap(), ["large.test.", "large.test."]);
     }
 
     #[test]

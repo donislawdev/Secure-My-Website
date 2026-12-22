@@ -19,6 +19,8 @@ extend-ignore-re = [
     # A header name in mixed case, and the made-up nonces of the examples.
     'aUThOrIzAtIoN',
     "'nonce-[^']+'",
+    # A tag of DMARC records.
+    'fo=1',
     # A Polish word the language guard looks for.
     '"sie"',
 ]

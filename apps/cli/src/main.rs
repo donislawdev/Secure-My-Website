@@ -91,6 +91,7 @@ fn run() -> Result<u8, &'static str> {
         token.as_ref(),
         ScanOptions {
             probe_http3: job.probe_http3,
+            preload_list: options.preload_list,
             exposed_files: options.exposed_files.then_some(own_paths),
         },
         &AtomicBool::new(false),

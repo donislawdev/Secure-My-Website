@@ -1,5 +1,6 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod scan_choices;
 mod settings;
 mod state;
 
@@ -9,9 +10,10 @@ use header_audit::{
     exposed_files::{self, OwnPaths, OwnPathsError},
     pages::{self, PageChoice, PagesError},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
-    scan::{self, Progress, ScanFailure, ScanOptions, ScanPlan, ScanRun},
+    scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
     text::Language,
 };
+use scan_choices::ScanChoices;
 use state::ApplicationState;
 use std::{io::Write, path::Path};
 use tauri::{Manager, State, ipc::Channel};
@@ -19,15 +21,12 @@ use tauri_plugin_dialog::DialogExt;
 
 /// Checks the addresses in order. The whole list is checked before any request, so
 /// an invalid address sends nothing. A scan of one address that fails returns its
-/// reason instead of a result, as the CLI does. The paths the user added count only
-/// with the requests for exposed files, and are checked again here.
+/// reason instead of a result, as the CLI does.
 #[tauri::command]
 async fn audit_scan(
     urls: Vec<String>,
     bearer_token: Option<String>,
-    probe_http3: Option<bool>,
-    exposed_files: Option<bool>,
-    own_paths: Option<Vec<String>>,
+    choices: ScanChoices,
     on_progress: Channel<Progress>,
     state: State<'_, ApplicationState>,
 ) -> Result<ScanRun, ScanFailure> {
@@ -38,20 +37,14 @@ async fn audit_scan(
     let guard = state.begin_audit()?;
     let token = token?;
     let plan = ScanPlan::new(&urls, token.is_some())?;
-    let own_paths = match own_paths {
-        Some(paths) => OwnPaths::new(&paths).map_err(|_| "error.ownPathsAgain")?,
-        None => OwnPaths::default(),
-    };
+    let options = choices.into_options()?;
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
         let scan = scan::run(
             &plan,
             token.as_ref(),
-            ScanOptions {
-                probe_http3: probe_http3.unwrap_or(false),
-                exposed_files: exposed_files.unwrap_or(false).then_some(own_paths),
-            },
+            options,
             state.stop_flag(),
             |progress| {
                 // Progress is a convenience. A closed window must not stop the scan.

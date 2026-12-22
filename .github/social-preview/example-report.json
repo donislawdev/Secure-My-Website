@@ -143,6 +143,27 @@
       "titleKey": "check.caa"
     },
     {
+      "detailKey": "detail.mailNotChecked",
+      "guidanceKey": "guidance.mailNotChecked",
+      "id": "spf",
+      "status": "notApplicable",
+      "titleKey": "check.spf"
+    },
+    {
+      "detailKey": "detail.mailNotChecked",
+      "guidanceKey": "guidance.mailNotChecked",
+      "id": "dmarc",
+      "status": "notApplicable",
+      "titleKey": "check.dmarc"
+    },
+    {
+      "detailKey": "detail.preloadListOff",
+      "guidanceKey": "guidance.preloadListOff",
+      "id": "preloadlist",
+      "status": "notApplicable",
+      "titleKey": "check.preloadlist"
+    },
+    {
       "detailKey": "detail.exposedFilesOff",
       "guidanceKey": "guidance.exposedFilesOff",
       "id": "exposedfiles",

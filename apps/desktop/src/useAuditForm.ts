@@ -15,7 +15,9 @@ export function useAuditForm() {
   // The token stays in its field and never reaches React state.
   const tokenInput = useRef<HTMLInputElement>(null);
   const [probeHttp3, setProbeHttp3] = useState(false);
-  // Turned on for each run, never saved, and off again when a project fills the form.
+  // These two are turned on for each run, never saved, and off again when a project
+  // fills the form.
+  const [preloadList, setPreloadList] = useState(false);
   const [exposedFiles, setExposedFiles] = useState(false);
   const ownPaths = useOwnPaths();
 
@@ -70,6 +72,8 @@ export function useAuditForm() {
 
     probeHttp3,
     setProbeHttp3,
+    preloadList,
+    setPreloadList,
     exposedFiles,
     setExposedFiles,
     ownPaths,
@@ -80,6 +84,7 @@ export function useAuditForm() {
       loadAddresses(project.addresses);
       setAuthentication(project.authentication);
       setProbeHttp3(project.probeHttp3);
+      setPreloadList(false);
       setExposedFiles(false);
       ownPaths.clear();
     },

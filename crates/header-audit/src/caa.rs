@@ -7,32 +7,13 @@
 //! account at the authority.
 
 use crate::dns::{self, Answer, CaaRecord};
+use crate::domain_name::{self, is_host_name, is_label, is_saved_name, levels};
 use crate::text::{Language, fill};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
 /// Names of authorities kept for ordinary and for wildcard certificates.
 pub const MAX_ISSUERS: usize = 10;
-const MAX_NAME_BYTES: usize = 253;
-
-/// Top-level names nobody can register: reserved ones (RFC 6761, RFC 6762 with its
-/// appendix G, RFC 7686, RFC 9476) and `internal`, which ICANN set aside for private use.
-const PRIVATE_SUFFIXES: &[&str] = &[
-    "alt",
-    "corp",
-    "example",
-    "home",
-    "home.arpa",
-    "internal",
-    "intranet",
-    "invalid",
-    "lan",
-    "local",
-    "localhost",
-    "onion",
-    "private",
-    "test",
-];
 
 /// Properties a certificate authority may meet. One that is not here and is marked
 /// critical stops every authority.
@@ -101,12 +82,8 @@ pub(crate) fn probe(origin: &Url) -> Caa {
 }
 
 fn look_up(origin: &Url, ask: impl FnOnce(&[String]) -> Vec<Answer<CaaRecord>>) -> Caa {
-    let host = origin
-        .host_str()
-        .unwrap_or_default()
-        .trim_end_matches('.')
-        .to_owned();
-    let end = if is_public_name(origin, &host) {
+    let host = domain_name::host(origin);
+    let end = if domain_name::is_public(origin) {
         let levels = levels(&host);
         let answers = ask(&levels);
         nearest(levels, answers)
@@ -114,24 +91,6 @@ fn look_up(origin: &Url, ask: impl FnOnce(&[String]) -> Vec<Answer<CaaRecord>>) 
         CaaEnd::NotPublic {}
     };
     Caa { host, end }
-}
-
-fn is_public_name(origin: &Url, host: &str) -> bool {
-    origin.domain().is_some()
-        && host.contains('.')
-        && !PRIVATE_SUFFIXES.iter().any(|suffix| {
-            host.strip_suffix(suffix)
-                .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
-        })
-}
-
-/// The host, then each parent domain up to the top-level one.
-fn levels(host: &str) -> Vec<String> {
-    let parents = host.match_indices('.').map(|(at, _)| &host[at + 1..]);
-    std::iter::once(host)
-        .chain(parents)
-        .map(str::to_owned)
-        .collect()
 }
 
 /// The first level with records decides. One without an answer before it could have some.
@@ -262,19 +221,6 @@ fn is_parameter(text: &str) -> bool {
     })
 }
 
-fn is_label(text: &str) -> bool {
-    !text.is_empty()
-        && !text.starts_with('-')
-        && !text.ends_with('-')
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-}
-
-fn is_host_name(text: &str) -> bool {
-    text.len() <= MAX_NAME_BYTES && text.split('.').all(is_label)
-}
-
 impl CaaRecords {
     /// The rows name who may issue each kind of certificate, whatever kind of record says it.
     fn rows(&self, language: Language) -> Vec<(&'static str, String)> {
@@ -335,11 +281,7 @@ impl Caa {
     }
 
     pub(crate) fn valid(&self) -> bool {
-        // A name with an underscore is no host name by the rules, and works all the same.
-        let shown = !self.host.is_empty()
-            && self.host.len() <= MAX_NAME_BYTES
-            && self.host.bytes().all(|byte| byte.is_ascii_graphic());
-        shown
+        is_saved_name(&self.host)
             && match &self.end {
                 CaaEnd::Found { records } => records.valid(&self.host),
                 CaaEnd::Missing {} | CaaEnd::NotPublic {} | CaaEnd::NoAnswer {} => true,

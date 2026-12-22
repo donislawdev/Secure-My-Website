@@ -65,7 +65,7 @@ fn compare_saved_reports_by_id_offline_without_promoting_differences_to_warnings
         }
     }
     let changed = check(&second);
-    assert!(changed.contains("Checks with differences: 3 of 21"));
+    assert!(changed.contains("Checks with differences: 3 of 24"));
     assert!(!changed.contains("New warnings:"));
     // Only a side that asks for action says what to do.
     let asking = |report: &serde_json::Value| {
@@ -201,7 +201,7 @@ fn baseline_gate_fails_only_for_warnings_the_baseline_did_not_have() {
     assert!(tagged.ends_with(&tag), "{tagged}");
     assert_eq!(stdout.matches(&tag).count(), 1);
     assert!(stdout.contains(&new_warnings(1)) && stdout.contains(&repeated));
-    assert!(stdout.contains("Checks with differences: 1 of 21"));
+    assert!(stdout.contains("Checks with differences: 1 of 24"));
     let saved = std::fs::read_to_string(current).unwrap();
     assert!(!saved.contains("private-canary"));
 }

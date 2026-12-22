@@ -53,6 +53,7 @@ export function InspectPanel({
   const note = requestNote(
     {
       bearer: form.authentication === "bearer",
+      preloadList: form.preloadList,
       exposedFiles: form.exposedFiles,
       ownPaths: form.ownPaths.paths.length,
     },
@@ -107,6 +108,17 @@ export function InspectPanel({
               disabled={disabled}
               label={t("protocol.option")}
               onChange={form.setProbeHttp3}
+            />
+          </FormRow>
+          <FormRow
+            label={t("check.preloadlist")}
+            help={<Help t={t}>{t("preloadList.optionHelp")}</Help>}
+          >
+            <Checkbox
+              checked={form.preloadList}
+              disabled={disabled}
+              label={t("preloadList.option")}
+              onChange={form.setPreloadList}
             />
           </FormRow>
           <ExposedFilesRows form={form} disabled={disabled} onOpenOwnPaths={onOpenOwnPaths} t={t} />

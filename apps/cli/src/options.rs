@@ -23,6 +23,9 @@ pub struct Options {
     pub bearer_stdin: bool,
     pub include_token: bool,
     pub probe_http3: bool,
+    /// Ask hstspreload.org about each host. Turned on for each run, never saved in a
+    /// project.
+    pub preload_list: bool,
     /// Ask each origin for files that should never be public. Turned on for each
     /// run, never saved in a project.
     pub exposed_files: bool,
@@ -112,6 +115,7 @@ impl Options {
             "--include-token" => turn_on(&mut self.include_token),
             "--dry-run" => turn_on(&mut self.dry_run),
             "--probe-http3" => turn_on(&mut self.probe_http3),
+            "--preload-list" => turn_on(&mut self.preload_list),
             "--exposed-files" => turn_on(&mut self.exposed_files),
             "--bearer-stdin" => turn_on(&mut self.bearer_stdin),
             "--status" => once(&mut self.status_filter, || status(rest.next())),
@@ -171,6 +175,7 @@ impl Options {
                     || self.save_project_path.is_some()
                     || self.bearer_stdin
                     || self.probe_http3
+                    || self.preload_list
                     || self.exposed_files
                     || self.format.is_some()
                     || self.dry_run,
@@ -197,6 +202,7 @@ impl Options {
                     || self.bearer_stdin
                     || self.include_token
                     || self.probe_http3
+                    || self.preload_list
                     || self.exposed_files,
             );
         }
@@ -205,9 +211,11 @@ impl Options {
         if self.save_project_path.is_some() {
             // Saving a project audits nothing and writes no report. Found pages are
             // searched first, which may send requests for sitemaps. A project never
-            // turns on requests for exposed files, so the option would do nothing.
+            // turns on requests for exposed files or the question about the preload
+            // list, so these options would do nothing.
             return fail(
                 self.project_path.is_some()
+                    || self.preload_list
                     || self.exposed_files
                     || self.format.is_some()
                     || self.output_path.is_some()
