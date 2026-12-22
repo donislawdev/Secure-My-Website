@@ -34,6 +34,17 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
+  # The fuzzer has a workspace of its own, and only its own packages are named there. The
+  # rest of its lock file is made from the one above on every run.
+  - package-ecosystem: cargo
+    directory: /crates/header-audit/fuzz
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "build" }
+    open-pull-requests-limit: 2
+    allow:
+      - dependency-type: direct
+
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday }

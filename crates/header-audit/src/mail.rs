@@ -73,7 +73,8 @@ pub(crate) fn probe(origin: &Url) -> Mail {
     })
 }
 
-fn look_up(origin: &Url, ask: Ask<'_>) -> Mail {
+/// [`probe`] with any way to ask, so it can run without a network.
+pub(crate) fn look_up(origin: &Url, ask: Ask<'_>) -> Mail {
     let host = domain_name::host(origin);
     if !domain_name::is_public(origin) {
         return Mail {

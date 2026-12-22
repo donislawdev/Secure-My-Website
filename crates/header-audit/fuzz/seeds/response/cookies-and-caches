@@ -1,0 +1,28 @@
+https://shop.example/ bearer
+200
+Set-Cookie: __Host-session=1; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600
+Set-Cookie: theme=dark; Domain=shop.example; Expires=Wed, 21 Oct 2037 07:28:00 GMT; SameSite=None; Partitioned
+Set-Cookie: __Secure-old=; Max-Age=0
+Cache-Control: private, max-age=600, stale-while-revalidate=30, no-cache="Set-Cookie"
+Cache-Control: s-maxage=60, public
+CDN-Cache-Control: max-age=60
+Pragma: no-cache
+Expires: Thu, 01 Jan 1970 00:00:00 GMT
+Age: 12
+Vary: Origin, Accept-Encoding
+Access-Control-Allow-Origin: https://partner.example
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Methods: GET, PUT, *
+Access-Control-Allow-Headers: Authorization, X-Request-Id
+Access-Control-Expose-Headers: X-Total, *
+Access-Control-Max-Age: 600
+Server: nginx/1.27.0
+X-Powered-By: PHP/8.4.1
+X-AspNet-Version: 4.0.30319
+X-XSS-Protection: 1; mode=block; report=/xss
+Public-Key-Pins: pin-sha256="abc"; max-age=5
+Expect-CT: max-age=0, enforce
+Feature-Policy: camera 'none'
+Content-Type: application/json
+
+{}

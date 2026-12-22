@@ -1,0 +1,9 @@
+xml
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://shop.example/</loc><lastmod>2026-12-01</lastmod></url>
+<url><loc> https://shop.example/blog/a?x=1&amp;y=2 </loc></url>
+<url><loc><![CDATA[https://shop.example/blog/b]]></loc></url>
+<url><loc>https://shop.example/&#x7a;</loc></url>
+<!-- <url><loc>https://shop.example/hidden</loc></url> -->
+</urlset>

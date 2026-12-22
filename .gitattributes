@@ -1,2 +1,4 @@
 * text=auto eol=lf
 LICENSE -text
+# Inputs for the fuzz targets, where every byte counts.
+crates/header-audit/fuzz/seeds/** -text -whitespace

@@ -138,14 +138,15 @@ fn show_saved(path: &Path, options: &Options) -> Result<u8, &'static str> {
 /// ends here when nothing was found or the pages were only to be saved as a list.
 fn find_pages(options: &Options) -> Next<Option<FoundPages>> {
     let result = if let Some(address) = &options.sitemap {
+        // Checked before it is shown, so only an address reaches the terminal.
+        let shown = header_audit::parse_target(address).map_err(|error| error.key())?;
+        let shown = scan::address(&shown);
         if options.dry_run {
-            // A dry run sends nothing, so only the address is checked.
-            header_audit::parse_target(address).map_err(|error| error.key())?;
-            let line = t("cli.dryRunSitemap").replace("{address}", address);
+            let line = t("cli.dryRunSitemap").replace("{address}", &shown);
             writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
             return Ok(Break(0));
         }
-        note(&t("cli.pagesSearching").replace("{address}", address))?;
+        note(&t("cli.pagesSearching").replace("{address}", &shown))?;
         pages::find_on_site(address, &AtomicBool::new(false))
     } else if let Some(path) = &options.pages_path {
         pages::read_pages_file(path)

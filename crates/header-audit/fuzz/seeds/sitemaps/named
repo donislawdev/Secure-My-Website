@@ -1,0 +1,4 @@
+http://shop.example/map.xml
+%% 301 https://shop.example/map.xml
+%% 200
+<urlset><url><loc>https://shop.example/a/b/c</loc></url></urlset>

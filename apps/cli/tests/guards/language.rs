@@ -275,9 +275,11 @@ fn invisible(c: char) -> bool {
 fn no_file_holds_a_character_nobody_can_see() {
     assert!("a\u{202e}b".chars().any(invisible) && !"a\tb\r\n\u{a0}ł".chars().any(invisible));
     const PICTURES: &[&str] = &["gif", "icns", "ico", "png", "ttf", "webp", "woff2"];
+    // Inputs of the fuzz targets, where such a character is what is asked about.
+    const SEEDS: &str = "crates/header-audit/fuzz/seeds/";
     let sources = files(|path| {
         let extension = path.rsplit('.').next().unwrap_or_default();
-        !PICTURES.contains(&extension)
+        !PICTURES.contains(&extension) && !path.starts_with(SEEDS)
     });
     let found: Vec<_> = sources
         .iter()

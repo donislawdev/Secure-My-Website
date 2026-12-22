@@ -7,6 +7,7 @@ mod compare;
 mod csp;
 mod exposed_files;
 mod headers;
+mod hostile_input;
 mod options;
 mod pages;
 mod saved_reports;

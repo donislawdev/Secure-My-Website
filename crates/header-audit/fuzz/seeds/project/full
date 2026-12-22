@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "addresses": ["https://shop.example/?page=1", "https://shop.example/account"],
+  "authentication": "bearer",
+  "probeHttp3": true,
+  "acceptedWarnings": [
+    {
+      "check": "csp",
+      "detail": "detail.cspMissing",
+      "address": "https://shop.example/account",
+      "reason": "The new policy ships in January.",
+      "lastDay": "2037-01-31"
+    },
+    { "check": "hsts", "detail": "detail.hstsMissing", "reason": "Behind a proxy." }
+  ]
+}

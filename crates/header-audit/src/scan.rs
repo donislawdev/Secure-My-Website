@@ -325,7 +325,7 @@ impl ScanPlan {
 }
 
 /// The saved name of a requested URL: everything but the query and fragment.
-pub(crate) fn address(url: &Url) -> String {
+pub fn address(url: &Url) -> String {
     let mut address = url.clone();
     address.set_query(None);
     address.set_fragment(None);

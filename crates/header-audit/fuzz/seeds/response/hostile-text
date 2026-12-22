@@ -1,0 +1,8 @@
+https://shop.example/"><script>alert(1)</script>
+200
+Content-Security-Policy: script-src "><img onerror=x>; report-uri javascript:alert(1); report-to |a|`b`
+Set-Cookie: "><script>=1; Path=/<b>
+Server: <svg/onload=x>/1.0
+Content-Type: text/html
+
+<meta name="generator" content="&#27;[31m</td><script>x</script> 1.0"><script src="http://a.example/&quot;&gt;&lt;script&gt;"></script>

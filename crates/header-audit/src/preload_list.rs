@@ -101,7 +101,7 @@ struct ServiceAnswer {
     preloaded_domain: String,
 }
 
-fn read_answer(body: &[u8], host: &str) -> Option<PreloadListEnd> {
+pub(crate) fn read_answer(body: &[u8], host: &str) -> Option<PreloadListEnd> {
     let answer: ServiceAnswer = serde_json::from_slice(body).ok()?;
     if !answer.name.eq_ignore_ascii_case(host) {
         return None;

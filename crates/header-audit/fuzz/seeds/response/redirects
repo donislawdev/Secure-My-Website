@@ -1,0 +1,13 @@
+http://shop.example/old
+301
+Location: https://shop.example/old
+Set-Cookie: seen=1; Secure
+
+302
+Location: ../new/?from=old#top
+Strict-Transport-Security: max-age=31536000
+
+200
+Content-Type: text/html
+
+<title>Moved</title><meta http-equiv=refresh content="0;url=http://shop.example/">

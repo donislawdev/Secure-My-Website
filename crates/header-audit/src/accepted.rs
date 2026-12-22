@@ -181,7 +181,7 @@ pub fn parse_date(text: &str) -> Option<Date> {
     Date::from_calendar_date(i32::from(number(0..4)?), month, day).ok()
 }
 
-fn date_text(date: Date) -> String {
+pub(crate) fn date_text(date: Date) -> String {
     format!(
         "{:04}-{:02}-{:02}",
         date.year(),

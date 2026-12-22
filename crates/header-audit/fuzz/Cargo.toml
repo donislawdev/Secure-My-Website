@@ -1,0 +1,114 @@
+[package]
+name = "header-audit-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+description = "Fuzz targets of the engine, run by .github/workflows/fuzz.yml"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+header-audit = { path = ".." }
+libfuzzer-sys = "=0.4.13"
+# Asked for by libfuzzer-sys, and named here so its version is written down too.
+arbitrary = "=1.5.0"
+
+# A workspace of its own, so what only the fuzzer needs never enters the lock file and
+# the licence notices of the programs.
+[workspace]
+
+[lints.rust]
+unsafe_code = "deny"
+
+[[bin]]
+name = "certificate"
+path = "fuzz_targets/certificate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dns"
+path = "fuzz_targets/dns.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "exposed_files"
+path = "fuzz_targets/exposed_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lists"
+path = "fuzz_targets/lists.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pages_file"
+path = "fuzz_targets/pages_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "preload_list"
+path = "fuzz_targets/preload_list.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "project"
+path = "fuzz_targets/project.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "response"
+path = "fuzz_targets/response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "saved_report"
+path = "fuzz_targets/saved_report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "security_txt"
+path = "fuzz_targets/security_txt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sitemaps"
+path = "fuzz_targets/sitemaps.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "typed"
+path = "fuzz_targets/typed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "canary"
+path = "fuzz_targets/canary.rs"
+test = false
+doc = false
+bench = false
