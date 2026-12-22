@@ -6,6 +6,12 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+Four new checks, twenty-four in all. Three of them ask the DNS servers your computer uses who may
+issue certificates for the site and who may send mail in its name, and one, which you turn on for a
+scan, asks whether browsers already know the site as HTTPS only.
+
 ### Breaking changes
 
 - Reports saved by 0.3.0 or earlier do not open in this version, in the window or with `--report`,
@@ -158,6 +164,7 @@ run it and what it does not do yet are in the
 
 Later releases list here what changed since the one before.
 
-[Unreleased]: https://github.com/donislawdev/Secure-My-Website/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/donislawdev/Secure-My-Website/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/donislawdev/Secure-My-Website/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/donislawdev/Secure-My-Website/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/donislawdev/Secure-My-Website/releases/tag/v0.2.0
