@@ -37,5 +37,3 @@ export function useAuditResult() {
     },
   };
 }
-
-export type AuditResult = ReturnType<typeof useAuditResult>;

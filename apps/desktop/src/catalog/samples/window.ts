@@ -7,7 +7,6 @@ import type { ScanProgress, ScanRun } from "../../scan.ts";
 import type { AcceptedWarningsState } from "../../useAcceptedWarnings.ts";
 import type { Audit, AuditRun } from "../../useAudit.ts";
 import type { AuditForm } from "../../useAuditForm.ts";
-import type { AuditResult } from "../../useAuditResult.ts";
 import type { PageSearch } from "../../usePageSearch.ts";
 import type { ProjectFile } from "../../useProjectFile.ts";
 
@@ -52,7 +51,7 @@ export function formState(partial: Partial<AuditForm> = {}): AuditForm {
   };
 }
 
-function resultState(partial: Partial<AuditResult> = {}): AuditResult {
+function resultState(partial: Partial<Audit["result"]> = {}): Audit["result"] {
   return {
     scan: null,
     imported: false,
@@ -76,7 +75,7 @@ export function auditState({
   failure = null,
 }: {
   form?: Partial<AuditForm>;
-  result?: Partial<AuditResult>;
+  result?: Partial<Audit["result"]>;
   run?: AuditRun;
   failure?: Audit["failure"];
 } = {}): Audit {
