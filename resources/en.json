@@ -1655,7 +1655,7 @@
   "import.fileType": "JSON report",
   "error.importLimit": "The report is too large. A saved report can take up to 512 KiB for each address.",
   "error.importReadOnly": "A report opened from a file is read only. Keep the original file or run a new audit to export new results.",
-  "error.importInvalid": "This is not a supported schema 3 JSON report. It may be incomplete, damaged or from another version.",
+  "error.importInvalid": "This version cannot open this file as a report. The file may be damaged or incomplete, or another version of the program may have saved it. Scan the addresses again and save a new JSON report.",
   "import.opening": "Opening saved report...",
   "error.importRead": "The report could not be read. Choose a regular file you can access.",
   "import.title": "Open report",

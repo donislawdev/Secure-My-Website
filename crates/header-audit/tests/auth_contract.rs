@@ -50,9 +50,13 @@ fn bearer_rejects_header_injection_whitespace_and_invalid_padding() {
 
 #[test]
 fn bounded_stdin_accepts_one_line_and_does_not_consume_the_next() {
-    for ending in ["", "\n", "\r\n"] {
-        let mut input = Cursor::new(format!("{}{ending}", "a".repeat(MAX_TOKEN_BYTES)));
+    // Windows PowerShell 5.1 on a UTF-8 console pipes the mark and the line ending.
+    for (mark, ending) in [("", ""), ("", "\n"), ("", "\r\n"), ("\u{feff}", "\r\n")] {
+        let longest = "a".repeat(MAX_TOKEN_BYTES);
+        let mut input = Cursor::new(format!("{mark}{longest}{ending}"));
         assert!(BearerToken::read_from(&mut input).is_ok());
+        let mut input = Cursor::new(format!("{mark}{longest}a{ending}"));
+        assert!(BearerToken::read_from(&mut input).is_err());
     }
     let mut input = Cursor::new(b"valid-token\r\nleave-this-unread");
     assert!(BearerToken::read_from(&mut input).is_ok());
@@ -62,8 +66,15 @@ fn bounded_stdin_accepts_one_line_and_does_not_consume_the_next() {
         BearerToken::read_from(&mut huge).unwrap_err(),
         AuditError::InvalidToken
     );
-    assert_eq!(huge.position(), (MAX_TOKEN_BYTES + 3) as u64);
-    for bytes in [b"\n".as_slice(), b"a\rb\n", b"a\r", b"\xff\n"] {
+    assert_eq!(huge.position(), (MAX_TOKEN_BYTES + 6) as u64);
+    for bytes in [
+        b"\n".as_slice(),
+        b"a\rb\n",
+        b"a\r",
+        b"\xff\n",
+        b"\xEF\xBB\xBF\n",
+        b"a\xEF\xBB\xBF\n",
+    ] {
         assert_eq!(
             BearerToken::read_from(&mut Cursor::new(bytes)).unwrap_err(),
             AuditError::InvalidToken

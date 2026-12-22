@@ -662,10 +662,12 @@ Ignore fields you do not know. The format is not frozen yet, see [Honest limits]
 ## Audit an API with a Bearer token
 
 In the window, choose **Bearer token** under **Access** and paste the token into **Access token**,
-without the `Bearer ` prefix. In the command line, redirect it into `--bearer-stdin`:
+without the `Bearer ` prefix. In the command line, with the token in a file, pipe that file into the
+program. This works in PowerShell, bash and zsh. In the Windows Command Prompt, write `type` instead
+of `cat`:
 
 ```
-secure-my-website https://api.example.com/account --bearer-stdin --json < token.txt
+cat token.txt | secure-my-website https://api.example.com/account --bearer-stdin --json
 ```
 
 The token goes in one `GET` request to each address you entered, over HTTPS with a verified

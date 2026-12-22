@@ -15,9 +15,10 @@ CLAUDE.md
 .env.*
 !.env.example
 
-# Rust and frontend build output
+# Rust, frontend and Python build output
 target/
 node_modules/
+__pycache__/
 /dist/
 /apps/desktop/src-tauri/gen/
 
