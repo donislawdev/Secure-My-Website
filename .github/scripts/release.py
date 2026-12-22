@@ -624,39 +624,48 @@ def format_of(path):
     raise Refused(["%s is neither a zip nor a tar.gz" % os.path.basename(path)])
 
 
+def zip_entries(path):
+    """The entries of a zip this script packed, and every time they carry."""
+    entries, times = [], set()
+    with zipfile.ZipFile(path) as packed:
+        for info in packed.infolist():
+            mode = (info.external_attr >> 16) & 0o7777
+            if info.is_dir() or not mode:
+                raise Refused(["%s holds %s, which is not a file with a mode" % (os.path.basename(path), info.filename)])
+            entries.append(Entry(info.filename, "file", mode, packed.read(info)))
+            times.add(calendar.timegm(info.date_time + (0, 0, 0)))
+    return entries, times
+
+
+def tar_entries(path):
+    """The entries of a tar.gz this script packed, and every time they carry."""
+    entries, times = [], set()
+    with tarfile.open(path, "r:gz") as packed:
+        for member in packed.getmembers():
+            times.add(member.mtime)
+            mode = member.mode & 0o7777
+            if member.isdir():
+                entries.append(Entry(member.name, "directory", mode))
+            elif member.issym():
+                entries.append(Entry(member.name, "link", mode, target=member.linkname))
+            elif member.isreg():
+                entries.append(Entry(member.name, "file", mode, packed.extractfile(member).read()))
+            else:
+                raise Refused(["%s holds %s, which is neither a file, a directory nor a link"
+                               % (os.path.basename(path), member.name)])
+    return entries, times
+
+
 def read_archive(path):
     """What an archive this script packed holds, and the time its entries carry.
 
     The reverse of write_archive. An archive read and written again unchanged
     holds the same entries, and by the same Python is the same bytes, so a
-    signed program can go back into its archive and nothing else in it moves. An archive this script would not have written is refused
-    rather than read loosely: a stray kind of entry, or entries of different
-    times, is not ours."""
+    signed program can go back into its archive and nothing else in it moves.
+    An archive this script would not have written is refused rather than read
+    loosely: a stray kind of entry, or entries of different times, is not ours."""
     archive_format = format_of(path)
-    entries = []
-    times = set()
-    if archive_format == "zip":
-        with zipfile.ZipFile(path) as packed:
-            for info in packed.infolist():
-                mode = (info.external_attr >> 16) & 0o7777
-                if info.is_dir() or not mode:
-                    raise Refused(["%s holds %s, which is not a file with a mode" % (os.path.basename(path), info.filename)])
-                entries.append(Entry(info.filename, "file", mode, packed.read(info)))
-                times.add(calendar.timegm(info.date_time + (0, 0, 0)))
-    else:
-        with tarfile.open(path, "r:gz") as packed:
-            for member in packed.getmembers():
-                times.add(member.mtime)
-                mode = member.mode & 0o7777
-                if member.isdir():
-                    entries.append(Entry(member.name, "directory", mode))
-                elif member.issym():
-                    entries.append(Entry(member.name, "link", mode, target=member.linkname))
-                elif member.isreg():
-                    entries.append(Entry(member.name, "file", mode, packed.extractfile(member).read()))
-                else:
-                    raise Refused(["%s holds %s, which is neither a file, a directory nor a link"
-                                   % (os.path.basename(path), member.name)])
+    entries, times = zip_entries(path) if archive_format == "zip" else tar_entries(path)
     if len(times) != 1:
         raise Refused(["%s holds entries of %d different times, and this script writes one"
                        % (os.path.basename(path), len(times))])
@@ -716,51 +725,62 @@ def unpacked_names(directory):
     return sorted(names)
 
 
+class WindowsProgram:
+    """A program for Windows, read by the addresses its own tables give."""
+
+    def __init__(self, path):
+        self.path = path
+        self.data = read_bytes(path)
+        if self.data[:2] != b"MZ" or self.data[self.u32(0x3C):self.u32(0x3C) + 4] != b"PE\0\0":
+            raise Refused(["%s is not a Windows program" % path])
+        header = self.u32(0x3C) + 4
+        count, optional_size = self.u16(header + 2), self.u16(header + 16)
+        optional = header + 20
+        magic = self.u16(optional)
+        if magic not in (0x10B, 0x20B):
+            raise Refused(["%s has an optional header this does not read: %#x" % (path, magic)])
+        self.directories = optional + (96 if magic == 0x10B else 112)
+        self.entries = self.u32(self.directories - 4)
+        self.sections = []
+        for index in range(count):
+            at = optional + optional_size + 40 * index
+            self.sections.append((self.u32(at + 12), max(self.u32(at + 8), self.u32(at + 16)), self.u32(at + 20)))
+
+    def u16(self, at):
+        return struct.unpack_from("<H", self.data, at)[0]
+
+    def u32(self, at):
+        return struct.unpack_from("<I", self.data, at)[0]
+
+    def offset(self, rva):
+        """Where in the file an address of the loaded program is."""
+        for start, size, raw in self.sections:
+            if start <= rva < start + size:
+                return raw + rva - start
+        raise Refused(["%s points at %#x, which no section holds" % (self.path, rva)])
+
+    def text_at(self, rva):
+        at = self.offset(rva)
+        return self.data[at:self.data.index(b"\0", at)].decode("ascii")
+
+    def names_in(self, index, size, name_at):
+        """The names a table of libraries holds: its number among the tables, the
+        size of one entry, and where in an entry the address of the name is."""
+        if index >= self.entries or not self.u32(self.directories + 8 * index):
+            return []
+        names = []
+        at = self.offset(self.u32(self.directories + 8 * index))
+        while any(self.data[at:at + size]):
+            names.append(self.text_at(self.u32(at + name_at)))
+            at += size
+        return names
+
+
 def dlls_imported_by(path):
     """The libraries a Windows program asks the loader for, read out of its
     import table and its delay-load table."""
-    data = read_bytes(path)
-
-    def u16(at):
-        return struct.unpack_from("<H", data, at)[0]
-
-    def u32(at):
-        return struct.unpack_from("<I", data, at)[0]
-
-    if data[:2] != b"MZ" or data[u32(0x3C):u32(0x3C) + 4] != b"PE\0\0":
-        raise Refused(["%s is not a Windows program" % path])
-    header = u32(0x3C) + 4
-    count, optional_size = u16(header + 2), u16(header + 16)
-    optional = header + 20
-    magic = u16(optional)
-    if magic not in (0x10B, 0x20B):
-        raise Refused(["%s has an optional header this does not read: %#x" % (path, magic)])
-    directories = optional + (96 if magic == 0x10B else 112)
-    entries = u32(directories - 4)
-    sections = []
-    for index in range(count):
-        at = optional + optional_size + 40 * index
-        sections.append((u32(at + 12), max(u32(at + 8), u32(at + 16)), u32(at + 20)))
-
-    def offset(rva):
-        for start, size, raw in sections:
-            if start <= rva < start + size:
-                return raw + rva - start
-        raise Refused(["%s points at %#x, which no section holds" % (path, rva)])
-
-    def text_at(rva):
-        at = offset(rva)
-        return data[at:data.index(b"\0", at)].decode("ascii")
-
-    names = []
-    for index, size, name_at in ((1, 20, 12), (13, 32, 4)):
-        if index >= entries or not u32(directories + 8 * index):
-            continue
-        at = offset(u32(directories + 8 * index))
-        while any(data[at:at + size]):
-            names.append(text_at(u32(at + name_at)))
-            at += size
-    return names
+    program = WindowsProgram(path)
+    return program.names_in(1, 20, 12) + program.names_in(13, 32, 4)
 
 
 def c_runtime_in(names):

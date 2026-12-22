@@ -9,6 +9,7 @@ notarytool would answer is made up, and every decision those answers feed is a
 function of its own. The signing itself is measured by a person running the
 ritual, and these hold everything around it.
 """
+import contextlib
 import datetime
 import hashlib
 import io
@@ -17,8 +18,10 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
+import types
 import unittest
 import unittest.mock
 
@@ -718,15 +721,54 @@ class Installer(Folder):
                 with self.assertRaises(contents.Refused):
                     self.build(made=made)
 
-    def test_the_installer_is_asked_for_before_the_card_and_built_after_the_windows_programs(self):
-        code = code_of("sign_release.py")
-        main = code[code.index("def main("):]
-        order = [main.index(marker) for marker in (
-            "check_installer(tag, plan, tree)", "fetch(directory, tag", "sign_windows(directory",
-            "build_installer(tag, plan, tree, directory", "sign_macos(directory", "write_checksums(directory, tag)")]
-        self.assertEqual(order, sorted(order))
-        # Beside the folder of files for the page, whose every file goes on the page.
-        self.assertIn('tree = directory + ".tree"', main)
+
+class TheOrderOfTheSteps(unittest.TestCase):
+    """Phase B from its command line, with each step replaced by a note that it
+    was taken. So this is the order things happen in, however the code is laid out."""
+
+    STEPS = ("find_signtool", "check_installer", "fetch", "check_build", "sign_windows", "build_installer",
+             "sign_macos", "name_for_publication", "write_checksums", "upload", "attest")
+    TAG = f"v{VERSION}"
+
+    def setUp(self):
+        self.taken = []
+
+    def taking(self, name, answer=None):
+        def step(*arguments, **_):
+            self.taken.append((name, arguments))
+            return answer
+        return step
+
+    def phase_b(self, *argv, plan=("ref", None)):
+        """The names of the steps taken, in their order."""
+        self.taken.clear()
+        replaced = {name: self.taking(name) for name in self.STEPS}
+        replaced |= {"installer_plan": lambda *_: plan and types.SimpleNamespace(ref=plan[0]),
+                     "exported_tree": lambda *_: contextlib.nullcontext(),
+                     "expiry_notice": lambda *_: "", "powershell": lambda *_, **__: "[]", "run": lambda *_, **__: None,
+                     "thumbprint_for": lambda *_: "T", "rehearsal_tag": lambda *_: (self.TAG, "c" * 40)}
+        with unittest.mock.patch.multiple(sign_release, **replaced), unittest.mock.patch.object(sys, "platform", "win32"):
+            self.assertEqual(sign_release.main([*argv, "--macos-host", "user@mac"]), 0)
+        return [name for name, _ in self.taken]
+
+    def test_a_release_checks_first_signs_programs_before_the_installer_and_uploads_last(self):
+        self.assertEqual(self.phase_b(self.TAG), list(self.STEPS))
+
+    def test_the_tree_of_the_tag_is_beside_the_files_of_the_page_whose_every_file_goes_on_it(self):
+        self.phase_b(self.TAG)
+        arguments = dict(self.taken)
+        directory, tree = arguments["fetch"][0], arguments["check_installer"][2]
+        self.assertEqual(tree, directory + ".tree")
+
+    def test_a_rehearsal_signs_everything_and_uploads_nothing(self):
+        self.assertEqual(self.phase_b("--rehearse", "7"), list(self.STEPS[:-2]))
+
+    def test_a_dry_run_stops_after_the_last_check_of_the_signing(self):
+        self.assertEqual(self.phase_b(self.TAG, "--dry-run"), list(self.STEPS[:7]))
+
+    def test_a_release_candidate_gets_no_installer_and_everything_else(self):
+        self.assertEqual(self.phase_b(self.TAG, plan=None),
+                         [step for step in self.STEPS if step not in ("check_installer", "build_installer")])
 
 
 class WhatTheScriptsNeverDo(unittest.TestCase):
@@ -751,12 +793,6 @@ class WhatTheScriptsNeverDo(unittest.TestCase):
         self.assertIn('["codesign", "--force", "--options", "runtime", "--timestamp", "--sign", sha1, app]', code)
         self.assertIn('"--keepParent"', code)
         self.assertIn('["xcrun", "stapler", "validate", app]', code)
-
-    def test_a_rehearsal_stops_before_uploading(self):
-        code = code_of("sign_release.py")
-        rehearsal = code.index("        if args.rehearse:\n")
-        self.assertLess(rehearsal, code.index("        upload(directory, tag, repository)\n"))
-        self.assertIn("return 0", code[rehearsal:rehearsal + 200])
 
 
 if __name__ == "__main__":

@@ -869,6 +869,88 @@ def attest(tag, directory, repository, wait):
         "Releases page. verify-release.yml then checks the published page the way a person would." % tag)
 
 
+def attest_again(args, repository):
+    """--attest-only: a release whose signed files are on its draft already."""
+    if not args.tag or args.dry_run:
+        raise Refused(["--attest-only asks again for the statement about a release already on its "
+                       "draft, so it takes a tag, and there is nothing to try dry"])
+    directory = os.path.join(ROOT, "target", "signing", args.tag)
+    problems = signed_problems(draft_view(args.tag, repository), args.tag, directory)
+    if problems:
+        raise Refused(problems)
+    attest(args.tag, directory, repository, args.wait)
+    return 0
+
+
+def ready_to_sign(tag, plan, tree, host, python, pins):
+    """Step 0: whatever can refuse before anything is downloaded. Returns
+    signtool and the certificate of the card, by its thumbprint."""
+    today = datetime.datetime.now().astimezone().date()
+    say("\n[0/9] before anything is downloaded")
+    say("  Windows: " + expiry_notice(pins.windows.expires, today))
+    say("  macOS:   " + expiry_notice(pins.macos.expires, today))
+    thumbprint = thumbprint_for(json.loads(powershell(STORE_SCRIPT, {"SMW_OID": CODE_SIGNING_OID}) or "[]"),
+                                pins.windows.sha256)
+    signtool = find_signtool()
+    say("  the card's certificate is in the store, and signtool is %s" % signtool)
+    run(["ssh", "-o", "BatchMode=yes", host, "%s -c %s" % (
+        shlex.quote(python), shlex.quote("import sys, tomllib\nprint(sys.version.split()[0])"))])
+    with open(MAC_SCRIPT, "rb") as handle:
+        run(["ssh", "-o", "BatchMode=yes", host, "%s - --check %s" % (
+            shlex.quote(python), pins.macos.sha256)], stdin=handle)
+    if plan is None:
+        say("  %s is a release candidate, so it gets no installer" % tag)
+    else:
+        with exported_tree(plan.ref, tree):
+            check_installer(tag, plan, tree)
+    return signtool, thumbprint
+
+
+def sign(args, repository):
+    """Phase B, from the build on GitHub to the complete draft."""
+    if not sys.platform.startswith("win"):
+        raise Refused(["the card is read on Windows, so this runs there"])
+    host = mac_host(args.macos_host)
+    tag, commit = (args.tag, None) if args.tag else rehearsal_tag(args.rehearse, repository)
+    contents.version_of_tag(tag, contents.load_workspace())
+    pins = load_pins()
+    directory = os.path.join(ROOT, "target", "signing", tag)
+    # Beside the folder of files for the page, never inside it: everything
+    # in there gets a checksum and goes on the page.
+    tree = directory + ".tree"
+    plan = installer_plan(tag, commit, directory)
+    signtool, thumbprint = ready_to_sign(tag, plan, tree, host, args.macos_python, pins)
+
+    say("\n[1/9] fetching the build of %s" % tag)
+    fetch(directory, tag, args.rehearse, repository)
+    say("\n[2/9] checking it before touching it")
+    check_build(directory, tag, bool(args.rehearse), repository)
+    say("\n[3/9] signing the Windows programs with the card")
+    sign_windows(directory, tag, pins, thumbprint, signtool, args.dry_run)
+    say("\n[4/9] the Windows installer, built from the signed archives and signed with the card")
+    installer = None
+    if plan is None:
+        say("  none for a release candidate")
+    else:
+        with exported_tree(plan.ref, tree):
+            installer = build_installer(tag, plan, tree, directory, (signtool, thumbprint, pins), args.dry_run)
+    say("\n[5/9] signing, notarising and stapling the macOS bundles on %s" % host)
+    sign_macos(directory, tag, pins, host, args.macos_python, args.dry_run)
+    if args.dry_run:
+        say("\nDry run: nothing was signed, notarised or uploaded.")
+        return 0
+    say("\n[6/9] the files for the page")
+    name_for_publication(directory, tag)
+    write_checksums(directory, tag)
+    if args.rehearse:
+        rehearsed(directory, installer)
+        return 0
+    say("\n[7/9] uploading to the draft")
+    upload(directory, tag, repository)
+    attest(tag, directory, repository, args.wait)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("tag", nargs="?", help="the tag of the release, such as v0.1.0")
@@ -889,75 +971,7 @@ def main(argv=None):
         if bool(args.tag) == bool(args.rehearse):
             raise Refused(["give a tag, or --rehearse with the id of a run, and not both"])
         repository = release.repository_name(contents.load_workspace())
-        if args.attest_only:
-            if not args.tag or args.dry_run:
-                raise Refused(["--attest-only asks again for the statement about a release already on its "
-                               "draft, so it takes a tag, and there is nothing to try dry"])
-            directory = os.path.join(ROOT, "target", "signing", args.tag)
-            problems = signed_problems(draft_view(args.tag, repository), args.tag, directory)
-            if problems:
-                raise Refused(problems)
-            attest(args.tag, directory, repository, args.wait)
-            return 0
-        if not sys.platform.startswith("win"):
-            raise Refused(["the card is read on Windows, so this runs there"])
-        host = mac_host(args.macos_host)
-        tag, commit = (args.tag, None) if args.tag else rehearsal_tag(args.rehearse, repository)
-        contents.version_of_tag(tag, contents.load_workspace())
-        pins = load_pins()
-        today = datetime.datetime.now().astimezone().date()
-        directory = os.path.join(ROOT, "target", "signing", tag)
-        # Beside the folder of files for the page, never inside it: everything
-        # in there gets a checksum and goes on the page.
-        tree = directory + ".tree"
-        plan = installer_plan(tag, commit, directory)
-
-        say("\n[0/9] before anything is downloaded")
-        say("  Windows: " + expiry_notice(pins.windows.expires, today))
-        say("  macOS:   " + expiry_notice(pins.macos.expires, today))
-        thumbprint = thumbprint_for(json.loads(powershell(STORE_SCRIPT, {"SMW_OID": CODE_SIGNING_OID}) or "[]"),
-                                    pins.windows.sha256)
-        signtool = find_signtool()
-        say("  the card's certificate is in the store, and signtool is %s" % signtool)
-        run(["ssh", "-o", "BatchMode=yes", host, "%s -c %s" % (
-            shlex.quote(args.macos_python), shlex.quote("import sys, tomllib\nprint(sys.version.split()[0])"))])
-        with open(MAC_SCRIPT, "rb") as handle:
-            run(["ssh", "-o", "BatchMode=yes", host, "%s - --check %s" % (
-                shlex.quote(args.macos_python), pins.macos.sha256)], stdin=handle)
-        if plan is None:
-            say("  %s is a release candidate, so it gets no installer" % tag)
-        else:
-            with exported_tree(plan.ref, tree):
-                check_installer(tag, plan, tree)
-
-        say("\n[1/9] fetching the build of %s" % tag)
-        fetch(directory, tag, args.rehearse, repository)
-        say("\n[2/9] checking it before touching it")
-        check_build(directory, tag, bool(args.rehearse), repository)
-        say("\n[3/9] signing the Windows programs with the card")
-        sign_windows(directory, tag, pins, thumbprint, signtool, args.dry_run)
-        say("\n[4/9] the Windows installer, built from the signed archives and signed with the card")
-        installer = None
-        if plan is None:
-            say("  none for a release candidate")
-        else:
-            with exported_tree(plan.ref, tree):
-                installer = build_installer(tag, plan, tree, directory, (signtool, thumbprint, pins), args.dry_run)
-        say("\n[5/9] signing, notarising and stapling the macOS bundles on %s" % host)
-        sign_macos(directory, tag, pins, host, args.macos_python, args.dry_run)
-        if args.dry_run:
-            say("\nDry run: nothing was signed, notarised or uploaded.")
-            return 0
-        say("\n[6/9] the files for the page")
-        name_for_publication(directory, tag)
-        write_checksums(directory, tag)
-        if args.rehearse:
-            rehearsed(directory, installer)
-            return 0
-        say("\n[7/9] uploading to the draft")
-        upload(directory, tag, repository)
-        attest(tag, directory, repository, args.wait)
-        return 0
+        return attest_again(args, repository) if args.attest_only else sign(args, repository)
     except Refused as refusal:
         print("sign_release: refused:", file=sys.stderr)
         for problem in refusal.problems:

@@ -57,6 +57,7 @@ adds its entry and removes it, and a PATH that did not come back is a FAILED
 line, with the value it had before written into the work folder.
 """
 import argparse
+import collections
 import json
 import os
 import re
@@ -489,21 +490,26 @@ STEPS_AFTER = ("an upgrade while the command line runs", "a rebuild of the same 
 
 
 def measure(args, report, kit, machine, started_processes):
-    r = report
-    work, folder = args.work, machine.folder
-    product = machine.product
-
-    r.say("")
-    r.say("== install 0.0.1")
-    code, took = msiexec("/i", kit["old"]["path"], os.path.join(work, "install-old.log"))
-    if not r.check(code == 0, "installed (exit %s, %d s)" % (code, took)):
+    if not first_install(args, report, kit, machine):
         # Every step after this one starts from an installed copy, and there is none.
         for step in STEPS_AFTER:
-            r.unmeasured_because(step, "the first install failed - its log is install-old.log")
+            report.unmeasured_because(step, "the first install failed - its log is install-old.log")
         return
+    upgrade_while_running(args, report, kit, machine, started_processes)
+    rebuild_and_older_version(args, report, kit, machine)
+    uninstall(args, report, kit, machine)
+
+
+def first_install(args, report, kit, machine):
+    r = report
+    r.say("")
+    r.say("== install 0.0.1")
+    code, took = msiexec("/i", kit["old"]["path"], os.path.join(args.work, "install-old.log"))
+    if not r.check(code == 0, "installed (exit %s, %d s)" % (code, took)):
+        return False
     machine.installed(kit["old"], kit["old"]["files"])
     unversioned = sorted(n for n in kit["old"]["files"] if n.endswith(".exe")
-                         and not carries_a_file_version(os.path.join(folder, n)))
+                         and not carries_a_file_version(os.path.join(machine.folder, n)))
     if unversioned:
         r.unmeasured_because("a rebuild of a version replaces programs that carry that version",
                              "%s carry no file version, so Windows Installer compares them by their hash and "
@@ -511,9 +517,14 @@ def measure(args, report, kit, machine, started_processes):
                              "whose programs carry one" % ", ".join(unversioned))
     else:
         r.check(True, "both programs carry a file version, so the rebuild below is the case that matters")
+    return True
 
-    r.say("")
+
+def upgrade_while_running(args, report, kit, machine, started_processes):
+    r = report
+    folder = machine.folder
     name = machine.command_line
+    r.say("")
     r.say("== upgrade to 0.0.2 while %s runs from the installed folder" % name)
     held = subprocess.Popen([os.path.join(folder, name + ".exe")] + list(HELD), stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -529,7 +540,7 @@ def measure(args, report, kit, machine, started_processes):
     if window is not None:
         r.check(window.poll() is None, "the window is open from the installed folder before the upgrade")
     renames = pending_renames()
-    code, took = msiexec("/i", kit["new"]["path"], os.path.join(work, "upgrade-held.log"))
+    code, took = msiexec("/i", kit["new"]["path"], os.path.join(args.work, "upgrade-held.log"))
     r.check(code == 0, "the upgrade succeeds with %s running and needs no restart (exit %s, %d s)"
             % (name, code, took))
     if holding:
@@ -551,26 +562,35 @@ def measure(args, report, kit, machine, started_processes):
     r.note("restart operations pending: %d before the upgrade, %d after" % (renames, pending_renames()))
     machine.installed(kit["new"], kit["new"]["files"])
 
+
+def rebuild_and_older_version(args, report, kit, machine):
+    """The two installs that do not change the version: the same one built
+    again, which replaces the files, and an older one, which is refused."""
+    r = report
     r.say("")
     r.say("== a rebuild of 0.0.2 over 0.0.2, the same version with another ProductCode")
-    code, took = msiexec("/i", kit["same"]["path"], os.path.join(work, "same-version.log"))
+    code, took = msiexec("/i", kit["same"]["path"], os.path.join(args.work, "same-version.log"))
     r.check(code == 0, "installed (exit %s, %d s)" % (code, took))
     machine.installed(kit["same"], kit["same"]["files"])
 
     r.say("")
     r.say("== 0.0.1 over 0.0.2")
-    log = os.path.join(work, "downgrade.log")
+    log = os.path.join(args.work, "downgrade.log")
     code, took = msiexec("/i", kit["old"]["path"], log)
     r.check(code not in (0, 3010, None), "refused (exit %s, %d s)" % (code, took))
-    r.check("A newer version of %s is already installed" % product in log_text(log),
+    r.check("A newer version of %s is already installed" % machine.product in log_text(log),
             "with the sentence the installer carries")
     machine.installed(kit["same"], kit["same"]["files"])
 
+
+def uninstall(args, report, kit, machine):
+    r = report
+    folder, product = machine.folder, machine.product
     r.say("")
     r.say("== uninstall, with a file of somebody else's in the folder")
     with open(os.path.join(folder, PLANTED), "w", encoding="utf-8") as handle:
         handle.write("not ours\n")
-    code, took = msiexec("/x", kit["same"]["code"], os.path.join(work, "uninstall.log"))
+    code, took = msiexec("/x", kit["same"]["code"], os.path.join(args.work, "uninstall.log"))
     r.check(code == 0, "uninstalled (exit %s, %d s)" % (code, took))
     r.check(not entries(product), "no entry in Programs and Features")
     r.check(sorted(tree_digests(folder) or {}) == [PLANTED], "the folder holds only the planted file (%s)"
@@ -578,6 +598,55 @@ def measure(args, report, kit, machine, started_processes):
     r.check(not os.path.exists(shortcut_path(product)), "no Start menu entry")
     r.check(not our_key_exists(machine.publisher, product), "no key HKLM\\Software\\%s\\%s"
             % (machine.publisher, product))
+
+
+def stopped(report, refusal):
+    for problem in refusal.problems:
+        report.say("STOP: " + problem)
+    return 2
+
+
+# What the machine was like before the run: its PATH and the kind it is written
+# as, and the folder the window keeps its settings in, with what it held.
+Before = collections.namedtuple("Before", "path kind profile files")
+
+
+def before_the_run(args, report, machine):
+    """What the run has to leave as it found it, or None when it must not
+    start: the work folder is in use, or something of the product is here."""
+    os.makedirs(args.work, exist_ok=True)
+    if os.listdir(args.work):
+        report.say("STOP: %s is not empty, and this run keeps its kit and its logs there" % args.work)
+        return None
+    path, kind = machine_path()
+    report.say("machine %s, %s" % (os.environ.get("COMPUTERNAME"), time.strftime("%Y-%m-%dT%H:%M:%S")))
+    product = machine.product
+    if entries(product) or os.path.exists(machine.folder) or ours_on_path(machine.folder, path):
+        report.say("STOP: something of %s is here already - entries %d, folder %s, on PATH %d. Nothing "
+                   "was touched. try_installer.py --cleanup removes what an earlier run left"
+                   % (product, len(entries(product)), os.path.exists(machine.folder),
+                      len(ours_on_path(machine.folder, path))))
+        return None
+    with open(os.path.join(args.work, "machine-path-before.txt"), "w", encoding="utf-8") as handle:
+        handle.write("%s\n%s\n" % (kind, path))
+    profile = os.path.join(os.environ.get("APPDATA", ""), machine.settings)
+    return Before(path, kind, profile, tree_digests(profile))
+
+
+def put_back(report, kit, machine, processes):
+    """End what this run started and remove what it left, however it ended."""
+    for process in processes:
+        if process.poll() is None:
+            process.kill()
+    codes = {kit[label]["code"] for label, _ in TRIALS}
+    left = {k: v for k, v in entries(machine.product).items() if k in codes}
+    if left:
+        cleanup(report, machine, left)
+    planted = os.path.join(machine.folder, PLANTED)
+    if os.path.isfile(planted):
+        os.remove(planted)
+    if os.path.isdir(machine.folder) and not os.listdir(machine.folder):
+        os.rmdir(machine.folder)
 
 
 def run(args):
@@ -594,39 +663,20 @@ def run(args):
     try:
         described = load_kit(args.kit) if args.kit else None
     except Refused as refusal:
-        for problem in refusal.problems:
-            report.say("STOP: " + problem)
-        return 2
+        return stopped(report, refusal)
     machine = machine_of(report, described)
     if args.cleanup:
         return cleanup(report, machine, entries(machine.product))
 
-    os.makedirs(args.work, exist_ok=True)
-    if os.listdir(args.work):
-        report.say("STOP: %s is not empty, and this run keeps its kit and its logs there" % args.work)
+    before = before_the_run(args, report, machine)
+    if before is None:
         return 2
-    path, kind = machine_path()
-    report.say("machine %s, %s" % (os.environ.get("COMPUTERNAME"), time.strftime("%Y-%m-%dT%H:%M:%S")))
-    product = machine.product
-    if entries(product) or os.path.exists(machine.folder) or ours_on_path(machine.folder, path):
-        report.say("STOP: something of %s is here already - entries %d, folder %s, on PATH %d. Nothing "
-                   "was touched. try_installer.py --cleanup removes what an earlier run left"
-                   % (product, len(entries(product)), os.path.exists(machine.folder),
-                      len(ours_on_path(machine.folder, path))))
-        return 2
-    with open(os.path.join(args.work, "machine-path-before.txt"), "w", encoding="utf-8") as handle:
-        handle.write("%s\n%s\n" % (kind, path))
-    profile = os.path.join(os.environ.get("APPDATA", ""), machine.settings)
-    profile_before = tree_digests(profile)
-
     if described is None:
         report.say("building the kit from %s" % args.archives)
         try:
             described = build_kit(args.tag, args.archives, os.path.join(args.work, "kit"))
         except Refused as refusal:
-            for problem in refusal.problems:
-                report.say("STOP: " + problem)
-            return 2
+            return stopped(report, refusal)
     kit = described["installers"]
     for label, _ in TRIALS:
         report.note("%s: %s, %s" % (label, os.path.basename(kit[label]["path"]), kit[label]["code"]))
@@ -635,22 +685,12 @@ def run(args):
     try:
         measure(args, report, kit, machine, processes)
         after, after_kind = machine_path()
-        path_came_back(report, path, kind, after, after_kind)
-        report.check(tree_digests(profile) == profile_before, "%s is as it was, byte for byte (%s)"
-                     % (profile, "absent before and after" if profile_before is None else
-                        "%d file(s)" % len(profile_before)))
+        path_came_back(report, before.path, before.kind, after, after_kind)
+        report.check(tree_digests(before.profile) == before.files, "%s is as it was, byte for byte (%s)"
+                     % (before.profile, "absent before and after" if before.files is None else
+                        "%d file(s)" % len(before.files)))
     finally:
-        for process in processes:
-            if process.poll() is None:
-                process.kill()
-        left = {k: v for k, v in entries(product).items() if k in {kit[label]["code"] for label, _ in TRIALS}}
-        if left:
-            cleanup(report, machine, left)
-        planted = os.path.join(machine.folder, PLANTED)
-        if os.path.isfile(planted):
-            os.remove(planted)
-        if os.path.isdir(machine.folder) and not os.listdir(machine.folder):
-            os.rmdir(machine.folder)
+        put_back(report, kit, machine, processes)
     report.check(not os.path.exists(machine.folder), "the planted file and its folder are gone, removed by this run")
     report.say("")
     report.say("failed %d, not measured %d" % (report.failed, report.unmeasured))
@@ -682,9 +722,7 @@ def kit_only(report, args):
     try:
         described = build_kit(args.tag, args.archives, kit)
     except Refused as refusal:
-        for problem in refusal.problems:
-            report.say("STOP: " + problem)
-        return 2
+        return stopped(report, refusal)
     report.say("the kit is in %s: %s" % (kit, ", ".join(
         os.path.basename(described["installers"][label]["path"]) for label, _ in TRIALS)))
     report.say("run it on a machine without WiX: python try_installer.py --kit <its folder> --work <an empty folder>")
