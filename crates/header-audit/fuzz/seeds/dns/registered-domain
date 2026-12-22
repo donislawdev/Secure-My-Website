@@ -1,0 +1,6 @@
+shop.co.uk
+shop.co.uk TXT google-site-verification=abc
+shop.co.uk TXT V=SPF1 -ALL
+_dmarc.shop.co.uk TXT v=DMARC1;p=reject;pct=50;fo=1
+_dmarc.co.uk ?
+co.uk CAA 0 issue ca.example

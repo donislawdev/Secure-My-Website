@@ -12,7 +12,7 @@ use reqwest::header::HeaderMap;
 impl FileKind {
     /// Whether the start of a body is a file of this kind. `complete` is false
     /// when the body went on past `bytes`, so its last line may be cut.
-    pub(super) fn matches(self, bytes: &[u8], complete: bool, headers: &HeaderMap) -> bool {
+    pub(crate) fn matches(self, bytes: &[u8], complete: bool, headers: &HeaderMap) -> bool {
         let text = || text(bytes, complete);
         let plain = || !html(headers);
         match self {

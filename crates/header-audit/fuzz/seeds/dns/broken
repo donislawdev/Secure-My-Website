@@ -1,0 +1,6 @@
+shop.example.com
+example.com TXT v=spf1 include:example.com include:example.com
+example.com TXT v=spf1 -all
+example.com ?
+_dmarc.example.com TXT v=DMARC1; p=none
+_dmarc.example.com TXT v=DMARC1; p=reject

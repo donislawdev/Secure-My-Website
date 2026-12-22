@@ -112,7 +112,7 @@ WORKFLOWS = ".github/workflows/"
 PINS = (
     Pin("Rust", on_github("rust-lang/rust"),
         (("rust-toolchain.toml", r'^channel = "(.+)"'), (WORKFLOWS + "ci.yml", r"^\s+toolchain: (\S+)"),
-         (WORKFLOWS + "release.yml", r"^\s+toolchain: (\S+)"))),
+         (WORKFLOWS + "fuzz.yml", r"^\s+toolchain: (\S+)"), (WORKFLOWS + "release.yml", r"^\s+toolchain: (\S+)"))),
     Pin("Node.js", of_node,
         ((WORKFLOWS + "ci.yml", r"^\s+node-version: (\d\S+)"), (WORKFLOWS + "release.yml", r'NODE_VERSION: "(.+)"')),
         "26.", "its major version is the one of @types/node, and moving both is a change of its own"),
@@ -124,6 +124,7 @@ PINS = (
         "5.", "version 6 and later ask for a maintenance fee, so build_msi.py stays with 5"),
     Pin("actionlint", on_github("rhysd/actionlint"), ((WORKFLOWS + "lint.yml", r"cmd/actionlint@v(\S+)"),)),
     Pin("OSV-Scanner", on_github("google/osv-scanner"), ((".github/scripts/osv_gate.py", r'^VERSION = "(.+)"'),)),
+    Pin("cargo-fuzz", on_github("rust-fuzz/cargo-fuzz"), ((".github/scripts/fuzz.py", r'^VERSION = "(.+)"'),)),
 )
 
 

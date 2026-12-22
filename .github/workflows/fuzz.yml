@@ -1,0 +1,101 @@
+name: Fuzzing
+
+# Inputs nobody thought of, fed to everything that reads what a site, a name server, a file
+# or a person says. What must hold for each is in crates/header-audit/src/fuzzing/promises.rs.
+# The command line is run with arguments and damaged files nobody has tried yet, by the
+# tests in apps/cli/tests/cli_contract/hostile_input.rs.
+#
+# A run draws its inputs anew, so it can find a fault that was on main all along. That is
+# why main does not require this check, and why it may have a paths filter. An input that
+# broke something is saved in crates/header-audit/fuzz/seeds, and the tests, which main
+# does require, ask it on every system from then on.
+#
+# A pull request gets a minute for each target. The weekly run gets longer, and starts from
+# what the ones before it learned.
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/fuzz.py"
+      - ".github/workflows/fuzz.yml"
+      - "Cargo.lock"
+      - "apps/cli/**"
+      - "crates/header-audit/**"
+      - "rust-toolchain.toml"
+  schedule:
+    - cron: "23 2 * * 3"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds for each target
+        default: "600"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzzing-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  command-line:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SMW_ROUNDS: ${{ github.event_name == 'pull_request' && '4000' || '40000' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.1
+      # The number of the run is the start of its draw, and a failure prints it.
+      - name: Arguments and damaged files nobody has tried yet
+        run: SMW_SEED="$GITHUB_RUN_ID" cargo test --locked -p secure-my-website-cli --test cli_contract hostile_input
+
+  targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      SECONDS_EACH: ${{ github.event_name == 'pull_request' && '60' || inputs.seconds || '900' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: 1.100.1
+      - name: Install cargo-fuzz, held to its checksum
+        run: |
+          python .github/scripts/fuzz.py install "$RUNNER_TEMP/cargo-fuzz"
+          echo "$RUNNER_TEMP/cargo-fuzz" >> "$GITHUB_PATH"
+      # Only a run on main writes it, so a pull request cannot change what others read.
+      - name: Fetch what earlier runs learned
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Run every target
+        run: |
+          python .github/scripts/fuzz.py run --seconds "$SECONDS_EACH" \
+            --found "$RUNNER_TEMP/found" --corpus "$RUNNER_TEMP/corpus"
+      - name: Keep what this run learned
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+      - name: Keep the inputs that broke a promise
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inputs-that-broke-a-promise
+          path: ${{ runner.temp }}/found
+          if-no-files-found: ignore
+          retention-days: 90

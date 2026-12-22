@@ -20,6 +20,8 @@ license = "GPL-3.0-only"
 [workspace.lints.rust]
 unsafe_code = "deny"
 unused_must_use = "deny"
+# Set by cargo-fuzz, for the code only it and the tests run.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 
 # How long, how branched and how deep a function may be. Clippy leaves these three off
 # by default. Their numbers are in clippy.toml, and `-D warnings` in CI makes them a

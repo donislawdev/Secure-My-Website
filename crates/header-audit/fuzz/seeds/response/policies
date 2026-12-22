@@ -1,0 +1,25 @@
+https://shop.example/account?from=mail
+200
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+Content-Security-Policy: default-src 'self'; script-src 'nonce-abc' 'strict-dynamic' https: 'unsafe-inline'; style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; report-to csp; upgrade-insecure-requests
+Content-Security-Policy-Report-Only: require-trusted-types-for 'script'; trusted-types one two 'allow-duplicates'; sandbox allow-scripts allow-forms; report-uri /csp
+Reporting-Endpoints: csp="https://reports.example/csp", default="/reports"
+Report-To: {"group":"csp","max_age":86400,"endpoints":[{"url":"https://reports.example/csp"}]}
+NEL: {"report_to":"default","max_age":86400}
+Integrity-Policy: blocked-destinations=(script), endpoints=(csp)
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer, strict-origin-when-cross-origin
+Permissions-Policy: camera=(), geolocation=(self "https://maps.example"), fullscreen=*
+Cross-Origin-Opener-Policy: same-origin; report-to="default"
+Cross-Origin-Embedder-Policy: require-corp
+Cross-Origin-Resource-Policy: same-site
+Content-Type: text/html; charset=utf-8
+
+<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'">
+<meta name="referrer" content="origin"><meta name="generator" content="WordPress 6.9">
+<script src="/assets/app.js" nonce="abc"></script>
+<script src="https://cdn.example/lib.js" integrity="sha384-abc" crossorigin></script>
+<link rel="stylesheet" href="http://cdn.example/site.css"><base href="/shop/">
+</head><body onload="start()"><img src="http://img.example/a.png"><style>p{}</style><script>go()</script></body></html>

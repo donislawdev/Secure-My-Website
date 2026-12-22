@@ -1,0 +1,15 @@
+https://shop.example/
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+# How to reach us
+Contact: mailto:security@shop.example
+Contact: http://shop.example/report
+Expires: 2037-12-31T23:59:59.000+01:00
+Canonical: https://shop.example/.well-known/security.txt
+- -- 
+Policy: https://shop.example/policy
+-----BEGIN PGP SIGNATURE-----
+
+abc
+-----END PGP SIGNATURE-----

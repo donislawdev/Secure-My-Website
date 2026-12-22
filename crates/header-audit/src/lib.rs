@@ -17,6 +17,8 @@ pub mod evidence;
 pub mod export;
 pub mod exposed_files;
 pub mod files;
+#[cfg(any(test, fuzzing))]
+pub mod fuzzing;
 pub mod http_entry;
 pub mod import;
 pub mod mail;
@@ -573,7 +575,7 @@ fn collect(
 
 /// The audit of `target`, and the address it ended on.
 fn observe(
-    mut target: Url,
+    target: Url,
     token: Option<&BearerToken>,
     client: Client,
     start: Instant,
@@ -583,7 +585,45 @@ fn observe(
     } else {
         RequestAuthentication::None
     };
-    if token.is_some() && target.scheme() != "https" {
+    follow(target, authentication, start, &mut |target, remaining| {
+        let mut request = client
+            .get(target.clone())
+            .timeout(remaining)
+            .header("accept", ACCEPT);
+        if let Some(token) = &token {
+            request = request.header(reqwest::header::AUTHORIZATION, token.header());
+        }
+        let mut response = request.send().map_err(transport_error)?;
+        Ok(Answer {
+            status: response.status().as_u16(),
+            version: response.version(),
+            headers: std::mem::take(response.headers_mut()),
+            tls: response.extensions().get().cloned(),
+            // The client timeout set above also bounds reading the body.
+            body: Box::new(response),
+        })
+    })
+}
+
+/// One response of the audited site, before its body is read.
+struct Answer {
+    status: u16,
+    version: http::Version,
+    headers: HeaderMap,
+    tls: Option<reqwest::tls::TlsInfo>,
+    body: Box<dyn std::io::Read>,
+}
+
+/// [`observe`] with any way to get an answer, so it can run without a network. `get`
+/// hears the address and the time that is left.
+fn follow(
+    mut target: Url,
+    authentication: RequestAuthentication,
+    start: Instant,
+    get: &mut dyn FnMut(&Url, Duration) -> Result<Answer, AuditError>,
+) -> Result<(Report, Url), AuditError> {
+    let bearer = authentication == RequestAuthentication::Bearer;
+    if bearer && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
     }
     // At most MAX_REDIRECTS previous request targets, local to this audit.
@@ -594,20 +634,18 @@ fn observe(
             .checked_sub(start.elapsed())
             .filter(|d| !d.is_zero())
             .ok_or(AuditError::Timeout)?;
-        let mut request = client
-            .get(target.clone())
-            .timeout(remaining)
-            .header("accept", ACCEPT);
-        if let Some(token) = &token {
-            request = request.header(reqwest::header::AUTHORIZATION, token.header());
-        }
-        let mut response = request.send().map_err(transport_error)?;
-        validate_headers(response.headers())?;
-        let status = response.status().as_u16();
+        let Answer {
+            status,
+            version,
+            headers,
+            tls,
+            body,
+        } = get(&target, remaining)?;
+        validate_headers(&headers)?;
         let redirects = matches!(status, 301 | 302 | 303 | 307 | 308);
         if redirects
-            && token.is_none()
-            && let Some(next) = redirect_destination(&target, response.headers())?
+            && !bearer
+            && let Some(next) = redirect_destination(&target, &headers)?
             && redirect_allowed(&target, &next)
         {
             if next == target || previous_targets.contains(&next) {
@@ -616,7 +654,7 @@ fn observe(
             if previous_targets.len() == MAX_REDIRECTS {
                 return Err(AuditError::RedirectLimit);
             }
-            chain.observe_redirect(&target, status, response.headers());
+            chain.observe_redirect(&target, status, &headers);
             previous_targets.push(target);
             target = next;
             continue;
@@ -626,45 +664,36 @@ fn observe(
         let mut settings = ObservedSettings::default();
         // Before the rules, because the HTTPS check reads the certificate dates.
         if target.scheme() == "https" {
-            certificate::observe(
-                response.extensions().get::<reqwest::tls::TlsInfo>(),
-                &mut settings,
-            );
+            certificate::observe(tls.as_ref(), &mut settings);
         }
-        if !redirects && rules::reads_page(status, response.headers()) {
-            let compressed = response
-                .headers()
-                .get_all("content-encoding")
-                .iter()
-                .any(|value| {
-                    !value
-                        .as_bytes()
-                        .trim_ascii()
-                        .eq_ignore_ascii_case(b"identity")
-                });
-            // The client timeout set above also bounds reading the body.
-            let body = &mut response;
+        if !redirects && rules::reads_page(status, &headers) {
+            let compressed = headers.get_all("content-encoding").iter().any(|value| {
+                !value
+                    .as_bytes()
+                    .trim_ascii()
+                    .eq_ignore_ascii_case(b"identity")
+            });
             settings.page = Some(page::read(body, compressed, &target));
         }
         let findings = rules::evaluate_response(
             entry,
             &target,
             status,
-            response.headers(),
+            &headers,
             redirects,
             &mut settings,
             chain,
         )?;
         let report = Report {
             settings,
-            http_version: protocol::HttpVersion::from_response(response.version()),
+            http_version: protocol::HttpVersion::from_response(version),
             http3_probe: protocol::Http3Probe::NotTested,
             authentication,
             origin: target.origin().ascii_serialization(),
             http_status: status,
             redirects_followed: previous_targets.len(),
             redirect_stopped: redirects,
-            header_count: response.headers().len(),
+            header_count: headers.len(),
             elapsed_ms: start.elapsed().as_millis(),
             findings,
         };

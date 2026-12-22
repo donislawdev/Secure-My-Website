@@ -6,7 +6,7 @@
 mod file;
 mod list;
 mod robots;
-mod site;
+pub(crate) mod site;
 mod sitemap;
 #[cfg(test)]
 mod tests;

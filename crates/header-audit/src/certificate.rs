@@ -103,7 +103,7 @@ fn utc(time: &ASN1Time) -> Option<String> {
     ))
 }
 
-fn summarize(der: &[u8]) -> Option<CertificateSummary> {
+pub(crate) fn summarize(der: &[u8]) -> Option<CertificateSummary> {
     let certificate = parse_leaf(der)?;
     let issued_utc = utc(&certificate.validity().not_before)?;
     let expires_utc = utc(&certificate.validity().not_after)?;

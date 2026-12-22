@@ -44,7 +44,7 @@ impl PageProbe {
     }
 
     /// Whether the start of a 2xx answer is what is looked for.
-    pub(super) fn found(self, bytes: &[u8], headers: &HeaderMap) -> bool {
+    pub(crate) fn found(self, bytes: &[u8], headers: &HeaderMap) -> bool {
         match self {
             Self::Listing => folder_listing(bytes, headers),
             Self::SourceMap => source_map(bytes),

@@ -7,6 +7,8 @@ extend-exclude = [
     "resources/pl.json",
     "web/content/pl/",
     "web/i18n/pl.toml",
+    # Inputs for the fuzz targets.
+    "crates/header-audit/fuzz/seeds/",
     # Licences, quoted exactly as their authors wrote them.
     "THIRD_PARTY_NOTICES.md",
 ]

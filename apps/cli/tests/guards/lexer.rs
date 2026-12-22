@@ -352,18 +352,28 @@ impl Lexer<'_> {
     }
 }
 
+/// What stands before an item that never gets into the programs: code of the tests, and
+/// what the fuzzer runs, which the tests run as well.
+const TEST_ONLY: &[&str] = &["#[cfg(test)]", "#[cfg(any(test, fuzzing))]"];
+
+/// The next item compiled only for tests: where it starts, and where its text does.
+pub fn next_test_item(code: &str) -> Option<(usize, usize)> {
+    let found = TEST_ONLY
+        .iter()
+        .filter_map(|attribute| Some((code.find(attribute)?, attribute.len())));
+    found.min().map(|(at, length)| (at, at + length))
+}
+
 /// The code without the items compiled only for tests. `code` comes from [`split`], so
 /// no brace in it belongs to a literal.
 pub fn without_test_items(path: &str, code: &str) -> String {
-    const ATTRIBUTE: &str = "#[cfg(test)]";
     let mut out = String::with_capacity(code.len());
     let mut rest = code;
-    while let Some(at) = rest.find(ATTRIBUTE) {
+    while let Some((at, text)) = next_test_item(rest) {
         out.push_str(&rest[..at]);
-        let item = &rest[at..];
-        let end = item_end(&item[ATTRIBUTE.len()..])
+        let end = item_end(&rest[text..])
             .unwrap_or_else(|| panic!("{path}: an item compiled only for tests never ends"));
-        let (item, after) = item.split_at(ATTRIBUTE.len() + end);
+        let (item, after) = rest[at..].split_at(text - at + end);
         out.extend(item.chars().filter(|&c| c == '\n'));
         rest = after;
     }
@@ -467,7 +477,7 @@ mod tests {
 
     #[test]
     fn items_for_tests_are_cut_and_the_code_after_them_stays() {
-        let code = "fn a() {}\n#[cfg(test)]\nmod t {\n fn b() { [1; 2]; }\n}\nfn c() {}\n#[cfg(test)]\nuse d;\nfn e() {}";
+        let code = "fn a() {}\n#[cfg(test)]\nmod t {\n fn b() { [1; 2]; }\n}\nfn c() {}\n#[cfg(any(test, fuzzing))]\nuse d;\nfn e() {}";
         let left = without_test_items("a.rs", code);
         assert_eq!(left.lines().count(), code.lines().count());
         let words: Vec<_> = left.split_whitespace().collect();

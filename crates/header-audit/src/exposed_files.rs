@@ -30,6 +30,8 @@ pub use answers::{ExposedFiles, FileAnswer, FileResult, Folder};
 pub(crate) use ask::{ask_list, ask_page_paths};
 pub(crate) use kinds::listed;
 pub use kinds::{ExposedFile, FILES, FileKind};
+#[cfg(any(test, fuzzing))]
+pub(crate) use missing_page::recognize;
 pub use missing_page::{DebugPage, MissingPage, PageResult, ServerSoftware};
 pub use own::{OwnPaths, OwnPathsError, read_own_paths};
 pub(crate) use page_paths::{PageFiles, PageProbe};

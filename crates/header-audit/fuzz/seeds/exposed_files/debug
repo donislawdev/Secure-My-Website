@@ -1,0 +1,4 @@
+text/html
+<!-- No route found for "GET https://shop.example/x" (404 Not Found) -->
+<!DOCTYPE html>
+<html><head><title>x</title></head><body><center>nginx/1.27.0</center><address>Apache/2.4.62 (Debian) Server at shop.example Port 443</address></body></html>

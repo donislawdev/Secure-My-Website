@@ -142,7 +142,7 @@ impl MissingPage {
 
 /// What the start of the error page is. A debug page wins over a version, since
 /// a server in front of a debug page can sign it too.
-pub(super) fn recognize(bytes: &[u8]) -> PageResult {
+pub(crate) fn recognize(bytes: &[u8]) -> PageResult {
     if let Some(page) = DebugPage::ALL.into_iter().find(|page| page.matches(bytes)) {
         PageResult::Debug { page }
     } else if let Some(server) = ServerSoftware::ALL

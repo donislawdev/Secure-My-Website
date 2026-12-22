@@ -81,7 +81,8 @@ pub(crate) fn probe(origin: &Url) -> Caa {
     look_up(origin, dns::caa)
 }
 
-fn look_up(origin: &Url, ask: impl FnOnce(&[String]) -> Vec<Answer<CaaRecord>>) -> Caa {
+/// [`probe`] with any way to ask, so it can run without a network.
+pub(crate) fn look_up(origin: &Url, ask: impl FnOnce(&[String]) -> Vec<Answer<CaaRecord>>) -> Caa {
     let host = domain_name::host(origin);
     let end = if domain_name::is_public(origin) {
         let levels = levels(&host);

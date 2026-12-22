@@ -53,6 +53,9 @@ const GENERATED: &[&str] = &[
     "node_modules",
     "target",
     "apps/desktop/src-tauri/gen",
+    "crates/header-audit/fuzz/artifacts",
+    "crates/header-audit/fuzz/corpus",
+    "crates/header-audit/fuzz/coverage",
     "web/public",
     "web/resources",
 ];
@@ -196,11 +199,18 @@ fn test_modules(path: &str, code: &str) -> Vec<String> {
         "lib" | "main" | "mod" => folder.to_owned(),
         _ => format!("{folder}/{stem}"),
     };
-    let items = code.split("#[cfg(test)]").skip(1);
+    let mut rest = code;
+    let items = std::iter::from_fn(move || {
+        rest = &rest[lexer::next_test_item(rest)?.1..];
+        Some(rest)
+    });
     items
         .filter_map(|item| {
             let item = item.trim_start();
-            let item = item.strip_prefix("pub(crate)").unwrap_or(item).trim_start();
+            let public = ["pub(crate)", "pub "]
+                .iter()
+                .find_map(|word| item.strip_prefix(word));
+            let item = public.unwrap_or(item).trim_start();
             let name = item.strip_prefix("mod ")?.split_once(';')?.0.trim();
             name.chars()
                 .all(lexer::is_word)
@@ -245,17 +255,18 @@ fn every_folder_at_the_root_is_read_or_known_to_be_outside_git() {
 
 #[test]
 fn modules_for_tests_are_found_from_their_declaration() {
-    let code =
-        "#[cfg(test)]\nmod a;\npub mod b;\n#[cfg(test)]\nmod c {}\n#[cfg(test)]\npub(crate) mod d;";
-    assert_eq!(test_modules("x/lib.rs", code), ["x/a", "x/d"]);
-    assert_eq!(test_modules("x/y.rs", code), ["x/y/a", "x/y/d"]);
+    let code = "#[cfg(test)]\nmod a;\npub mod b;\n#[cfg(test)]\nmod c {}\n#[cfg(test)]\npub(crate) mod d;\n#[cfg(any(test, fuzzing))]\npub mod e;";
+    assert_eq!(test_modules("x/lib.rs", code), ["x/a", "x/d", "x/e"]);
+    assert_eq!(test_modules("x/y.rs", code), ["x/y/a", "x/y/d", "x/y/e"]);
     let shipped: Vec<_> = shipped_rust()
         .iter()
         .map(|source| source.path.as_str())
         .collect();
     assert!(shipped.contains(&"crates/header-audit/src/rules/cookies.rs"));
     assert!(
-        !shipped.iter().any(|path| path.contains("test")),
+        !shipped
+            .iter()
+            .any(|path| path.contains("test") || path.contains("fuzzing")),
         "{shipped:?}"
     );
 }

@@ -1,0 +1,11 @@
+https://shop.example/
+%% 200
+User-agent: *
+Sitemap: https://shop.example/index.xml # the index
+sitemap: /pages.xml
+%% 200
+<sitemapindex><sitemap><loc>https://shop.example/one.xml</loc></sitemap><sitemap><loc>https://other.example/two.xml</loc></sitemap></sitemapindex>
+%% 301 /moved.xml
+%% 200
+<urlset><url><loc>https://shop.example/a</loc></url><url><loc>https://other.example/</loc></url></urlset>
+%% 404
