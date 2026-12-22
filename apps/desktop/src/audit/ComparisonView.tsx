@@ -1,13 +1,13 @@
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Facts } from "../ui/Facts";
-import { Hint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import { Panel } from "../ui/Panel";
 import { Tag } from "../ui/Tag";
 import { StatusLabel } from "./StatusGlyph";
 import { CheckRow } from "./CheckRow";
 import { useOpenRows } from "./CheckList";
+import { Help } from "./Help";
 import type { ReportComparison, ResponseContext } from "../model.ts";
 import {
   comparedAddress,
@@ -220,7 +220,7 @@ export function ComparisonView({
     <div className="result-stack">
       <Panel
         title={t(text.title)}
-        help={<Hint label={t("hint.more")}>{t("compare.scope")}</Hint>}
+        help={<Help t={t}>{t("compare.scope")}</Help>}
         actions={
           <Button icon="arrowLeft" onClick={onBack}>
             {t(text.back)}

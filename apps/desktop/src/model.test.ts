@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkIds, type Finding, isReport, isReportComparison } from "./model.ts";
+import { checkIds } from "./checks.ts";
+import { type Finding, isReport, isReportComparison } from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
 import { permissionPolicyTable, type PermissionPolicies } from "./permissionSettings.ts";
 import permissionFeatures from "../../../resources/permission-features.json" with { type: "json" };
@@ -8,6 +9,7 @@ import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 import cspHostCases from "../../../crates/header-audit/tests/fixtures/csp-host-sources.json" with { type: "json" };
 import catalogFixture from "./catalog/fixture-report.json" with { type: "json" };
+import "./checks.test.ts";
 import "./project.test.ts";
 import "./accepted.test.ts";
 import "./cspSelection.test.ts";
@@ -43,6 +45,7 @@ import "./scan.test.ts";
 import "./progress.test.ts";
 import "./pages.test.ts";
 import "./audit/summary.test.ts";
+import "./audit/requestNote.test.ts";
 import "./audit/differences.test.ts";
 
 const noSettings = { hsts: null, nosniff: null, framing: null, facts: [] };

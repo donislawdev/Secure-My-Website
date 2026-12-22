@@ -240,7 +240,7 @@ fn cors_applies_to_api_and_error_responses_but_not_stopped_redirects() {
             }
             let url = Url::parse("https://example.test").unwrap();
             let findings = evaluate(&url, status, &fields, false).unwrap();
-            assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+            assert_eq!(findings.len(), header_audit::check_ids().len());
             assert_eq!(
                 findings.iter().find(|f| f.id == "cors").unwrap().detail_key,
                 "detail.corsNullCredentials"

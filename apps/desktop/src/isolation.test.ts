@@ -4,7 +4,8 @@ import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 import cases from "../../../crates/header-audit/tests/fixtures/isolation-policies.json" with { type: "json" };
 import { isIsolationPolicies, isolationHeaders, type IsolationPolicies } from "./isolation.ts";
-import { evidenceNote, isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
+import { evidenceNote } from "./checks.ts";
+import { isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
 
 const dictionaries = [en, pl] as Record<string, string>[];
 const empty = { facts: [], hsts: null, nosniff: null, framing: null };

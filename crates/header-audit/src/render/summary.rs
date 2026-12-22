@@ -1,60 +1,10 @@
 //! The answer at the top of a result: one sentence that says whether the site is
 //! in order, and the warnings to fix first.
 //!
-//! How serious each result is comes from resources/finding-weights.json, which the
-//! desktop window reads too, so every surface orders problems and picks the same
-//! ones to start with. A weight is the number of points the Mozilla HTTP
-//! Observatory deducts for that problem, or an estimate where it has no test.
+//! How serious each result is comes from `checks`, so every surface orders problems
+//! and picks the same ones to start with.
 
-use crate::{Finding, Report, Status};
-use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
-use std::sync::OnceLock;
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct WeightFile {
-    serious: u16,
-    start_with: usize,
-    weights: BTreeMap<String, Vec<String>>,
-}
-
-struct Weights {
-    /// A warning at least this heavy makes the result say protections are missing.
-    serious: u16,
-    /// At most this many warnings are suggested to start with.
-    start_with: usize,
-    by_detail: HashMap<String, u16>,
-}
-
-fn weights() -> &'static Weights {
-    static WEIGHTS: OnceLock<Weights> = OnceLock::new();
-    WEIGHTS.get_or_init(|| {
-        let file: WeightFile =
-            serde_json::from_str(include_str!("../../../../resources/finding-weights.json"))
-                .expect("bundled finding weights must be valid");
-        let mut by_detail = HashMap::new();
-        for (weight, keys) in file.weights {
-            let weight: u16 = weight.parse().expect("a finding weight is a whole number");
-            for key in keys {
-                assert!(
-                    by_detail.insert(key, weight).is_none(),
-                    "bundled finding weights must list each result once"
-                );
-            }
-        }
-        Weights {
-            serious: file.serious,
-            start_with: file.start_with,
-            by_detail,
-        }
-    })
-}
-
-/// How serious a result is. Within a status, heavier results come first.
-pub fn weight(detail_key: &str) -> u16 {
-    weights().by_detail.get(detail_key).copied().unwrap_or(0)
-}
+use crate::{Finding, Report, Status, checks};
 
 /// One sentence for the whole result, and the warnings to fix first.
 pub struct Summary<'a> {
@@ -77,7 +27,6 @@ pub fn summary(report: &Report) -> Summary<'_> {
 
 /// The summary of a report, where `accepted` tells which warnings a project accepts.
 pub fn summary_with<'a>(report: &'a Report, accepted: impl Fn(&Finding) -> bool) -> Summary<'a> {
-    let weights = weights();
     let warnings: Vec<_> = super::by_priority(&report.findings)
         .into_iter()
         .filter(|finding| finding.status == Status::Warning)
@@ -89,7 +38,7 @@ pub fn summary_with<'a>(report: &'a Report, accepted: impl Fn(&Finding) -> bool)
     } else if report.http_status == 304 {
         "summary.notModified"
     } else if let Some(first) = warnings.first() {
-        if weight(first.detail_key) >= weights.serious {
+        if checks::is_serious(first.detail_key) {
             "summary.fix"
         } else {
             "summary.minor"
@@ -112,7 +61,7 @@ pub fn summary_with<'a>(report: &'a Report, accepted: impl Fn(&Finding) -> bool)
             .iter()
             .copied()
             .filter(|finding| !accepted(finding))
-            .take(weights.start_with)
+            .take(checks::start_with())
             .collect(),
         warnings: warnings.len(),
         accepted: accepted_count,
@@ -123,18 +72,7 @@ pub fn summary_with<'a>(report: &'a Report, accepted: impl Fn(&Finding) -> bool)
 mod tests {
     use super::*;
     use crate::text::resource_key;
-
-    #[test]
-    fn every_result_has_one_weight() {
-        let en: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_str(include_str!("../../../../resources/en.json")).unwrap();
-        let mut details: Vec<_> = en.keys().filter(|k| k.starts_with("detail.")).collect();
-        details.sort();
-        let mut weighted: Vec<_> = weights().by_detail.keys().collect();
-        weighted.sort();
-        assert_eq!(weighted, details);
-        assert!(weights().start_with > 0);
-    }
+    use serde::Deserialize;
 
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -160,7 +98,7 @@ mod tests {
             .findings
             .iter()
             .map(|(id, status, detail)| Finding {
-                id: crate::CHECK_IDS
+                id: crate::check_ids()
                     .iter()
                     .copied()
                     .find(|c| *c == id.as_str())

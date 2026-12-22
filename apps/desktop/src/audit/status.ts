@@ -1,5 +1,5 @@
 import marks from "../../../../resources/status-marks.json" with { type: "json" };
-import weightFile from "../../../../resources/finding-weights.json" with { type: "json" };
+import { weightOf } from "../checks.ts";
 import { statuses, type Finding, type FindingStatus } from "../model.ts";
 
 /**
@@ -88,30 +88,6 @@ export function presentGroups(
     }))
     .filter(({ count }) => count > 0);
 }
-
-/*
- * How serious each result is, read from the same resource as the Rust reports
- * (render/summary.rs), so every surface orders problems the same way.
- */
-const weightByDetail = new Map<string, number>();
-for (const [weight, keys] of Object.entries(weightFile.weights)) {
-  if (!/^\d+$/.test(weight)) throw new Error("finding-weights.json weights must be whole numbers");
-  for (const key of keys) {
-    if (weightByDetail.has(key)) throw new Error("finding-weights.json must list each result once");
-    weightByDetail.set(key, Number(weight));
-  }
-}
-
-/** How serious a result is. Within a status, heavier results come first. */
-export function weightOf(detailKey: string): number {
-  return weightByDetail.get(detailKey) ?? 0;
-}
-
-/** A warning at least this heavy makes the summary say protections are missing. */
-export const seriousWeight: number = weightFile.serious;
-
-/** At most this many warnings are suggested to start with. */
-export const startWithCount: number = weightFile.startWith;
 
 /**
  * Findings sorted by status priority, the most serious first within a status. The

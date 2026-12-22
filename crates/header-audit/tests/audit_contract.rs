@@ -54,7 +54,7 @@ fn local_http_audit_reads_at_most_the_page_limit_and_exports_no_secrets() {
     let page = report.settings.page.as_ref().unwrap();
     assert_eq!(page.end, header_audit::page::PageEnd::Limit);
     assert_eq!(page.bytes, header_audit::page::MAX_PAGE_BYTES as u64);
-    assert_eq!(report.findings.len(), header_audit::CHECK_IDS.len());
+    assert_eq!(report.findings.len(), header_audit::check_ids().len());
     assert_eq!(report.http_status, 200);
     assert_eq!(
         report

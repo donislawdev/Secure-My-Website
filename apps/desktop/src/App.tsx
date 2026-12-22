@@ -53,7 +53,7 @@ export function App({ initialLanguage }: { initialLanguage: Language }) {
         <Button
           variant="quiet"
           icon="save"
-          disabled={locked || !audit.canSubmit}
+          disabled={locked || audit.form.filled.length === 0}
           onClick={() => void project.save()}
         >
           {t("project.save")}

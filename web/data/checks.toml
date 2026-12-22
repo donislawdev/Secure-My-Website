@@ -41,4 +41,4 @@ exposedfiles = ["exposedFiles"]
 # of the page, when it was not read or only partly.
 [shared]
 detail = ["redirectStopped", "documentOnly", "noDocument", "notModified", "contentTypeUncertain", "pageNotRead", "pagePartial"]
-guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "review", "pageNotRead", "pagePartial"]
+guidance = ["redirect", "outsideHtml", "noDocument", "notModified", "contentType", "pageNotRead", "pagePartial"]

@@ -2,8 +2,10 @@
 
 use super::{client, content_type, response, server};
 use crate::exposed_files::{
-    Chosen, FILES, Folder, Lists, MAX_LISTING_FOLDERS, OwnPaths, PageFiles, PagePaths, PageProbe,
-    PathAnswer, PathResult, ask_paths, folder_listing,
+    FILES, Folder, Lists, MAX_LISTING_FOLDERS, OwnPaths, PageFiles, PagePaths, PageProbe,
+    PathAnswer, PathResult,
+    ask::ask_paths,
+    page_paths::{Chosen, folder_listing},
 };
 use crate::scan::Step;
 use reqwest::Url;

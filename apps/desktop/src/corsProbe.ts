@@ -1,6 +1,6 @@
 import { fill } from "./i18n.ts";
+import { hasOnly, isErrorWithText } from "./savedValues.ts";
 import { isWebOrigin } from "./webOrigin.ts";
-import en from "../../../resources/en.json" with { type: "json" };
 
 /** Mirrors OTHER_SITE and LOOK_ALIKE_SUFFIX in cors_probe.rs. */
 export const OTHER_SITE = "https://secure-my-website.invalid";
@@ -33,10 +33,6 @@ export interface CorsProbe {
 
 const REDIRECTS = [301, 302, 303, 307, 308];
 
-function hasOnly(value: object, keys: readonly string[]) {
-  return Object.keys(value).every((key) => keys.includes(key));
-}
-
 function isResult(value: unknown): value is CorsResult {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
@@ -53,12 +49,7 @@ function isResult(value: unknown): value is CorsResult {
     case "rateLimited":
       return hasOnly(r, ["kind"]);
     case "failed":
-      return (
-        hasOnly(r, ["kind", "key"]) &&
-        typeof r.key === "string" &&
-        r.key.startsWith("error.") &&
-        Object.hasOwn(en, r.key)
-      );
+      return hasOnly(r, ["kind", "key"]) && isErrorWithText(r.key);
     default:
       return false;
   }

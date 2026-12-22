@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Language } from "./i18n.ts";
-import type { useAudit } from "./useAudit";
+import type { Audit } from "./useAudit";
 import type { AcceptedWarningsState } from "./useAcceptedWarnings";
 import { isOpenedProject, projectError, type ProjectStatus } from "./project.ts";
 
@@ -10,15 +10,12 @@ import { isOpenedProject, projectError, type ProjectStatus } from "./project.ts"
  * the file dialogs and checks the addresses and accepted warnings. Opening only
  * fills the form.
  */
-export function useProjectFile(
-  audit: ReturnType<typeof useAudit>,
-  accepted: AcceptedWarningsState,
-  language: Language,
-) {
+export function useProjectFile(audit: Audit, accepted: AcceptedWarningsState, language: Language) {
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<ProjectStatus>({ kind: "hint" });
-  const scanning = audit.busy && !audit.opening;
+  const { form } = audit;
+  const scanning = audit.run.kind === "scanning";
 
   // A new scan makes what the line said about the form out of date.
   useEffect(() => {
@@ -48,7 +45,7 @@ export function useProjectFile(
         return;
       }
       if (!isOpenedProject(result)) throw "error.projectRead";
-      audit.loadProject(result.project);
+      form.loadProject(result.project);
       accepted.load(result.project.acceptedWarnings);
       setStatus({
         kind: "opened",
@@ -73,17 +70,19 @@ export function useProjectFile(
   }
 
   async function save() {
-    const request = audit.projectRequest();
-    if (request.rows.length === 0 || !begin("saving")) return;
-    audit.markInvalid(null);
+    // The filled rows and the options, never the token.
+    const { filled: rows, probeHttp3 } = form;
+    const bearer = form.authentication === "bearer";
+    if (rows.length === 0 || !begin("saving")) return;
+    form.markInvalid(null);
     accepted.markInvalid(null);
     try {
       if (!isTauri()) throw "error.desktopOnly";
       const saved = await invoke<unknown>("save_project", {
         language,
-        urls: request.rows.map((row) => row.url),
-        bearer: request.bearer,
-        probeHttp3: request.probeHttp3,
+        urls: rows.map((row) => row.url),
+        bearer,
+        probeHttp3,
         accepted: accepted.list,
       });
       if (saved === null) {
@@ -91,12 +90,12 @@ export function useProjectFile(
         return;
       }
       if (typeof saved !== "string") throw "error.projectWrite";
-      setStatus({ kind: "saved", fileName: saved, bearer: request.bearer });
+      setStatus({ kind: "saved", fileName: saved, bearer });
     } catch (e: unknown) {
       const error = projectError(e, "error.projectWrite");
       // The backend counts only the filled rows. The mark names the row on screen.
-      const row = error.index === undefined ? undefined : request.rows[error.index];
-      if (row) audit.markInvalid(row.position);
+      const row = error.index === undefined ? undefined : rows[error.index];
+      if (row) form.markInvalid(row.position);
       const item = error.accepted;
       if (item !== undefined && item < accepted.list.length) accepted.markInvalid(item);
       setStatus({
@@ -114,3 +113,5 @@ export function useProjectFile(
 
   return { busy, status, open, save };
 }
+
+export type ProjectFile = ReturnType<typeof useProjectFile>;

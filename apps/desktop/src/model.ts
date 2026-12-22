@@ -1,32 +1,9 @@
 import en from "../../../resources/en.json" with { type: "json" };
+import { checkIds } from "./checks.ts";
 import { isObservedSettings, type ObservedSettings } from "./observedSettings.ts";
 import { isRecord } from "./savedValues.ts";
 export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
 export type FindingStatus = (typeof statuses)[number];
-/** Every check of an audit, in the order the audit reports them. Mirrors CHECK_IDS in Rust. */
-export const checkIds = [
-  "https",
-  "hsts",
-  "csp",
-  "nosniff",
-  "referrer",
-  "framing",
-  "permissions",
-  "cors",
-  "isolation",
-  "legacy",
-  "mixed",
-  "integrity",
-  "cspload",
-  "reporting",
-  "cookies",
-  "disclosure",
-  "cache",
-  "redirect",
-  "securitytxt",
-  "exposedfiles",
-] as const;
-const findingIds: readonly string[] = checkIds;
 
 function isOrigin(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 4096) return false;
@@ -89,7 +66,7 @@ export function isFinding(a: unknown): a is Finding {
   return (
     isRecord(a) &&
     typeof a.id === "string" &&
-    findingIds.includes(a.id) &&
+    checkIds.includes(a.id) &&
     typeof a.status === "string" &&
     (statuses as readonly string[]).includes(a.status) &&
     typeof a.titleKey === "string" &&
@@ -163,14 +140,14 @@ export function isReportComparison(r: unknown): r is ReportComparison {
     isResponseContext(r.first) &&
     isResponseContext(r.second) &&
     typeof r.contextDiffers === "boolean" &&
-    r.compared === findingIds.length &&
-    changes.length <= findingIds.length &&
+    r.compared === checkIds.length &&
+    changes.length <= checkIds.length &&
     new Set(changes.map((c) => c.first.id)).size === changes.length &&
     r.newWarnings === fresh &&
     typeof r.repeatedWarnings === "number" &&
     Number.isInteger(r.repeatedWarnings) &&
     r.repeatedWarnings >= 0 &&
-    r.repeatedWarnings + fresh <= findingIds.length
+    r.repeatedWarnings + fresh <= checkIds.length
   );
 }
 

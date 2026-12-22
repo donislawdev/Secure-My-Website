@@ -3,7 +3,8 @@ import { test } from "node:test";
 import en from "../../../../resources/en.json" with { type: "json" };
 import pl from "../../../../resources/pl.json" with { type: "json" };
 import cases from "../../../../crates/header-audit/tests/fixtures/summary-cases.json" with { type: "json" };
-import { checkIds, statuses, type Finding, type FindingStatus } from "../model.ts";
+import { checkIds } from "../checks.ts";
+import { statuses, type Finding, type FindingStatus } from "../model.ts";
 import { byPriority, statusGroups } from "./status.ts";
 import { summary } from "./summary.ts";
 

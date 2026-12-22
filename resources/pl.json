@@ -1186,7 +1186,6 @@
   "cookie.domainTopLevel": "Domain ma jedną etykietę. Przeglądarki ignorują Domain, który jest sufiksem publicznym, na przykład domeną najwyższego poziomu.",
   "cookie.lifetimeCapped": "Czas życia przekracza 400 dni. Przeglądarki skracają go do 400 dni.",
   "cookie.lifetimeIgnored": "Nie udało się odczytać Expires albo Max-Age, więc przeglądarki ignorują ten atrybut.",
-  "guidance.review": "Porównaj wynik i jego ograniczenia z zamierzonym zachowaniem aplikacji. Sprawdź każdą zmianę w kontrolowanym środowisku przed powtórzeniem audytu.",
   "language.en": "English",
   "language.pl": "Polski",
   "language.notSaved": "Nie udało się zapisać języka na następne uruchomienie. Następnym razem okno może otworzyć się w innym języku.",

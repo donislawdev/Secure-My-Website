@@ -1,8 +1,11 @@
 use super::{
-    BUDGET, Budget, DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, Folder, List,
-    ListRef, Lists, MAX_FOLDERS, MAX_LISTING_FOLDERS, MAX_READ_BYTES, MISSING_PAGE, MissingPage,
-    OwnPaths, PER_OWN_PATH, PageFiles, PagePaths, PageProbe, PageResult, PathAnswer,
-    ServerSoftware, Shape, ask_all, first_folder, occurrences, own, recognize, valid_folder,
+    DebugPage, ExposedFiles, FILES, FileAnswer, FileKind, FileResult, Folder, List, Lists,
+    MAX_FOLDERS, MAX_LISTING_FOLDERS, MAX_READ_BYTES, MISSING_PAGE, MissingPage, OwnPaths,
+    PageFiles, PagePaths, PageProbe, PageResult, PathAnswer, ServerSoftware,
+    answers::{ListRef, first_folder, valid_folder},
+    ask::{BUDGET, Budget, PER_OWN_PATH, Shape, ask_all, occurrences},
+    missing_page::recognize,
+    own,
 };
 
 mod listings;
@@ -863,7 +866,7 @@ fn the_list_the_window_reads_is_this_list() {
     let saved = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(
         saved.replace("\r\n", "\n") == written,
-        "resources/exposed-files.json is not the list of exposed_files.rs. \
+        "resources/exposed-files.json is not the list of exposed_files/kinds.rs. \
          Run this test with UPDATE_EXPOSED_FILES=1."
     );
 }

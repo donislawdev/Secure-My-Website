@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Button } from "../ui/Button";
 import { Disclosure } from "../ui/Disclosure";
-import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
 import { CheckList, type OpenRows } from "./CheckList";
 import type { Acceptance } from "./AcceptedSection";
+import { Help } from "./Help";
 import { byPriority, groupLabelKey, statusGroups, type StatusGroup } from "./status.ts";
 import type { Finding } from "../model.ts";
 import type { ObservedSettings } from "../observedSettings.ts";
@@ -44,7 +44,7 @@ export function ChecksPanel({
   return (
     <Panel
       title={t("checks.title")}
-      help={<Hint label={t("hint.more")}>{t("checks.description")}</Hint>}
+      help={<Help t={t}>{t("checks.description")}</Help>}
       actions={
         <Button
           icon={allOpen ? "collapse" : "expand"}

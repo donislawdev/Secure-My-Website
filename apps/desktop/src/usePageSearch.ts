@@ -1,7 +1,7 @@
 import { useRef, useState, type SubmitEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Language } from "./i18n.ts";
-import type { useAudit } from "./useAudit";
+import type { Audit } from "./useAudit";
 import {
   isPageChoice,
   pagesError,
@@ -28,7 +28,7 @@ const noSelection: Selection = new Set();
  * address fields. The backend searches and reads. Nothing found is checked until the
  * user starts a scan.
  */
-export function usePageSearch(audit: ReturnType<typeof useAudit>, language: Language) {
+export function usePageSearch(audit: Audit, language: Language) {
   const active = useRef(false);
   const [open, setOpen] = useState(false);
   // Counts the openings, so each one brings the section into view once.
@@ -44,7 +44,7 @@ export function usePageSearch(audit: ReturnType<typeof useAudit>, language: Lang
   function show() {
     if (open) return;
     if (site.trim() === "") {
-      setSite(audit.targets.find((row) => row.url.trim() !== "")?.url.trim() ?? "");
+      setSite(audit.form.targets.find((row) => row.url.trim() !== "")?.url.trim() ?? "");
     }
     setOpen(true);
     setRevealId((id) => id + 1);
@@ -121,7 +121,7 @@ export function usePageSearch(audit: ReturnType<typeof useAudit>, language: Lang
   /** Puts the chosen pages in the address fields in place of the addresses there. */
   function use() {
     if (status.kind !== "found" || selection.size === 0) return;
-    audit.loadAddresses(selectedAddresses(status.choice, selection));
+    audit.form.loadAddresses(selectedAddresses(status.choice, selection));
     close();
   }
 

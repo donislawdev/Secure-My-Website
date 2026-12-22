@@ -8,8 +8,8 @@ import { ScanResult } from "./ScanResult";
 import { useReveal } from "./useReveal";
 import { StatusLine } from "../ui/StatusLine";
 import { useReportExport } from "../useReportExport";
-import type { useAudit } from "../useAudit";
-import type { useProjectFile } from "../useProjectFile";
+import type { Audit } from "../useAudit";
+import type { ProjectFile } from "../useProjectFile";
 import type { AcceptedWarningsState } from "../useAcceptedWarnings";
 import type { PageSearch } from "../usePageSearch";
 import { reviewScan, todayUtc } from "../accepted.ts";
@@ -31,8 +31,8 @@ export function AuditScreen({
   onExportBusy,
   t,
 }: {
-  audit: ReturnType<typeof useAudit>;
-  project: ReturnType<typeof useProjectFile>;
+  audit: Audit;
+  project: ProjectFile;
   accepted: AcceptedWarningsState;
   pages: PageSearch;
   language: Language;
@@ -40,9 +40,10 @@ export function AuditScreen({
   onExportBusy: (busy: boolean) => void;
   t: Translate;
 }) {
-  const { busy, scan, imported } = audit;
-  const exporter = useReportExport(language, onExportBusy, audit.resultId);
-  const reveal = useReveal(audit.resultId);
+  const { busy, run } = audit;
+  const { scan, imported, id: resultId } = audit.result;
+  const exporter = useReportExport(language, onExportBusy, resultId);
+  const reveal = useReveal(resultId);
   const revealPages = useReveal(pages.revealId);
   const disabled = busy || project.busy || exporting;
   // Accepted warnings judge only a scan run from this form. A report from a file may
@@ -68,15 +69,8 @@ export function AuditScreen({
           <PageFinder pages={pages} disabled={disabled} t={t} />
         </div>
       )}
-      {busy ? (
-        <WaitingResult
-          opening={audit.opening}
-          progress={audit.progress}
-          startedAt={audit.startedAt}
-          stopping={audit.stopping}
-          onStop={audit.stop}
-          t={t}
-        />
+      {run.kind !== "idle" ? (
+        <WaitingResult run={run} onStop={audit.stop} t={t} />
       ) : (
         <Outcome
           audit={audit}
@@ -112,7 +106,7 @@ function Outcome({
   onCompare,
   t,
 }: {
-  audit: ReturnType<typeof useAudit>;
+  audit: Audit;
   accepting: ComponentProps<typeof ScanResult>["accepting"];
   exporter: ReturnType<typeof useReportExport>;
   disabled: boolean;
@@ -120,43 +114,44 @@ function Outcome({
   onCompare: () => void;
   t: Translate;
 }) {
-  const { error, scan, comparison, imported } = audit;
-  if (!error && !comparison && !scan) return <EmptyResult t={t} />;
+  const { failure, form, result } = audit;
+  const { scan, comparison, imported } = result;
+  if (!failure && !comparison && !scan) return <EmptyResult t={t} />;
   return (
     <>
-      {error && (
+      {failure && (
         <FailedResult
-          error={error}
-          position={audit.errorPosition}
-          probeKey={audit.initialProbeKey}
+          error={failure.key}
+          position={form.invalidPosition}
+          probeKey={failure.probeKey}
           t={t}
         />
       )}
       {comparison ? (
         <ComparisonView
           result={comparison}
-          sides={audit.comparisonSides}
-          onBack={audit.closeComparison}
+          sides={result.comparisonSides}
+          onBack={result.closeComparison}
           t={t}
         />
       ) : (
         scan && (
           <div
             className="result-stack revealed"
-            key={audit.resultId}
+            key={result.id}
             ref={reveal}
             tabIndex={-1}
             aria-label={t("app.results")}
           >
             <ScanResult
               scan={scan}
-              selected={audit.selected}
+              selected={result.selected}
               imported={imported}
               accepting={accepting}
               actions={
                 <ResultActions
                   imported={imported}
-                  compareLabel={t(comparisonText[audit.comparisonSides].action)}
+                  compareLabel={t(comparisonText[result.comparisonSides].action)}
                   bearer={scan.authentication === "bearer"}
                   addresses={scan.entries.length}
                   exporter={exporter}
@@ -170,7 +165,7 @@ function Outcome({
                   <StatusLine error={exporter.error}>{t(exporter.message)}</StatusLine>
                 )
               }
-              onSelect={audit.select}
+              onSelect={result.select}
               t={t}
             />
           </div>

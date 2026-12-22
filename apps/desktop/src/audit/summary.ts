@@ -1,5 +1,6 @@
+import { seriousWeight, startWithCount, weightOf } from "../checks.ts";
 import type { Finding, FindingStatus, Report } from "../model.ts";
-import { byPriority, seriousWeight, startWithCount, weightOf } from "./status.ts";
+import { byPriority } from "./status.ts";
 
 /**
  * The answer at the top of a result: one sentence that says whether the site is

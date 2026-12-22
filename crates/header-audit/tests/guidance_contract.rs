@@ -48,7 +48,7 @@ fn each_check_has_guidance_without_changing_its_assessment() {
             ]);
         }
         let result = findings("https://example.test", &fields, false);
-        assert_eq!(result.len(), header_audit::CHECK_IDS.len());
+        assert_eq!(result.len(), header_audit::check_ids().len());
         for (id, absent, present, key) in [
             ("https", Status::Pass, Status::Pass, "guidance.https"),
             ("hsts", Status::Warning, Status::Pass, "guidance.hsts"),

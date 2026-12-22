@@ -2,8 +2,8 @@ import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { StatusLine } from "../ui/StatusLine";
 import { fill, type Translate } from "../i18n.ts";
-import { ownPathsErrorText } from "../exposedFiles.ts";
-import type { OwnPathsState } from "../useAudit";
+import { ownPathsErrorText } from "../exposedFiles/ownPaths.ts";
+import type { OwnPathsState } from "../useOwnPaths";
 
 /**
  * The paths the user adds to the exposed files: a button that reads them from a

@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Facts } from "../ui/Facts";
-import { Hint } from "../ui/Hint";
 import { AcceptForm } from "./AcceptForm";
+import { Help } from "./Help";
 import {
   acceptedScopeText,
   judge,
@@ -68,7 +68,7 @@ export function AcceptedSection({
     <section className="check__section">
       <div className="check__heading-row">
         <h4 className="check__heading">{t("accepted.sectionTitle")}</h4>
-        <Hint label={t("hint.more")}>{t("accepted.sectionHelp")}</Hint>
+        <Help t={t}>{t("accepted.sectionHelp")}</Help>
       </div>
       {draft ? (
         <AcceptForm

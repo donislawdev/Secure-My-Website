@@ -1,5 +1,6 @@
 import example from "../../../../.github/social-preview/example-report.json" with { type: "json" };
-import { checkIds, isReport, type FindingStatus, type Report } from "../model.ts";
+import { checkIds } from "../checks.ts";
+import { isReport, type FindingStatus, type Report } from "../model.ts";
 import { byPriority, groupLabelKey, presentGroups } from "../audit/status.ts";
 import { observedSetting } from "../observedSettings.ts";
 import { maxScanAddresses } from "../scan.ts";

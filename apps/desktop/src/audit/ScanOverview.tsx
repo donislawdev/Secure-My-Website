@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Callout } from "../ui/Callout";
-import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusGlyph } from "./StatusGlyph";
+import { Help } from "./Help";
 import { groupLabelKey, presentGroups } from "./status.ts";
 import { scanFailures, type ScanRun } from "../scan.ts";
 import { fill, type Translate } from "../i18n.ts";
@@ -32,11 +32,7 @@ export function ScanOverview({
   const total = scan.entries.length;
   const failed = scanFailures(scan);
   return (
-    <Panel
-      title={t("scan.title")}
-      help={<Hint label={t("hint.more")}>{t("scan.lead")}</Hint>}
-      actions={actions}
-    >
+    <Panel title={t("scan.title")} help={<Help t={t}>{t("scan.lead")}</Help>} actions={actions}>
       <p className="scan__summary">
         {fill(t("scan.summary"), { total, checked: total - failed, failed })}
       </p>

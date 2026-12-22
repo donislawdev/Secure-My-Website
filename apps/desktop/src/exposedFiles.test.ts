@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evidenceNote, isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
+import { evidenceNote } from "./checks.ts";
+import { isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
 import {
   EXPOSED_FILE_REQUESTS,
   EXPOSED_FILES,
@@ -8,8 +9,9 @@ import {
   MAX_LISTING_FOLDERS,
   MAX_SOURCE_MAPS,
   MISSING_PAGE,
-} from "./exposedFiles.ts";
-import { checkIds, type Finding } from "./model.ts";
+} from "./exposedFiles/list.ts";
+import { checkIds } from "./checks.ts";
+import { type Finding } from "./model.ts";
 import { fill } from "./i18n.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/exposed-files.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };

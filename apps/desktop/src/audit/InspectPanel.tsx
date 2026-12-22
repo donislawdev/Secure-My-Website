@@ -1,28 +1,21 @@
-import { AddressList } from "./AddressList";
 import { AcceptedList } from "./AcceptedList";
-import { OwnPathsField } from "./OwnPathsField";
+import { AccessRows } from "./AccessRows";
+import { AddressList } from "./AddressList";
+import { ExposedFilesRows } from "./ExposedFilesRows";
+import { Help } from "./Help";
+import { requestNote } from "./requestNote.ts";
 import { ActionBar } from "../ui/ActionBar";
 import { Button } from "../ui/Button";
-import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../ui/Form";
-import { Hint } from "../ui/Hint";
+import { Checkbox, FormGrid, FormRow } from "../ui/Form";
 import { Panel } from "../ui/Panel";
 import { StatusLine } from "../ui/StatusLine";
-import type { Authentication, useAudit } from "../useAudit";
-import type { useProjectFile } from "../useProjectFile";
+import type { Audit } from "../useAudit";
+import type { ProjectFile } from "../useProjectFile";
 import type { AcceptedWarningsState } from "../useAcceptedWarnings";
 import type { PageSearch } from "../usePageSearch";
 import { projectStatusText } from "../project.ts";
 import { maxScanAddresses } from "../scan.ts";
-import { fill, type Translate } from "../i18n.ts";
-import {
-  EXPOSED_FILE_REQUESTS,
-  EXPOSED_FILES,
-  LIST_SECONDS,
-  MAX_FOLDERS,
-  MAX_LISTING_FOLDERS,
-  MAX_OWN_PATHS,
-  MAX_SOURCE_MAPS,
-} from "../exposedFiles.ts";
+import type { Translate } from "../i18n.ts";
 import "./inspect.css";
 
 /**
@@ -41,8 +34,8 @@ export function InspectPanel({
   onOpenOwnPaths,
   t,
 }: {
-  audit: ReturnType<typeof useAudit>;
-  project: ReturnType<typeof useProjectFile>;
+  audit: Audit;
+  project: ProjectFile;
   accepted: AcceptedWarningsState;
   pages: PageSearch;
   /** YYYY-MM-DD in UTC. */
@@ -54,32 +47,22 @@ export function InspectPanel({
   onOpenOwnPaths: () => void;
   t: Translate;
 }) {
+  const { form } = audit;
   const disabled = audit.busy || project.busy || locked;
-  const bearer = audit.authentication === "bearer";
-  const help = (text: string) => <Hint label={t("hint.more")}>{text}</Hint>;
-  const own = audit.ownPaths.kind === "loaded" ? audit.ownPaths.choice.paths.length : 0;
-  const requestNote = [
-    t(bearer ? "auth.requestNote" : "app.requestNote"),
-    ...(audit.exposedFiles
-      ? [
-          fill(t("exposedFiles.requestNote"), {
-            count: EXPOSED_FILE_REQUESTS,
-            folders: MAX_FOLDERS,
-            listings: MAX_LISTING_FOLDERS,
-            maps: MAX_SOURCE_MAPS,
-            seconds: LIST_SECONDS,
-          }),
-        ]
-      : []),
-    ...(audit.exposedFiles && own > 0
-      ? [fill(t("exposedFiles.ownRequestNote"), { count: own })]
-      : []),
-  ].join(" ");
+  const scanning = audit.run.kind === "scanning";
+  const note = requestNote(
+    {
+      bearer: form.authentication === "bearer",
+      exposedFiles: form.exposedFiles,
+      ownPaths: form.ownPaths.paths.length,
+    },
+    t,
+  );
   return (
     <Panel
       title={t("inspect.title")}
       titleLevel={1}
-      help={help(t("inspect.description"))}
+      help={<Help t={t}>{t("inspect.description")}</Help>}
       busy={project.busy}
     >
       <form
@@ -89,21 +72,21 @@ export function InspectPanel({
       >
         <FormGrid>
           <FormRow
-            label={t(audit.targets.length > 1 ? "scan.addresses" : "app.inputLabel")}
+            label={t(form.targets.length > 1 ? "scan.addresses" : "app.inputLabel")}
             htmlFor="target-url-0"
-            help={help(t("scan.pasteHint"))}
+            help={<Help t={t}>{t("scan.pasteHint")}</Help>}
           >
             <AddressList
-              rows={audit.targets}
+              rows={form.targets}
               limit={maxScanAddresses}
               disabled={disabled}
-              invalidPosition={audit.errorPosition}
-              truncated={audit.pasteTruncated}
+              invalidPosition={form.invalidPosition}
+              truncated={form.pasteTruncated}
               describedBy="target-note"
-              onChange={audit.setTarget}
-              onAdd={audit.addTarget}
-              onRemove={audit.removeTarget}
-              onPaste={audit.pasteTargets}
+              onChange={form.setTarget}
+              onAdd={form.addTarget}
+              onRemove={form.removeTarget}
+              onPaste={form.pasteTargets}
               actions={
                 <Button
                   icon="search"
@@ -117,79 +100,17 @@ export function InspectPanel({
               t={t}
             />
           </FormRow>
-          <FormRow label={t("auth.mode")} labelId="access-label">
-            <SegmentedControl<Authentication>
-              name="authentication"
-              value={audit.authentication}
-              labelledBy="access-label"
-              disabled={disabled}
-              options={[
-                { value: "none", label: t("auth.none") },
-                { value: "bearer", label: t("auth.bearer") },
-              ]}
-              onChange={audit.changeAuthentication}
-            />
-          </FormRow>
-          {bearer && (
-            <FormRow
-              label={t("auth.token")}
-              htmlFor="bearer-token"
-              help={help(t("auth.inputNote"))}
-            >
-              <TextInput
-                id="bearer-token"
-                type="password"
-                inputRef={audit.tokenInput}
-                maxLength={8192}
-                required
-                disabled={disabled}
-              />
-            </FormRow>
-          )}
-          <FormRow label={t("inspect.options")} help={help(t("protocol.probeHelp"))}>
+          <AccessRows form={form} disabled={disabled} t={t} />
+          <FormRow label={t("inspect.options")} help={<Help t={t}>{t("protocol.probeHelp")}</Help>}>
             <Checkbox
-              checked={audit.probeHttp3}
+              checked={form.probeHttp3}
               disabled={disabled}
               label={t("protocol.option")}
-              onChange={audit.setProbeHttp3}
+              onChange={form.setProbeHttp3}
             />
           </FormRow>
-          <FormRow
-            label={t("check.exposedfiles")}
-            help={help(
-              fill(t("exposedFiles.optionHelp"), {
-                count: EXPOSED_FILES.length,
-                folders: MAX_FOLDERS,
-                listings: MAX_LISTING_FOLDERS,
-                maps: MAX_SOURCE_MAPS,
-              }),
-            )}
-            hint={audit.exposedFiles ? t("exposedFiles.optionHint") : undefined}
-            hintId="exposed-files-hint"
-          >
-            <Checkbox
-              checked={audit.exposedFiles}
-              disabled={disabled}
-              label={t("exposedFiles.option")}
-              describedBy={audit.exposedFiles ? "exposed-files-hint" : undefined}
-              onChange={audit.setExposedFiles}
-            />
-          </FormRow>
-          {audit.exposedFiles && (
-            <FormRow
-              label={t("exposedFiles.own")}
-              help={help(fill(t("exposedFiles.ownHelp"), { max: MAX_OWN_PATHS }))}
-            >
-              <OwnPathsField
-                state={audit.ownPaths}
-                disabled={disabled}
-                onOpen={onOpenOwnPaths}
-                onRemove={audit.removeOwnPaths}
-                t={t}
-              />
-            </FormRow>
-          )}
-          <FormRow label={t("accepted.title")} help={help(t("accepted.hint"))}>
+          <ExposedFilesRows form={form} disabled={disabled} onOpenOwnPaths={onOpenOwnPaths} t={t} />
+          <FormRow label={t("accepted.title")} help={<Help t={t}>{t("accepted.hint")}</Help>}>
             <AcceptedList
               list={accepted.list}
               today={today}
@@ -208,15 +129,15 @@ export function InspectPanel({
             </FormRow>
           )}
         </FormGrid>
-        <ActionBar note={requestNote} noteId="target-note">
+        <ActionBar note={note} noteId="target-note">
           <Button
             type="submit"
             variant="primary"
             size="large"
-            busy={audit.busy && !audit.opening}
-            disabled={disabled || !audit.canSubmit}
+            busy={scanning}
+            disabled={disabled || form.filled.length === 0}
           >
-            {t(audit.busy && !audit.opening ? "inspect.running" : "inspect.start")}
+            {t(scanning ? "inspect.running" : "inspect.start")}
           </Button>
         </ActionBar>
       </form>

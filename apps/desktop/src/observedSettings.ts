@@ -1,6 +1,7 @@
 import type { Finding } from "./model.ts";
 import { fill, type Translate } from "./i18n.ts";
 import { factRow, type FactRow } from "./factRow.ts";
+import { resultOf } from "./checks.ts";
 import { isRecord } from "./savedValues.ts";
 import { isPermissionPolicies, type PermissionPolicies } from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
@@ -9,7 +10,8 @@ import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExpos
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isCorsProbe, corsProbeRows, type CorsProbe } from "./corsProbe.ts";
-import { exposedFileRows, isExposedFiles, type ExposedFiles } from "./exposedFiles.ts";
+import { isExposedFiles, type ExposedFiles } from "./exposedFiles/answers.ts";
+import { exposedFileRows } from "./exposedFiles/rows.ts";
 import { isWebOrigin } from "./webOrigin.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";
@@ -88,6 +90,11 @@ function framingState({ facts }: ObservedSettings) {
   return "state.unknown";
 }
 
+function isolationState({ isolation }: ObservedSettings) {
+  if (!isolation) return "state.unknown";
+  return sendsIsolationHeaders(isolation) ? "state.present" : "state.absent";
+}
+
 /** Whether the response sent Cache-Control at all. */
 function cacheState({ cache }: ObservedSettings) {
   if (!cache) return "state.unknown";
@@ -96,217 +103,19 @@ function cacheState({ cache }: ObservedSettings) {
     : "state.absent";
 }
 
+/** The state of a setting that the result alone does not tell, by the id of the check. */
+const statesFromSettings = new Map<string, (settings: ObservedSettings) => string>([
+  ["nosniff", nosniffState],
+  ["framing", framingState],
+  ["cache", cacheState],
+  ["isolation", isolationState],
+]);
+
 export function settingState(finding: Finding, settings: ObservedSettings): string {
-  switch (finding.detailKey) {
-    case "detail.https":
-    case "detail.cleartext":
-    case "detail.httpsAfterHttp":
-    case "detail.certificateRenewalDue":
-    case "detail.certificateEndsSoon":
-    case "detail.redirect":
-    case "detail.redirectNoHttp":
-    case "detail.redirectNoAnswer":
-    case "detail.redirectMissing":
-    case "detail.redirectLate":
-    case "detail.redirectOtherHost":
-    case "detail.redirectBroken":
-    case "detail.mixedForm":
-    case "detail.mixedActive":
-    case "detail.mixedPassive":
-    case "detail.mixedUpgraded":
-    case "detail.mixedNone":
-    case "detail.pagePartial":
-    case "detail.integrityBlocked":
-    case "detail.integrityMissing":
-    case "detail.integrity":
-    case "detail.integrityNone":
-    case "detail.cspLoadBlocked":
-    case "detail.cspLoadReportOnly":
-    case "detail.cspLoadUncertain":
-    case "detail.cspLoadUnassessed":
-    case "detail.cspLoadNone":
-      return "state.observed";
-    case "detail.cspLoadNoPolicy":
-    case "detail.reportingNone":
-    case "detail.securityTxtMissing":
-      return "state.absent";
-    case "detail.integrityPolicyBlocks":
-    case "detail.integrityPolicyReportOnly":
-    case "detail.reportingUndefined":
-    case "detail.reportingInsecure":
-    case "detail.reportingUnreadable":
-    case "detail.reportingUriInsecure":
-    case "detail.reportingLegacy":
-    case "detail.reportingUriOnly":
-    case "detail.reporting":
-    case "detail.securityTxtNoContact":
-    case "detail.securityTxtNoExpires":
-    case "detail.securityTxtExpired":
-    case "detail.securityTxtNotText":
-    case "detail.securityTxtTooLarge":
-    case "detail.securityTxtOtherHost":
-    case "detail.securityTxtCanonical":
-    case "detail.securityTxtContactInsecure":
-    case "detail.securityTxtLongExpiry":
-    case "detail.securityTxt":
-      return "state.observed";
-    case "detail.securityTxtNoAnswer":
-    case "detail.securityTxtNotChecked":
-    case "detail.securityTxtEnteredHttp":
-      return "state.skipped";
-    case "detail.exposedFilesSecrets":
-    case "detail.exposedFilesData":
-    case "detail.exposedFilesRepository":
-    case "detail.exposedFilesLog":
-    case "detail.exposedFilesDebug":
-    case "detail.exposedFilesServerVersion":
-    case "detail.exposedFilesServerInfo":
-    case "detail.exposedFilesListing":
-    case "detail.exposedFilesSourceMap":
-    case "detail.exposedFilesApiDocs":
-    case "detail.exposedFilesFolderIndex":
-    case "detail.exposedFilesOwn":
-      return "state.present";
-    case "detail.exposedFiles":
-    case "detail.exposedFilesWithOwn":
-      return "state.absent";
-    case "detail.exposedFilesIncomplete":
-      return "state.unknown";
-    case "detail.exposedFilesOff":
-      return "state.off";
-    case "detail.mixedHttpPage":
-    case "detail.pageNotRead":
-      return "state.skipped";
-    case "detail.redirectNotChecked":
-    case "detail.redirectEnteredHttp":
-      return "state.skipped";
-    case "detail.cspMissing":
-    case "detail.referrerMissing":
-    case "detail.permissionsMissing":
-    case "detail.corsMissing":
-    case "detail.hstsMissing":
-    case "detail.cookiesNone":
-    case "detail.disclosureNone":
-    case "detail.legacyNone":
-      return "state.absent";
-    case "detail.nosniffMissing":
-      return nosniffState(settings);
-    case "detail.hstsInvalid":
-    case "detail.corsCredentialsInvalid":
-    case "detail.isolationIgnored":
-      return "state.invalid";
-    case "detail.isolationIsolated":
-    case "detail.isolationOpener":
-    case "detail.isolationOpenerDefault":
-    case "detail.isolationResource":
-    case "detail.isolationResourceOpen":
-      if (!settings.isolation) return "state.unknown";
-      return sendsIsolationHeaders(settings.isolation) ? "state.present" : "state.absent";
-    case "detail.hstsDisabled":
-      return "state.off";
-    case "detail.hstsHttp":
-    case "detail.hstsIp":
-    case "detail.noDocument":
-    case "detail.isolationNoDocument":
-    case "detail.documentOnly":
-    case "detail.redirectStopped":
-      return "state.skipped";
-    case "detail.contentTypeUncertain":
-    case "detail.isolationTypeUncertain":
-    case "detail.hstsUncertain":
-    case "detail.framingCspUncertain":
-    case "detail.framingCspLimited":
-    case "detail.notModified":
-      return "state.unknown";
-    case "detail.framingMissing":
-      return framingState(settings);
-    case "detail.hsts":
-    case "detail.hstsShort":
-    case "detail.hstsPreloadRequirements":
-    case "detail.hstsPreloadReady":
-    case "detail.hstsPreloadHeader":
-    case "detail.hstsPreloadRedirect":
-    case "detail.hstsPreloadFirstResponse":
-    case "detail.hstsLimited":
-    case "detail.cspEmpty":
-    case "detail.cspNoScriptPolicy":
-    case "detail.cspScriptPartial":
-    case "detail.cspScriptSources":
-    case "detail.cspBroadSources":
-    case "detail.cspInline":
-    case "detail.cspEval":
-    case "detail.cspInlineEval":
-    case "detail.cspMultiple":
-    case "detail.cspUncertain":
-    case "detail.cspLimited":
-    case "detail.cspReportOnly":
-    case "detail.nosniff":
-    case "detail.nosniffTypeUncertain":
-    case "detail.referrerNoReferrer":
-    case "detail.referrerSameOrigin":
-    case "detail.referrerStrictOrigin":
-    case "detail.referrerStrictOriginCrossOrigin":
-    case "detail.referrerOrigin":
-    case "detail.referrerOriginCrossOrigin":
-    case "detail.referrerUnsafeUrl":
-    case "detail.referrerWhenDowngrade":
-    case "detail.referrerRepeated":
-    case "detail.referrerUnrecognized":
-    case "detail.referrerUnsupported":
-    case "detail.referrerLimited":
-    case "detail.framing":
-    case "detail.permissionsFeatures":
-    case "detail.permissionsAnyOrigin":
-    case "detail.permissionsPartial":
-    case "detail.permissionsOther":
-    case "detail.permissionsLimited":
-    case "detail.permissionsUnassessed":
-    case "detail.permissionsReportOnly":
-    case "detail.permissionsReportIssue":
-    case "detail.corsWildcardCredentials":
-    case "detail.corsWildcard":
-    case "detail.corsNull":
-    case "detail.corsNullCredentials":
-    case "detail.corsExplicit":
-    case "detail.corsExplicitCredentials":
-    case "detail.corsUncertain":
-    case "detail.corsOriginUnassessed":
-    case "detail.corsCredentialsWithoutOrigin":
-    case "detail.corsProbeAny":
-    case "detail.corsProbeAnyCredentials":
-    case "detail.corsProbePrefix":
-    case "detail.corsProbePrefixCredentials":
-    case "detail.corsProbeHttp":
-    case "detail.corsProbeHttpCredentials":
-    case "detail.framingCspDeny":
-    case "detail.framingCspSelf":
-    case "detail.framingCspSources":
-    case "detail.framingCspAny":
-    case "detail.cookies":
-    case "detail.cookiesRejected":
-    case "detail.cookiesUnencrypted":
-    case "detail.cookiesReview":
-    case "detail.cookiesRemoval":
-    case "detail.disclosureVersion":
-    case "detail.disclosureSoftware":
-    case "detail.legacyXss":
-    case "detail.legacyXssOff":
-    case "detail.legacyUnused":
-      return "state.present";
-    case "detail.cacheShared":
-    case "detail.cacheSharedCopy":
-    case "detail.cacheBrowser":
-    case "detail.cacheNoStore":
-    case "detail.cacheNotStorable":
-    case "detail.cacheCookieShared":
-    case "detail.cacheCookieCopy":
-    case "detail.cacheCookieNotShared":
-    case "detail.cacheNoMarker":
-    case "detail.cacheRefused":
-      return cacheState(settings);
-    default:
-      return "state.unknown";
-  }
+  const result = resultOf(finding.detailKey);
+  if (!result) return "state.unknown";
+  if (result.state !== "fromSettings") return `state.${result.state}`;
+  return statesFromSettings.get(result.check ?? "")?.(settings) ?? "state.unknown";
 }
 
 function isHsts(value: unknown): value is HstsSettings {
@@ -455,28 +264,6 @@ export function settingFactRows(id: string, settings: ObservedSettings, t: Trans
 
 export function settingRows(id: string, settings: ObservedSettings, t: Translate): FactRow[] {
   return [...settingFactRows(id, settings, t), ...(inventories.get(id)?.(settings, t) ?? [])];
-}
-
-/** A note that qualifies the evidence of a check. Mirrors evidence_note in Rust. */
-export function evidenceNote(id: string, rows: number): string | undefined {
-  switch (id) {
-    case "cors":
-      return rows > 0 ? "finding.corsDeclarations" : undefined;
-    case "exposedfiles":
-      return rows > 0 ? "exposedFiles.scope" : undefined;
-    case "cookies":
-      return "cookie.scope";
-    case "disclosure":
-      return "disclosure.scope";
-    case "cache":
-      return "cache.scope";
-    case "isolation":
-      return "isolation.scope";
-    case "legacy":
-      return "legacy.scope";
-    default:
-      return undefined;
-  }
 }
 
 const observedKey = (finding: Finding) => finding.detailKey.replace(/^detail\./, "observed.");
