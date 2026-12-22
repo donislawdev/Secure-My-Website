@@ -18,6 +18,8 @@ import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from
 import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
 import { disclosureRows, isDisclosureInventory, type DisclosureInventory } from "./disclosure.ts";
 import { caaRows, isCaa, type Caa } from "./caa.ts";
+import { dmarcRows, isMail, spfRows, type Mail } from "./mail.ts";
+import { isPreloadList, preloadListRows, type PreloadList } from "./preloadList.ts";
 import { cacheRows, isCachePolicy, type CachePolicy } from "./cache.ts";
 import { isLegacyHeaders, legacyRows, type LegacyHeaders } from "./legacy.ts";
 import { certificateRows, isCertificate, type Certificate } from "./certificate.ts";
@@ -58,6 +60,10 @@ export interface ObservedSettings {
   securityTxt?: SecurityTxt | null;
   /** Recorded for an https address in a scan. */
   caa?: Caa | null;
+  /** Recorded for every address in a scan. */
+  mail?: Mail | null;
+  /** Recorded only when the scan was asked to ask about the list. */
+  preloadList?: PreloadList | null;
   corsOrigin?: string | null;
   corsExposure?: CorsExposure | null;
   corsRequests?: CorsRequestLists | null;
@@ -178,6 +184,8 @@ const nullable: Checks = {
   integrityPolicy: isIntegrityPolicies,
   securityTxt: isSecurityTxt,
   caa: isCaa,
+  mail: isMail,
+  preloadList: isPreloadList,
 };
 
 /** Settings every report has, null when there is nothing to say. */
@@ -225,6 +233,9 @@ const findings = new Map<string, RowsOf>([
   ["reporting", (s, t) => rowsOf(s.reporting, reportingRows, t)],
   ["securitytxt", (s, t) => rowsOf(s.securityTxt, securityTxtRows, t)],
   ["caa", (s, t) => rowsOf(s.caa, caaRows, t)],
+  ["spf", (s, t) => rowsOf(s.mail, spfRows, t)],
+  ["dmarc", (s, t) => rowsOf(s.mail, dmarcRows, t)],
+  ["preloadlist", (s, t) => rowsOf(s.preloadList, preloadListRows, t)],
 ]);
 
 /** The lists a check saves, by the id of the check. */

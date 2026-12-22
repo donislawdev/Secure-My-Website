@@ -1,3 +1,4 @@
+import { isSavedName, levels } from "./domainName.ts";
 import { factRow, type FactRow } from "./factRow.ts";
 import { fill, type Translate } from "./i18n.ts";
 import { hasOnly, isCount, isRecord } from "./savedValues.ts";
@@ -33,10 +34,6 @@ const hostName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?
 
 const isHostName = (value: unknown) =>
   typeof value === "string" && value.length <= 253 && hostName.test(value);
-
-/** The host, then each parent domain up to the top-level one, as they were asked about. */
-const levels = (host: string) =>
-  host.split(".").map((_, index, labels) => labels.slice(index).join("."));
 
 function isIssuers(value: unknown): value is Issuers {
   if (!isRecord(value)) return false;
@@ -81,13 +78,7 @@ function isEnd(end: unknown, host: string) {
 export function isCaa(value: unknown): value is Caa {
   if (!isRecord(value)) return false;
   const { host, end } = value;
-  return (
-    hasOnly(value, ["host", "end"]) &&
-    typeof host === "string" &&
-    host.length <= 253 &&
-    /^[!-~]+$/.test(host) &&
-    isEnd(end, host)
-  );
+  return hasOnly(value, ["host", "end"]) && isSavedName(host) && isEnd(end, host);
 }
 
 function issuersText(issuers: Issuers | null, t: Translate) {

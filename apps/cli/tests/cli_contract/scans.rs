@@ -374,7 +374,7 @@ fn accepted_warnings_of_a_project_keep_the_gate_open_until_their_last_day() {
 }
 
 #[test]
-fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
+fn a_project_file_saves_and_runs_the_same_scan() {
     let t = header_audit::text::english;
     static PAGES: [&str; 2] = [SCAN_PAGE; 2];
     let (server, worker) = serve_recording(&PAGES);
@@ -444,8 +444,13 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
         (code, stderr.trim_end()),
         (Some(2), t("error.importIsProject"))
     );
+}
 
-    // Problems name the setting, the line or the address, before any request.
+/// The message names the setting, the line or the address, before any request.
+#[test]
+fn a_broken_project_file_says_where_its_problem_is() {
+    let t = header_audit::text::english;
+    let directory = tempfile::tempdir().unwrap();
     let broken = directory.path().join("broken.json");
     let broken_arg = broken.to_str().unwrap();
     let address_error = |position: &str, key: &str| {
@@ -487,8 +492,16 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
         assert_eq!((code, stdout.as_str()), (Some(2), ""), "{contents}");
         assert_eq!(stderr.trim_end(), expected);
     }
+}
 
-    // A project is the only source of its addresses and settings.
+#[test]
+fn a_project_is_the_only_source_of_its_addresses_and_settings() {
+    let t = header_audit::text::english;
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path().join("shop.json");
+    let project_arg = project.to_str().unwrap();
+    let (code, _, stderr) = cli(&["https://a.test/", "--save-project", project_arg]);
+    assert_eq!(code, Some(0), "{stderr}");
     let other = directory.path().join("other.json");
     for args in [
         vec!["--project", project_arg, "https://a.test/"],
@@ -522,6 +535,20 @@ fn a_project_file_saves_and_runs_the_same_scan_and_names_its_problems() {
             other.to_str().unwrap(),
         ],
         vec!["--report", project_arg, "--exposed-files"],
+        // So is the question about the preload list.
+        vec![
+            "https://a.test/",
+            "--preload-list",
+            "--save-project",
+            other.to_str().unwrap(),
+        ],
+        vec!["--report", project_arg, "--preload-list"],
+        vec![
+            "https://a.test/",
+            "--preload-list",
+            "--save-url-list",
+            other.to_str().unwrap(),
+        ],
     ] {
         let (code, _, stderr) = cli(&args);
         assert_eq!(

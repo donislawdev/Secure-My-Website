@@ -6,8 +6,31 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Reports saved by 0.3.0 or earlier do not open in this version, in the window or with `--report`,
+  `--compare` and `--baseline`, because they have no results for the new checks. If you use
+  `--baseline` in CI, save a new report with this version first, or the command ends with `2`.
+- The mail checks can add warnings to a scan of a site that did not change, so a CI job that ended
+  with `0` may now end with `1`. Fix them, accept them in the project file, or save a new baseline.
+- In the JSON report, the folders asked for a list of their files are now in
+  `settings.exposedFiles.listings.paths` instead of `folders`, and the results `listing` and
+  `notListing` are now `found` and `notFound`, the same as for source maps.
+
 ### Added
 
+- Mail senders (SPF), a new check: the program asks the DNS servers your computer uses which servers
+  may send mail for the domain of the site, and follows the records of other companies it includes.
+  It tells you when anyone may send, when there are two records, and when a mistake or more than 10
+  DNS lookups make receivers give up on the record, and names the part to correct.
+- Forged mail (DMARC), a new check: what the domain asks receivers to do with mail that only
+  pretends to come from it. It tells you when there is no record, when nobody can read it, and when
+  its policy is `none`, in test mode or leaves the subdomains without protection.
+- HSTS preload list, a new check you turn on for a scan, in the window or with `--preload-list`: the
+  program asks hstspreload.org whether each site is on the list of sites browsers open only over
+  HTTPS, even on the first visit. It tells you when a site on the list may be removed from it, and
+  when the header asks for `preload` but nobody submitted the site. The service learns the names of
+  the hosts, so it is off by default and a project never turns it on.
 - Certificate issuers (CAA), a new check: for an https:// address, the program asks the DNS servers
   your computer uses which certificate authorities may issue certificates for the site, once per
   host in a scan. It tells you when anyone may, when nobody may, and when a record has a value that
@@ -29,6 +52,7 @@ Notable changes to Secure My Website, newest first. The format follows
   page loads, violation reporting and security.txt.
 - When port 80 closes the connection without an answer, the desktop app no longer calls the state
   of the redirect undetermined.
+- When a page loads its files from one folder, the command line no longer says "Asking 1 folders".
 
 ## [0.3.0] - 2026-12-16
 

@@ -9,10 +9,11 @@ import { fill, type Translate } from "../i18n.ts";
 
 /** What the scan sends, said before it starts, for the options chosen in the form. */
 export function requestNote(
-  form: { bearer: boolean; exposedFiles: boolean; ownPaths: number },
+  form: { bearer: boolean; preloadList: boolean; exposedFiles: boolean; ownPaths: number },
   t: Translate,
 ): string {
   const note = [t(form.bearer ? "auth.requestNote" : "app.requestNote")];
+  if (form.preloadList) note.push(t("preloadList.requestNote"));
   if (form.exposedFiles) {
     note.push(
       fill(t("exposedFiles.requestNote"), {

@@ -1145,6 +1145,27 @@
       "guidanceKey": "guidance.caaEnteredHttp"
     },
     {
+      "id": "spf",
+      "status": "notApplicable",
+      "titleKey": "check.spf",
+      "detailKey": "detail.mailNotPublic",
+      "guidanceKey": "guidance.mailNotPublic"
+    },
+    {
+      "id": "dmarc",
+      "status": "notApplicable",
+      "titleKey": "check.dmarc",
+      "detailKey": "detail.mailNotPublic",
+      "guidanceKey": "guidance.mailNotPublic"
+    },
+    {
+      "id": "preloadlist",
+      "status": "notApplicable",
+      "titleKey": "check.preloadlist",
+      "detailKey": "detail.preloadListOff",
+      "guidanceKey": "guidance.preloadListOff"
+    },
+    {
       "id": "exposedfiles",
       "status": "warning",
       "titleKey": "check.exposedfiles",

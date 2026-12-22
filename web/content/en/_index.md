@@ -1,14 +1,14 @@
 ---
 title: Secure My Website
 seoTitle: "Security headers checker for your website, with fixes"
-description: "Check the security headers of your website: HSTS, CSP, CORS, cookies and 16 more. See what to fix first, save reports, run it in CI. Free and open source."
+description: "Check the security headers of your website: HSTS, CSP, CORS, cookies and 20 more. See what to fix first, save reports, run it in CI. Free and open source."
 hero:
   eyebrow: Security headers checker
   lead: "**Secure My Website** checks the security headers of your website and tells you, in plain words, what to fix first. It sends a few ordinary requests, reads the headers and the HTML that tell browsers how to protect your visitors, and names the header and the value to send for each problem."
 checks:
-  eyebrow: Twenty-one checks
+  eyebrow: Twenty-four checks
   title: Everything one response says about your visitors' safety
-  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers, its security.txt and who its DNS lets issue certificates, and, when you turn it on, whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
+  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers, its security.txt, who its DNS lets issue certificates and who may send mail for its domain, and, when you turn them on, whether the site is on the HSTS preload list and whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
   link:
     text: What each check looks at
     page: /checks
@@ -50,7 +50,7 @@ why:
     - title: A grade does not say what to send
       text: "Header scanners on the web answer with a letter for one public page. Secure My Website names the header and a value to start from, and explains why it matters to somebody who sees it for the first time."
     - title: It reaches what your machine reaches
-      text: "A staging server, a site on localhost or one inside your company network, as easily as a public site. The addresses you check go nowhere else."
+      text: "A staging server, a site on localhost or one inside your company network, as easily as a public site. The addresses you check go nowhere else, unless you turn on the question about the HSTS preload list."
     - title: Built for QA and small teams
       text: "Up to 20 pages in one scan, reports to attach to a ticket or a pull request, projects to repeat a scan, and a CI gate that stays green until something actually gets worse."
 promises:
@@ -62,7 +62,7 @@ promises:
     - title: Certificates always verified
       text: "There is no switch to turn certificate checks off. A token goes only to the HTTPS addresses you enter and never follows a redirect."
     - title: No account, no telemetry
-      text: "It connects only to the sites you check, and asks the DNS servers of your computer about them. No update check, no scan history and no account."
+      text: "It connects only to the sites you check, asks the DNS servers of your computer about them, and asks hstspreload.org only when you turn that on. No update check, no scan history and no account."
     - title: Reports that run nothing
       text: "The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request."
     - title: Your files stay yours

@@ -486,6 +486,9 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                                 | "redirect"
                                 | "securitytxt"
                                 | "caa"
+                                | "spf"
+                                | "dmarc"
+                                | "preloadlist"
                                 | "exposedfiles"
                         )
                     })

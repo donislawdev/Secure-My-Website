@@ -79,5 +79,8 @@ test("the component catalogue shows what every check found", () => {
     "redirect",
     "securitytxt",
     "caa",
+    "spf",
+    "dmarc",
+    "preloadlist",
   ]);
 });

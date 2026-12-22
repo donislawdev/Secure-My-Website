@@ -12,14 +12,17 @@ mod checks;
 pub mod comparison;
 pub mod cors_probe;
 mod dns;
+mod domain_name;
 pub mod evidence;
 pub mod export;
 pub mod exposed_files;
 pub mod files;
 pub mod http_entry;
 pub mod import;
+pub mod mail;
 pub mod page;
 pub mod pages;
+pub mod preload_list;
 pub mod security_txt;
 
 pub use rules::integrity_policy::{Destination, IntegrityPolicies, IntegrityPolicy};
@@ -159,6 +162,13 @@ pub struct ObservedSettings {
     /// Who may issue certificates for the host, for an https address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caa: Option<caa::Caa>,
+    /// The SPF and DMARC records of the domain, for an address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mail: Option<mail::Mail>,
+    /// Whether the host is on the HSTS preload list. Only when the scan was asked to
+    /// ask about it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preload_list: Option<preload_list::PreloadList>,
     pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
@@ -358,6 +368,8 @@ pub fn inspect(
             http3: probe_http3
                 .then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
             host: Some(&mut host_checks),
+            mail: Some(&mut mail::probe),
+            preload_list: None,
             cors: Some(&mut cors_probe::probe),
             exposed_files: None,
             step: &mut |_| {},
@@ -372,6 +384,10 @@ pub(crate) struct Probes<'a> {
     pub(crate) http3: Option<&'a mut dyn FnMut(&str) -> protocol::Http3Probe>,
     /// The checks of an https host.
     pub(crate) host: Option<&'a mut dyn FnMut(&Url) -> HostChecks>,
+    /// The mail records of the domain of an origin.
+    pub(crate) mail: Option<&'a mut dyn FnMut(&Url) -> mail::Mail>,
+    /// Asks the keeper of the HSTS preload list about the host of an origin.
+    pub(crate) preload_list: Option<&'a mut dyn FnMut(&Url) -> preload_list::PreloadList>,
     /// Asks the https address the audit ended on as other sites.
     pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
     /// Asks the origin the audit ended on for files that should not be public.
@@ -418,6 +434,8 @@ pub(crate) fn inspect_with(
     let Probes {
         http3: mut probe,
         host: entry_check,
+        mail: mail_check,
+        preload_list: list_check,
         cors: cors_check,
         exposed_files,
         step,
@@ -444,18 +462,37 @@ pub(crate) fn inspect_with(
         step(scan::Step::Http3);
         audit.http3_probe = probe(&audit.origin);
     }
+    let origin = Url::parse(&audit.origin).ok();
     if let Some(check) = entry_check
-        && let Ok(origin) = Url::parse(&audit.origin)
+        && let Some(origin) = &origin
         && origin.scheme() == "https"
     {
         step(scan::Step::Host);
-        let checks = check(&origin);
+        let checks = check(origin);
         rules::redirect::apply(&mut audit.findings, &checks.http_entry);
         rules::securitytxt::apply(&mut audit.findings, &checks.security_txt);
         rules::caa::apply(&mut audit.findings, &checks.caa);
         audit.settings.http_entry = Some(checks.http_entry);
         audit.settings.security_txt = Some(checks.security_txt);
         audit.settings.caa = Some(checks.caa);
+    }
+    // Mail and the list are about the name, whether or not the page came over https.
+    if let Some(check) = mail_check
+        && let Some(origin) = &origin
+    {
+        step(scan::Step::Mail);
+        let mail = check(origin);
+        rules::mail::apply(&mut audit.findings, &mail);
+        audit.settings.mail = Some(mail);
+    }
+    // After the host checks, which settle the HSTS result this one reads.
+    if let Some(check) = list_check
+        && let Some(origin) = &origin
+    {
+        step(scan::Step::PreloadList);
+        let found = check(origin);
+        rules::preload_list::apply(&mut audit.findings, &found);
+        audit.settings.preload_list = Some(found);
     }
     // Not after a redirect the audit did not follow: that address is not the page.
     if let Some(check) = cors_check

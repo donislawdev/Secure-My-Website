@@ -113,6 +113,9 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
                     | "redirect"
                     | "securitytxt"
                     | "caa"
+                    | "spf"
+                    | "dmarc"
+                    | "preloadlist"
                     | "exposedfiles"
             )
         }) {

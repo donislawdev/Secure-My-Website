@@ -19,7 +19,7 @@ faq:
   - question: Does it change anything on my site?
     answer: "No. It sends `GET` requests, one `HEAD` request when you turn on the HTTP/3 check, and reads `robots.txt` and the sitemaps when you ask it to find pages. [What it sends and what it keeps](/security) lists everything."
   - question: Does it need the internet?
-    answer: "Only to reach the sites you check. The explanations are built in, in English and Polish. There is no telemetry, no update check and no account."
+    answer: "Only to reach the sites you check and to ask your DNS servers about them, and hstspreload.org when you turn on the HSTS preload list. The explanations are built in, in English and Polish. There is no telemetry, no update check and no account."
   - question: Does it check pages behind a login?
     answer: "Not through a browser: it does not run JavaScript or sign in. For an API, a [Bearer token](/docs/bearer-token) gets the signed-in response. Cookies a login page sets are checked when you check the login page."
   - question: Can I use it in CI?

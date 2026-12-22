@@ -45,6 +45,9 @@ pub fn explain(options: &Options, job: &Job, own_paths: &OwnPaths, judge: Judge<
     if job.probe_http3 {
         line(t("protocol.probeHelp"))?;
     }
+    if options.preload_list {
+        line(t("preloadList.dryRun"))?;
+    }
     if options.exposed_files {
         explain_exposed_files(own_paths)?;
     }

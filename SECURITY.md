@@ -47,7 +47,9 @@ follows up to five redirects within the same site, or from `http://` to `https:/
 It sends one `HEAD` request to `/` over HTTP/3 only when you turn that check on, and reads
 `robots.txt` and the sitemaps of the same site only when you ask it to find pages. For an `https://`
 address it also asks the DNS servers this computer is set to use which certificate authorities may
-issue certificates for the host. There is no telemetry, no update check and no account. The GitHub
+issue certificates for the host, and for every address it asks them for the SPF and DMARC records of
+its domain. It asks `https://hstspreload.org` whether a host is on the HSTS preload list only when
+you turn that on for a scan, and sends it only the name of the host. There is no telemetry, no update check and no account. The GitHub
 and Donate buttons in the window hand your browser one of two fixed addresses,
 `https://github.com/donislawdev/Secure-My-Website` or `https://donislawdev.com/support/`, when you
 select one. The browser makes that connection, not the tool.

@@ -224,6 +224,11 @@ const REQUESTS: &[(&str, usize, &str)] = &[
         1,
         "asks the DNS servers this computer is set to use for the CAA records",
     ),
+    (
+        "preload_list.rs",
+        1,
+        "one `GET` to `https://hstspreload.org` for each public host",
+    ),
 ];
 
 fn requests(code: &str) -> usize {

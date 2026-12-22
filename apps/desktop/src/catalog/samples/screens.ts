@@ -31,7 +31,9 @@ export const waitingScreens: readonly Screen[] = [
   { name: "Screen: before the first inspection", audit: auditState() },
   {
     name: "Screen: looking for exposed files turned on",
-    audit: auditState({ form: { targets: one, probeHttp3: true, exposedFiles: true } }),
+    audit: auditState({
+      form: { targets: one, probeHttp3: true, preloadList: true, exposedFiles: true },
+    }),
   },
   {
     name: "Screen: a scan before its first answer",

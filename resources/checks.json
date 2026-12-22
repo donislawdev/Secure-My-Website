@@ -856,6 +856,158 @@
       }
     },
     {
+      "id": "spf",
+      "note": {
+        "text": "spf.scope",
+        "when": "evidence"
+      },
+      "results": {
+        "detail.spfOpen": {
+          "weight": 20,
+          "state": "observed",
+          "guidance": "guidance.spfOpen"
+        },
+        "detail.spfSeveral": {
+          "weight": 10,
+          "state": "invalid",
+          "guidance": "guidance.spfSeveral"
+        },
+        "detail.spfBroken": {
+          "weight": 10,
+          "state": "invalid",
+          "guidance": "guidance.spfBroken"
+        },
+        "detail.spfLookups": {
+          "weight": 10,
+          "state": "invalid",
+          "guidance": "guidance.spfLookups"
+        },
+        "detail.spfMissing": {
+          "weight": 5,
+          "state": "absent",
+          "guidance": "guidance.spfMissing"
+        },
+        "detail.spfNeutral": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.spfNeutral"
+        },
+        "detail.spfPartly": {
+          "weight": 0,
+          "state": "unknown",
+          "guidance": "guidance.mailNoAnswer"
+        },
+        "detail.spf": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.spf"
+        }
+      }
+    },
+    {
+      "id": "dmarc",
+      "note": {
+        "text": "dmarc.scope",
+        "when": "evidence"
+      },
+      "results": {
+        "detail.dmarcSeveral": {
+          "weight": 10,
+          "state": "invalid",
+          "guidance": "guidance.dmarcSeveral"
+        },
+        "detail.dmarcUnreadable": {
+          "weight": 10,
+          "state": "invalid",
+          "guidance": "guidance.dmarcUnreadable"
+        },
+        "detail.dmarcPolicy": {
+          "weight": 10,
+          "state": "invalid",
+          "guidance": "guidance.dmarcPolicy"
+        },
+        "detail.dmarcMissing": {
+          "weight": 5,
+          "state": "absent",
+          "guidance": "guidance.dmarcMissing"
+        },
+        "detail.dmarcNone": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.dmarcNone"
+        },
+        "detail.dmarcTesting": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.dmarcTesting"
+        },
+        "detail.dmarcSubdomains": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.dmarcSubdomains"
+        },
+        "detail.dmarc": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.dmarc"
+        }
+      }
+    },
+    {
+      "id": "preloadlist",
+      "note": {
+        "text": "preloadList.scope",
+        "when": "evidence"
+      },
+      "results": {
+        "detail.preloadListAtRisk": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.preloadListAtRisk"
+        },
+        "detail.preloadListLeaving": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.preloadListLeaving"
+        },
+        "detail.preloadListOnlyAsked": {
+          "weight": 2,
+          "state": "absent",
+          "guidance": "guidance.preloadListOnlyAsked"
+        },
+        "detail.preloadListPending": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.preloadListPending"
+        },
+        "detail.preloadListNot": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.preloadListNot"
+        },
+        "detail.preloadListNoAnswer": {
+          "weight": 0,
+          "state": "unknown",
+          "guidance": "guidance.preloadListNoAnswer"
+        },
+        "detail.preloadList": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.preloadList"
+        },
+        "detail.preloadListNotPublic": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.preloadListNotPublic"
+        },
+        "detail.preloadListOff": {
+          "weight": 0,
+          "state": "off",
+          "guidance": "guidance.preloadListOff"
+        }
+      }
+    },
+    {
       "id": "exposedfiles",
       "note": { "text": "exposedFiles.scope", "when": "evidence" },
       "results": {
@@ -953,6 +1105,26 @@
     "detail.pageNotRead": { "weight": 0, "state": "skipped", "guidance": "guidance.pageNotRead" },
     "detail.pagePartial": { "weight": 0, "state": "observed", "guidance": "guidance.pagePartial" },
     "detail.documentOnly": { "weight": 0, "state": "skipped", "guidance": "guidance.outsideHtml" },
-    "detail.noDocument": { "weight": 0, "state": "skipped", "guidance": "guidance.noDocument" }
+    "detail.noDocument": { "weight": 0, "state": "skipped", "guidance": "guidance.noDocument" },
+    "detail.mailNoAnswer": {
+      "weight": 0,
+      "state": "unknown",
+      "guidance": "guidance.mailNoAnswer"
+    },
+    "detail.mailShared": {
+      "weight": 0,
+      "state": "skipped",
+      "guidance": "guidance.mailShared"
+    },
+    "detail.mailNotPublic": {
+      "weight": 0,
+      "state": "skipped",
+      "guidance": "guidance.mailNotPublic"
+    },
+    "detail.mailNotChecked": {
+      "weight": 0,
+      "state": "skipped",
+      "guidance": "guidance.mailNotChecked"
+    }
   }
 }

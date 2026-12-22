@@ -177,6 +177,10 @@ pub enum Step {
     Http3,
     /// http://, security.txt and CAA records of the host.
     Host,
+    /// SPF and DMARC records of the domain.
+    Mail,
+    /// The host asked about at the keeper of the HSTS preload list.
+    PreloadList,
     /// The address asked as other sites would ask it.
     Cors,
     /// Files that should not be public at `place`, the origin or one of its
@@ -343,6 +347,7 @@ pub fn run(
         plan,
         token,
         options.probe_http3.then_some(protocol::probe_origin),
+        options.preload_list.then_some(crate::preload_list::probe),
         options.exposed_files.map(|own| {
             crate::exposed_files::Lists::new(
                 crate::exposed_files::ask_list,
@@ -361,6 +366,8 @@ pub fn run(
 pub struct ScanOptions {
     /// Checks HTTP/3 on each origin.
     pub probe_http3: bool,
+    /// Asks hstspreload.org about each host, which gets the name of the host.
+    pub preload_list: bool,
     /// When set, asks each origin, and the first folder of each address, for files
     /// that should never be public, each origin for the paths the user added, the
     /// folders each page loads files from whether they list their files, and the
@@ -368,12 +375,13 @@ pub struct ScanOptions {
     pub exposed_files: Option<crate::exposed_files::OwnPaths>,
 }
 
-/// [`run`] with the HTTP/3 check and the requests for exposed files supplied by
-/// the caller.
+/// [`run`] with the HTTP/3 check, the question about the preload list and the requests
+/// for exposed files supplied by the caller.
 pub(crate) fn run_with(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
     mut check: Option<impl FnMut(&str) -> Http3Probe>,
+    ask_list: Option<impl FnMut(&reqwest::Url) -> crate::preload_list::PreloadList>,
     mut files_lists: Option<
         crate::exposed_files::Lists<
             impl FnMut(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,
@@ -403,16 +411,14 @@ pub(crate) fn run_with(
     };
     // One check of http://<host>/, of security.txt and of CAA per host. A later address
     // of the same host reuses them.
-    let mut entries_checked: Vec<(String, crate::HostChecks)> = Vec::new();
-    let mut entry_check = |origin: &reqwest::Url| {
-        let host = origin.host_str().unwrap_or_default().to_owned();
-        if let Some((_, result)) = entries_checked.iter().find(|(seen, _)| *seen == host) {
-            return result.clone();
-        }
-        let result = crate::host_checks(origin);
-        entries_checked.push((host, result.clone()));
-        result
-    };
+    let mut entry_check = once_for_each(
+        |origin| origin.host_str().unwrap_or_default().to_owned(),
+        crate::host_checks,
+    );
+    // One question about the mail records per domain, and one about the preload list per
+    // host. Later addresses reuse the answers.
+    let mut mail_check = once_for_each(crate::mail::domain_of, crate::mail::probe);
+    let mut list_check = ask_list.map(|ask| once_for_each(crate::domain_name::host, ask));
     // One request per file, origin and folder. A later address of the same origin
     // or folder reuses the answers.
     let mut files_probe = files_lists.as_mut().map(|lists| {
@@ -440,6 +446,10 @@ pub(crate) fn run_with(
                 crate::Probes {
                     http3: probe,
                     host: Some(&mut entry_check),
+                    mail: Some(&mut mail_check),
+                    preload_list: list_check
+                        .as_mut()
+                        .map(|check| check as &mut dyn FnMut(&reqwest::Url) -> _),
                     cors: Some(&mut crate::cors_probe::probe),
                     exposed_files: files_probe
                         .as_mut()
@@ -460,6 +470,23 @@ pub(crate) fn run_with(
         schema_version: SCHEMA_VERSION,
         authentication: plan.authentication,
         entries,
+    }
+}
+
+/// A check that runs once for each name `name_of` gives, and answers again from memory.
+fn once_for_each<T: Clone>(
+    name_of: impl Fn(&reqwest::Url) -> String,
+    mut check: impl FnMut(&reqwest::Url) -> T,
+) -> impl FnMut(&reqwest::Url) -> T {
+    let mut known: Vec<(String, T)> = Vec::new();
+    move |origin| {
+        let name = name_of(origin);
+        if let Some((_, result)) = known.iter().find(|(seen, _)| *seen == name) {
+            return result.clone();
+        }
+        let result = check(origin);
+        known.push((name, result.clone()));
+        result
     }
 }
 

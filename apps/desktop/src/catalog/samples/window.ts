@@ -43,6 +43,8 @@ export function formState(partial: Partial<AuditForm> = {}): AuditForm {
     takeToken: () => null,
     probeHttp3: false,
     setProbeHttp3: noop,
+    preloadList: false,
+    setPreloadList: noop,
     exposedFiles: false,
     setExposedFiles: noop,
     ownPaths: { state: { kind: "none" }, paths: [], open: async () => {}, clear: noop },
