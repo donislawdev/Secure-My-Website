@@ -34,7 +34,7 @@ libFuzzer needs Linux and a C++ compiler. The compiler of the project is enough,
 needed.
 
 ```sh
-python3 .github/scripts/fuzz.py install ~/.local/bin
+python3 .github/scripts/fuzz.py install
 python3 .github/scripts/fuzz.py run --seconds 60 response dns
 ```
 

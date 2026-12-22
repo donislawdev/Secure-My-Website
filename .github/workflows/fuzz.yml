@@ -71,9 +71,7 @@ jobs:
         with:
           toolchain: 1.100.1
       - name: Install cargo-fuzz, held to its checksum
-        run: |
-          python .github/scripts/fuzz.py install "$RUNNER_TEMP/cargo-fuzz"
-          echo "$RUNNER_TEMP/cargo-fuzz" >> "$GITHUB_PATH"
+        run: python .github/scripts/fuzz.py install
       # Only a run on main writes it, so a pull request cannot change what others read.
       - name: Fetch what earlier runs learned
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

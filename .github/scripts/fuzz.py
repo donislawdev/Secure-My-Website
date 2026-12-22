@@ -17,7 +17,7 @@ Silence of a fuzzer means nothing by itself, so a run counts only when:
 Exit codes: 0 nothing broke, 1 an input breaks a promise, 2 the run did not happen.
 
 Usage:
-    python .github/scripts/fuzz.py install FOLDER
+    python .github/scripts/fuzz.py install
     python .github/scripts/fuzz.py run --seconds 60 [--jobs 4] [--found FOLDER] [--corpus FOLDER] [TARGET ...]
 """
 from __future__ import annotations
@@ -40,6 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / "crates" / "header-audit"
 FUZZ = CRATE / "fuzz"
+SHIPPED_LOCK = ROOT / "Cargo.lock"
 HOLDS, BREAKS, UNUSABLE = 0, 1, 2
 
 # .github/scripts/tool_versions.py watches the version. The checksum is the one GitHub
@@ -49,6 +50,9 @@ TARGET = "x86_64-unknown-linux-gnu"
 URL = ("https://github.com/rust-fuzz/cargo-fuzz/releases/download/"
        f"{VERSION}/cargo-fuzz-{VERSION}-x86_64-unknown-linux-musl.tar.gz")
 SHA256 = "b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c"
+# A place of its own for each version, so a run never takes another one that happens to be
+# on the computer.
+TOOLS = FUZZ / "target" / f"cargo-fuzz-{VERSION}"
 
 CANARY = "canary"
 CANARY_SAYS = "the canary was found"
@@ -160,17 +164,20 @@ def added(ours: set[tuple[str, str]], theirs: set[tuple[str, str]]) -> list[str]
 
 
 def cargo(*arguments: str) -> None:
-    done = subprocess.run(["cargo", *arguments], cwd=CRATE, check=False)
+    paths = f"{TOOLS}{os.pathsep}{os.environ.get('PATH', '')}"
+    done = subprocess.run(["cargo", *arguments], cwd=CRATE, env={**os.environ, "PATH": paths}, check=False)
     if done.returncode != 0:
         raise Unusable(f"cargo {' '.join(arguments[:2])} exited with {done.returncode}")
 
 
 def build() -> None:
-    lock = FUZZ / "Cargo.lock"
-    shutil.copyfile(ROOT / "Cargo.lock", lock)
+    if not (TOOLS / "cargo-fuzz").is_file():
+        raise Unusable(f"cargo-fuzz {VERSION} is not here yet, run `python .github/scripts/fuzz.py install` first")
+    lock = FUZZ / SHIPPED_LOCK.name
+    shutil.copyfile(SHIPPED_LOCK, lock)
     # Drops what only the programs need, and adds the fuzzer.
     cargo("update", "--quiet", "--workspace", "--manifest-path", str(FUZZ / "Cargo.toml"))
-    extra = added(packages(ROOT / "Cargo.lock"), packages(lock))
+    extra = added(packages(SHIPPED_LOCK), packages(lock))
     if extra:
         raise Unusable(f"the fuzzer would run packages the programs do not ship: {', '.join(extra)}")
     cargo("fuzz", "build", *BUILD)
@@ -284,19 +291,19 @@ def fuzz(chosen: list[str], seconds: int, jobs: int, found: Path | None, corpus:
     return judged(answers)
 
 
-def install(folder: Path) -> None:
+def install() -> None:
     with urllib.request.urlopen(URL, timeout=120) as answer:
         data = answer.read()
     digest = hashlib.sha256(data).hexdigest()
     if digest != SHA256:
         raise Unusable(f"{URL} has the SHA-256 {digest}, and {SHA256} is pinned")
-    folder.mkdir(parents=True, exist_ok=True)
+    TOOLS.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         inside = next((member for member in archive if Path(member.name).name == "cargo-fuzz"), None)
         content = archive.extractfile(inside) if inside else None
         if content is None:
             raise Unusable(f"{URL} has no cargo-fuzz in it")
-        place = folder / "cargo-fuzz"
+        place = TOOLS / "cargo-fuzz"
         place.write_bytes(content.read())
     os.chmod(place, 0o700)
     print(place)
@@ -305,8 +312,7 @@ def install(folder: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the fuzz targets of the engine and judge what they say.")
     commands = parser.add_subparsers(dest="command", required=True)
-    fetch = commands.add_parser("install", help="fetch the pinned cargo-fuzz for Linux, its checksum checked")
-    fetch.add_argument("folder", type=Path)
+    commands.add_parser("install", help="fetch the pinned cargo-fuzz for Linux, its checksum checked")
     start = commands.add_parser("run", help="run the targets, each for its time")
     start.add_argument("--seconds", type=int, required=True, help="the time each target gets")
     start.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="how many run at once")
@@ -316,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "install":
-            install(args.folder)
+            install()
             return HOLDS
         return fuzz(args.target, args.seconds, args.jobs, args.found, args.corpus)
     except (Unusable, OSError) as reason:

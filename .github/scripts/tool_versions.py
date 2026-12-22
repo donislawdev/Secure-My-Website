@@ -109,10 +109,11 @@ def number(version: str) -> tuple[int, ...]:
 
 
 WORKFLOWS = ".github/workflows/"
+TOOLCHAIN = r"^\s+toolchain: (\S+)"
 PINS = (
     Pin("Rust", on_github("rust-lang/rust"),
-        (("rust-toolchain.toml", r'^channel = "(.+)"'), (WORKFLOWS + "ci.yml", r"^\s+toolchain: (\S+)"),
-         (WORKFLOWS + "fuzz.yml", r"^\s+toolchain: (\S+)"), (WORKFLOWS + "release.yml", r"^\s+toolchain: (\S+)"))),
+        (("rust-toolchain.toml", r'^channel = "(.+)"'), (WORKFLOWS + "ci.yml", TOOLCHAIN),
+         (WORKFLOWS + "fuzz.yml", TOOLCHAIN), (WORKFLOWS + "release.yml", TOOLCHAIN))),
     Pin("Node.js", of_node,
         ((WORKFLOWS + "ci.yml", r"^\s+node-version: (\d\S+)"), (WORKFLOWS + "release.yml", r'NODE_VERSION: "(.+)"')),
         "26.", "its major version is the one of @types/node, and moving both is a change of its own"),

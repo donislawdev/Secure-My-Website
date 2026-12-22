@@ -133,11 +133,25 @@ class Packages(unittest.TestCase):
 
 
 class Installs(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tools = Path(folder.name) / "tools"
+        there = unittest.mock.patch.object(fuzz, "TOOLS", self.tools)
+        there.start()
+        self.addCleanup(there.stop)
+
     def test_a_file_with_another_checksum_is_refused(self):
-        with tempfile.TemporaryDirectory() as folder, \
-                unittest.mock.patch.object(fuzz.urllib.request, "urlopen", return_value=io.BytesIO(b"other")), \
+        with unittest.mock.patch.object(fuzz.urllib.request, "urlopen", return_value=io.BytesIO(b"other")), \
                 self.assertRaisesRegex(fuzz.Unusable, "is pinned"):
-            fuzz.install(Path(folder))
+            fuzz.install()
+        self.assertFalse(self.tools.exists())
+
+    def test_a_run_without_the_pinned_version_says_how_to_get_it(self):
+        with unittest.mock.patch.object(fuzz.subprocess, "run") as ran, \
+                self.assertRaisesRegex(fuzz.Unusable, "fuzz.py install"):
+            fuzz.build()
+        ran.assert_not_called()
 
 
 if __name__ == "__main__":
