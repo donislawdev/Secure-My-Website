@@ -78,5 +78,6 @@ test("the component catalogue shows what every check found", () => {
     "reporting",
     "redirect",
     "securitytxt",
+    "caa",
   ]);
 });

@@ -32,6 +32,7 @@ const WAYS: &[(&str, &[&str])] = &[
         "a name lookup",
         &["lookup_host", "to_socket_addrs", "ToSocketAddrs"],
     ),
+    ("a DNS question", &["hickory_resolver::"]),
     (
         "a socket",
         &[
@@ -82,6 +83,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "crates/header-audit/src/protocol.rs",
         "a name lookup",
         "the HTTP/3 check connects without the HTTP client",
+    ),
+    (
+        "crates/header-audit/src/dns.rs",
+        "a DNS question",
+        "the standard library can only look up addresses, not other records",
     ),
     (
         "crates/header-audit/src/tls.rs",
@@ -213,10 +219,15 @@ const REQUESTS: &[(&str, usize, &str)] = &[
         "`robots.txt` and sitemaps of the same site",
     ),
     ("protocol.rs", 1, "One `HEAD` request to `/` over HTTP/3"),
+    (
+        "dns.rs",
+        1,
+        "asks the DNS servers this computer is set to use for the CAA records",
+    ),
 ];
 
 fn requests(code: &str) -> usize {
-    [".send()", ".execute(", ".send_request("]
+    [".send()", ".execute(", ".send_request(", "resolver.lookup("]
         .iter()
         .map(|name| places(code, name).len())
         .sum()
@@ -267,7 +278,6 @@ const REFUSED_CRATES: &[&str] = &[
     "async-std",
     "attohttpc",
     "curl",
-    "hickory-resolver",
     "isahc",
     "native-tls",
     "openssl",
@@ -311,7 +321,7 @@ fn no_other_network_client_is_in_the_build() {
         .filter(|folder| *folder != "crates/header-audit/")
     {
         let linked = linked(&toml(&format!("{folder}Cargo.toml")));
-        for client in ["reqwest", "quinn", "h3", "hyper"] {
+        for client in ["reqwest", "quinn", "h3", "hyper", "hickory-resolver"] {
             assert!(!linked.contains(client), "{folder} links {client}");
         }
     }
@@ -327,6 +337,10 @@ fn dependencies_are_built_without_features_that_reach_further() {
         features(client),
         ["blocking", "http2", "rustls-no-provider"]
     );
+    // Off by default are the public servers reached over TLS or HTTPS.
+    let resolver = &engine["dependencies"]["hickory-resolver"];
+    assert_eq!(resolver["default-features"].as_bool(), Some(false));
+    assert_eq!(features(resolver), ["system-config", "tokio"]);
 
     let cli = toml("apps/cli/Cargo.toml");
     let windows = &cli["target"]["cfg(windows)"]["dependencies"]["windows-sys"];

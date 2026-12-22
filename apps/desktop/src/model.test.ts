@@ -597,6 +597,66 @@ test("reporting and security.txt rows read the saved checks, and only saved shap
   }
 });
 
+test("CAA records are checked and say who may issue each kind of certificate", () => {
+  const issuers = (names: string[]) => ({
+    names,
+    count: names.length,
+    unreadable: 0,
+    conditions: false,
+  });
+  const records = {
+    domain: "shop.test",
+    issue: { ...issuers(["ca.test"]), count: 4, unreadable: 2, conditions: true },
+    issueWildcard: issuers([]),
+    unknownCritical: true,
+  };
+  const found = (change: Record<string, unknown>) => ({
+    host: "www.shop.test",
+    end: { kind: "found", records: { ...records, ...change } },
+  });
+  const sample = report();
+  const withCaa = (caa: unknown) => ({ ...sample, settings: { ...sample.settings, caa } });
+  for (const dictionary of [en, pl]) {
+    const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
+    const rows = (caa: unknown) => {
+      const report: unknown = withCaa(caa);
+      assert.ok(isReport(report), JSON.stringify(caa));
+      return settingRows("caa", report.settings, t).map((row) => [row.key, row.value]);
+    };
+    assert.deepEqual(rows(found({})), [
+      ["caa.domain", "shop.test"],
+      ["caa.issue", `ca.test ${t("caa.andMore").replace("{count}", "3")}`],
+      ["caa.wildcard", t("caa.nobody")],
+      ["caa.conditions", t("caa.conditionsValue")],
+      ["caa.unreadable", "2"],
+      ["caa.critical", t("caa.criticalValue")],
+    ]);
+    // Without a record for wildcard certificates, the one for ordinary ones decides.
+    const plain = { issue: issuers(["ca.test"]), issueWildcard: null, unknownCritical: false };
+    assert.deepEqual(rows(found(plain)).slice(1), [
+      ["caa.issue", "ca.test"],
+      ["caa.wildcard", "ca.test"],
+    ]);
+    const open = rows(found({ ...plain, issue: null }));
+    assert.deepEqual(open[1], ["caa.issue", t("caa.anyone")]);
+    const missing = { host: "www.shop.test", end: { kind: "missing" } };
+    assert.deepEqual(rows(missing), [["caa.asked", "www.shop.test, shop.test, test"]]);
+    assert.deepEqual(rows({ host: "[::1]", end: { kind: "notPublic" } }), []);
+  }
+  for (const broken of [
+    { host: "", end: { kind: "missing" } },
+    { host: "shop.test", end: { kind: "failed" } },
+    { host: "shop.test", end: { kind: "missing", records } },
+    found({ domain: "other.test" }),
+    found({ issue: { ...issuers(["ca.test"]), count: 0 } }),
+    found({ issue: issuers(["two words"]) }),
+    found({ issue: issuers(Array.from({ length: 11 }, (_, at) => `ca${at}.test`)) }),
+    found({ account: "1" }),
+  ]) {
+    assert.equal(isReport(withCaa(broken)), false, JSON.stringify(broken));
+  }
+});
+
 test("the transport row shows the recorded TLS version and preserves the HTTP upgrade", () => {
   const sample = report();
   assert.ok(isReport(sample));

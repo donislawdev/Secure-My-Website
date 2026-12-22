@@ -136,6 +136,13 @@
       "titleKey": "check.securitytxt"
     },
     {
+      "detailKey": "detail.caaNotChecked",
+      "guidanceKey": "guidance.caaNotChecked",
+      "id": "caa",
+      "status": "notApplicable",
+      "titleKey": "check.caa"
+    },
+    {
       "detailKey": "detail.exposedFilesOff",
       "guidanceKey": "guidance.exposedFilesOff",
       "id": "exposedfiles",

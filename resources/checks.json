@@ -805,6 +805,57 @@
       }
     },
     {
+      "id": "caa",
+      "note": { "text": "caa.scope", "when": "evidence" },
+      "results": {
+        "detail.caaUnreadable": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.caaUnreadable"
+        },
+        "detail.caaMissing": {
+          "weight": 2,
+          "state": "absent",
+          "guidance": "guidance.caaMissing"
+        },
+        "detail.caaNoLimit": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.caaNoLimit"
+        },
+        "detail.caaNobody": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.caaNobody"
+        },
+        "detail.caaNoAnswer": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.caaNoAnswer"
+        },
+        "detail.caa": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.caa"
+        },
+        "detail.caaNotPublic": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.caaNotPublic"
+        },
+        "detail.caaNotChecked": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.caaNotChecked"
+        },
+        "detail.caaEnteredHttp": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.caaEnteredHttp"
+        }
+      }
+    },
+    {
       "id": "exposedfiles",
       "note": { "text": "exposedFiles.scope", "when": "evidence" },
       "results": {

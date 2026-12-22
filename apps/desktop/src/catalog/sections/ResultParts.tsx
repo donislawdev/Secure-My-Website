@@ -79,7 +79,7 @@ export function ResultParts({ t, language }: CatalogProps) {
         />
       </Section>
 
-      <Section name="Checks of a page read over HTTPS: its HTML, the redirect from http:// and security.txt">
+      <Section name="Checks of a page read over HTTPS: its HTML, the redirect from http://, security.txt and CAA">
         <ChecksPanel
           findings={securePage.findings}
           settings={securePage.settings ?? null}

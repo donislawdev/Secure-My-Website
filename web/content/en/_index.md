@@ -6,9 +6,9 @@ hero:
   eyebrow: Security headers checker
   lead: "**Secure My Website** checks the security headers of your website and tells you, in plain words, what to fix first. It sends a few ordinary requests, reads the headers and the HTML that tell browsers how to protect your visitors, and names the header and the value to send for each problem."
 checks:
-  eyebrow: Twenty checks
+  eyebrow: Twenty-one checks
   title: Everything one response says about your visitors' safety
-  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers and its security.txt, and, when you turn it on, whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
+  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers, its security.txt and who its DNS lets issue certificates, and, when you turn it on, whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
   link:
     text: What each check looks at
     page: /checks
@@ -62,7 +62,7 @@ promises:
     - title: Certificates always verified
       text: "There is no switch to turn certificate checks off. A token goes only to the HTTPS addresses you enter and never follows a redirect."
     - title: No account, no telemetry
-      text: "It connects only to the sites you check. No update check, no scan history and no account."
+      text: "It connects only to the sites you check, and asks the DNS servers of your computer about them. No update check, no scan history and no account."
     - title: Reports that run nothing
       text: "The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request."
     - title: Your files stay yours

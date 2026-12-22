@@ -1,5 +1,5 @@
 ---
-translatedFrom: 4fa132364cb18aae4bb7b73a66e6b912b3bce599
+translatedFrom: 5f6f24300da75f170eceb89d5a8a1463ef71e158
 title: Sprawdź kilka stron
 seoTitle: "Nagłówki bezpieczeństwa wielu stron albo z mapy witryny"
 description: "Sprawdź do 20 stron witryny w jednym badaniu, z listy albo z pliku, albo pozwól programowi znaleźć próbkę stron w mapach witryny."
@@ -24,7 +24,7 @@ secure-my-website --url-list pages.txt
 
 Cała lista jest sprawdzana przed pierwszym żądaniem. Błędny adres, adres powtórzony na liście albo więcej niż {{< fact "maxScanAddresses" >}} adresów zatrzymują badanie kodem `2`, a komunikat wskazuje adres albo wiersz pliku. Dwa adresy różniące się tylko częścią po `?` albo `#` liczą się jako jeden, bo raport tej części nie zachowuje.
 
-Każdy adres ma własny czas. Strona z przekierowaniami, `http://` i security.txt witryny oraz żądania jako inne witryny kończą się każde po 15 sekundach, więc adres może trwać około minuty, a z odsłoniętymi plikami kilka minut dłużej. Okno pokazuje, który adres sprawdza, na co ten adres czeka i jak długo trwa badanie. Gdy jeden się nie uda, badanie trwa dalej, raport mówi, dlaczego ten adres nie ma wyniku, a wiersz poleceń kończy się kodem `3`.
+Każdy adres ma własny czas. Strona z przekierowaniami, `http://` i security.txt witryny oraz żądania jako inne witryny kończą się każde po 15 sekundach, a pytania do DNS po 8, więc adres może trwać około minuty, a z odsłoniętymi plikami kilka minut dłużej. Okno pokazuje, który adres sprawdza, na co ten adres czeka i jak długo trwa badanie. Gdy jeden się nie uda, badanie trwa dalej, raport mówi, dlaczego ten adres nie ma wyniku, a wiersz poleceń kończy się kodem `3`.
 
 ## Znajdź strony do sprawdzenia
 

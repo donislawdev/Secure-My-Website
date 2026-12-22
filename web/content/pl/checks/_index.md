@@ -1,10 +1,10 @@
 ---
-translatedFrom: 842825c0e165a60f778dd2d64ef4156ca53bdcc3
-title: Dwadzieścia kontroli
+translatedFrom: 0745e3fd895bc5548e2b6cd6041e3341f22fd4dc
+title: Dwadzieścia jeden kontroli
 linkTitle: Kontrole
 seoTitle: "Sprawdzane nagłówki bezpieczeństwa: HSTS, CSP, CORS i inne"
 description: "20 kontroli bezpieczeństwa w Secure My Website: co czyta każda z nich, kiedy mówi Do poprawy i co wysłać zamiast tego. HSTS, CSP, CORS, ciasteczka."
-lead: "Kontrole czytają odpowiedź wpisanej strony, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i, po włączeniu, czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
+lead: "Kontrole czytają odpowiedź wpisanej strony, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i to, komu jej DNS pozwala wystawiać certyfikaty, a po włączeniu także to, czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
 ---
 
 Kontrole działają w tej kolejności, takiej samej w oknie, w wierszu poleceń i w każdym raporcie. Wybierz jedną, żeby zobaczyć, co robi nagłówek, kiedy program mówi, że trzeba go poprawić, i od jakiej wartości zacząć.

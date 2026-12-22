@@ -485,6 +485,7 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                                 | "cache"
                                 | "redirect"
                                 | "securitytxt"
+                                | "caa"
                                 | "exposedfiles"
                         )
                     })
