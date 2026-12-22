@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { PageList } from "./PageList";
+import { Help } from "./Help";
 import { ActionBar } from "../ui/ActionBar";
 import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Disclosure } from "../ui/Disclosure";
 import { FormRow, TextInput } from "../ui/Form";
-import { Hint } from "../ui/Hint";
 import {
   noteText,
   pageView,
@@ -76,7 +76,7 @@ export function PageResult({
           <FormRow
             label={t("pages.filterLabel")}
             htmlFor="pages-filter"
-            help={<Hint label={t("hint.more")}>{t("pages.filterHint")}</Hint>}
+            help={<Help t={t}>{t("pages.filterHint")}</Help>}
           >
             <TextInput
               id="pages-filter"
@@ -113,7 +113,7 @@ export function PageResult({
           note={
             <>
               <span role="status">{selectedText(selection, t)}</span>
-              <Hint label={t("hint.more")}>{t("pages.useHint")}</Hint>
+              <Help t={t}>{t("pages.useHint")}</Help>
             </>
           }
         >

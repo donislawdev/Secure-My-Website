@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Facts, type Fact } from "../ui/Facts";
-import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { Spinner } from "../ui/Spinner";
 import { CheckCatalogue } from "./CheckCatalogue";
+import { Help } from "./Help";
 import { probeResultKey } from "../model.ts";
-import type { EntryFailure, ScanProgress } from "../scan.ts";
+import type { EntryFailure } from "../scan.ts";
+import type { AuditRun } from "../useAudit";
 import { fill, type Translate } from "../i18n.ts";
 import { formatElapsed, stepText } from "../progress.ts";
 import { useElapsed } from "../useElapsed.ts";
@@ -19,10 +20,7 @@ import "./result.css";
  */
 export function EmptyResult({ t }: { t: Translate }) {
   return (
-    <Panel
-      title={t("empty.title")}
-      help={<Hint label={t("hint.more")}>{t("empty.description")}</Hint>}
-    >
+    <Panel title={t("empty.title")} help={<Help t={t}>{t("empty.description")}</Help>}>
       <CheckCatalogue t={t} />
     </Panel>
   );
@@ -35,23 +33,20 @@ export function EmptyResult({ t }: { t: Translate }) {
  * after the current one.
  */
 export function WaitingResult({
-  opening,
-  progress,
-  startedAt,
-  stopping,
+  run,
   onStop,
   t,
 }: {
-  opening: boolean;
-  progress: ScanProgress | null;
-  /** When the scan started, a performance.now() time. */
-  startedAt: number | null;
-  stopping: boolean;
+  run: Exclude<AuditRun, { kind: "idle" }>;
   onStop: () => void;
   t: Translate;
 }) {
-  const elapsed = useElapsed(opening ? null : startedAt);
-  const several = !opening && progress !== null && progress.total > 1;
+  const opening = run.kind === "opening";
+  const { progress, startedAt, stopping } = opening
+    ? { progress: null, startedAt: null, stopping: false }
+    : run;
+  const elapsed = useElapsed(startedAt);
+  const several = progress !== null && progress.total > 1;
   const now = progress ? stepText(progress.step, t) : t("waiting.starting");
   const facts: Fact[] = opening
     ? []

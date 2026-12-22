@@ -1,8 +1,8 @@
 import { PageResult } from "./PageResult";
+import { Help } from "./Help";
 import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { FormGrid, FormRow, TextInput } from "../ui/Form";
-import { Hint } from "../ui/Hint";
 import { Panel } from "../ui/Panel";
 import { StatusLine } from "../ui/StatusLine";
 import type { PageSearch } from "../usePageSearch";
@@ -30,7 +30,7 @@ export function PageFinder({
   return (
     <Panel
       title={t("pages.title")}
-      help={<Hint label={t("hint.more")}>{t("pages.description")}</Hint>}
+      help={<Help t={t}>{t("pages.description")}</Help>}
       busy={pages.busy}
       actions={
         <Button icon="close" disabled={pages.busy} onClick={pages.close}>
@@ -42,7 +42,7 @@ export function PageFinder({
         <FormRow
           label={t("pages.sourceLabel")}
           htmlFor="pages-site"
-          help={<Hint label={t("hint.more")}>{t("pages.sourceHint")}</Hint>}
+          help={<Help t={t}>{t("pages.sourceHint")}</Help>}
         >
           <form className="page-finder__source" onSubmit={pages.submitSearch}>
             <TextInput

@@ -45,6 +45,7 @@ import "./scan.test.ts";
 import "./progress.test.ts";
 import "./pages.test.ts";
 import "./audit/summary.test.ts";
+import "./audit/requestNote.test.ts";
 import "./audit/differences.test.ts";
 
 const noSettings = { hsts: null, nosniff: null, framing: null, facts: [] };

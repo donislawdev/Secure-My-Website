@@ -1,4 +1,4 @@
-import { Hint } from "../ui/Hint";
+import { Help } from "./Help";
 import { checkIds } from "../checks.ts";
 import type { Translate } from "../i18n.ts";
 import "./check-catalogue.css";
@@ -13,7 +13,7 @@ export function CheckCatalogue({ t }: { t: Translate }) {
       {checkIds.map((id) => (
         <li key={id}>
           <span>{t(`check.${id}`)}</span>
-          <Hint label={t("hint.more")}>{t(`purpose.${id}`)}</Hint>
+          <Help t={t}>{t(`purpose.${id}`)}</Help>
         </li>
       ))}
     </ul>
