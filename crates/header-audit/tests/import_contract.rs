@@ -393,7 +393,7 @@ fn exported_reports_open_without_reassessing_or_reordering_findings() {
     // Reversed: the last check of the audit order comes first.
     assert_eq!(
         parsed.findings[0].id,
-        header_audit::CHECK_IDS[header_audit::CHECK_IDS.len() - 1]
+        header_audit::check_ids()[header_audit::check_ids().len() - 1]
     );
     assert!(
         !serde_json::to_string(&parsed)

@@ -16,7 +16,7 @@ fn csp_url_assessments_survive_live_output_and_offline_reopening() {
     let data: serde_json::Value = report_of(&json.stdout);
     assert_eq!(
         data["findings"].as_array().unwrap().len(),
-        header_audit::CHECK_IDS.len()
+        header_audit::check_ids().len()
     );
     assert_eq!(
         data["settings"]["csp"]["enforced"]["policies"][0]["directives"],
@@ -874,9 +874,11 @@ fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
     trap.set_nonblocking(true).unwrap();
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("private-path-canary.json");
-    let findings = header_audit::CHECK_IDS
+    let findings: Vec<_> = header_audit::check_ids()
+        .iter()
         .map(|id| serde_json::json!({"id":id, "titleKey":format!("check.{id}"),
-            "status":"review", "detailKey":"detail.redirectStopped", "guidanceKey":"guidance.redirect"}));
+            "status":"review", "detailKey":"detail.redirectStopped", "guidanceKey":"guidance.redirect"}))
+        .collect();
     let mut value = serde_json::json!({
         "schemaVersion": 3, "authentication": "bearer", "settings": {"facts": []},
         "origin": format!("https://{}", trap.local_addr().unwrap()), "http3Probe": "notTested",
@@ -898,7 +900,7 @@ fn saved_report_viewing_is_offline_read_only_and_does_not_read_stdin() {
         assert!(text.contains("No website request was made"));
         assert_eq!(
             text.matches("What to do:").count(),
-            header_audit::CHECK_IDS.len()
+            header_audit::check_ids().len()
         );
         assert!(!text.contains("private-token-canary"));
         assert!(!text.contains("private-path-canary"));
@@ -1193,7 +1195,7 @@ fn every_status_filters_saved_findings_in_priority_order_without_rewriting_the_f
             .filter(|f| f["status"] == recorded)
             .collect();
         matching.sort_by_key(|f| {
-            std::cmp::Reverse(header_audit::render::summary::weight(
+            std::cmp::Reverse(header_audit::render::weight(
                 f["detailKey"].as_str().unwrap(),
             ))
         });
@@ -1491,7 +1493,7 @@ fn responses_without_a_document_keep_their_scope_in_saved_and_live_output() {
         assert_eq!(report["redirectsFollowed"], 0);
         assert_eq!(report["redirectStopped"], false);
         let findings = report["findings"].as_array().unwrap();
-        assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+        assert_eq!(findings.len(), header_audit::check_ids().len());
         assert_eq!(
             findings
                 .iter()
@@ -1543,7 +1545,7 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
             if args.contains(&"--json") {
                 let json: serde_json::Value = report_of(text.as_bytes());
                 let findings = json["findings"].as_array().unwrap();
-                assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+                assert_eq!(findings.len(), header_audit::check_ids().len());
                 let csp = findings.iter().find(|f| f["id"] == "csp").unwrap();
                 assert_eq!(csp["status"], "review");
                 assert_eq!(csp["detailKey"], detail);
@@ -1597,7 +1599,7 @@ fn cors_details_survive_http_and_all_cli_output_formats() {
             if args.contains(&"--json") {
                 let json: serde_json::Value = report_of(text.as_bytes());
                 let findings = json["findings"].as_array().unwrap();
-                assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+                assert_eq!(findings.len(), header_audit::check_ids().len());
                 let finding = findings.iter().find(|f| f["id"] == "cors").unwrap();
                 assert_eq!(finding["status"], status);
                 assert_eq!(finding["detailKey"], detail);
@@ -1708,7 +1710,7 @@ fn guidance_is_available_in_every_cli_format_without_exposing_response_values() 
             if args.contains(&"--json") {
                 let json: serde_json::Value = report_of(text.as_bytes());
                 let findings = json["findings"].as_array().unwrap();
-                assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+                assert_eq!(findings.len(), header_audit::check_ids().len());
                 assert!(findings.iter().all(|f| f["guidanceKey"].is_string()));
                 let csp = findings.iter().find(|f| f["id"] == "csp").unwrap();
                 assert_eq!(csp["guidanceKey"], expected_key);
@@ -1739,7 +1741,7 @@ fn csp_frame_policy_precedence_survives_http_and_all_cli_output_formats() {
         if args.contains(&"--json") {
             let report: serde_json::Value = report_of(text.as_bytes());
             let findings = report["findings"].as_array().unwrap();
-            assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+            assert_eq!(findings.len(), header_audit::check_ids().len());
             let finding = findings.iter().find(|f| f["id"] == "framing").unwrap();
             assert_eq!(finding["status"], "warning");
             assert_eq!(finding["detailKey"], "detail.framingCspAny");
@@ -1776,7 +1778,7 @@ fn referrer_policy_results_survive_http_and_all_cli_output_formats() {
             if args.contains(&"--json") {
                 let report: serde_json::Value = report_of(text.as_bytes());
                 let findings = report["findings"].as_array().unwrap();
-                assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+                assert_eq!(findings.len(), header_audit::check_ids().len());
                 let finding = findings.iter().find(|f| f["id"] == "referrer").unwrap();
                 assert_eq!(finding["status"], status);
                 assert_eq!(finding["detailKey"], detail);
@@ -1833,7 +1835,7 @@ fn content_type_uncertainty_survives_http_and_all_cli_output_formats() {
                 let report: serde_json::Value = report_of(text.as_bytes());
                 assert_eq!(report["settings"]["contentType"], declaration);
                 let findings = report["findings"].as_array().unwrap();
-                assert_eq!(findings.len(), header_audit::CHECK_IDS.len());
+                assert_eq!(findings.len(), header_audit::check_ids().len());
                 for id in ["csp", "referrer", "framing", "permissions"] {
                     let finding = findings.iter().find(|f| f["id"] == id).unwrap();
                     assert_eq!(finding["status"], status, "{id}");
@@ -1885,7 +1887,7 @@ fn markdown_stdout_and_file_exports_preserve_exit_codes_and_separate_channels() 
             assert_eq!(json["authentication"], "none");
             assert_eq!(
                 json["findings"].as_array().unwrap().len(),
-                header_audit::CHECK_IDS.len()
+                header_audit::check_ids().len()
             );
         }
         let repeated = audited_output(&[format], Some(&path));
@@ -1990,7 +1992,7 @@ fn json_audit_uses_stdout_and_reports_warnings_with_exit_one() {
     assert_eq!(json["authentication"], "none");
     assert_eq!(
         json["findings"].as_array().unwrap().len(),
-        header_audit::CHECK_IDS.len()
+        header_audit::check_ids().len()
     );
     assert!(
         !String::from_utf8(output.stdout)

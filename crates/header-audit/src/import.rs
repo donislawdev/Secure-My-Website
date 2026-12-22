@@ -425,10 +425,10 @@ fn validate_report(input: InputReport, address: &Url) -> Result<Report, ImportEr
     {
         return Err(ImportError::Invalid);
     }
-    if input.findings.len() != crate::CHECK_IDS.len() {
+    if input.findings.len() != crate::check_ids().len() {
         return Err(ImportError::Invalid);
     }
-    let mut findings: Vec<Finding> = Vec::with_capacity(crate::CHECK_IDS.len());
+    let mut findings: Vec<Finding> = Vec::with_capacity(crate::check_ids().len());
     for item in input.findings {
         let title_key = resource_key(&item.title_key, "check.").ok_or(ImportError::Invalid)?;
         let id = title_key
@@ -436,7 +436,7 @@ fn validate_report(input: InputReport, address: &Url) -> Result<Report, ImportEr
             .ok_or(ImportError::Invalid)?;
         if id != item.id
             || findings.iter().any(|finding| finding.id == id)
-            || !crate::CHECK_IDS.contains(&id)
+            || !crate::check_ids().contains(&id)
         {
             return Err(ImportError::Invalid);
         }

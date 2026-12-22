@@ -10,7 +10,8 @@ import {
   xssModes,
   type LegacyHeaders,
 } from "./legacy.ts";
-import { evidenceNote, isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
+import { evidenceNote } from "./checks.ts";
+import { isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
 
 const dictionaries = [en, pl] as Record<string, string>[];
 const empty = { facts: [], hsts: null, nosniff: null, framing: null };

@@ -1,5 +1,5 @@
 import { Hint } from "../ui/Hint";
-import { checkIds } from "../model.ts";
+import { checkIds } from "../checks.ts";
 import type { Translate } from "../i18n.ts";
 import "./check-catalogue.css";
 

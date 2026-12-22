@@ -1,6 +1,6 @@
 use crate::{
     AuditError, Finding, ObservedHsts, ObservedSettings, Status, auth::RequestAuthentication,
-    evidence::SettingFact, validate_headers,
+    checks, evidence::SettingFact, validate_headers,
 };
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
@@ -14,7 +14,6 @@ pub(crate) mod date;
 pub(crate) mod disclosure;
 pub(crate) mod exposed_files;
 mod framing;
-mod guidance;
 pub(crate) mod integrity_policy;
 pub(crate) mod isolation;
 pub(crate) mod legacy;
@@ -43,34 +42,12 @@ const fn rank(status: Status) -> u8 {
 }
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {
-    let title_key = match id {
-        "https" => "check.https",
-        "hsts" => "check.hsts",
-        "csp" => "check.csp",
-        "nosniff" => "check.nosniff",
-        "referrer" => "check.referrer",
-        "framing" => "check.framing",
-        "permissions" => "check.permissions",
-        "cookies" => "check.cookies",
-        "disclosure" => "check.disclosure",
-        "cache" => "check.cache",
-        "isolation" => "check.isolation",
-        "legacy" => "check.legacy",
-        "redirect" => "check.redirect",
-        "mixed" => "check.mixed",
-        "integrity" => "check.integrity",
-        "cspload" => "check.cspload",
-        "reporting" => "check.reporting",
-        "securitytxt" => "check.securitytxt",
-        "exposedfiles" => "check.exposedfiles",
-        _ => "check.cors",
-    };
     Finding {
         id,
         status,
-        title_key,
+        title_key: checks::title_key(id),
         detail_key,
-        guidance_key: guidance::key(id, detail_key),
+        guidance_key: checks::guidance_key(id, detail_key),
     }
 }
 

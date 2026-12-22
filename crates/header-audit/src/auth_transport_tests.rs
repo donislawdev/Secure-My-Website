@@ -248,7 +248,7 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
         assert_eq!(report.http_status, status);
         assert_eq!(report.redirects_followed, 0);
         assert!(!report.redirect_stopped);
-        assert_eq!(report.findings.len(), crate::CHECK_IDS.len());
+        assert_eq!(report.findings.len(), crate::check_ids().len());
         let key = match status {
             401 => "auth.unauthorized",
             403 => "auth.forbidden",

@@ -1186,7 +1186,6 @@
   "cookie.domainTopLevel": "Domain has a single label. Browsers ignore a Domain that is a public suffix, such as a top-level domain.",
   "cookie.lifetimeCapped": "The lifetime is longer than 400 days. Browsers shorten it to 400 days.",
   "cookie.lifetimeIgnored": "Expires or Max-Age could not be read, so browsers ignore that attribute.",
-  "guidance.review": "Review the finding and its limitations against the intended application behavior. Verify any change in a controlled environment before repeating the audit.",
   "language.en": "English",
   "language.pl": "Polski",
   "language.notSaved": "Could not save the language for the next start. The window may open in another language next time.",

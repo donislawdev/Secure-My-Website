@@ -8,7 +8,7 @@
 
 use super::{Group, groups, priority};
 use crate::{
-    CHECK_IDS, Report,
+    Report, check_ids,
     scan::ScanRun,
     text::{Language, fill},
 };
@@ -44,8 +44,9 @@ pub(crate) fn differences(scan: &ScanRun) -> Option<Vec<Difference<'_>>> {
         return None;
     }
     let mut found = Vec::new();
-    for id in CHECK_IDS
-        .into_iter()
+    for id in check_ids()
+        .iter()
+        .copied()
         .filter(|id| !PAGE_SPECIFIC.contains(id))
     {
         let mut placed: Vec<Placed> = groups(&[])
@@ -107,8 +108,9 @@ pub(crate) fn none_text(scan: &ScanRun, language: Language) -> String {
 mod tests {
     use super::{differences, none_text, placed_text};
     use crate::{
-        CHECK_IDS, Finding, InspectionFailure, Report, Status,
+        Finding, InspectionFailure, Report, Status,
         auth::RequestAuthentication,
+        check_ids,
         protocol::Http3Probe,
         scan::{SCHEMA_VERSION, ScanEntry, ScanOutcome, ScanRun},
         text::{Language, resource_key},
@@ -143,8 +145,9 @@ mod tests {
             header_count: 0,
             elapsed_ms: 1,
             // In the order of the audit, as a real report lists them.
-            findings: CHECK_IDS
-                .into_iter()
+            findings: check_ids()
+                .iter()
+                .copied()
                 .filter_map(|id| {
                     Some(Finding {
                         id,

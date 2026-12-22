@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { languages, translator } from "../i18n.ts";
-import { checkIds, type Report } from "../model.ts";
+import { checkIds } from "../checks.ts";
+import { type Report } from "../model.ts";
 import { maxScanAddresses } from "../scan.ts";
 import { reportFormats } from "../exportFormats.ts";
 import {

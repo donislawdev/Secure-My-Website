@@ -46,7 +46,7 @@ fn expected_status(detail: &str) -> Status {
 
 fn check(policies: &[&str], detail: &str) {
     let results = findings(&headers(policies), false);
-    assert_eq!(results.len(), header_audit::CHECK_IDS.len());
+    assert_eq!(results.len(), header_audit::check_ids().len());
     let csp = results.iter().find(|f| f.id == "csp").unwrap();
     assert_eq!(csp.status, expected_status(detail), "{policies:?}");
     assert_eq!(csp.detail_key, detail, "{policies:?}");

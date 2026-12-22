@@ -17,6 +17,14 @@ Notable changes to Secure My Website, newest first. The format follows
   for `/swagger.json`. An OpenAPI or Swagger file that can be downloaded is marked to look at,
   because it lists every operation of the API.
 
+### Fixed
+
+- The desktop app now shows what a check covers and what it leaves out for six more checks, as the
+  reports already did: the HTTP to HTTPS redirect, mixed content, external code, CSP and what the
+  page loads, violation reporting and security.txt.
+- When port 80 closes the connection without an answer, the desktop app no longer calls the state
+  of the redirect undetermined.
+
 ## [0.3.0] - 2026-12-16
 
 Seven new checks, twenty in all. The program now also reads the HTML of the page, without running

@@ -1,5 +1,6 @@
 import { fill, type Translate } from "../i18n.ts";
-import { checkIds, type Finding } from "../model.ts";
+import { checkIds } from "../checks.ts";
+import { type Finding } from "../model.ts";
 import type { ScanRun } from "../scan.ts";
 import { groupLabelKey, statusGroups, type StatusGroup } from "./status.ts";
 

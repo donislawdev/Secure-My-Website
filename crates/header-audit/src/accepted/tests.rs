@@ -34,7 +34,7 @@ fn date(text: &str) -> Date {
 
 fn finding(check: &str, status: Status, detail: &str) -> Finding {
     Finding {
-        id: CHECK_IDS.into_iter().find(|id| *id == check).unwrap(),
+        id: check_ids().iter().copied().find(|id| *id == check).unwrap(),
         status,
         title_key: "check.https",
         detail_key: resource_key(detail, "detail.").unwrap(),

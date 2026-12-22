@@ -1,0 +1,907 @@
+{
+  "serious": 20,
+  "startWith": 3,
+  "checks": [
+    {
+      "id": "https",
+      "results": {
+        "detail.cleartext": { "weight": 100, "state": "observed", "guidance": "guidance.https" },
+        "detail.certificateEndsSoon": {
+          "weight": 50,
+          "state": "observed",
+          "guidance": "guidance.certificateEndsSoon"
+        },
+        "detail.certificateRenewalDue": {
+          "weight": 10,
+          "state": "observed",
+          "guidance": "guidance.certificateRenewalDue"
+        },
+        "detail.https": { "weight": 0, "state": "observed", "guidance": "guidance.https" },
+        "detail.httpsAfterHttp": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.httpsAfterHttp"
+        }
+      }
+    },
+    {
+      "id": "hsts",
+      "results": {
+        "detail.hstsMissing": { "weight": 20, "state": "absent", "guidance": "guidance.hsts" },
+        "detail.hstsInvalid": { "weight": 20, "state": "invalid", "guidance": "guidance.hsts" },
+        "detail.hstsDisabled": { "weight": 20, "state": "off", "guidance": "guidance.hsts" },
+        "detail.hstsShort": { "weight": 10, "state": "present", "guidance": "guidance.hsts" },
+        "detail.hstsPreloadRequirements": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.hsts"
+        },
+        "detail.hstsPreloadRedirect": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.hstsPreloadRedirect"
+        },
+        "detail.hstsPreloadFirstResponse": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.hstsPreloadFirstResponse"
+        },
+        "detail.hstsUncertain": {
+          "weight": 2,
+          "state": "unknown",
+          "guidance": "guidance.hstsInspect"
+        },
+        "detail.hstsLimited": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.hstsInspect"
+        },
+        "detail.hstsPreloadReady": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.hstsPreload"
+        },
+        "detail.hstsPreloadHeader": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.hstsPreload"
+        },
+        "detail.hsts": { "weight": 0, "state": "present", "guidance": "guidance.hsts" },
+        "detail.hstsHttp": { "weight": 0, "state": "skipped", "guidance": "guidance.hstsHttp" },
+        "detail.hstsIp": { "weight": 0, "state": "skipped", "guidance": "guidance.hstsIp" }
+      }
+    },
+    {
+      "id": "csp",
+      "results": {
+        "detail.cspEmpty": { "weight": 25, "state": "present", "guidance": "guidance.csp" },
+        "detail.cspReportOnly": { "weight": 25, "state": "present", "guidance": "guidance.csp" },
+        "detail.cspMissing": { "weight": 25, "state": "absent", "guidance": "guidance.csp" },
+        "detail.cspNoScriptPolicy": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.csp"
+        },
+        "detail.cspBroadSources": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.cspBroadSources"
+        },
+        "detail.cspInline": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.cspScriptKeywords"
+        },
+        "detail.cspInlineEval": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.cspScriptKeywords"
+        },
+        "detail.cspScriptPartial": { "weight": 10, "state": "present", "guidance": "guidance.csp" },
+        "detail.cspEval": {
+          "weight": 10,
+          "state": "present",
+          "guidance": "guidance.cspScriptKeywords"
+        },
+        "detail.cspMultiple": {
+          "weight": 10,
+          "state": "present",
+          "guidance": "guidance.cspMultiple"
+        },
+        "detail.cspUncertain": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.cspInspect"
+        },
+        "detail.cspLimited": { "weight": 2, "state": "present", "guidance": "guidance.cspInspect" },
+        "detail.cspScriptSources": { "weight": 0, "state": "present", "guidance": "guidance.csp" }
+      }
+    },
+    {
+      "id": "nosniff",
+      "results": {
+        "detail.nosniffMissing": {
+          "weight": 5,
+          "state": "fromSettings",
+          "guidance": "guidance.nosniff"
+        },
+        "detail.nosniffTypeUncertain": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.nosniff"
+        },
+        "detail.nosniff": { "weight": 0, "state": "present", "guidance": "guidance.nosniff" }
+      }
+    },
+    {
+      "id": "referrer",
+      "results": {
+        "detail.referrerOrigin": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerOriginCrossOrigin": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerUnsafeUrl": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerWhenDowngrade": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerRepeated": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerUnrecognized": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerUnsupported": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerLimited": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerMissing": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerNoReferrer": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerSameOrigin": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerStrictOrigin": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        },
+        "detail.referrerStrictOriginCrossOrigin": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.referrer"
+        }
+      }
+    },
+    {
+      "id": "framing",
+      "results": {
+        "detail.framingMissing": {
+          "weight": 20,
+          "state": "fromSettings",
+          "guidance": "guidance.framing"
+        },
+        "detail.framingCspAny": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.framing"
+        },
+        "detail.framingCspUncertain": {
+          "weight": 2,
+          "state": "unknown",
+          "guidance": "guidance.framingInspect"
+        },
+        "detail.framingCspLimited": {
+          "weight": 2,
+          "state": "unknown",
+          "guidance": "guidance.framingInspect"
+        },
+        "detail.framing": { "weight": 0, "state": "present", "guidance": "guidance.framing" },
+        "detail.framingCspDeny": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.framing"
+        },
+        "detail.framingCspSelf": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.framing"
+        },
+        "detail.framingCspSources": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.framing"
+        }
+      }
+    },
+    {
+      "id": "permissions",
+      "results": {
+        "detail.permissionsAnyOrigin": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsReportIssue": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsPartial": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsLimited": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsUnassessed": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsReportOnly": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsFeatures": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsOther": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.permissions"
+        },
+        "detail.permissionsMissing": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.permissions"
+        }
+      }
+    },
+    {
+      "id": "cors",
+      "note": { "text": "finding.corsDeclarations", "when": "evidence" },
+      "results": {
+        "detail.corsNullCredentials": {
+          "weight": 50,
+          "state": "present",
+          "guidance": "guidance.corsNull"
+        },
+        "detail.corsProbeAnyCredentials": {
+          "weight": 50,
+          "state": "present",
+          "guidance": "guidance.corsProbeAny"
+        },
+        "detail.corsProbePrefixCredentials": {
+          "weight": 50,
+          "state": "present",
+          "guidance": "guidance.corsProbePrefix"
+        },
+        "detail.corsNull": { "weight": 10, "state": "present", "guidance": "guidance.corsNull" },
+        "detail.corsExplicitCredentials": {
+          "weight": 10,
+          "state": "present",
+          "guidance": "guidance.cors"
+        },
+        "detail.corsProbeHttpCredentials": {
+          "weight": 10,
+          "state": "present",
+          "guidance": "guidance.corsProbeHttp"
+        },
+        "detail.corsWildcardCredentials": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.corsWildcardCredentials"
+        },
+        "detail.corsWildcard": { "weight": 5, "state": "present", "guidance": "guidance.cors" },
+        "detail.corsCredentialsInvalid": {
+          "weight": 5,
+          "state": "invalid",
+          "guidance": "guidance.corsCredentials"
+        },
+        "detail.corsProbeAny": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.corsProbeAny"
+        },
+        "detail.corsProbePrefix": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.corsProbePrefix"
+        },
+        "detail.corsUncertain": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.corsInspect"
+        },
+        "detail.corsOriginUnassessed": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.corsInspect"
+        },
+        "detail.corsMissing": { "weight": 0, "state": "absent", "guidance": "guidance.cors" },
+        "detail.corsExplicit": { "weight": 0, "state": "present", "guidance": "guidance.cors" },
+        "detail.corsCredentialsWithoutOrigin": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.corsCredentials"
+        },
+        "detail.corsProbeHttp": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.corsProbeHttp"
+        }
+      }
+    },
+    {
+      "id": "isolation",
+      "note": { "text": "isolation.scope", "when": "always" },
+      "results": {
+        "detail.isolationIgnored": {
+          "weight": 5,
+          "state": "invalid",
+          "guidance": "guidance.isolationIgnored"
+        },
+        "detail.isolationTypeUncertain": {
+          "weight": 2,
+          "state": "unknown",
+          "guidance": "guidance.contentType"
+        },
+        "detail.isolationIsolated": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.isolationOpener"
+        },
+        "detail.isolationOpener": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.isolationOpener"
+        },
+        "detail.isolationOpenerDefault": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.isolationOpenerDefault"
+        },
+        "detail.isolationResource": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.isolationResource"
+        },
+        "detail.isolationResourceOpen": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.isolationResourceOpen"
+        },
+        "detail.isolationNoDocument": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.noDocument"
+        }
+      }
+    },
+    {
+      "id": "legacy",
+      "note": { "text": "legacy.scope", "when": "always" },
+      "results": {
+        "detail.legacyXss": { "weight": 5, "state": "present", "guidance": "guidance.legacy" },
+        "detail.legacyNone": { "weight": 0, "state": "absent", "guidance": "guidance.legacyNone" },
+        "detail.legacyXssOff": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.legacyXssOff"
+        },
+        "detail.legacyUnused": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.legacyUnused"
+        }
+      }
+    },
+    {
+      "id": "mixed",
+      "note": { "text": "mixed.scope", "when": "evidence" },
+      "results": {
+        "detail.mixedForm": { "weight": 40, "state": "observed", "guidance": "guidance.mixedForm" },
+        "detail.mixedActive": {
+          "weight": 20,
+          "state": "observed",
+          "guidance": "guidance.mixedActive"
+        },
+        "detail.mixedPassive": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.mixedPassive"
+        },
+        "detail.mixedUpgraded": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.mixedUpgraded"
+        },
+        "detail.mixedNone": { "weight": 0, "state": "observed", "guidance": "guidance.mixedNone" },
+        "detail.mixedHttpPage": { "weight": 0, "state": "skipped", "guidance": "guidance.https" }
+      }
+    },
+    {
+      "id": "integrity",
+      "note": { "text": "integrity.scope", "when": "evidence" },
+      "results": {
+        "detail.integrityBlocked": {
+          "weight": 20,
+          "state": "observed",
+          "guidance": "guidance.integrityBlocked"
+        },
+        "detail.integrityPolicyBlocks": {
+          "weight": 20,
+          "state": "observed",
+          "guidance": "guidance.integrityPolicyBlocks"
+        },
+        "detail.integrityMissing": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.integrityMissing"
+        },
+        "detail.integrityPolicyReportOnly": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.integrityPolicyReportOnly"
+        },
+        "detail.integrity": { "weight": 0, "state": "observed", "guidance": "guidance.integrity" },
+        "detail.integrityNone": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.integrityNone"
+        }
+      }
+    },
+    {
+      "id": "cspload",
+      "note": { "text": "cspLoad.scope", "when": "evidence" },
+      "results": {
+        "detail.cspLoadBlocked": {
+          "weight": 20,
+          "state": "observed",
+          "guidance": "guidance.cspLoadBlocked"
+        },
+        "detail.cspLoadReportOnly": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.cspLoadReportOnly"
+        },
+        "detail.cspLoadUncertain": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.cspLoadUncertain"
+        },
+        "detail.cspLoadUnassessed": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.cspLoadUnassessed"
+        },
+        "detail.cspLoadNone": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.cspLoadNone"
+        },
+        "detail.cspLoadNoPolicy": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.cspLoadNoPolicy"
+        }
+      }
+    },
+    {
+      "id": "reporting",
+      "note": { "text": "reporting.scope", "when": "evidence" },
+      "results": {
+        "detail.reportingUndefined": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.reportingUndefined"
+        },
+        "detail.reportingInsecure": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.reportingInsecure"
+        },
+        "detail.reportingUnreadable": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.reportingUnreadable"
+        },
+        "detail.reportingUriInsecure": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.reportingUriInsecure"
+        },
+        "detail.reportingLegacy": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.reportingLegacy"
+        },
+        "detail.reportingUriOnly": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.reportingUriOnly"
+        },
+        "detail.reporting": { "weight": 0, "state": "observed", "guidance": "guidance.reporting" },
+        "detail.reportingNone": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.reportingNone"
+        }
+      }
+    },
+    {
+      "id": "cookies",
+      "note": { "text": "cookie.scope", "when": "always" },
+      "results": {
+        "detail.cookiesUnencrypted": {
+          "weight": 40,
+          "state": "present",
+          "guidance": "guidance.cookiesUnencrypted"
+        },
+        "detail.cookiesReview": {
+          "weight": 15,
+          "state": "present",
+          "guidance": "guidance.cookiesReview"
+        },
+        "detail.cookiesRejected": {
+          "weight": 10,
+          "state": "present",
+          "guidance": "guidance.cookiesRejected"
+        },
+        "detail.cookies": { "weight": 0, "state": "present", "guidance": "guidance.cookies" },
+        "detail.cookiesNone": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.cookiesNone"
+        },
+        "detail.cookiesRemoval": { "weight": 0, "state": "present", "guidance": "guidance.cookies" }
+      }
+    },
+    {
+      "id": "disclosure",
+      "note": { "text": "disclosure.scope", "when": "always" },
+      "results": {
+        "detail.disclosureVersion": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.disclosure"
+        },
+        "detail.disclosureNone": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.disclosureNone"
+        },
+        "detail.disclosureSoftware": {
+          "weight": 0,
+          "state": "present",
+          "guidance": "guidance.disclosureSoftware"
+        }
+      }
+    },
+    {
+      "id": "cache",
+      "note": { "text": "cache.scope", "when": "always" },
+      "results": {
+        "detail.cacheShared": {
+          "weight": 50,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheShared"
+        },
+        "detail.cacheCookieShared": {
+          "weight": 20,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheCookie"
+        },
+        "detail.cacheCookieCopy": {
+          "weight": 15,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheCookie"
+        },
+        "detail.cacheSharedCopy": {
+          "weight": 10,
+          "state": "fromSettings",
+          "guidance": "guidance.cache"
+        },
+        "detail.cacheBrowser": {
+          "weight": 10,
+          "state": "fromSettings",
+          "guidance": "guidance.cache"
+        },
+        "detail.cacheNoStore": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheNone"
+        },
+        "detail.cacheNotStorable": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheNone"
+        },
+        "detail.cacheCookieNotShared": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheNone"
+        },
+        "detail.cacheNoMarker": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheNoMarker"
+        },
+        "detail.cacheRefused": {
+          "weight": 0,
+          "state": "fromSettings",
+          "guidance": "guidance.cacheRefused"
+        }
+      }
+    },
+    {
+      "id": "redirect",
+      "note": { "text": "redirect.scope", "when": "evidence" },
+      "results": {
+        "detail.redirectMissing": {
+          "weight": 50,
+          "state": "observed",
+          "guidance": "guidance.redirectMissing"
+        },
+        "detail.redirectLate": {
+          "weight": 10,
+          "state": "observed",
+          "guidance": "guidance.redirectFirst"
+        },
+        "detail.redirectOtherHost": {
+          "weight": 10,
+          "state": "observed",
+          "guidance": "guidance.redirectFirst"
+        },
+        "detail.redirectBroken": {
+          "weight": 10,
+          "state": "observed",
+          "guidance": "guidance.redirectBroken"
+        },
+        "detail.redirect": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.httpRedirect"
+        },
+        "detail.redirectNoHttp": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.httpRedirect"
+        },
+        "detail.redirectClosed": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.redirectClosed"
+        },
+        "detail.redirectNoAnswer": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.redirectNoAnswer"
+        },
+        "detail.redirectNotChecked": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.redirectNotChecked"
+        },
+        "detail.redirectEnteredHttp": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.httpsAfterHttp"
+        }
+      }
+    },
+    {
+      "id": "securitytxt",
+      "note": { "text": "securityTxt.scope", "when": "evidence" },
+      "results": {
+        "detail.securityTxtNoContact": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.securityTxtNoContact"
+        },
+        "detail.securityTxtExpired": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.securityTxtExpired"
+        },
+        "detail.securityTxtNoExpires": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.securityTxtNoExpires"
+        },
+        "detail.securityTxtMissing": {
+          "weight": 2,
+          "state": "absent",
+          "guidance": "guidance.securityTxtMissing"
+        },
+        "detail.securityTxtNotText": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.securityTxtNotText"
+        },
+        "detail.securityTxtTooLarge": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.securityTxtTooLarge"
+        },
+        "detail.securityTxtOtherHost": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.securityTxtOtherHost"
+        },
+        "detail.securityTxtCanonical": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.securityTxtCanonical"
+        },
+        "detail.securityTxtContactInsecure": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.securityTxtContactInsecure"
+        },
+        "detail.securityTxtLongExpiry": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.securityTxtLongExpiry"
+        },
+        "detail.securityTxtNoAnswer": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.securityTxtNoAnswer"
+        },
+        "detail.securityTxt": {
+          "weight": 0,
+          "state": "observed",
+          "guidance": "guidance.securityTxt"
+        },
+        "detail.securityTxtNotChecked": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.securityTxtNotChecked"
+        },
+        "detail.securityTxtEnteredHttp": {
+          "weight": 0,
+          "state": "skipped",
+          "guidance": "guidance.securityTxtEnteredHttp"
+        }
+      }
+    },
+    {
+      "id": "exposedfiles",
+      "note": { "text": "exposedFiles.scope", "when": "evidence" },
+      "results": {
+        "detail.exposedFilesSecrets": {
+          "weight": 100,
+          "state": "present",
+          "guidance": "guidance.exposedFilesSecrets"
+        },
+        "detail.exposedFilesData": {
+          "weight": 100,
+          "state": "present",
+          "guidance": "guidance.exposedFilesData"
+        },
+        "detail.exposedFilesRepository": {
+          "weight": 50,
+          "state": "present",
+          "guidance": "guidance.exposedFilesRepository"
+        },
+        "detail.exposedFilesDebug": {
+          "weight": 50,
+          "state": "present",
+          "guidance": "guidance.exposedFilesDebug"
+        },
+        "detail.exposedFilesLog": {
+          "weight": 50,
+          "state": "present",
+          "guidance": "guidance.exposedFilesLog"
+        },
+        "detail.exposedFilesServerInfo": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.exposedFilesServerInfo"
+        },
+        "detail.exposedFilesListing": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.exposedFilesListing"
+        },
+        "detail.exposedFilesSourceMap": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.exposedFilesSourceMap"
+        },
+        "detail.exposedFilesApiDocs": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.exposedFilesApiDocs"
+        },
+        "detail.exposedFilesServerVersion": {
+          "weight": 5,
+          "state": "present",
+          "guidance": "guidance.exposedFilesServerVersion"
+        },
+        "detail.exposedFilesFolderIndex": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.exposedFilesFolderIndex"
+        },
+        "detail.exposedFilesOwn": {
+          "weight": 2,
+          "state": "present",
+          "guidance": "guidance.exposedFilesOwn"
+        },
+        "detail.exposedFilesIncomplete": {
+          "weight": 0,
+          "state": "unknown",
+          "guidance": "guidance.exposedFilesIncomplete"
+        },
+        "detail.exposedFiles": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.exposedFiles"
+        },
+        "detail.exposedFilesWithOwn": {
+          "weight": 0,
+          "state": "absent",
+          "guidance": "guidance.exposedFilesWithOwn"
+        },
+        "detail.exposedFilesOff": {
+          "weight": 0,
+          "state": "off",
+          "guidance": "guidance.exposedFilesOff"
+        }
+      }
+    }
+  ],
+  "shared": {
+    "detail.contentTypeUncertain": {
+      "weight": 2,
+      "state": "unknown",
+      "guidance": "guidance.contentType"
+    },
+    "detail.redirectStopped": { "weight": 1, "state": "skipped", "guidance": "guidance.redirect" },
+    "detail.notModified": { "weight": 1, "state": "unknown", "guidance": "guidance.notModified" },
+    "detail.pageNotRead": { "weight": 0, "state": "skipped", "guidance": "guidance.pageNotRead" },
+    "detail.pagePartial": { "weight": 0, "state": "observed", "guidance": "guidance.pagePartial" },
+    "detail.documentOnly": { "weight": 0, "state": "skipped", "guidance": "guidance.outsideHtml" },
+    "detail.noDocument": { "weight": 0, "state": "skipped", "guidance": "guidance.noDocument" }
+  }
+}

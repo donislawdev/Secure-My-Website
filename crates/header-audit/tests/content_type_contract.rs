@@ -39,7 +39,7 @@ fn findings(headers: &HeaderMap) -> Vec<Finding> {
 
 fn assert_document_results(headers: &HeaderMap, status: Status, detail: &str) {
     let result = findings(headers);
-    assert_eq!(result.len(), header_audit::CHECK_IDS.len());
+    assert_eq!(result.len(), header_audit::check_ids().len());
     for id in DOCUMENT_CHECKS {
         let finding = result.iter().find(|finding| finding.id == id).unwrap();
         assert_eq!(finding.status, status, "{id}");
@@ -233,7 +233,7 @@ fn a_stopped_redirect_stays_unassessed_regardless_of_content_type() {
             true,
         )
         .unwrap();
-        assert_eq!(result.len(), header_audit::CHECK_IDS.len());
+        assert_eq!(result.len(), header_audit::check_ids().len());
         // Browsers keep cookies from a redirect, anyone can read its headers,
         // and caches can keep it, so those checks still apply. The redirect
         // check reads a request of its own.
@@ -263,7 +263,7 @@ fn no_content_and_reset_content_skip_only_document_checks() {
             fields.insert("access-control-allow-origin", HeaderValue::from_static("*"));
             let result = evaluate(&url, code, &fields, false).unwrap();
             let ordinary = evaluate(&url, 200, &fields, false).unwrap();
-            assert_eq!(result.len(), header_audit::CHECK_IDS.len());
+            assert_eq!(result.len(), header_audit::check_ids().len());
             for (f, control) in result.iter().zip(&ordinary) {
                 assert_eq!(f.id, control.id);
                 if DOCUMENT_CHECKS.contains(&f.id) {
@@ -323,7 +323,7 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
         (&populated, Status::Pass),
     ] {
         let result = evaluate(&url, 304, fields, false).unwrap();
-        assert_eq!(result.len(), header_audit::CHECK_IDS.len());
+        assert_eq!(result.len(), header_audit::check_ids().len());
         for f in &result {
             match f.id {
                 "https" => assert_eq!(f.status, Status::Pass),

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import cases from "../../../../crates/header-audit/tests/fixtures/scan-differences.json" with { type: "json" };
-import { checkIds, type Finding, type FindingStatus } from "../model.ts";
+import { checkIds } from "../checks.ts";
+import { type Finding, type FindingStatus } from "../model.ts";
 import type { ScanRun } from "../scan.ts";
 import { scanDifferences } from "./differences.ts";
 

@@ -15,9 +15,10 @@ pub(crate) mod markdown;
 pub mod summary;
 pub mod terminal;
 
+pub use crate::checks::weight;
 pub use crate::status_marks::{StatusMark, status_mark, status_marks};
 use crate::{
-    Finding, InspectionFailure, Report, Status, auth::RequestAuthentication, scan::ScanRun,
+    Finding, InspectionFailure, Report, Status, auth::RequestAuthentication, checks, scan::ScanRun,
     text::Language,
 };
 
@@ -35,7 +36,7 @@ pub fn by_priority(findings: &[Finding]) -> Vec<&Finding> {
     sorted.sort_by_key(|finding| {
         (
             priority(finding.status),
-            std::cmp::Reverse(summary::weight(finding.detail_key)),
+            std::cmp::Reverse(checks::weight(finding.detail_key)),
         )
     });
     sorted
@@ -279,22 +280,7 @@ pub fn evidence(report: &Report, finding: &Finding, language: Language) -> Vec<(
 
 /// A note that qualifies the evidence of a check, when it has one.
 pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'static str> {
-    match finding.id {
-        "cors" if !rows.is_empty() => Some("finding.corsDeclarations"),
-        "redirect" if !rows.is_empty() => Some("redirect.scope"),
-        "mixed" if !rows.is_empty() => Some("mixed.scope"),
-        "integrity" if !rows.is_empty() => Some("integrity.scope"),
-        "cspload" if !rows.is_empty() => Some("cspLoad.scope"),
-        "reporting" if !rows.is_empty() => Some("reporting.scope"),
-        "securitytxt" if !rows.is_empty() => Some("securityTxt.scope"),
-        "exposedfiles" if !rows.is_empty() => Some("exposedFiles.scope"),
-        "cookies" => Some("cookie.scope"),
-        "disclosure" => Some("disclosure.scope"),
-        "cache" => Some("cache.scope"),
-        "isolation" => Some("isolation.scope"),
-        "legacy" => Some("legacy.scope"),
-        _ => None,
-    }
+    checks::note(finding.id, !rows.is_empty())
 }
 
 /// Replaces control characters, so a value can never move the cursor of a

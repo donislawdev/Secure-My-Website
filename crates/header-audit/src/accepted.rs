@@ -4,7 +4,7 @@
 //! project only says that it does not fail a check, and only until its last day ends.
 
 use crate::{
-    CHECK_IDS, Finding, Status,
+    Finding, Status, check_ids,
     comparison::ScanComparison,
     project::ProjectError,
     scan::ScanRun,
@@ -116,8 +116,9 @@ impl AcceptedWarningInput {
     /// `pages` are the addresses of the project as a report names them.
     fn check(&self, pages: &[String]) -> Result<AcceptedWarning, ProjectError> {
         let wrong = |name| ProjectError::setting("error.projectValue", name);
-        let check = CHECK_IDS
-            .into_iter()
+        let check = check_ids()
+            .iter()
+            .copied()
             .find(|id| *id == self.check)
             .ok_or_else(|| wrong("check"))?;
         let detail = resource_key(&self.detail, "detail.").ok_or_else(|| wrong("detail"))?;

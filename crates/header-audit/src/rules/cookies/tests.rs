@@ -475,7 +475,7 @@ fn the_check_result_puts_ignored_cookies_first_and_says_when_none_were_set() {
         assert_eq!(settings.cookies.is_some(), !fields.is_empty());
         assert_eq!(
             finding.guidance_key,
-            crate::rules::guidance::key("cookies", expected.1)
+            crate::checks::guidance_key("cookies", expected.1)
         );
     }
 }

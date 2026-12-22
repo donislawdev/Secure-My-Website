@@ -7,10 +7,10 @@ import { DisclosureEvidence } from "./DisclosureEvidence";
 import { CspEvidence } from "./CspEvidence";
 import { PermissionEvidence } from "./PermissionEvidence";
 import { AcceptedSection, judgementOf, type Acceptance } from "./AcceptedSection";
+import { evidenceNote } from "../checks.ts";
 import type { Finding } from "../model.ts";
 import { fill, type Translate } from "../i18n.ts";
 import {
-  evidenceNote,
   observedSetting,
   settingFactRows,
   settingRows,

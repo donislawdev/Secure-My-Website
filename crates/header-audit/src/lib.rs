@@ -7,6 +7,7 @@
 pub mod accepted;
 pub mod auth;
 pub mod certificate;
+mod checks;
 pub mod comparison;
 pub mod cors_probe;
 pub mod evidence;
@@ -42,6 +43,7 @@ use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry}
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
+pub use checks::check_ids;
 pub use rules::cache::{
     CachePolicy, Directive as CacheDirective, Note as CacheNote, Reuse as CacheReuse,
 };
@@ -63,30 +65,6 @@ pub use rules::isolation::{
 };
 pub use rules::legacy::{LegacyHeader, LegacyHeaders, XssMode, XssProtection};
 pub use tls::TlsFailure;
-
-/// Every check of an audit, in the order the audit reports them.
-pub const CHECK_IDS: [&str; 20] = [
-    "https",
-    "hsts",
-    "csp",
-    "nosniff",
-    "referrer",
-    "framing",
-    "permissions",
-    "cors",
-    "isolation",
-    "legacy",
-    "mixed",
-    "integrity",
-    "cspload",
-    "reporting",
-    "cookies",
-    "disclosure",
-    "cache",
-    "redirect",
-    "securitytxt",
-    "exposedfiles",
-];
 
 pub const MAX_FIELDS: usize = 128;
 pub const MAX_HEADER_BYTES: usize = 65_536;
