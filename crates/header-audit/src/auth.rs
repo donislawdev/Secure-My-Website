@@ -10,6 +10,7 @@ use std::{
 use zeroize::Zeroizing;
 
 pub const MAX_TOKEN_BYTES: usize = 8192;
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,11 +55,14 @@ impl BearerToken {
 
     /// Reads one line or EOF, without consuming further lines. The producer must
     /// finish that line or close the stream. No interactive prompt is provided.
+    /// A UTF-8 byte order mark before the token is not part of it: Windows
+    /// PowerShell 5.1 puts one in front of piped text on a UTF-8 console.
     pub fn read_from(reader: &mut impl BufRead) -> Result<Self, AuditError> {
         // Avoid reallocation leaving earlier input buffers behind.
-        let mut input = Zeroizing::new(Vec::with_capacity(MAX_TOKEN_BYTES + 3));
+        const LIMIT: usize = BYTE_ORDER_MARK.len() + MAX_TOKEN_BYTES + 3;
+        let mut input = Zeroizing::new(Vec::with_capacity(LIMIT));
         reader
-            .take((MAX_TOKEN_BYTES + 3) as u64)
+            .take(LIMIT as u64)
             .read_until(b'\n', &mut input)
             .map_err(|_| AuditError::TokenInput)?;
         if input.last() == Some(&b'\n') {
@@ -67,7 +71,7 @@ impl BearerToken {
                 input.pop();
             }
         }
-        Self::from_bytes(&input)
+        Self::from_bytes(input.strip_prefix(BYTE_ORDER_MARK).unwrap_or(&input))
     }
 
     fn from_bytes(input: &[u8]) -> Result<Self, AuditError> {

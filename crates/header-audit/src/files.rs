@@ -14,6 +14,12 @@ pub enum ReadError {
     TooLarge,
 }
 
+/// Whether text starts with the mark of UTF-16, in either byte order. Excel saves
+/// "Unicode text" that way, and Windows PowerShell 5.1 everything written with `>`.
+pub(crate) fn is_utf16(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff])
+}
+
 /// Reads a regular file of at most `limit` bytes into `bytes`. At most one byte over
 /// the limit is read, even if the file grows after its size was checked.
 pub fn read_limited(path: &Path, limit: usize, bytes: &mut Vec<u8>) -> Result<(), ReadError> {

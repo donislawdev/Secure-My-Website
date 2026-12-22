@@ -8,10 +8,10 @@ lead: "A header that appears only for a signed-in user is not in an anonymous re
 
 ## Use a token
 
-In the window, choose **{{< program "auth.bearer" >}}** under **{{< program "auth.mode" >}}** and paste the token into **{{< program "auth.token" >}}**, without the `Bearer ` prefix. In the command line, redirect it into `--bearer-stdin`:
+In the window, choose **{{< program "auth.bearer" >}}** under **{{< program "auth.mode" >}}** and paste the token into **{{< program "auth.token" >}}**, without the `Bearer ` prefix. In the command line, with the token in a file, pipe that file into the program. This works in PowerShell, bash and zsh. In the Windows Command Prompt, write `type` instead of `cat`:
 
 ```
-secure-my-website https://api.example.com/account --bearer-stdin --json < token.txt
+cat token.txt | secure-my-website https://api.example.com/account --bearer-stdin --json
 ```
 
 ## Where the token goes

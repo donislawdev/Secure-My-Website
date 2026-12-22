@@ -9,10 +9,10 @@ lead: "Nagłówka, który pojawia się tylko dla zalogowanego użytkownika, nie 
 
 ## Użyj tokenu
 
-W oknie wybierz **{{< program "auth.bearer" >}}** w polu **{{< program "auth.mode" >}}** i wklej token do **{{< program "auth.token" >}}**, bez przedrostka `Bearer `. W wierszu poleceń przekieruj go do `--bearer-stdin`:
+W oknie wybierz **{{< program "auth.bearer" >}}** w polu **{{< program "auth.mode" >}}** i wklej token do **{{< program "auth.token" >}}**, bez przedrostka `Bearer `. W wierszu poleceń mając token w pliku, przekaż ten plik do programu. To polecenie działa w PowerShellu, bash i zsh. W Wierszu polecenia Windows wpisz `type` zamiast `cat`:
 
 ```
-secure-my-website https://api.example.com/account --bearer-stdin --json < token.txt
+cat token.txt | secure-my-website https://api.example.com/account --bearer-stdin --json
 ```
 
 ## Dokąd trafia token

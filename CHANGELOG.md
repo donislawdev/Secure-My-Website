@@ -53,6 +53,10 @@ Notable changes to Secure My Website, newest first. The format follows
 - When port 80 closes the connection without an answer, the desktop app no longer calls the state
   of the redirect undetermined.
 - When a page loads its files from one folder, the command line no longer says "Asking 1 folders".
+- A token piped from Windows PowerShell 5.1 is no longer refused when the console uses UTF-8. The
+  README and the website now show a command for `--bearer-stdin` that works in PowerShell too.
+- When a file is not a report this version can open, the message says what to do next, also for a
+  report that Windows PowerShell 5.1 saved with `>`, which is not the text the program printed.
 
 ## [0.3.0] - 2026-12-16
 

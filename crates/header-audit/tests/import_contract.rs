@@ -788,6 +788,12 @@ fn malformed_or_ambiguous_json_is_rejected_without_raw_error_details() {
         assert_eq!(error, ImportError::Invalid);
         assert_eq!(error.key(), "error.importInvalid");
     }
+    // What Windows PowerShell 5.1 leaves after `--json > report.json`.
+    let mut utf16 = vec![0xff, 0xfe];
+    utf16.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+    let error = parse_report(&utf16).unwrap_err();
+    assert_eq!(error, ImportError::Utf16);
+    assert_eq!(error.key(), "error.importUtf16");
     let mut bad_utf8 = text.into_bytes();
     bad_utf8.pop();
     bad_utf8.extend_from_slice(b",\"unknown\":\"\xff\"}");

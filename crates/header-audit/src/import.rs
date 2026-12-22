@@ -28,6 +28,8 @@ pub enum ImportError {
     Invalid,
     /// The file is a scan project, which holds settings, not results.
     Project,
+    /// A report a shell wrote in UTF-16, not a damaged one.
+    Utf16,
 }
 
 impl ImportError {
@@ -37,6 +39,7 @@ impl ImportError {
             Self::TooLarge => "error.importLimit",
             Self::Invalid => "error.importInvalid",
             Self::Project => "error.importIsProject",
+            Self::Utf16 => "error.importUtf16",
         }
     }
 }
@@ -300,6 +303,9 @@ pub fn load_scan(path: &Path) -> Result<ScanRun, ImportError> {
 pub fn parse_scan(bytes: &[u8]) -> Result<ScanRun, ImportError> {
     if bytes.len() > MAX_IMPORT_BYTES {
         return Err(ImportError::TooLarge);
+    }
+    if crate::files::is_utf16(bytes) {
+        return Err(ImportError::Utf16);
     }
     // Validate even strings inside ignored fields. Accept an optional UTF-8 BOM.
     let text = std::str::from_utf8(bytes).map_err(|_| ImportError::Invalid)?;

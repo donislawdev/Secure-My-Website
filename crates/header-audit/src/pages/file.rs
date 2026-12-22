@@ -52,8 +52,8 @@ pub fn parse_pages_file(bytes: &[u8], extension: Option<&str>) -> Result<FoundPa
     if bytes.len() > MAX_PAGES_FILE_BYTES {
         return Err("pages.fileSize".into());
     }
-    // Excel saves "Unicode text" as UTF-16, where every address would look broken.
-    if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
+    // Every address would look broken.
+    if crate::files::is_utf16(bytes) {
         return Err("pages.fileUtf16".into());
     }
     let content = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
