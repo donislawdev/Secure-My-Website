@@ -22,7 +22,7 @@ import {
   MAX_LISTING_FOLDERS,
   MAX_OWN_PATHS,
   MAX_SOURCE_MAPS,
-} from "../exposedFiles.ts";
+} from "../exposedFiles/list.ts";
 import "./inspect.css";
 
 /**

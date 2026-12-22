@@ -10,7 +10,8 @@ import { isCorsExposure, corsExposureRows, type CorsExposure } from "./corsExpos
 import { isCorsRequestLists, corsRequestRows, type CorsRequestLists } from "./corsRequests.ts";
 import { isCorsMaxAge, corsMaxAgeRows, type CorsMaxAge } from "./corsMaxAge.ts";
 import { isCorsProbe, corsProbeRows, type CorsProbe } from "./corsProbe.ts";
-import { exposedFileRows, isExposedFiles, type ExposedFiles } from "./exposedFiles.ts";
+import { isExposedFiles, type ExposedFiles } from "./exposedFiles/answers.ts";
+import { exposedFileRows } from "./exposedFiles/rows.ts";
 import { isWebOrigin } from "./webOrigin.ts";
 import { isDecimalSeconds } from "./decimalSeconds.ts";
 import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from "./contentType.ts";

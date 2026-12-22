@@ -296,7 +296,7 @@ const ASKED: &[(&str, &[&str], &str)] = &[
         "a timer",
         &[
             "cors_probe.rs",
-            "exposed_files.rs",
+            "exposed_files/ask.rs",
             "http_entry.rs",
             "lib.rs",
             "page.rs",
@@ -383,6 +383,11 @@ const MAY_PANIC: &[(&str, usize, &str)] = &[
         "the token was checked to be ASCII when it was made",
     ),
     (
+        "checks.rs",
+        4,
+        "a file built into the program, read by its tests",
+    ),
+    (
         "evidence.rs",
         1,
         "a file built into the program, read by its tests",
@@ -394,11 +399,6 @@ const MAY_PANIC: &[(&str, usize, &str)] = &[
         "a test holds every status to a group",
     ),
     ("render/mod.rs", 2, "a test holds every status to a group"),
-    (
-        "render/summary.rs",
-        2,
-        "a file built into the program, read by its tests",
-    ),
     (
         "rules/csp/sandbox.rs",
         1,
@@ -478,7 +478,7 @@ fn discards(code: &str) -> usize {
 /// Where the engine throws a result away, how many times and why that hides nothing.
 const DISCARDS: &[(&str, usize, &str)] = &[
     (
-        "exposed_files.rs",
+        "exposed_files/body.rs",
         2,
         "an answer cut at its limit ends in an error, after what was read",
     ),

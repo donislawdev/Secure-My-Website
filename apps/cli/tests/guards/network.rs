@@ -203,7 +203,7 @@ const REQUESTS: &[(&str, usize, &str)] = &[
         "naming another site in the `Origin` header",
     ),
     (
-        "exposed_files.rs",
+        "exposed_files/ask.rs",
         1,
         "Only when you turn on looking for exposed files",
     ),

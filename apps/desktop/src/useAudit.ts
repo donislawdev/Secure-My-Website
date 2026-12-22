@@ -20,7 +20,7 @@ import {
   ownPathsError,
   type OwnPathsChoice,
   type OwnPathsError,
-} from "./exposedFiles.ts";
+} from "./exposedFiles/ownPaths.ts";
 
 export type { Authentication } from "./project.ts";
 

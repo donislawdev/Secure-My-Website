@@ -22,7 +22,7 @@ import {
   MAX_OWN_PATHS,
   MAX_SOURCE_MAPS,
   MISSING_PAGE,
-} from "../exposedFiles.ts";
+} from "../exposedFiles/list.ts";
 import { exampleReport, socialPreview } from "../social/content.ts";
 
 const root = new URL("../../../../", import.meta.url);

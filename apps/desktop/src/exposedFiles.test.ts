@@ -9,7 +9,7 @@ import {
   MAX_LISTING_FOLDERS,
   MAX_SOURCE_MAPS,
   MISSING_PAGE,
-} from "./exposedFiles.ts";
+} from "./exposedFiles/list.ts";
 import { checkIds } from "./checks.ts";
 import { type Finding } from "./model.ts";
 import { fill } from "./i18n.ts";

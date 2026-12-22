@@ -2,7 +2,7 @@ import { ActionRow } from "../ui/ActionRow";
 import { Button } from "../ui/Button";
 import { StatusLine } from "../ui/StatusLine";
 import { fill, type Translate } from "../i18n.ts";
-import { ownPathsErrorText } from "../exposedFiles.ts";
+import { ownPathsErrorText } from "../exposedFiles/ownPaths.ts";
 import type { OwnPathsState } from "../useAudit";
 
 /**

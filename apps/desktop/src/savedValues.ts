@@ -1,3 +1,5 @@
+import en from "../../../resources/en.json" with { type: "json" };
+
 /** Checks of single values read from a report, shared by every part of it. */
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -19,3 +21,23 @@ export const isSavedAddress = (value: unknown): value is string =>
 /** The key of the message that says why a request failed. */
 export const isErrorKey = (value: unknown): value is string =>
   typeof value === "string" && /^error\.[A-Za-z0-9.]{1,64}$/.test(value);
+
+/** The key of an error this program has a text for. */
+export const isErrorWithText = (value: unknown): value is string =>
+  typeof value === "string" && value.startsWith("error.") && Object.hasOwn(en, value);
+
+/** Whether nothing but `keys` was saved. */
+export function hasOnly(value: object, keys: readonly string[]) {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+
+/** A path as a parsed address writes it, without a query or a fragment. */
+export function isWrittenPath(path: string) {
+  if (!path.startsWith("/")) return false;
+  try {
+    const url = new URL(`https://path.invalid${path}`);
+    return url.pathname === path && url.search === "" && url.hash === "";
+  } catch {
+    return false;
+  }
+}
