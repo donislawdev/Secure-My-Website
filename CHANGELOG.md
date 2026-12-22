@@ -8,6 +8,11 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ### Added
 
+- Certificate issuers (CAA), a new check: for an https:// address, the program asks the DNS servers
+  your computer uses which certificate authorities may issue certificates for the site, once per
+  host in a scan. It tells you when anyone may, when nobody may, and when a record has a value that
+  certificate authorities cannot read, such as an address with https://, which can stop your next
+  certificate. IP addresses and names used only inside a network are not asked about.
 - Exposed files also asks whether the source maps of the scripts a page loads can be downloaded,
   such as `/assets/app.js.map` next to `/assets/app.js`, for up to 5 scripts of each page. A map
   shows the source code the script was built from, so one that can be downloaded is marked to look

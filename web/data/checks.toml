@@ -33,6 +33,7 @@ cookies = ["cookies"]
 disclosure = ["disclosure"]
 cache = ["cache"]
 securitytxt = ["securityTxt"]
+caa = ["caa"]
 exposedfiles = ["exposedFiles"]
 
 # Texts for a response a check cannot judge: a redirect the audit stopped at,

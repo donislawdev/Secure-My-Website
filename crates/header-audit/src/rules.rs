@@ -5,6 +5,7 @@ use crate::{
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
 
+pub(crate) mod caa;
 pub(crate) mod cache;
 pub(crate) mod content_type;
 pub(crate) mod cookies;
@@ -185,6 +186,7 @@ pub(super) fn evaluate_response(
     // replaces it once it has checked http://<host>/.
     results.push(redirect::pending(entry));
     results.push(securitytxt::pending(entry));
+    results.push(caa::pending(entry));
     // Only when the scan asks for them, which replaces this.
     results.push(exposed_files::pending());
     Ok(results)

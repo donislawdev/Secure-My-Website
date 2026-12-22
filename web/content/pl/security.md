@@ -1,5 +1,5 @@
 ---
-translatedFrom: 3bf687f644570c4e5075c210cc3650d5fadaa250
+translatedFrom: 3ce9c9dcb726565fb808df4d3629fcd5aebbf05f
 title: Co wysyła i co zachowuje
 seoTitle: "Czy Secure My Website jest bezpieczny? Co wysyła i zachowuje"
 description: "Co dokładnie Secure My Website wysyła do sprawdzanych witryn, co zapisuje na twoim komputerze, co ujawnia raport i jak zgłosić problem bezpieczeństwa."
@@ -11,6 +11,7 @@ lead: "Secure My Website działa na twoim komputerze i łączy się tylko z witr
 - Żądania `GET` do wpisanych adresów. Bez tokenu idzie za maksymalnie pięcioma przekierowaniami w obrębie tej samej witryny albo z `http://` na `https://` na tym samym hoście. Przekierowania na inny host albo z HTTPS z powrotem na HTTP są zgłaszane, a nie wykonywane.
 - Z ostatecznej strony czyta HTML, do 2 MB, tylko po to, żeby zobaczyć, co strona ładuje: adresy jej skryptów, stylów, obrazów, ramek i formularzy oraz jej znaczniki `<meta>`. Nie uruchamia żadnego skryptu i nie pobiera żadnego z tych adresów. Stron skompresowanych nie czyta.
 - Dla adresu `https://` jedno żądanie `GET` do `http://` tego samego hosta (port 80, ścieżka `/`) i jedno żądanie `GET` do `/.well-known/security.txt` przez HTTPS, każde raz na host w badaniu i nigdy z tokenem. Żądanie do `http://` nie jest szyfrowane, więc inni w sieci mogą zobaczyć nazwę hosta i odpowiedź.
+- Dla adresu `https://` pytania do serwerów DNS ustawionych na Twoim komputerze o rekordy CAA hosta i każdej domeny nad nim, raz na host w badaniu. Nie są szyfrowane, jak większość pytań do DNS. O adres IP i o nazwę, która działa tylko wewnątrz sieci, taką jak `localhost`, program nie pyta.
 - Dla adresu `https://` do czterech dodatkowych żądań `GET` na adres, na którym skończyło się sprawdzenie, każde z inną witryną w nagłówku `Origin`, żeby zobaczyć, które witryny mogą odczytać odpowiedź: `https://secure-my-website.invalid`, `null`, nazwa hosta z dopiskiem `.secure-my-website.invalid` i `http://` tego samego hosta. Nigdy z tokenem, bez przekierowań, a z odpowiedzi czyta tylko nagłówki CORS. Gdy pierwsze może odczytać odpowiedź albo witryna odpowie 429 (za dużo żądań), pozostałych nie wysyła.
 - Żadnych ciasteczek, JavaScriptu, ponowień ani proxy. Certyfikaty są zawsze sprawdzane i nie ma przełącznika, który to wyłącza.
 - Jedno żądanie `HEAD` do `/` przez HTTP/3, bez tokenu, tylko gdy włączysz kontrolę HTTP/3.
@@ -30,7 +31,7 @@ GitHub i Wesprzyj w górnym pasku okna otwierają stronę w przeglądarce tylko 
 
 ## Co może ujawnić raport
 
-Raport zachowuje każdy adres ze ścieżką, adres, z którego przyszła odpowiedź, nazwy z certyfikatu, hosty dozwolone przez Content-Security-Policy albo CORS, nazwy i domeny ciasteczek, nazwy oprogramowania z nagłówków i ze znacznika generator strony, adresy skryptów, stylów i formularzy strony oraz pierwsze pięć kontaktów z jej security.txt. Razem mogą wskazać wewnętrzne hosty. Pomija część adresu po `?` albo `#`, wartości ciasteczek, wartości innych nagłówków i token, chyba że poprosisz o dołączenie tokenu. Przejrzyj raport, zanim się nim podzielisz.
+Raport zachowuje każdy adres ze ścieżką, adres, z którego przyszła odpowiedź, nazwy z certyfikatu, hosty dozwolone przez Content-Security-Policy albo CORS, nazwy i domeny ciasteczek, nazwy oprogramowania z nagłówków i ze znacznika generator strony, adresy skryptów, stylów i formularzy strony, pierwsze pięć kontaktów z jej security.txt oraz urzędy certyfikacji wymienione w jej DNS. Razem mogą wskazać wewnętrzne hosty. Pomija część adresu po `?` albo `#`, wartości ciasteczek, wartości innych nagłówków i token, chyba że poprosisz o dołączenie tokenu. Przejrzyj raport, zanim się nim podzielisz.
 
 Raport HTML nie uruchamia skryptów i nic nie wczytuje po otwarciu. Jego własny Content-Security-Policy blokuje każde żądanie.
 

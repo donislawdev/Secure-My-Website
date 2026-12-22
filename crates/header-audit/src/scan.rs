@@ -175,7 +175,7 @@ pub enum Step {
     Page,
     /// HTTP/3 of the origin.
     Http3,
-    /// http:// and security.txt of the host.
+    /// http://, security.txt and CAA records of the host.
     Host,
     /// The address asked as other sites would ask it.
     Cors,
@@ -401,8 +401,8 @@ pub(crate) fn run_with(
         probes.push((origin.to_owned(), result));
         result
     };
-    // One check of http://<host>/ and of security.txt per host. A later address of
-    // the same host reuses them.
+    // One check of http://<host>/, of security.txt and of CAA per host. A later address
+    // of the same host reuses them.
     let mut entries_checked: Vec<(String, crate::HostChecks)> = Vec::new();
     let mut entry_check = |origin: &reqwest::Url| {
         let host = origin.host_str().unwrap_or_default().to_owned();

@@ -1138,6 +1138,13 @@
       "guidanceKey": "guidance.securityTxtEnteredHttp"
     },
     {
+      "id": "caa",
+      "status": "notApplicable",
+      "titleKey": "check.caa",
+      "detailKey": "detail.caaEnteredHttp",
+      "guidanceKey": "guidance.caaEnteredHttp"
+    },
+    {
       "id": "exposedfiles",
       "status": "warning",
       "titleKey": "check.exposedfiles",

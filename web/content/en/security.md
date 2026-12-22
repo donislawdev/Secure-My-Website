@@ -2,7 +2,7 @@
 title: What it sends and what it keeps
 seoTitle: "Is Secure My Website safe to run? What it sends and keeps"
 description: "Exactly what Secure My Website sends to the sites you check, what it saves on your machine, what a report reveals, and how to report a security problem."
-lead: "Secure My Website runs on your machine and connects only to the sites you check. This page lists everything it sends and everything it keeps."
+lead: "Secure My Website runs on your machine, connects only to the sites you check and asks the DNS servers of your computer about them. This page lists everything it sends and everything it keeps."
 ---
 
 ## What it sends
@@ -10,6 +10,7 @@ lead: "Secure My Website runs on your machine and connects only to the sites you
 - `GET` requests to the addresses you enter. Without a token it follows up to five redirects within the same site, or from `http://` to `https://` on the same host. Redirects to another host, or from HTTPS back to HTTP, are reported, not followed.
 - Of the final page, it reads the HTML, up to 2 MB, only to see what the page loads: the addresses of its scripts, styles, images, frames and forms, and its `<meta>` tags. It runs no script and loads none of those addresses. Compressed pages are not read.
 - For an `https://` address, one `GET` of `http://` of the same host (port 80, path `/`), and one `GET` of `/.well-known/security.txt` over HTTPS, each once per host in a scan and never with a token. The request to `http://` is not encrypted, so others on the network can see the host name and the answer.
+- For an `https://` address, questions to the DNS servers your computer is set to use about the CAA records of the host and of each domain above it, once per host in a scan. They are not encrypted, like most DNS questions. Nothing is asked about an IP address or a name that only works inside a network, such as `localhost`.
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each naming another site in the `Origin` header, to see which sites may read the response: `https://secure-my-website.invalid`, `null`, the host name followed by `.secure-my-website.invalid`, and `http://` of the same host. Never with a token, no redirects followed, and only the CORS headers of the answers are read. When the first one may read the response, or the site answers 429 (too many requests), the others are not sent.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
@@ -29,7 +30,7 @@ GitHub and Donate in the top bar of the window open a page in your browser only 
 
 ## What a report can reveal
 
-A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, software names from headers and from the page's generator tag, the addresses of the scripts, styles and forms of the page, and the first five contacts in its security.txt. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values, the values of other headers and the token, unless you ask to include the token. Look through a report before you share it.
+A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, software names from headers and from the page's generator tag, the addresses of the scripts, styles and forms of the page, the first five contacts in its security.txt, and the certificate authorities its DNS names. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values, the values of other headers and the token, unless you ask to include the token. Look through a report before you share it.
 
 The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request.
 

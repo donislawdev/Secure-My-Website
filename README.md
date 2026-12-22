@@ -44,12 +44,13 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Twenty checks** - HTTPS and the certificate, with a warning before it expires, the redirect
+- **Twenty-one checks** - HTTPS and the certificate, with a warning before it expires, the redirect
   from http://, HSTS, Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame
   protection, Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the
   integrity of scripts from other hosts, whether the CSP blocks what the page loads, violation
-  reporting, cookies, headers that name your server software, response caching, security.txt, and,
-  when you turn it on, files that should never be public, such as `/.env` and `/.git/HEAD`.
+  reporting, cookies, headers that name your server software, response caching, security.txt, who
+  may issue certificates for the site, and, when you turn it on, files that should never be public,
+  such as `/.env` and `/.git/HEAD`.
   [What each one looks at](#what-it-checks).
 - **Find files left in public, when you ask** - `.env` files, Git folders, copies of the WordPress,
   Joomla or Drupal settings, keys, error logs and debug pages, at the site and in the first folder
@@ -75,7 +76,7 @@ wonders whether their site sends HSTS finds out it exists.
 - **Windows, macOS and Linux** - one engine behind the window and the command line, so both give
   the same answer.
 - **Offline help, no account, no telemetry** - every explanation is built in. The program connects
-  only to the sites you check.
+  only to the sites you check, and asks the DNS servers of your computer about them.
 
 <p align="center">
   <img src=".github/media/secure-my-website.webp" width="860" alt="The Secure My Website window on Windows: example.com typed and inspected, the answer with the three problems to fix first, the HSTS check opened to show what it means and what to do, the menu that saves the report as HTML, Markdown or JSON, and the same result in Polish.">
@@ -332,10 +333,11 @@ something actually gets worse.
 Every check reads the response of the page you entered, and the redirects on the way to it. A few
 checks make requests of their own: the HTTP to HTTPS redirect check asks `http://` of the same host,
 security.txt asks `/.well-known/security.txt`, and Cross-origin access (CORS) asks each `https://`
-address again as other sites would. Looking for exposed files, which you turn on for a scan, asks
-each site and the first folder of each address for a page that does not exist and for a fixed list
-of files, and asks the folders the page loads files from whether they list them. Each result says
-what it means, what could go wrong and, for a problem, what to send instead.
+address again as other sites would. Certificate issuers (CAA) asks the DNS servers of your computer,
+not the site. Looking for exposed files, which you turn on for a scan, asks each site and the first
+folder of each address for a page that does not exist and for a fixed list of files, and asks the
+folders the page loads files from whether they list them. Each result says what it means, what could
+go wrong and, for a problem, what to send instead.
 
 | Check | What it looks at | To fix when |
 |---|---|---|
@@ -358,6 +360,7 @@ what it means, what could go wrong and, for a problem, what to send instead.
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
+| Certificate issuers (CAA) | for an https:// address, the CAA records in the DNS of the host or its nearest parent domain that has any (RFC 8659), once per host: which certificate authorities may issue certificates for the name, and which may issue wildcard ones | a record has a value certificate authorities cannot read, so it allows nobody |
 | Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs, debug pages and API descriptions, whether the error page shows debug mode or the server version, whether the folders the page loads files from show a list of their files, and whether the source maps of its scripts can be downloaded, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
 **Worth a look** marks a setting that is fine for some sites and not for others, such as an HSTS
@@ -431,9 +434,9 @@ names the header to send. And it runs in CI, where it fails only on new warnings
 
 ### Does it need the internet?
 
-Only to reach the sites you check. The explanations are built in, in English and Polish. There is
-no telemetry, no update check and no account. GitHub and Donate in the top bar open a page in your
-browser only when you select them.
+Only to reach the sites you check and to ask your DNS servers about them. The explanations are built
+in, in English and Polish. There is no telemetry, no update check and no account. GitHub and Donate
+in the top bar open a page in your browser only when you select them.
 
 ### Does it change anything on my site?
 
@@ -499,9 +502,9 @@ of the file. Two addresses that differ only after `?` or `#` count as one, becau
 not keep that part. An address without `http://` or `https://` gets `https://`.
 
 Each address has its own time. The page with its redirects, `http://` and security.txt of the site
-and the requests as other sites each stop after 15 seconds, so an address can take about a minute,
-and several minutes more with exposed files. When one fails, the scan goes on, the report says why
-that address has no result, and the command line ends with `3`.
+and the requests as other sites each stop after 15 seconds, and the DNS questions after 8, so an
+address can take about a minute, and several minutes more with exposed files. When one fails, the
+scan goes on, the report says why that address has no result, and the command line ends with `3`.
 
 When at least two addresses have a result, the list of addresses is followed by **Differences
 between addresses**: the checks whose result is not the same on every page, such as a header that
@@ -685,6 +688,12 @@ token, and the token is never decoded, checked or refreshed.
   host in a scan and never with a token. It follows redirects within that site only and reads at
   most 32 KB. The report keeps the first five contacts and the expiry date from the file, nothing
   else.
+- For an `https://` address, it asks the DNS servers this computer is set to use for the CAA records
+  of the host and of each domain above it, such as `www.example.com`, `example.com` and `com`, once
+  per host in a scan. The questions are not encrypted, like most DNS questions. Nothing is asked
+  about an IP address or a name that only works inside a network, such as `localhost` or one that
+  ends in `.local` or `.internal`. The report keeps the names of the certificate authorities and
+  leaves out the rest of the records, such as the number of an account.
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each
   naming another site in the `Origin` header: `https://secure-my-website.invalid`, `null`, the host
   name followed by `.secure-my-website.invalid`, and `http://` of the same host. They carry no token

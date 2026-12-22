@@ -6,10 +6,12 @@
 
 pub mod accepted;
 pub mod auth;
+pub mod caa;
 pub mod certificate;
 mod checks;
 pub mod comparison;
 pub mod cors_probe;
+mod dns;
 pub mod evidence;
 pub mod export;
 pub mod exposed_files;
@@ -154,6 +156,9 @@ pub struct ObservedSettings {
     /// The site's security.txt, for an https address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub security_txt: Option<security_txt::SecurityTxt>,
+    /// Who may issue certificates for the host, for an https address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub caa: Option<caa::Caa>,
     pub facts: Vec<evidence::SettingFact>,
     pub hsts: Option<ObservedHsts>,
     pub nosniff: Option<&'static str>,
@@ -391,13 +396,16 @@ pub(crate) type ExposedFilesProbe<'a> = dyn FnMut(
 pub(crate) struct HostChecks {
     pub(crate) http_entry: http_entry::HttpEntry,
     pub(crate) security_txt: security_txt::SecurityTxt,
+    pub(crate) caa: caa::Caa,
 }
 
-/// Checks http://<host>/ and the security.txt of `origin`, an https origin.
+/// Checks http://<host>/, the security.txt and the CAA records of `origin`, an https
+/// origin.
 pub(crate) fn host_checks(origin: &Url) -> HostChecks {
     HostChecks {
         http_entry: http_entry::probe(origin),
         security_txt: security_txt::probe(origin),
+        caa: caa::probe(origin),
     }
 }
 
@@ -444,8 +452,10 @@ pub(crate) fn inspect_with(
         let checks = check(&origin);
         rules::redirect::apply(&mut audit.findings, &checks.http_entry);
         rules::securitytxt::apply(&mut audit.findings, &checks.security_txt);
+        rules::caa::apply(&mut audit.findings, &checks.caa);
         audit.settings.http_entry = Some(checks.http_entry);
         audit.settings.security_txt = Some(checks.security_txt);
+        audit.settings.caa = Some(checks.caa);
     }
     // Not after a redirect the audit did not follow: that address is not the page.
     if let Some(check) = cors_check

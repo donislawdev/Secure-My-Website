@@ -26,6 +26,7 @@ const DEPENDENCIES: &[(&str, &[&str])] = &[
             "flate2",
             "h3",
             "h3-quinn",
+            "hickory-resolver",
             "html5ever",
             "http",
             "quick-xml",

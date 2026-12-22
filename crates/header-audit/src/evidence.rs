@@ -116,6 +116,7 @@ impl ObservedSettings {
             "redirect" => rows_of(self.http_entry.as_ref(), |e| e.display_rows(language)),
             "reporting" => rows_of(self.reporting.as_ref(), |r| r.display_rows(language)),
             "securitytxt" => rows_of(self.security_txt.as_ref(), |s| s.display_rows(language)),
+            "caa" => rows_of(self.caa.as_ref(), |c| c.display_rows(language)),
             _ => Vec::new(),
         }
     }

@@ -1,5 +1,5 @@
 ---
-translatedFrom: 9ee9672cc8b4e1482a1e40a0e13da52c18aaaf07
+translatedFrom: aa0f59bf76e2ce5d357841f160014998dba24161
 title: Jak sprawdzić nagłówki bezpieczeństwa witryny
 seoTitle: "Jak sprawdzić nagłówki bezpieczeństwa witryny"
 description: "Trzy sposoby na sprawdzenie nagłówków bezpieczeństwa witryny: narzędzia deweloperskie przeglądarki, curl i program, który objaśnia każdy nagłówek i co poprawić."

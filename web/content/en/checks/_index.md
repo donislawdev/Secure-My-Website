@@ -1,9 +1,9 @@
 ---
-title: The twenty checks
+title: The twenty-one checks
 linkTitle: Checks
 seoTitle: "Security headers checked: HSTS, CSP, CORS, cookies and more"
 description: "The 20 security checks of Secure My Website: what each one reads, when it says To fix, and what to send instead. HSTS, CSP, CORS, cookies and more."
-lead: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers and its security.txt, and, when you turn it on, whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
+lead: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers, its security.txt and who its DNS lets issue certificates, and, when you turn it on, whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
 ---
 
 The checks run in this order, the same in the window, the command line and every report. Select one to see what the header does, when the program says it needs fixing, and a value to start from.

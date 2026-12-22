@@ -107,6 +107,7 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
                         | "cache"
                         | "redirect"
                         | "securitytxt"
+                        | "caa"
                         | "exposedfiles"
                 )
             })

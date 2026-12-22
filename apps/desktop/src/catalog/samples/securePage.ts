@@ -36,6 +36,11 @@ const results: Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKe
     detailKey: "detail.securityTxtLongExpiry",
     guidanceKey: "guidance.securityTxtLongExpiry",
   },
+  caa: {
+    status: "warning",
+    detailKey: "detail.caaUnreadable",
+    guidanceKey: "guidance.caaUnreadable",
+  },
 };
 
 const report: unknown = {
@@ -149,6 +154,18 @@ const report: unknown = {
           canonicalCount: 1,
           canonicalMatches: true,
           signed: true,
+        },
+      },
+    },
+    caa: {
+      host: "shop.example.test",
+      end: {
+        kind: "found",
+        records: {
+          domain: "example.test",
+          issue: { names: ["ca.example.test"], count: 1, unreadable: 1, conditions: true },
+          issueWildcard: { names: [], count: 0, unreadable: 0, conditions: false },
+          unknownCritical: false,
         },
       },
     },

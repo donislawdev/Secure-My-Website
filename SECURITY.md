@@ -45,11 +45,12 @@ These are the promises the project makes.
 **It connects only where you point it.** It sends a `GET` request to each address you enter and
 follows up to five redirects within the same site, or from `http://` to `https://` on the same host.
 It sends one `HEAD` request to `/` over HTTP/3 only when you turn that check on, and reads
-`robots.txt` and the sitemaps of the same site only when you ask it to find pages. There is no
-telemetry, no update check and no account. The GitHub and Donate buttons in the window hand your
-browser one of two fixed addresses, `https://github.com/donislawdev/Secure-My-Website` or
-`https://donislawdev.com/support/`, when you select one. The browser makes that connection, not the
-tool.
+`robots.txt` and the sitemaps of the same site only when you ask it to find pages. For an `https://`
+address it also asks the DNS servers this computer is set to use which certificate authorities may
+issue certificates for the host. There is no telemetry, no update check and no account. The GitHub
+and Donate buttons in the window hand your browser one of two fixed addresses,
+`https://github.com/donislawdev/Secure-My-Website` or `https://donislawdev.com/support/`, when you
+select one. The browser makes that connection, not the tool.
 
 **Certificates are always verified.** There is no switch that turns verification off, in the window
 or in the command line.
