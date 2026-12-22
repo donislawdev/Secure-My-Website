@@ -153,15 +153,18 @@ pub fn dns(data: &[u8]) {
     let lines: Vec<_> = rest.split(|byte| *byte == b'\n').collect();
     let texts = |name: &String| records(&lines, name, b" TXT ", |text| Some(text.to_vec()));
     let found = mail::look_up(&address, &mut |names| names.iter().map(texts).collect());
-    let issuers = caa::look_up(&address, |names| {
-        let one = |name: &String| records(&lines, name, b" CAA ", caa_record);
-        names.iter().map(one).collect()
-    });
     let mut report = plain_audit(&address);
     rules::mail::apply(&mut report.findings, &found);
-    rules::caa::apply(&mut report.findings, &issuers);
     report.settings.mail = Some(found);
-    report.settings.caa = Some(issuers);
+    // As in a scan, only a site over https is asked who may issue its certificate.
+    if address.scheme() == "https" {
+        let issuers = caa::look_up(&address, |names| {
+            let one = |name: &String| records(&lines, name, b" CAA ", caa_record);
+            names.iter().map(one).collect()
+        });
+        rules::caa::apply(&mut report.findings, &issuers);
+        report.settings.caa = Some(issuers);
+    }
     promises::every_report_opens_again(&address, report);
 }
 
@@ -248,9 +251,10 @@ pub fn exposed_files(data: &[u8]) {
     promises::every_report_opens_again(&address, report);
 }
 
-/// An address, and the security.txt found there.
+/// An address, and the security.txt found there. A scan asks for one only over https.
 pub fn security_txt(data: &[u8]) {
-    let Some((address, _, body)) = asked(data) else {
+    let asked = asked(data).filter(|(address, ..)| address.scheme() == "https");
+    let Some((address, _, body)) = asked else {
         return;
     };
     let mut file = address.clone();
