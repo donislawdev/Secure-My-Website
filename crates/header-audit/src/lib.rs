@@ -256,7 +256,7 @@ pub fn parse_target(input: &str) -> Result<Url, AuditError> {
 
 fn validate_http_target(mut url: Url) -> Result<Url, AuditError> {
     if !matches!(url.scheme(), "http" | "https")
-        || url.host_str().is_none()
+        || !url.host_str().is_some_and(domain_name::can_exist)
         || !url.username().is_empty()
         || url.password().is_some()
     {

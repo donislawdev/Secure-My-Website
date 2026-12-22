@@ -18,8 +18,11 @@ pub mod terminal;
 pub use crate::checks::weight;
 pub use crate::status_marks::{StatusMark, status_mark, status_marks};
 use crate::{
-    Finding, InspectionFailure, Report, Status, auth::RequestAuthentication, checks, scan::ScanRun,
-    text::Language,
+    Finding, InspectionFailure, Report, Status,
+    auth::RequestAuthentication,
+    checks,
+    scan::ScanRun,
+    text::{Language, is_hidden},
 };
 
 fn priority(status: Status) -> usize {
@@ -283,11 +286,12 @@ pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'s
     checks::note(finding.id, !rows.is_empty())
 }
 
-/// Replaces control characters, so a value can never move the cursor of a
-/// terminal or break the structure of a file. Line breaks are kept.
+/// Replaces the characters nobody sees, so a value can never move the cursor of a
+/// terminal, turn the text around it or break the structure of a file. Line breaks are
+/// kept.
 pub(crate) fn visible(text: &str) -> impl Iterator<Item = char> + '_ {
     text.chars().map(|ch| {
-        if ch.is_control() && ch != '\n' {
+        if is_hidden(ch) && ch != '\n' {
             '\u{fffd}'
         } else {
             ch
@@ -358,8 +362,8 @@ mod tests {
     }
 
     #[test]
-    fn control_characters_never_reach_the_output() {
-        let text: String = visible("a\u{1b}[31mb\r\nc\u{7}").collect();
-        assert_eq!(text, "a\u{fffd}[31mb\u{fffd}\nc\u{fffd}");
+    fn characters_nobody_sees_never_reach_the_output() {
+        let text: String = visible("a\u{1b}[31mb\r\nc\u{7}\u{202e}d").collect();
+        assert_eq!(text, "a\u{fffd}[31mb\u{fffd}\nc\u{fffd}\u{fffd}d");
     }
 }

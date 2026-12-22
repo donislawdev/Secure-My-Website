@@ -57,6 +57,12 @@ Notable changes to Secure My Website, newest first. The format follows
   README and the website now show a command for `--bearer-stdin` that works in PowerShell too.
 - When a file is not a report this version can open, the message says what to do next, also for a
   report that Windows PowerShell 5.1 saved with `>`, which is not the text the program printed.
+- A contact in security.txt is no longer shown when it holds invisible characters that make the text
+  after them read backwards. A site could use them to make one address look like another.
+- `--sitemap` checks the address before it shows it, so an address with hidden characters in it can
+  no longer change what your terminal displays.
+- An address whose host cannot exist, such as `https://shop..example/`, is refused at once with a
+  message about the address, instead of a failed connection.
 
 ## [0.3.0] - 2026-12-16
 

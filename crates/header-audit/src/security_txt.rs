@@ -7,6 +7,7 @@
 //! kept: the first contacts, the expiry as written, and counts.
 
 use crate::http_entry::{MAX_ADDRESS_BYTES, saved_address, shown};
+use crate::text::is_hidden;
 use crate::{
     AuditError, DEADLINE, MAX_REDIRECTS, client_builder, redirect_destination, tls,
     transport_error, validate_headers,
@@ -184,7 +185,7 @@ fn plain_text(headers: &http::HeaderMap) -> bool {
     !encoded && media.eq_ignore_ascii_case("text/plain") && charset_ok
 }
 
-fn read_file(bytes: &[u8], retrieved: &Url) -> SecurityTxtEnd {
+pub(crate) fn read_file(bytes: &[u8], retrieved: &Url) -> SecurityTxtEnd {
     if bytes.len() > MAX_FILE_BYTES {
         return SecurityTxtEnd::TooLarge {};
     }
@@ -261,9 +262,9 @@ fn contact_ok(value: &str) -> bool {
     Url::parse(value).is_ok_and(|url| url.scheme() != "http")
 }
 
-/// Contacts the report can show: no control characters, bounded.
+/// Contacts the report can show: bounded, and nothing in them is hidden.
 fn shown_value(value: &str) -> bool {
-    !value.is_empty() && value.len() <= MAX_FIELD_BYTES && !value.chars().any(char::is_control)
+    !value.is_empty() && value.len() <= MAX_FIELD_BYTES && !value.chars().any(is_hidden)
 }
 
 impl SecurityTxt {

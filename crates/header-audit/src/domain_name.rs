@@ -6,6 +6,9 @@ use reqwest::Url;
 /// Longest name in the DNS as text.
 pub(crate) const MAX_NAME_BYTES: usize = 253;
 
+/// Longest part of a name between two dots.
+const MAX_LABEL_BYTES: usize = 63;
+
 /// Top-level names nobody can register: reserved ones (RFC 6761, RFC 6762 with its
 /// appendix G, RFC 7686, RFC 9476) and `internal`, which ICANN set aside for private use.
 const PRIVATE_SUFFIXES: &[&str] = &[
@@ -24,6 +27,16 @@ const PRIVATE_SUFFIXES: &[&str] = &[
     "private",
     "test",
 ];
+
+/// Whether a host can have an address at all. In the DNS no part of a name is empty, so
+/// `shop..example` is a typing mistake. A full name may end with one dot.
+pub(crate) fn can_exist(host: &str) -> bool {
+    let name = host.strip_suffix('.').unwrap_or(host);
+    name.len() <= MAX_NAME_BYTES
+        && name
+            .split('.')
+            .all(|label| (1..=MAX_LABEL_BYTES).contains(&label.len()))
+}
 
 /// The host of `origin` without the dot a full name may end with.
 pub(crate) fn host(origin: &Url) -> String {
@@ -102,7 +115,35 @@ pub(crate) fn is_saved_name(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{Registered, is_public, registered};
+    use crate::parse_target;
     use reqwest::Url;
+
+    #[test]
+    fn an_address_whose_host_cannot_exist_is_refused() {
+        let part = "a".repeat(63);
+        let name = |last: usize| [&*part, &*part, &*part, &part[..last]].join(".");
+        for host in [
+            "shop.example",
+            "shop.example.",
+            "localhost",
+            "192.0.2.1",
+            "[::1]",
+        ] {
+            assert!(parse_target(host).is_ok(), "{host}");
+        }
+        assert!(parse_target(&name(61)).is_ok());
+        let long = [name(62), format!("{part}a.example")];
+        let empty = [
+            ".",
+            "..",
+            "shop..example",
+            ".shop.example",
+            "shop.example..",
+        ];
+        for host in empty.into_iter().chain(long.iter().map(String::as_str)) {
+            assert!(parse_target(host).is_err(), "{host}");
+        }
+    }
 
     #[test]
     fn the_registered_domain_follows_the_public_suffix_list() {
