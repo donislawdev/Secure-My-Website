@@ -1,7 +1,7 @@
 import { isSavedName } from "./domainName.ts";
 import { factRow, type FactRow } from "./factRow.ts";
 import { fill, type Translate } from "./i18n.ts";
-import { hasOnly, isCount, isRecord } from "./savedValues.ts";
+import { hasOnly, isCount, isOneOf, isRecord } from "./savedValues.ts";
 
 /** What happens to mail from a server the record does not name, as its text key ends. */
 const others = ["refused", "suspicious", "noOpinion", "allowed"] as const;
@@ -34,7 +34,7 @@ function isSpfRecord(value: unknown) {
   if (!isRecord(value)) return false;
   return (
     hasOnly(value, ["others", "lookups", "dependsOnMessage", "unanswered"]) &&
-    (value.others === null || others.some((known) => known === value.others)) &&
+    (value.others === null || isOneOf(value.others, others)) &&
     isCount(value.lookups) &&
     value.lookups <= maxLookups &&
     typeof value.dependsOnMessage === "boolean" &&

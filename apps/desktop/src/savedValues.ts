@@ -26,6 +26,14 @@ export const isErrorKey = (value: unknown): value is string =>
 export const isErrorWithText = (value: unknown): value is string =>
   typeof value === "string" && value.startsWith("error.") && Object.hasOwn(en, value);
 
+/** Whether a value read from a report is one of the words it may be. */
+export function isOneOf<Word extends string>(
+  value: unknown,
+  words: readonly Word[],
+): value is Word {
+  return (words as readonly unknown[]).includes(value);
+}
+
 /** Whether nothing but `keys` was saved. */
 export function hasOnly(value: object, keys: readonly string[]) {
   return Object.keys(value).every((key) => keys.includes(key));

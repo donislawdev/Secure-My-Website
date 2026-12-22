@@ -7,6 +7,6 @@
 # Split the function first.
 #
 # The functions at the top today: python .github/scripts/shape_ceilings.py measure
-too-many-lines-threshold = 143
+too-many-lines-threshold = 138
 cognitive-complexity-threshold = 24
 excessive-nesting-threshold = 7

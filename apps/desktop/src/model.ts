@@ -1,7 +1,7 @@
 import en from "../../../resources/en.json" with { type: "json" };
 import { checkIds } from "./checks.ts";
 import { isObservedSettings, type ObservedSettings } from "./observedSettings.ts";
-import { isRecord } from "./savedValues.ts";
+import { isOneOf, isRecord } from "./savedValues.ts";
 export const statuses = ["pass", "warning", "review", "info", "notApplicable"] as const;
 export type FindingStatus = (typeof statuses)[number];
 
@@ -46,7 +46,7 @@ function isResponseContext(r: unknown): r is ResponseContext {
   if (!isRecord(r)) return false;
   return (
     (r.httpVersion === undefined ||
-      ["HTTP/0.9", "HTTP/1.0", "HTTP/1.1", "HTTP/2", "HTTP/3"].some((v) => v === r.httpVersion)) &&
+      isOneOf(r.httpVersion, ["HTTP/0.9", "HTTP/1.0", "HTTP/1.1", "HTTP/2", "HTTP/3"])) &&
     (r.authentication === "none" || r.authentication === "bearer") &&
     isOrigin(r.origin) &&
     typeof r.httpStatus === "number" &&
@@ -89,7 +89,7 @@ export function isReport(r: unknown): r is Report {
       (r.http3Probe === "requiresHttps"
         ? r.origin.startsWith("http:")
         : r.origin.startsWith("https:") &&
-          ["confirmed", "unconfirmed", "timedOut"].some((v) => v === r.http3Probe))) &&
+          isOneOf(r.http3Probe, ["confirmed", "unconfirmed", "timedOut"]))) &&
     typeof r.headerCount === "number" &&
     Number.isInteger(r.headerCount) &&
     r.headerCount >= 0 &&

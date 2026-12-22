@@ -1,7 +1,7 @@
 import { isSavedName, levels } from "./domainName.ts";
 import { factRow, type FactRow } from "./factRow.ts";
 import type { Translate } from "./i18n.ts";
-import { hasOnly, isErrorWithText, isRecord } from "./savedValues.ts";
+import { hasOnly, isErrorWithText, isOneOf, isRecord } from "./savedValues.ts";
 
 /** What hstspreload.org said about a host. */
 export interface PreloadList {
@@ -31,7 +31,7 @@ function isEnd(end: unknown, host: string) {
     case "failed":
       return hasOnly(end, ["kind", "key"]) && isErrorWithText(end.key);
     default:
-      return hasOnly(end, ["kind"]) && bare.some((kind) => kind === end.kind);
+      return hasOnly(end, ["kind"]) && isOneOf(end.kind, bare);
   }
 }
 

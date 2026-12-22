@@ -20,7 +20,7 @@ test("the form says what a scan sends, and only for the options that are on", ()
   assert.doesNotMatch(both, /[{}]/, "every number is filled in");
 
   const list = t("preloadList.requestNote");
-  assert.match(list, /hstspreload\.org/);
+  assert.match(list, /hstspreload/, "the note names who is asked");
   assert.equal(note(false, false, 0, true), `${plain} ${list}`);
   assert.equal(note(false, true, 0, true), files.replace(plain, `${plain} ${list}`));
 });

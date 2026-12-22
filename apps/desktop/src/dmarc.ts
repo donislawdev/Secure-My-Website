@@ -1,7 +1,7 @@
 import { levels } from "./domainName.ts";
 import { factRow, type FactRow } from "./factRow.ts";
 import { fill, type Translate } from "./i18n.ts";
-import { hasOnly, isCount, isRecord } from "./savedValues.ts";
+import { hasOnly, isCount, isOneOf, isRecord } from "./savedValues.ts";
 
 /** What a domain asks receivers to do with forged mail, as its text key ends. */
 const policies = ["none", "quarantine", "reject"] as const;
@@ -24,7 +24,7 @@ export type Dmarc =
   | { kind: "several"; count: number }
   | { kind: "unreadable" | "missing" | "noAnswer" };
 
-const isPolicy = (value: unknown) => value === null || policies.some((policy) => policy === value);
+const isPolicy = (value: unknown) => value === null || isOneOf(value, policies);
 
 function isDmarcRecord(value: unknown, asked: string) {
   if (!isRecord(value)) return false;

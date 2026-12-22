@@ -52,6 +52,7 @@ Notable changes to Secure My Website, newest first. The format follows
   page loads, violation reporting and security.txt.
 - When port 80 closes the connection without an answer, the desktop app no longer calls the state
   of the redirect undetermined.
+- When a page loads its files from one folder, the command line no longer says "Asking 1 folders".
 
 ## [0.3.0] - 2026-12-16
 
