@@ -1,5 +1,6 @@
 import { Row, Section, type CatalogProps } from "../Frame";
 import { liveReport, verdicts } from "../samples/reports.ts";
+import { securePage } from "../samples/securePage.ts";
 import { longest, longOrigin } from "../samples/texts.ts";
 import { noop } from "../samples/window.ts";
 import { useOpenRows } from "../../audit/CheckList";
@@ -14,6 +15,7 @@ import { Tag } from "../../ui/Tag";
 /** What a result is made of. The problems to start with open the checks below them. */
 export function ResultParts({ t, language }: CatalogProps) {
   const rows = useOpenRows();
+  const secureRows = useOpenRows();
   const longDetail = longest(language, "detail.");
   return (
     <>
@@ -73,6 +75,15 @@ export function ResultParts({ t, language }: CatalogProps) {
           findings={liveReport.findings}
           settings={liveReport.settings ?? null}
           rows={rows}
+          t={t}
+        />
+      </Section>
+
+      <Section name="Checks of a page read over HTTPS: its HTML, the redirect from http:// and security.txt">
+        <ChecksPanel
+          findings={securePage.findings}
+          settings={securePage.settings ?? null}
+          rows={secureRows}
           t={t}
         />
       </Section>

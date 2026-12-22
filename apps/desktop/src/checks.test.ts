@@ -3,8 +3,11 @@ import { test } from "node:test";
 import file from "../../../resources/checks.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import catalogFixture from "./catalog/fixture-report.json" with { type: "json" };
+import { liveReport } from "./catalog/samples/reports.ts";
+import { securePage } from "./catalog/samples/securePage.ts";
 import { checkIds, evidenceNote, resultOf } from "./checks.ts";
-import { isObservedSettings, settingState } from "./observedSettings.ts";
+import type { Report } from "./model.ts";
+import { isObservedSettings, settingRows, settingState } from "./observedSettings.ts";
 
 const english: Record<string, string> = en;
 
@@ -51,4 +54,29 @@ test("the window shows the note of every check that has one", () => {
   }
   assert.equal(evidenceNote("mixed", 2), "mixed.scope");
   assert.equal(checkIds.length, new Set(checkIds).size);
+});
+
+/** Checks that the component catalogue never shows with something found. */
+const withoutExample = (reports: readonly Report[]) =>
+  checkIds.filter((id) =>
+    reports.every(
+      ({ settings }) =>
+        settingRows(id, settings, (key) => english[key] ?? key).length === 0 &&
+        (id !== "permissions" || !settings.permissionPolicies),
+    ),
+  );
+
+test("the component catalogue shows what every check found", () => {
+  assert.deepEqual(withoutExample([liveReport, securePage]), []);
+  assert.deepEqual(withoutExample([liveReport]), [
+    "https",
+    "hsts",
+    "referrer",
+    "mixed",
+    "integrity",
+    "cspload",
+    "reporting",
+    "redirect",
+    "securitytxt",
+  ]);
 });

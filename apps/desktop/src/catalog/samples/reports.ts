@@ -1,4 +1,4 @@
-import fixture from "../fixture-report.json";
+import fixture from "../fixture-report.json" with { type: "json" };
 import { summary } from "../../audit/summary.ts";
 import { isReport, statuses, type Finding, type Report } from "../../model.ts";
 import type { ScanRun } from "../../scan.ts";
