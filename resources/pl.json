@@ -1567,6 +1567,7 @@
   "detail.framingCspAny": "CSP frame-ancestors pozwala każdej stronie (*, http: albo https:) pokazać tę stronę w ramce, a przeglądarka ignoruje wtedy X-Frame-Options.",
   "detail.framingCspUncertain": "Nie da się odczytać CSP, więc badanie nie wie, czy inne strony mogą pokazać tę stronę w ramce, nawet gdy jest X-Frame-Options.",
   "detail.framingCspLimited": "CSP jest za długa albo ma za dużo reguł, żeby badanie mogło ją odczytać, więc ochrony przed ramkami nie dało się ocenić.",
+  "error.importUtf16": "Ten raport jest zapisany jako tekst UTF-16. Robi tak Windows PowerShell, gdy > zapisuje to, co wypisał program. Zapisz raport jeszcze raz opcją --output z nazwą pliku.",
   "import.opening": "Otwieranie zapisanego raportu...",
   "error.importRead": "Nie można odczytać raportu. Wybierz zwykły plik, do którego masz dostęp.",
   "error.importInvalid": "Ta wersja nie może otworzyć tego pliku jako raportu. Plik może być uszkodzony lub niepełny albo zapisała go inna wersja programu. Zbadaj adresy jeszcze raz i zapisz nowy raport JSON.",
