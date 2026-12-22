@@ -72,7 +72,7 @@ fn table() -> &'static Table {
 }
 
 fn results() -> &'static HashMap<&'static str, Known> {
-    static RESULTS: OnceLock<HashMap<&'static str, Known>> = OnceLock::new();
+    static RESULTS: OnceLock<HashMap<&str, Known>> = OnceLock::new();
     RESULTS.get_or_init(|| {
         let table = table();
         let of_checks = table
@@ -99,7 +99,7 @@ fn results() -> &'static HashMap<&'static str, Known> {
 
 /// Every check of an audit, in the order the audit reports them.
 pub fn check_ids() -> &'static [&'static str] {
-    static IDS: OnceLock<Vec<&'static str>> = OnceLock::new();
+    static IDS: OnceLock<Vec<&str>> = OnceLock::new();
     IDS.get_or_init(|| table().checks.iter().map(|check| &*check.id).collect())
 }
 

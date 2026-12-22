@@ -53,7 +53,7 @@ function InteractiveResult({
   imported?: boolean;
   initialAccepted?: readonly AcceptedWarning[];
 }) {
-  const [selected, select] = useState(0);
+  const [selected, setSelected] = useState(0);
   const accepted = useAcceptedWarnings(initialAccepted);
   return (
     <AuditScreen
@@ -62,7 +62,7 @@ function InteractiveResult({
       accepted={accepted}
       audit={auditState({
         form: { targets: rowsOf(scan) },
-        result: { scan, imported, selected, select },
+        result: { scan, imported, selected, select: setSelected },
       })}
       language={language}
       exporting={false}

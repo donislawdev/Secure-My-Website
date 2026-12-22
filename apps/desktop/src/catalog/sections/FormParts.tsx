@@ -13,23 +13,15 @@ import { Panel } from "../../ui/Panel";
 /** The paths the user adds to the exposed files. */
 export function OwnPaths({ t }: CatalogProps) {
   return (
-    <>
-      <Section name="Your paths for exposed files: none, opening, a list from the longest file name, every error, disabled">
-        <FormGrid>
-          {ownPathsStates.map(([name, state, disabled]) => (
-            <FormRow key={name} label={t("exposedFiles.own")}>
-              <OwnPathsField
-                state={state}
-                disabled={disabled}
-                onOpen={noop}
-                onRemove={noop}
-                t={t}
-              />
-            </FormRow>
-          ))}
-        </FormGrid>
-      </Section>
-    </>
+    <Section name="Your paths for exposed files: none, opening, a list from the longest file name, every error, disabled">
+      <FormGrid>
+        {ownPathsStates.map(([name, state, disabled]) => (
+          <FormRow key={name} label={t("exposedFiles.own")}>
+            <OwnPathsField state={state} disabled={disabled} onOpen={noop} onRemove={noop} t={t} />
+          </FormRow>
+        ))}
+      </FormGrid>
+    </Section>
   );
 }
 

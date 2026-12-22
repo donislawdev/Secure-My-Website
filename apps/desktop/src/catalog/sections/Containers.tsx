@@ -150,13 +150,11 @@ export function Actions({ t, language }: CatalogProps) {
 /** What differs between the addresses of one scan. */
 export function Differences({ t }: CatalogProps) {
   return (
-    <>
-      <Section name="Differences between addresses: some, none, every address in every group; nothing with one checked address">
-        <ScanDifferences scan={severalScan} t={t} />
-        <ScanDifferences scan={sameScan} t={t} />
-        <ScanDifferences scan={spreadScan} t={t} />
-        <ScanDifferences scan={oneCheckedScan} t={t} />
-      </Section>
-    </>
+    <Section name="Differences between addresses: some, none, every address in every group; nothing with one checked address">
+      <ScanDifferences scan={severalScan} t={t} />
+      <ScanDifferences scan={sameScan} t={t} />
+      <ScanDifferences scan={spreadScan} t={t} />
+      <ScanDifferences scan={oneCheckedScan} t={t} />
+    </Section>
   );
 }

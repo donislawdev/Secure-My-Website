@@ -62,39 +62,37 @@ export function Foundations({ t }: CatalogProps) {
 /** Every button in every state. */
 export function Buttons({ t }: CatalogProps) {
   return (
-    <>
-      <Section name="Buttons: primary, secondary, quiet; regular and large; disabled, busy, pressed, icon only">
-        {(["primary", "secondary", "quiet"] as const).map((variant) => (
-          <Row key={variant}>
-            <Button variant={variant}>{t("inspect.start")}</Button>
-            <Button variant={variant} icon="save">
-              {t("export.html")}
-            </Button>
-            <Button variant={variant} size="large">
-              {t("inspect.start")}
-            </Button>
-            <Button variant={variant} disabled>
-              {t("inspect.start")}
-            </Button>
-            <Button variant={variant} busy>
-              {t("inspect.running")}
-            </Button>
-            <Button variant={variant} pressed>
-              {t("checks.expandAll")}
-            </Button>
-            <Button variant={variant} icon="compare">
-              {t("compare.action")}
-            </Button>
-            <Button variant={variant} icon="close" labelHidden>
-              {t("scan.remove")}
-            </Button>
-            <Button variant={variant} size="large" icon="plus" labelHidden disabled>
-              {t("scan.add")}
-            </Button>
-          </Row>
-        ))}
-      </Section>
-    </>
+    <Section name="Buttons: primary, secondary, quiet; regular and large; disabled, busy, pressed, icon only">
+      {(["primary", "secondary", "quiet"] as const).map((variant) => (
+        <Row key={variant}>
+          <Button variant={variant}>{t("inspect.start")}</Button>
+          <Button variant={variant} icon="save">
+            {t("export.html")}
+          </Button>
+          <Button variant={variant} size="large">
+            {t("inspect.start")}
+          </Button>
+          <Button variant={variant} disabled>
+            {t("inspect.start")}
+          </Button>
+          <Button variant={variant} busy>
+            {t("inspect.running")}
+          </Button>
+          <Button variant={variant} pressed>
+            {t("checks.expandAll")}
+          </Button>
+          <Button variant={variant} icon="compare">
+            {t("compare.action")}
+          </Button>
+          <Button variant={variant} icon="close" labelHidden>
+            {t("scan.remove")}
+          </Button>
+          <Button variant={variant} size="large" icon="plus" labelHidden disabled>
+            {t("scan.add")}
+          </Button>
+        </Row>
+      ))}
+    </Section>
   );
 }
 
@@ -103,54 +101,52 @@ export function Fields({ t }: CatalogProps) {
   const [checked, setChecked] = useState(true);
   const [access, setAccess] = useState<"none" | "bearer">("bearer");
   return (
-    <>
-      <Section name="Fields: empty, filled, long, disabled, invalid, password; form grid with the longest labels">
-        <FormGrid>
-          <FormRow label={t("app.inputLabel")} htmlFor="c-empty" hint={t("app.requestNote")}>
-            <TextInput id="c-empty" data large placeholder={t("app.placeholder")} />
-          </FormRow>
-          <FormRow label={t("app.inputLabel")} htmlFor="c-long">
-            <TextInput id="c-long" data value={longOrigin} onChange={noop} />
-          </FormRow>
-          <FormRow label={t("auth.token")} htmlFor="c-secret" hint={t("auth.inputNote")}>
-            <TextInput id="c-secret" type="password" value="synthetic-token" onChange={noop} />
-          </FormRow>
-          <FormRow label={t("protocol.initialProbe")} htmlFor="c-disabled">
-            <TextInput id="c-disabled" data disabled value="https://example.test" onChange={noop} />
-          </FormRow>
-          <FormRow label={t("auth.mode")} labelId="c-access">
-            <SegmentedControl
-              name="c-access"
-              labelledBy="c-access"
-              value={access}
-              options={[
-                { value: "none", label: t("auth.none") },
-                { value: "bearer", label: t("auth.bearer") },
-              ]}
-              onChange={setAccess}
-            />
-          </FormRow>
-          <FormRow label={t("auth.mode")} labelId="c-access-off">
-            <SegmentedControl
-              name="c-access-off"
-              labelledBy="c-access-off"
-              value="none"
-              disabled
-              options={[
-                { value: "none", label: t("auth.none") },
-                { value: "bearer", label: t("auth.bearer") },
-              ]}
-              onChange={noop}
-            />
-          </FormRow>
-          <FormRow label={t("inspect.options")}>
-            <Checkbox checked={checked} label={t("protocol.option")} onChange={setChecked} />
-            <Checkbox checked={false} label={t("export.includeToken")} onChange={noop} />
-            <Checkbox checked disabled label={t("protocol.option")} onChange={noop} />
-          </FormRow>
-        </FormGrid>
-      </Section>
-    </>
+    <Section name="Fields: empty, filled, long, disabled, invalid, password; form grid with the longest labels">
+      <FormGrid>
+        <FormRow label={t("app.inputLabel")} htmlFor="c-empty" hint={t("app.requestNote")}>
+          <TextInput id="c-empty" data large placeholder={t("app.placeholder")} />
+        </FormRow>
+        <FormRow label={t("app.inputLabel")} htmlFor="c-long">
+          <TextInput id="c-long" data value={longOrigin} onChange={noop} />
+        </FormRow>
+        <FormRow label={t("auth.token")} htmlFor="c-secret" hint={t("auth.inputNote")}>
+          <TextInput id="c-secret" type="password" value="synthetic-token" onChange={noop} />
+        </FormRow>
+        <FormRow label={t("protocol.initialProbe")} htmlFor="c-disabled">
+          <TextInput id="c-disabled" data disabled value="https://example.test" onChange={noop} />
+        </FormRow>
+        <FormRow label={t("auth.mode")} labelId="c-access">
+          <SegmentedControl
+            name="c-access"
+            labelledBy="c-access"
+            value={access}
+            options={[
+              { value: "none", label: t("auth.none") },
+              { value: "bearer", label: t("auth.bearer") },
+            ]}
+            onChange={setAccess}
+          />
+        </FormRow>
+        <FormRow label={t("auth.mode")} labelId="c-access-off">
+          <SegmentedControl
+            name="c-access-off"
+            labelledBy="c-access-off"
+            value="none"
+            disabled
+            options={[
+              { value: "none", label: t("auth.none") },
+              { value: "bearer", label: t("auth.bearer") },
+            ]}
+            onChange={noop}
+          />
+        </FormRow>
+        <FormRow label={t("inspect.options")}>
+          <Checkbox checked={checked} label={t("protocol.option")} onChange={setChecked} />
+          <Checkbox checked={false} label={t("export.includeToken")} onChange={noop} />
+          <Checkbox checked disabled label={t("protocol.option")} onChange={noop} />
+        </FormRow>
+      </FormGrid>
+    </Section>
   );
 }
 

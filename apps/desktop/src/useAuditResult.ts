@@ -7,7 +7,7 @@ export function useAuditResult() {
   const [scan, setScan] = useState<ScanRun | null>(null);
   /** The scan came from a file, so it is read only. */
   const [imported, setImported] = useState(false);
-  const [selected, select] = useState(0);
+  const [selected, setSelected] = useState(0);
   const [comparison, setComparison] = useState<ScanComparison | null>(null);
   // Changes with every new result, so views keyed by it start fresh (closed rows).
   const [id, setId] = useState(0);
@@ -17,14 +17,14 @@ export function useAuditResult() {
     imported,
     /** The address of the scan whose result is open. */
     selected,
-    select,
+    select: setSelected,
     id,
     comparison,
     comparisonSides: comparisonSides(imported),
     show: (result: ScanRun, fromFile: boolean) => {
       setScan(result);
       setImported(fromFile);
-      select(0);
+      setSelected(0);
       setComparison(null);
       setId((last) => last + 1);
     },
