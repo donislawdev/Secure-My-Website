@@ -12,14 +12,9 @@ export function isTrustedTypesValues(values: unknown[]): values is string[] {
 
 export function trustedTypesNotes(values: string[], reportOnly: boolean) {
   const script = values.includes("value.cspTrustedTypesScript");
+  const applied = reportOnly ? "csp.trustedTypesReported" : "csp.trustedTypesRequired";
   return {
-    uses: [
-      !script
-        ? "csp.trustedTypesNoGroup"
-        : reportOnly
-          ? "csp.trustedTypesReported"
-          : "csp.trustedTypesRequired",
-    ],
+    uses: [script ? applied : "csp.trustedTypesNoGroup"],
     explanations: [
       ...(values.includes("value.cspTrustedTypesOther") ? ["csp.trustedTypesOther"] : []),
       ...(script ? ["csp.trustedTypesInput"] : []),

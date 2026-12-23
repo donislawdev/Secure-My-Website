@@ -1,5 +1,4 @@
-mod support;
-use support::*;
+use super::support::*;
 
 use header_audit::{
     CspHostSource, CspInventory, CspPolicy, ObservedSettings, PolicyList, Report, Status,

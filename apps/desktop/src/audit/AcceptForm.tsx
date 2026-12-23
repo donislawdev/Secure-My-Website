@@ -21,7 +21,7 @@ export function AcceptForm({
   initialErrors = {},
   onDone,
   t,
-}: {
+}: Readonly<{
   finding: Finding;
   acceptance: Acceptance;
   initial: AcceptDraft;
@@ -29,7 +29,7 @@ export function AcceptForm({
   initialErrors?: DraftErrors | undefined;
   onDone: () => void;
   t: Translate;
-}) {
+}>) {
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<DraftErrors>(initialErrors);
   const lastDayField = useRef<HTMLInputElement>(null);

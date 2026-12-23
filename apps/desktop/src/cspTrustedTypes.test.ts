@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspDetails, cspRows, isCspInventory } from "./cspSettings.ts";
+import { inBothModes, policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-trusted-types.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
 const name = "require-trusted-types-for";
-const policy = (values: string[]) => ({
-  directives: { [name]: values },
-  otherDirectives: false,
-  hostSources: {},
-  duplicateDirectives: {},
-});
+const policy = (values: string[]) => policyOf({ [name]: values });
 
 test("Trusted Types details distinguish recognized groups, errors and Report-Only", () => {
   for (const dictionary of [en, pl]) {
@@ -24,9 +20,7 @@ test("Trusted Types details distinguish recognized groups, errors and Report-Onl
         ...policy(c.values),
         duplicateDirectives: c.duplicates ? { [name]: c.duplicates } : {},
       };
-      const inventory: unknown = JSON.parse(
-        JSON.stringify({ enforced: { policies: [p] }, reportOnly: { policies: [p] } }),
-      );
+      const inventory: unknown = inBothModes([p]);
       assert.ok(isCspInventory(inventory), c.input);
       const details = cspDetails(inventory, t);
       const script = c.values.includes("value.cspTrustedTypesScript");
@@ -72,14 +66,7 @@ test("Trusted Types imports reject impossible categories and retain limits and m
     assert.equal(
       isCspInventory({
         enforced: {
-          policies: [
-            {
-              directives: { [other]: ["value.cspTrustedTypesScript"] },
-              otherDirectives: false,
-              hostSources: {},
-              duplicateDirectives: {},
-            },
-          ],
+          policies: [policyOf({ [other]: ["value.cspTrustedTypesScript"] })],
         },
       }),
       false,
@@ -118,16 +105,13 @@ test("Trusted Types imports reject impossible categories and retain limits and m
   }
   const full = {
     enforced: {
-      policies: Array.from({ length: 32 }, () => ({
-        directives: {
+      policies: Array.from({ length: 32 }, () =>
+        policyOf({
           [name]: ["value.cspTrustedTypesScript", "value.cspTrustedTypesOther"],
           "default-src": ["value.cspNone"],
           "script-src": ["value.cspSelf"],
-        },
-        otherDirectives: false,
-        hostSources: {},
-        duplicateDirectives: {},
-      })),
+        }),
+      ),
     },
   };
   assert.ok(isCspInventory(full));

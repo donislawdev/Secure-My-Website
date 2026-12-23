@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspDetails, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
@@ -29,14 +30,7 @@ test("CSP table separates declarations, selection and explanations without losin
       ],
     },
     reportOnly: {
-      policies: [
-        {
-          directives: { "script-src": ["value.cspEval"] },
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-      ],
+      policies: [policyOf({ "script-src": ["value.cspEval"] })],
     },
   };
   for (const dictionary of [en, pl]) {
@@ -118,19 +112,14 @@ test("CSP table keeps unavailable, empty, other-only and maximum saved policies 
   assert.ok(
     otherOnly.modes[0]!.policies[0]!.facts.some((f) => f.value === t("csp.otherDirectives")),
   );
-  const policy = {
-    directives: {
-      "default-src": [
-        "value.cspEval",
-        "value.cspWasmEval",
-        "value.cspUnsafeHashes",
-        "value.cspStrictDynamic",
-      ],
-    },
-    otherDirectives: false,
-    hostSources: {},
-    duplicateDirectives: {},
-  };
+  const policy = policyOf({
+    "default-src": [
+      "value.cspEval",
+      "value.cspWasmEval",
+      "value.cspUnsafeHashes",
+      "value.cspStrictDynamic",
+    ],
+  });
   const policies = Array.from({ length: 32 }, () => policy);
   const inventory: CspInventory = { enforced: { policies }, reportOnly: { policies } };
   assert.ok(isCspInventory(inventory));

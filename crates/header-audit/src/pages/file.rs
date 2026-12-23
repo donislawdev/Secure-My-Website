@@ -16,7 +16,7 @@ use crate::{
     text::is_hidden,
 };
 use reqwest::Url;
-use std::path::Path;
+use std::{ffi::OsStr, path::Path};
 
 /// Header names of a CSV column of addresses, compared without regard to case.
 const ADDRESS_HEADERS: [&str; 9] = [
@@ -41,7 +41,7 @@ pub fn read_pages_file(path: &Path) -> Result<FoundPages, PagesError> {
     })?;
     let extension = path
         .extension()
-        .and_then(|extension| extension.to_str())
+        .and_then(OsStr::to_str)
         .map(str::to_ascii_lowercase);
     parse_pages_file(&bytes, extension.as_deref())
 }

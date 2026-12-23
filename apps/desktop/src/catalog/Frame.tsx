@@ -11,7 +11,7 @@ export interface CatalogProps {
   language: Language;
 }
 
-export function Section({ name, children }: { name: string; children: ReactNode }) {
+export function Section({ name, children }: Readonly<{ name: string; children: ReactNode }>) {
   return (
     <section className="catalog__section" aria-label={name}>
       <h2 className="catalog__name">{name}</h2>
@@ -20,7 +20,7 @@ export function Section({ name, children }: { name: string; children: ReactNode 
   );
 }
 
-export function Row({ children }: { children: ReactNode }) {
+export function Row({ children }: Readonly<{ children: ReactNode }>) {
   return <div className="catalog__row">{children}</div>;
 }
 
@@ -30,10 +30,12 @@ export function Scene({
   children,
   t,
   language,
-}: CatalogProps & {
-  name: string;
-  children: ReactNode;
-}) {
+}: Readonly<
+  CatalogProps & {
+    name: string;
+    children: ReactNode;
+  }
+>) {
   return (
     <Section name={name}>
       <div className="catalog__scene">

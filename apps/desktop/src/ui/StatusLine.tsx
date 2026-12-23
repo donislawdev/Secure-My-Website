@@ -8,10 +8,10 @@ import "./status-line.css";
 export function StatusLine({
   error = false,
   children,
-}: {
+}: Readonly<{
   error?: boolean | undefined;
   children: ReactNode;
-}) {
+}>) {
   return (
     <p
       role={error ? "alert" : "status"}

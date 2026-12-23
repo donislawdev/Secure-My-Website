@@ -316,21 +316,21 @@ function cspSummary(finding: Finding, csp: CspInventory, t: Translate) {
     : counts;
 }
 
-const transportDetails = [
+const transportDetails = new Set([
   "detail.https",
   "detail.httpsAfterHttp",
   "detail.certificateRenewalDue",
   "detail.certificateEndsSoon",
   "detail.certificateChain",
   "detail.httpsOldTls",
-];
-const tlsVersions = ["value.tls10", "value.tls11", "value.tls12", "value.tls13"];
+]);
+const tlsVersions = new Set(["value.tls10", "value.tls11", "value.tls12", "value.tls13"]);
 
 /** The transport with its TLS version, when both are known. */
 function transportSummary(finding: Finding, { facts }: ObservedSettings, t: Translate) {
-  if (!transportDetails.includes(finding.detailKey)) return undefined;
+  if (!transportDetails.has(finding.detailKey)) return undefined;
   const version = facts.find((fact) => fact.labelKey === "fact.https.tls")?.valueKey;
-  if (!version || !tlsVersions.includes(version)) return undefined;
+  if (!version || !tlsVersions.has(version)) return undefined;
   return fill(t("observed.transportWithTls"), {
     transport: t(observedKey(finding)),
     version: t(version),

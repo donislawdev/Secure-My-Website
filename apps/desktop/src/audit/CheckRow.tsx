@@ -19,7 +19,7 @@ export function CheckRow({
   open,
   onToggle,
   children,
-}: {
+}: Readonly<{
   id: string;
   /** The head's own id, for a row that can be opened from elsewhere. */
   headId?: string | undefined;
@@ -30,7 +30,7 @@ export function CheckRow({
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
-}) {
+}>) {
   return (
     <li className={`check revealed status--${status}`}>
       <button

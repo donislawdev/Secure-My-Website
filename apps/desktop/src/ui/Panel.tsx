@@ -14,7 +14,7 @@ export function Panel({
   label,
   children,
   busy,
-}: {
+}: Readonly<{
   title?: ReactNode | undefined;
   titleLevel?: 1 | 2 | undefined;
   /** A Hint beside the title, for what the section is about. */
@@ -24,7 +24,7 @@ export function Panel({
   label?: string | undefined;
   children?: ReactNode | undefined;
   busy?: boolean | undefined;
-}) {
+}>) {
   const headingId = useId();
   const Heading = titleLevel === 1 ? "h1" : "h2";
   return (

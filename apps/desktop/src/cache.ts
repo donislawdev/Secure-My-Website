@@ -52,11 +52,16 @@ export interface CachePolicy {
   notes: CacheNote[];
 }
 
-const reuseWords: readonly unknown[] = ["notStored", "afterCheck", "perToken", "heuristic"];
+const reuseWords: ReadonlySet<unknown> = new Set([
+  "notStored",
+  "afterCheck",
+  "perToken",
+  "heuristic",
+]);
 
 function isReuse(value: unknown): value is CacheReuse {
   return (
-    reuseWords.includes(value) ||
+    reuseWords.has(value) ||
     (isRecord(value) &&
       Object.keys(value).length === 1 &&
       isDecimalSeconds(value.reuses) &&

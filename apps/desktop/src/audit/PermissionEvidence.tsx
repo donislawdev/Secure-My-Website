@@ -8,10 +8,10 @@ const columns = ["permissions.feature", "permissions.enforced", "permissions.rep
 export function PermissionEvidence({
   settings,
   t,
-}: {
+}: Readonly<{
   settings: PermissionPolicies;
   t: Translate;
-}) {
+}>) {
   return (
     <DataTable
       caption={t("check.permissions")}

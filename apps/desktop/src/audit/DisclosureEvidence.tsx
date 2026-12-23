@@ -16,10 +16,10 @@ const columns = [
 export function DisclosureEvidence({
   inventory,
   t,
-}: {
+}: Readonly<{
   inventory: DisclosureInventory;
   t: Translate;
-}) {
+}>) {
   return (
     <DataTable
       caption={t("check.disclosure")}

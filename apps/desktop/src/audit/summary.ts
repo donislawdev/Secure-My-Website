@@ -37,6 +37,15 @@ const tones: Record<string, FindingStatus> = {
 
 type SummaryInput = Pick<Report, "redirectStopped" | "httpStatus" | "findings">;
 
+/** The sentence for a report whose most serious warning is `first`. */
+function sentenceOf(report: SummaryInput, first: Finding | undefined): string {
+  // An audit that did not reach the page cannot say the page is in order.
+  if (report.redirectStopped) return "summary.redirectStopped";
+  if (report.httpStatus === 304) return "summary.notModified";
+  if (first) return weightOf(first.detailKey) >= seriousWeight ? "summary.fix" : "summary.minor";
+  return report.findings.some((f) => f.status === "review") ? "summary.review" : "summary.good";
+}
+
 /** `isAccepted` tells which warnings a project accepts. Without it, none is. */
 export function summary(
   report: SummaryInput,
@@ -44,19 +53,7 @@ export function summary(
 ): Summary {
   const warnings = byPriority(report.findings).filter((f) => f.status === "warning");
   const open = warnings.filter((f) => !isAccepted(f));
-  const first = warnings[0];
-  // An audit that did not reach the page cannot say the page is in order.
-  const sentenceKey = report.redirectStopped
-    ? "summary.redirectStopped"
-    : report.httpStatus === 304
-      ? "summary.notModified"
-      : first
-        ? weightOf(first.detailKey) >= seriousWeight
-          ? "summary.fix"
-          : "summary.minor"
-        : report.findings.some((f) => f.status === "review")
-          ? "summary.review"
-          : "summary.good";
+  const sentenceKey = sentenceOf(report, warnings[0]);
   return {
     sentenceKey,
     tone: tones[sentenceKey]!,

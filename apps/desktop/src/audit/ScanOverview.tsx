@@ -20,7 +20,7 @@ export function ScanOverview({
   status,
   onSelect,
   t,
-}: {
+}: Readonly<{
   scan: ScanRun;
   selected: number;
   actions?: ReactNode | undefined;
@@ -28,7 +28,7 @@ export function ScanOverview({
   status?: ReactNode | undefined;
   onSelect: (index: number) => void;
   t: Translate;
-}) {
+}>) {
   const total = scan.entries.length;
   const failed = scanFailures(scan);
   return (

@@ -18,12 +18,20 @@ import "./result.css";
  * Before the first result: what an inspection looks at, not an invented sample.
  * The checks are listed by name, and each icon tells what that check looks at.
  */
-export function EmptyResult({ t }: { t: Translate }) {
+export function EmptyResult({ t }: Readonly<{ t: Translate }>) {
   return (
     <Panel title={t("empty.title")} help={<Help t={t}>{t("empty.description")}</Help>}>
       <CheckCatalogue t={t} />
     </Panel>
   );
+}
+
+/** The one line a screen reader hears while the result is on its way. */
+function waitingText(run: Exclude<AuditRun, { kind: "idle" }>, t: Translate): string {
+  if (run.kind === "opening") return t("import.opening");
+  const { progress } = run;
+  if (progress === null || progress.total === 1) return t("waiting.one");
+  return fill(t("scan.progress"), { position: progress.position, total: progress.total });
 }
 
 /**
@@ -36,11 +44,11 @@ export function WaitingResult({
   run,
   onStop,
   t,
-}: {
+}: Readonly<{
   run: Exclude<AuditRun, { kind: "idle" }>;
   onStop: () => void;
   t: Translate;
-}) {
+}>) {
   const opening = run.kind === "opening";
   const { progress, startedAt, stopping } = opening
     ? { progress: null, startedAt: null, stopping: false }
@@ -65,13 +73,7 @@ export function WaitingResult({
         {/* Only this line is read aloud: the step and the clock change too often. */}
         <p className="waiting__status" role="status">
           <Spinner />
-          <span>
-            {opening
-              ? t("import.opening")
-              : several
-                ? fill(t("scan.progress"), { position: progress.position, total: progress.total })
-                : t("waiting.one")}
-          </span>
+          <span>{waitingText(run, t)}</span>
         </p>
         {facts.length > 0 && <Facts facts={facts} />}
         {several && (
@@ -91,13 +93,13 @@ export function FailedResult({
   position,
   probeKey,
   t,
-}: {
+}: Readonly<{
   error: string;
   /** The address the error is about, counted from one. */
   position?: number | null | undefined;
   probeKey: string | null;
   t: Translate;
-}) {
+}>) {
   return (
     <Callout tone="error" role="alert" title={t("app.errorTitle")}>
       <p>{position ? fill(t("scan.addressError"), { position, message: t(error) }) : t(error)}</p>
@@ -120,7 +122,7 @@ export function EntryFailurePanel({
   actions,
   status,
   t,
-}: {
+}: Readonly<{
   address: string;
   heading?: string | undefined;
   failure: EntryFailure;
@@ -128,7 +130,7 @@ export function EntryFailurePanel({
   /** What saving the report said last. */
   status?: ReactNode | undefined;
   t: Translate;
-}) {
+}>) {
   return (
     <Panel
       label={t("app.results")}

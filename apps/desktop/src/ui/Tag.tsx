@@ -5,9 +5,9 @@ import "./tag.css";
 export function Tag({
   children,
   tone = "neutral",
-}: {
+}: Readonly<{
   children: ReactNode;
   tone?: "neutral" | "accent" | "caution" | undefined;
-}) {
+}>) {
   return <span className={`tag tag--${tone}`}>{children}</span>;
 }

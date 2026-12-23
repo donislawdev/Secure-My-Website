@@ -186,19 +186,19 @@ export function cspSourceNotes(directives: Directives, t: Translate) {
   };
 }
 
-const broadSources = [
+const broadSources = new Set([
   "value.wildcard",
   "value.httpScheme",
   "value.httpsScheme",
   "value.dataScheme",
-];
+]);
 
 // Classify recorded URL declarations conservatively, without matching a target URL.
 function urlAssessmentKey(values: string[]): string {
   if (values.length === 1 && (values[0] === "value.emptyList" || values[0] === "value.cspNone"))
     return "csp.urlNoMatch";
   if (values.includes("value.otherExpressions")) return "csp.urlUnassessed";
-  if (values.some((key) => broadSources.includes(key))) return "csp.urlBroad";
+  if (values.some((key) => broadSources.has(key))) return "csp.urlBroad";
   if (values.includes("value.cspHosts")) return "csp.urlListed";
   if (
     values.includes("value.cspSelf") &&

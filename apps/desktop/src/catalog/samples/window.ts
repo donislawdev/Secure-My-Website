@@ -118,7 +118,9 @@ export function acceptedState(
   return { list: [...list], add: noop, remove: noop, load: noop, invalid, markInvalid: noop };
 }
 
-export function projectState(status: ProjectStatus = { kind: "hint" }, busy = false): ProjectFile {
+const hint: ProjectStatus = { kind: "hint" };
+
+export function projectState(status = hint, busy = false): ProjectFile {
   return { busy, status, open: async () => {}, save: async () => {} };
 }
 

@@ -14,12 +14,12 @@ export function Popover({
   icon,
   disabled = false,
   children,
-}: {
+}: Readonly<{
   label: string;
   icon?: IconName | undefined;
   disabled?: boolean | undefined;
   children: (close: () => void) => ReactNode;
-}) {
+}>) {
   const id = useId();
   const popover = usePopover();
   return (

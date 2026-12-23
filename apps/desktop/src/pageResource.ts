@@ -44,4 +44,7 @@ export const isInsecureList = (value: unknown, count: number) =>
   );
 
 export const describedResources = (list: PageResource[], t: Translate) =>
-  list.map((item) => `${item.address} (${t(`resource.${item.kind}`)})`);
+  list.map((item) => {
+    const kind = t(`resource.${item.kind}`);
+    return `${item.address} (${kind})`;
+  });

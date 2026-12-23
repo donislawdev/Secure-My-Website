@@ -8,7 +8,7 @@ import "./status.css";
  * triangle, a filled diamond, an outlined circle with "i", a filled circle with a
  * tick and an outlined circle with a dash (resources/status-marks.json).
  */
-export function StatusGlyph({ status }: { status: FindingStatus }) {
+export function StatusGlyph({ status }: Readonly<{ status: FindingStatus }>) {
   const shape = statusMarks.get(status)!;
   return (
     <svg
@@ -24,7 +24,7 @@ export function StatusGlyph({ status }: { status: FindingStatus }) {
 }
 
 /** The glyph and the status word together, in the status colour. */
-export function StatusLabel({ status, t }: { status: FindingStatus; t: Translate }) {
+export function StatusLabel({ status, t }: Readonly<{ status: FindingStatus; t: Translate }>) {
   return (
     <span className={`status-label status--${status}`}>
       <StatusGlyph status={status} />

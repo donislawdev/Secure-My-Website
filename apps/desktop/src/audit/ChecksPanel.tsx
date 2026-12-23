@@ -24,14 +24,14 @@ export function ChecksPanel({
   rows,
   acceptance,
   t,
-}: {
+}: Readonly<{
   findings: readonly Finding[];
   settings: ObservedSettings;
   rows: OpenRows;
   /** The project's accepted warnings, for a scan run from the form. */
   acceptance?: Acceptance | undefined;
   t: Translate;
-}) {
+}>) {
   const [foldedOpen, setFoldedOpen] = useState(false);
   const ordered = byPriority(findings);
   const groups = statusGroups.map((group) => ({
@@ -122,7 +122,11 @@ export function ChecksPanel({
 }
 
 /** The glyph, the words and the number of checks of one group. */
-function GroupTitle({ group, count, label }: { group: StatusGroup; count: number; label: string }) {
+function GroupTitle({
+  group,
+  count,
+  label,
+}: Readonly<{ group: StatusGroup; count: number; label: string }>) {
   return (
     <span className={`check-group__title status--${group.statuses[0]}`}>
       {group.statuses.map((status) => (

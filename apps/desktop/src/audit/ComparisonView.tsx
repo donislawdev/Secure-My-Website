@@ -42,7 +42,7 @@ function contextFacts(value: ResponseContext, t: Translate) {
   ];
 }
 
-function NewWarnings({ count, t }: { count: number; t: Translate }) {
+function NewWarnings({ count, t }: Readonly<{ count: number; t: Translate }>) {
   return (
     <Tag tone={count > 0 ? "caution" : "neutral"}>{fill(t("compare.newWarnings"), { count })}</Tag>
   );
@@ -53,11 +53,11 @@ function ContextSides({
   result,
   text,
   t,
-}: {
+}: Readonly<{
   result: ReportComparison;
   text: SideText;
   t: Translate;
-}) {
+}>) {
   return (
     <>
       <div className="comparison__sides">
@@ -79,13 +79,13 @@ function ChangeList({
   text,
   anchor,
   t,
-}: {
+}: Readonly<{
   result: ReportComparison;
   text: SideText;
   /** Keeps row ids unique when several addresses are on one screen. */
   anchor: string;
   t: Translate;
-}) {
+}>) {
   const rows = useOpenRows();
   return (
     <ul className="checks">
@@ -139,12 +139,12 @@ function EntryPanel({
   index,
   text,
   t,
-}: {
+}: Readonly<{
   entry: EntryComparison;
   index: number;
   text: SideText;
   t: Translate;
-}) {
+}>) {
   const rows = useOpenRows();
   const reports = entry.reports;
   return (
@@ -207,12 +207,12 @@ export function ComparisonView({
   sides: kind,
   onBack,
   t,
-}: {
+}: Readonly<{
   result: ScanComparison;
   sides: ComparisonSides;
   onBack: () => void;
   t: Translate;
-}) {
+}>) {
   const text = comparisonText[kind];
   const only = result.entries.length === 1 ? result.entries[0] : undefined;
   const reports = only?.reports;

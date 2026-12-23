@@ -11,9 +11,9 @@ function decoded(text: string): number[] {
   const bytes = [...new TextEncoder().encode(text)];
   const out: number[] = [];
   for (let index = 0; index < bytes.length; index++) {
-    const pair = String.fromCharCode(bytes[index + 1] ?? 0, bytes[index + 2] ?? 0);
+    const pair = String.fromCodePoint(bytes[index + 1] ?? 0, bytes[index + 2] ?? 0);
     if (bytes[index] === 0x25 && /^[0-9a-fA-F]{2}$/.test(pair)) {
-      out.push(parseInt(pair, 16));
+      out.push(Number.parseInt(pair, 16));
       index += 2;
     } else {
       out.push(bytes[index]!);
@@ -31,7 +31,7 @@ function isHarmful(path: string) {
       .at(-1) ?? "";
   const bytes = decoded(last);
   const end = bytes.indexOf(0x3b);
-  const name = String.fromCharCode(...(end === -1 ? bytes : bytes.slice(0, end)));
+  const name = String.fromCodePoint(...(end === -1 ? bytes : bytes.slice(0, end)));
   return name.toLowerCase() === "heapdump";
 }
 

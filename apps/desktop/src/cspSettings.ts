@@ -167,7 +167,7 @@ export function isCspInventory(value: unknown): value is CspInventory {
 // Preserve explicit ports, trailing dots and a missing scheme exactly as stored.
 function isHostSource(source: string, pathOmitted: boolean) {
   if (!source || (source === "*" && !pathOmitted) || source !== source.toLowerCase()) return false;
-  return /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:\*|(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?)(?::(?:[0-9]+|\*))?$/.test(
+  return /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:\*|(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?)(?::(?:\d+|\*))?$/.test(
     source,
   );
 }

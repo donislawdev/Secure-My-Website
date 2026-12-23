@@ -15,7 +15,7 @@ export function PageList({
   disabled,
   onToggle,
   t,
-}: {
+}: Readonly<{
   view: PageView;
   selected: ReadonlySet<number>;
   /** As many pages are chosen as one scan checks. */
@@ -23,7 +23,7 @@ export function PageList({
   disabled: boolean;
   onToggle: (index: number, on: boolean) => void;
   t: Translate;
-}) {
+}>) {
   return (
     <div className="page-list" role="group" aria-label={t("pages.listName")}>
       {view.sections.length === 0 && <p className="page-list__note">{t("pages.noMatch")}</p>}

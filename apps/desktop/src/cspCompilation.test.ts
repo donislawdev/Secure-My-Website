@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspRows, isCspInventory } from "./cspSettings.ts";
+import { inBothModes, policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-compilation-notes.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -22,24 +23,14 @@ test("CSP compilation categories preserve limits and independent modes", () => {
   const t = (key: string) => (en as Record<string, string>)[key] ?? key;
   const full = {
     enforced: {
-      policies: Array.from({ length: 32 }, () => ({
-        directives: {
+      policies: Array.from({ length: 32 }, () =>
+        policyOf({
           "default-src": ["value.cspSelf", "value.cspNone", "value.cspInline", "value.cspWasmEval"],
-        },
-        otherDirectives: false,
-        hostSources: {},
-        duplicateDirectives: {},
-      })),
+        }),
+      ),
     },
     reportOnly: {
-      policies: [
-        {
-          directives: { "script-src": ["value.cspEval"] },
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-      ],
+      policies: [policyOf({ "script-src": ["value.cspEval"] })],
     },
   };
   assert.ok(isCspInventory(full));
@@ -54,14 +45,7 @@ test("CSP compilation categories preserve limits and independent modes", () => {
     assert.equal(
       isCspInventory({
         enforced: {
-          policies: [
-            {
-              directives: { "script-src": values },
-              otherDirectives: false,
-              hostSources: {},
-              duplicateDirectives: {},
-            },
-          ],
+          policies: [policyOf({ "script-src": values })],
         },
       }),
       false,
@@ -74,23 +58,8 @@ test("CSP compilation details separate JavaScript and Wasm without mixing source
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases as Case[]) {
-      const policies = [
-        {
-          directives: c.directives,
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-        {
-          directives: { "script-src": ["value.cspNone"] },
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-      ];
-      const inventory: unknown = JSON.parse(
-        JSON.stringify({ enforced: { policies }, reportOnly: { policies } }),
-      );
+      const policies = [policyOf(c.directives), policyOf({ "script-src": ["value.cspNone"] })];
+      const inventory: unknown = inBothModes(policies);
       assert.ok(isCspInventory(inventory), c.input);
       const rows = cspRows(inventory, t);
       for (const mode of ["value.enforcement", "value.reportOnly"]) {
@@ -119,14 +88,7 @@ test("CSP compilation details separate JavaScript and Wasm without mixing source
       "unsupported",
       { policies: [] },
       {
-        policies: [
-          {
-            directives: { "script-src": ["value.otherExpressions"] },
-            otherDirectives: false,
-            hostSources: {},
-            duplicateDirectives: {},
-          },
-        ],
+        policies: [policyOf({ "script-src": ["value.otherExpressions"] })],
       },
     ]) {
       const inventory: unknown = { enforced: list };

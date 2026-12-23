@@ -7,14 +7,9 @@ export function isUpgradeValues(values: unknown[]): values is string[] {
 
 export function upgradeNotes(values: string[], reportOnly: boolean) {
   const argumentsPresent = values.includes("value.cspUpgradeArguments");
+  const requested = argumentsPresent ? "csp.upgradeReview" : "csp.upgradeRequested";
   return {
-    uses: [
-      reportOnly
-        ? "csp.upgradeIgnored"
-        : argumentsPresent
-          ? "csp.upgradeReview"
-          : "csp.upgradeRequested",
-    ],
+    uses: [reportOnly ? "csp.upgradeIgnored" : requested],
     explanations: [
       ...(argumentsPresent ? ["csp.upgradeArguments"] : []),
       ...(!reportOnly ? ["csp.upgradeTransport", "csp.upgradeFailure"] : []),

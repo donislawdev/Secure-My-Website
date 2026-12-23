@@ -30,7 +30,7 @@ export function AuditScreen({
   exporting,
   onExportBusy,
   t,
-}: {
+}: Readonly<{
   audit: Audit;
   project: ProjectFile;
   accepted: AcceptedWarningsState;
@@ -39,7 +39,7 @@ export function AuditScreen({
   exporting: boolean;
   onExportBusy: (busy: boolean) => void;
   t: Translate;
-}) {
+}>) {
   const { busy, run } = audit;
   const { scan, imported, id: resultId } = audit.result;
   const exporter = useReportExport(language, onExportBusy, resultId);
@@ -108,7 +108,7 @@ function Outcome({
   reveal,
   onCompare,
   t,
-}: {
+}: Readonly<{
   audit: Audit;
   accepting: ComponentProps<typeof ScanResult>["accepting"];
   exporter: ReturnType<typeof useReportExport>;
@@ -116,7 +116,7 @@ function Outcome({
   reveal: ReturnType<typeof useReveal>;
   onCompare: () => void;
   t: Translate;
-}) {
+}>) {
   const { failure, form, result } = audit;
   const { scan, comparison, imported } = result;
   if (!failure && !comparison && !scan) return <EmptyResult t={t} />;

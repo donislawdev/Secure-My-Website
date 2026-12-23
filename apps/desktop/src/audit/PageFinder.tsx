@@ -18,12 +18,12 @@ export function PageFinder({
   pages,
   disabled,
   t,
-}: {
+}: Readonly<{
   pages: PageSearch;
   /** Another operation of the window is running. */
   disabled: boolean;
   t: Translate;
-}) {
+}>) {
   const { status } = pages;
   const searching = status.kind === "searching";
   const off = disabled || pages.busy;

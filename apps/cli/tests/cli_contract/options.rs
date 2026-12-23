@@ -8,11 +8,17 @@ use std::process::Command;
 
 #[test]
 fn a_failed_https_audit_only_probes_the_entered_origin_when_requested() {
-    let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = tcp.local_addr().unwrap();
-    let udp = std::net::UdpSocket::bind(addr).unwrap();
+    // A port free for both. Windows keeps whole ranges of UDP ports for itself.
+    let (addr, udp) = std::iter::repeat_with(|| {
+        let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = tcp.local_addr().unwrap();
+        std::net::UdpSocket::bind(addr).ok().map(|udp| (addr, udp))
+    })
+    .take(20)
+    .flatten()
+    .next()
+    .unwrap();
     udp.set_nonblocking(true).unwrap();
-    drop(tcp);
     let url = format!("https://{addr}/private-canary");
     let run = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_secure-my-website"))

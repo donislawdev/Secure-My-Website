@@ -316,22 +316,22 @@ fn oversized_values_fail_closed_and_resources_cover_all_rule_messages() {
     );
     assert_eq!(validate_headers(&headers), Err(AuditError::HeadersLimit));
     let en: serde_json::Value =
-        serde_json::from_str(include_str!("../../../resources/en.json")).unwrap();
+        serde_json::from_str(include_str!("../../../../resources/en.json")).unwrap();
     let pl: serde_json::Value =
-        serde_json::from_str(include_str!("../../../resources/pl.json")).unwrap();
+        serde_json::from_str(include_str!("../../../../resources/pl.json")).unwrap();
     assert_eq!(
         en.as_object().unwrap().keys().collect::<Vec<_>>(),
         pl.as_object().unwrap().keys().collect::<Vec<_>>()
     );
     for part in [
-        include_str!("../src/rules.rs"),
-        include_str!("../src/rules/content_type.rs"),
-        include_str!("../src/rules/cors.rs"),
-        include_str!("../src/rules/csp.rs"),
-        include_str!("../src/rules/framing.rs"),
-        include_str!("../src/rules/referrer.rs"),
-        include_str!("../src/rules/renewal.rs"),
-        include_str!("../src/rules/redirect.rs"),
+        include_str!("../../src/rules.rs"),
+        include_str!("../../src/rules/content_type.rs"),
+        include_str!("../../src/rules/cors.rs"),
+        include_str!("../../src/rules/csp.rs"),
+        include_str!("../../src/rules/framing.rs"),
+        include_str!("../../src/rules/referrer.rs"),
+        include_str!("../../src/rules/renewal.rs"),
+        include_str!("../../src/rules/redirect.rs"),
     ]
     .into_iter()
     .flat_map(|source| source.split('"'))
@@ -364,8 +364,8 @@ fn every_text_key_is_written_once() {
         ["a"]
     );
     for (name, text) in [
-        ("en.json", include_str!("../../../resources/en.json")),
-        ("pl.json", include_str!("../../../resources/pl.json")),
+        ("en.json", include_str!("../../../../resources/en.json")),
+        ("pl.json", include_str!("../../../../resources/pl.json")),
     ] {
         assert_eq!(repeated_keys(text), Vec::<&str>::new(), "{name}");
     }

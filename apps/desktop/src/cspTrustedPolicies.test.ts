@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspDetails, cspRows, isCspInventory } from "./cspSettings.ts";
+import { inBothModes } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-trusted-policies.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -24,9 +25,7 @@ test("Trusted policy details retain names and distinguish creation rules in each
         ...policy(c.values, c.names),
         duplicateDirectives: c.duplicates ? { "trusted-types": c.duplicates } : {},
       };
-      const inventory: unknown = JSON.parse(
-        JSON.stringify({ enforced: { policies: [p] }, reportOnly: { policies: [p] } }),
-      );
+      const inventory: unknown = inBothModes([p]);
       assert.ok(isCspInventory(inventory), c.input);
       const details = cspDetails(inventory, t);
       for (const [index, mode] of ["enforced", "reportOnly"].entries()) {

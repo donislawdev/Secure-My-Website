@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspRows, isCspInventory } from "./cspSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-inline-notes.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -18,24 +19,11 @@ test("CSP inline explanations follow the selected list without merging permissio
     const prefix = t("csp.inlineOverride").split("{contexts}")[0]!;
     assert.notEqual(prefix, "csp.inlineOverride");
     for (const c of cases as InlineCase[]) {
-      const policy = {
-        directives: c.directives,
-        otherDirectives: false,
-        hostSources: {},
-        duplicateDirectives: {},
-      };
+      const policy = policyOf(c.directives);
       const inventory: unknown = JSON.parse(
         JSON.stringify({
           enforced: {
-            policies: [
-              policy,
-              {
-                directives: { "script-src": ["value.cspInline"] },
-                otherDirectives: false,
-                hostSources: {},
-                duplicateDirectives: {},
-              },
-            ],
+            policies: [policy, policyOf({ "script-src": ["value.cspInline"] })],
           },
           reportOnly: { policies: [policy] },
         }),
@@ -74,24 +62,10 @@ test("CSP inline explanations follow the selected list without merging permissio
     }
     const isolated = {
       enforced: {
-        policies: [
-          {
-            directives: { "script-src": ["value.cspInline"] },
-            otherDirectives: false,
-            hostSources: {},
-            duplicateDirectives: {},
-          },
-        ],
+        policies: [policyOf({ "script-src": ["value.cspInline"] })],
       },
       reportOnly: {
-        policies: [
-          {
-            directives: { "script-src": ["value.cspNonce"] },
-            otherDirectives: false,
-            hostSources: {},
-            duplicateDirectives: {},
-          },
-        ],
+        policies: [policyOf({ "script-src": ["value.cspNonce"] })],
       },
     };
     assert.ok(isCspInventory(isolated));

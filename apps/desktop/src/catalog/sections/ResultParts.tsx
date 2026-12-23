@@ -13,7 +13,7 @@ import { Facts } from "../../ui/Facts";
 import { Tag } from "../../ui/Tag";
 
 /** What a result is made of. The problems to start with open the checks below them. */
-export function ResultParts({ t, language }: CatalogProps) {
+export function ResultParts({ t, language }: Readonly<CatalogProps>) {
   const rows = useOpenRows();
   const secureRows = useOpenRows();
   const longDetail = longest(language, "detail.");

@@ -2,7 +2,7 @@
 
 use crate::support::{
     SCAN_PAGE, asks_for_action, audited_output, cli, cli_without_paths, complete_with_open_stdin,
-    refused_address, report_of, scan_bytes, serve_in_order, serve_recording,
+    refused_address, report_of, scan_bytes, serve_in_order,
 };
 
 #[test]
@@ -333,7 +333,7 @@ fn baseline_problems_stop_before_the_token_and_any_request() {
 fn a_baseline_of_several_addresses_matches_each_address() {
     let t = header_audit::text::english;
     static PAGES: [&str; 5] = [SCAN_PAGE; 5];
-    let (server, worker) = serve_recording(&PAGES);
+    let (server, worker) = serve_in_order(&PAGES);
     let directory = tempfile::tempdir().unwrap();
     let baseline = directory.path().join("baseline.json");
     let current = directory.path().join("current.json");

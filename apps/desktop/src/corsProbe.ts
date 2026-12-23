@@ -111,8 +111,7 @@ export function isCorsProbe(value: unknown): value is CorsProbe {
   const answers = p.answers as CorsAnswer[];
   const first = answers[0];
   return (
-    first !== undefined &&
-    first.test === "otherSite" &&
+    first?.test === "otherSite" &&
     answers.every(
       (answer, index) =>
         index === 0 || TESTS.indexOf(answers[index - 1]!.test) < TESTS.indexOf(answer.test),
@@ -129,6 +128,12 @@ const RESULTS = {
   redirect: "corsProbe.redirect",
   rateLimited: "corsProbe.rateLimited",
 } as const;
+
+/** What an answer says about reading by other sites. */
+function resultKey(result: Exclude<CorsResult, { kind: "failed" }>): string {
+  if (result.kind !== "allowed") return RESULTS[result.kind];
+  return result.credentials ? "corsProbe.allowedCredentials" : "corsProbe.allowed";
+}
 
 /** Why the requests after the last answer were not sent, or nothing when all of them were. */
 function whyNotTheRest(answers: readonly CorsAnswer[]): string | undefined {
@@ -150,15 +155,9 @@ export function corsProbeRows(probe: CorsProbe, t: (key: string) => string) {
         value: fill(t("corsProbe.noAnswer"), { origin: answer.origin, reason: t(result.key) }),
       };
     }
-    const shown =
-      result.kind === "allowed"
-        ? result.credentials
-          ? "corsProbe.allowedCredentials"
-          : "corsProbe.allowed"
-        : RESULTS[result.kind];
     let value = fill(t("corsProbe.answer"), {
       origin: answer.origin,
-      result: t(shown),
+      result: t(resultKey(result)),
       status: answer.status ?? "",
     });
     if (result.kind === "allowed" && !result.varyOrigin) value += ` ${t("corsProbe.noVary")}`;

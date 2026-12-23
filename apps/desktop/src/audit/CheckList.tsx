@@ -18,6 +18,7 @@ import {
   type ObservedSettings,
 } from "../observedSettings.ts";
 import { asksForAction } from "./status.ts";
+import { bringIntoView } from "./useReveal.ts";
 import "./checks.css";
 
 /** The id of a row's head, which `reveal` scrolls to and focuses. */
@@ -34,9 +35,7 @@ export function useOpenRows() {
     if (!revealed) return;
     const head = document.getElementById(rowHeadId(revealed.id));
     if (!head) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    head.closest("li")?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
-    head.focus({ preventScroll: true });
+    bringIntoView(head, head.closest("li") ?? head);
   }, [revealed]);
   return {
     open,
@@ -90,7 +89,7 @@ export function CheckList({
   acceptance,
   label,
   t,
-}: {
+}: Readonly<{
   findings: readonly Finding[];
   settings: ObservedSettings;
   open: ReadonlySet<string>;
@@ -100,7 +99,7 @@ export function CheckList({
   acceptance?: Acceptance | undefined;
   label: string;
   t: Translate;
-}) {
+}>) {
   return (
     <ul className="checks" aria-label={label}>
       {findings.map((finding) => (
@@ -129,19 +128,19 @@ function CheckDetails({
   settings,
   acceptance,
   t,
-}: {
+}: Readonly<{
   finding: Finding;
   settings: ObservedSettings;
   acceptance: Acceptance | undefined;
   t: Translate;
-}) {
+}>) {
   const permissionPolicies = finding.id === "permissions" ? settings.permissionPolicies : undefined;
   const csp = finding.id === "csp" ? settings.csp : undefined;
   const cookies = finding.id === "cookies" ? settings.cookies : undefined;
   const disclosure = finding.id === "disclosure" ? settings.disclosure : undefined;
-  const rows = permissionPolicies
-    ? []
-    : (csp ? settingFactRows : settingRows)(finding.id, settings, t);
+  // The policies of these two are shown below the facts, in tables of their own.
+  const rowsFor = csp ? settingFactRows : settingRows;
+  const rows = permissionPolicies ? [] : rowsFor(finding.id, settings, t);
   const facts = [
     { key: "state", label: t("finding.state"), value: t(settingState(finding, settings)) },
     ...rows,

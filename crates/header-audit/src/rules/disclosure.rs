@@ -13,7 +13,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::finding;
+use super::{finding, totals};
 use crate::{Finding, ObservedSettings, Status, text::Language};
 use reqwest::header::HeaderMap;
 use serde::{Deserialize, Serialize};
@@ -328,13 +328,12 @@ impl DisclosureInventory {
 
     /// The totals: distinct fields seen, and those over the report budget.
     pub fn summary_rows(&self, language: Language) -> Vec<(String, String)> {
-        let t = |key| language.text(key);
-        let mut rows = vec![(t("disclosure.fields").to_owned(), self.observed.to_string())];
-        let omitted = usize::from(self.observed) - self.records.len();
-        if omitted > 0 {
-            rows.push((t("disclosure.omitted").to_owned(), omitted.to_string()));
-        }
-        rows
+        totals(
+            language,
+            ["disclosure.fields", "disclosure.omitted"],
+            self.observed,
+            self.records.len(),
+        )
     }
 
     /// The totals, then each header with its value and meaning as lines.

@@ -8,11 +8,11 @@ export function AboutScreen({
   version,
   author,
   t,
-}: {
+}: Readonly<{
   version: string;
   author: string;
   t: Translate;
-}) {
+}>) {
   return (
     <>
       <Panel title={t("about.title")} titleLevel={1} description={t("about.lead")}>

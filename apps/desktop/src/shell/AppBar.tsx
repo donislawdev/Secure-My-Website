@@ -11,13 +11,13 @@ export function AppBar({
   locked,
   actions,
   t,
-}: {
+}: Readonly<{
   language: Language;
   onLanguage: (language: Language) => void;
   locked: boolean;
   actions: ReactNode;
   t: Translate;
-}) {
+}>) {
   return (
     <header className="app-bar">
       <div className="app-bar__brand">
@@ -40,7 +40,7 @@ export function AppBar({
 }
 
 /** The scrolling page under the bar, centred and limited to a readable width. */
-export function Page({ children, label }: { children: ReactNode; label: string }) {
+export function Page({ children, label }: Readonly<{ children: ReactNode; label: string }>) {
   return (
     <main className="page" aria-label={label}>
       <div className="page__content">{children}</div>

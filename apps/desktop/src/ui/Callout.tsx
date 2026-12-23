@@ -19,12 +19,12 @@ export function Callout({
   title,
   children,
   role,
-}: {
+}: Readonly<{
   tone?: CalloutTone | undefined;
   title?: ReactNode | undefined;
   children?: ReactNode | undefined;
   role?: "alert" | "status" | undefined;
-}) {
+}>) {
   return (
     <div className={`callout callout--${tone}`} role={role}>
       <span className="callout__icon">

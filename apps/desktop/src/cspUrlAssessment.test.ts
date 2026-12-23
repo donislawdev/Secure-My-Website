@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspDetails, cspRows, isCspInventory } from "./cspSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-url-assessments.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -58,12 +59,7 @@ test("CSP URL assessments do not invent restrictions for unavailable data", () =
     assert.ok(isCspInventory(inventory));
     assert.equal(cspRows(inventory, (key) => key).length, 1);
   }
-  const policy = {
-    directives: { "default-src": ["value.cspNone"] },
-    otherDirectives: false,
-    hostSources: {},
-    duplicateDirectives: {},
-  };
+  const policy = policyOf({ "default-src": ["value.cspNone"] });
   const policies = Array.from({ length: 32 }, () => policy);
   const inventory = { enforced: { policies }, reportOnly: { policies } };
   assert.ok(isCspInventory(inventory));

@@ -6,6 +6,34 @@ import type { ScanRun } from "../../scan.ts";
 if (!isReport(fixture)) throw new Error("The catalogue fixture is not a valid report");
 export const liveReport: Report = fixture;
 
+/** What a check answers, by the id of the check. */
+type Answers = Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKey">>;
+
+const withAnswers = (findings: readonly Finding[], answers: Answers): Finding[] =>
+  findings.map((finding) => ({ ...finding, ...answers[finding.id] }));
+
+const fixedAnswers: Answers = {
+  https: { status: "pass", detailKey: "detail.https", guidanceKey: "guidance.https" },
+  hsts: { status: "warning", detailKey: "detail.hstsMissing", guidanceKey: "guidance.hsts" },
+  cors: { status: "info", detailKey: "detail.corsMissing", guidanceKey: "guidance.cors" },
+  cookies: { status: "pass", detailKey: "detail.cookies", guidanceKey: "guidance.cookies" },
+  cache: {
+    status: "notApplicable",
+    detailKey: "detail.cacheRefused",
+    guidanceKey: "guidance.cacheRefused",
+  },
+  legacy: {
+    status: "pass",
+    detailKey: "detail.legacyXssOff",
+    guidanceKey: "guidance.legacyXssOff",
+  },
+  isolation: {
+    status: "pass",
+    detailKey: "detail.isolationIsolated",
+    guidanceKey: "guidance.isolationOpener",
+  },
+};
+
 /** The same synthetic site after fixes: most checks changed, one response context differs. */
 export const fixedReport: Report = {
   ...liveReport,
@@ -15,61 +43,7 @@ export const fixedReport: Report = {
   authentication: "bearer",
   httpStatus: 401,
   redirectsFollowed: 1,
-  findings: liveReport.findings.map((finding): Finding => {
-    switch (finding.id) {
-      case "https":
-        return {
-          ...finding,
-          status: "pass",
-          detailKey: "detail.https",
-          guidanceKey: "guidance.https",
-        };
-      case "hsts":
-        return {
-          ...finding,
-          status: "warning",
-          detailKey: "detail.hstsMissing",
-          guidanceKey: "guidance.hsts",
-        };
-      case "cors":
-        return {
-          ...finding,
-          status: "info",
-          detailKey: "detail.corsMissing",
-          guidanceKey: "guidance.cors",
-        };
-      case "cookies":
-        return {
-          ...finding,
-          status: "pass",
-          detailKey: "detail.cookies",
-          guidanceKey: "guidance.cookies",
-        };
-      case "cache":
-        return {
-          ...finding,
-          status: "notApplicable",
-          detailKey: "detail.cacheRefused",
-          guidanceKey: "guidance.cacheRefused",
-        };
-      case "legacy":
-        return {
-          ...finding,
-          status: "pass",
-          detailKey: "detail.legacyXssOff",
-          guidanceKey: "guidance.legacyXssOff",
-        };
-      case "isolation":
-        return {
-          ...finding,
-          status: "pass",
-          detailKey: "detail.isolationIsolated",
-          guidanceKey: "guidance.isolationOpener",
-        };
-      default:
-        return finding;
-    }
-  }),
+  findings: withAnswers(liveReport.findings, fixedAnswers),
 };
 
 /** A saved report that set no cookies, named no software and sent no outdated header, opened read only. */
@@ -79,7 +53,7 @@ const {
   legacy: _noLegacy,
   ...settingsWithoutLists
 } = liveReport.settings;
-const emptyLists: Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKey">> = {
+const emptyLists: Answers = {
   cookies: {
     status: "notApplicable",
     detailKey: "detail.cookiesNone",
@@ -103,7 +77,7 @@ export const savedReport: Report = {
     ...settingsWithoutLists,
     redirectTo: "https://login.shop.example.test/start",
   },
-  findings: fixedReport.findings.map((finding) => ({ ...finding, ...emptyLists[finding.id] })),
+  findings: withAnswers(fixedReport.findings, emptyLists),
 };
 
 /** An address that moved to another site, checked without a token. */
