@@ -1,7 +1,8 @@
 name: CodeQL
 
-# Reads the code for security mistakes: the programs, the window and these workflows. main
-# takes a change only when this found nothing serious in it (.github/rulesets/main.json).
+# Reads the code for security mistakes: the programs, the window and these workflows. What
+# it finds stands under Security and in the pull request. A merge does not wait for it, a
+# release does.
 #
 # The same languages and the same queries as the setup GitHub offers for it. A pull request
 # leaves out two things that cannot find anything new in it, and the runs on main do both:

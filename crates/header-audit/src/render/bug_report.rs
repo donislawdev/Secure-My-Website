@@ -471,7 +471,7 @@ fn scan_command(problem: &Problem) -> String {
 /// An address as one argument of a command, the same in sh and in PowerShell. Between
 /// double quotes, none of the characters kept here ends the quotes, starts an expression
 /// or a second command, or means a pattern to curl. Every other byte is percent-encoded,
-/// which names the same page. Only the square brackets around an IPv6 host stay.
+/// which names the same page. Square brackets stay only in the host, around an IPv6 address.
 ///
 /// A percent sign stays only in front of two hexadecimal digits, so that the Windows
 /// Command Prompt does not read `%USERNAME%` as a variable and send its value. It still
@@ -482,7 +482,12 @@ fn quoted(address: &str) -> String {
     let mut slashes = 0;
     let bytes = address.as_bytes();
     for (index, &byte) in bytes.iter().enumerate() {
-        slashes += usize::from(byte == b'/');
+        // The host ends at the third slash, or before it where a query or a fragment starts.
+        slashes = match byte {
+            b'/' => slashes + 1,
+            b'?' | b'#' => 3,
+            _ => slashes,
+        };
         let encodes = || {
             let digits = bytes.get(index + 1..index + 3);
             digits.is_some_and(|digits| digits.iter().all(u8::is_ascii_hexdigit))

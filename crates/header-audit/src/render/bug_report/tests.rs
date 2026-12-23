@@ -286,6 +286,12 @@ fn an_address_stays_one_argument_of_a_command() {
             "https://a.example/{a,b}[1-9]",
             "https://a.example/%7Ba,b%7D%5B1-9%5D",
         ),
+        // A host that ends without a slash.
+        ("https://a.example?a=[1-9]", "https://a.example?a=%5B1-9%5D"),
+        (
+            "https://a.example#[1-9]//[2]",
+            "https://a.example#%5B1-9%5D//%5B2%5D",
+        ),
         (
             "https://a.example/%USERNAME%",
             "https://a.example/%25USERNAME%25",

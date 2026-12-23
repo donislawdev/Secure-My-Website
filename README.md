@@ -856,13 +856,13 @@ cargo clippy --locked --workspace --lib --bins -- -D clippy::unwrap_used -D clip
 npm run desktop:build
 ```
 
-`main` takes changes only from a pull request whose checks passed. The run on macOS is the one a
-merge does not wait for, because GitHub often has no machine free for it, and a release does wait
-for it. Besides the ones above, Semgrep and CodeQL look for code that is known to be dangerous, two
-more checks refuse a dependency with a known vulnerability, and the workflows, the release scripts
-and the spelling have linters of their own. Every week the dependencies already in use are asked
-about again, because a vulnerability is often found long after the package was added. The files
-under `.github/workflows/` say what each check does and what makes it fail.
+`main` takes changes only from a pull request whose checks passed. A merge does not wait for two of
+them, and a release waits for both: the run on macOS, because GitHub often has no machine free for
+it, and CodeQL. Besides the ones above, Semgrep and CodeQL look for code that is known to be
+dangerous, two more checks refuse a dependency with a known vulnerability, and the workflows, the
+release scripts and the spelling have linters of their own. Every week the dependencies already in
+use are asked about again, because a vulnerability is often found long after the package was added.
+The files under `.github/workflows/` say what each check does and what makes it fail.
 
 The window has a hidden catalogue of every control in every state, with long translations and
 extreme values. Start the built window with `--component-catalog`. A test fails on a colour, a size
