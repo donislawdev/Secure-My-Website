@@ -61,4 +61,4 @@ A strict policy can block scripts your page needs. Send the new policy as `Conte
 - `'unsafe-inline'` in `script-src`. It lets every inline script run, including an injected one. A nonce or a hash in the same list makes browsers ignore `'unsafe-inline'`.
 - `https:` or `*` in `script-src`. An injected script tag can still load code from any site.
 - Two policies from two places, such as the server and the application. Browsers enforce both, so a script must pass every one of them.
-- A `<meta>` policy in the page. The program reads headers only, so it does not see it.
+- `frame-ancestors`, `report-uri` or `sandbox` in a `<meta>` policy. Browsers ignore all three there, so send them in the header. The program reads both places.

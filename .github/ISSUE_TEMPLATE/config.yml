@@ -13,4 +13,4 @@ contact_links:
     about: Please report security issues privately, never as a public issue. SECURITY.md says what is in scope.
   - name: Read the honest limits first
     url: https://github.com/donislawdev/Secure-My-Website#honest-limits
-    about: One response per address, headers only, no JavaScript and no proxy. What the program does not do is written down in the README.
+    about: One page per address, no JavaScript, no sign-in through a browser and no proxy. What the program does not do is written down in the README.

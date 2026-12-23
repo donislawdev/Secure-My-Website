@@ -1,18 +1,18 @@
 ---
-translatedFrom: 26c15f807f191bbd08d64819f07a708bf979fb19
+translatedFrom: 9de20adcc3dc2b147140659397ec024cc98bf75b
 title: Uczciwe granice
 seoTitle: "Czego Secure My Website nie sprawdza"
 description: "Czego Secure My Website nie widzi: bez JavaScriptu, bez logowania przez przeglądarkę, bez proxy, do 20 stron i nie jest skanerem podatności."
 lead: "Narzędzie, które po cichu robi mniej, niż się wydaje, jest gorsze od takiego, które to mówi. Oto czego Secure My Website nie robi."
 ---
 
-## Jedna odpowiedź na adres, tylko nagłówki
+## Jedna strona na adres, bez przeglądarki
 
-Nie uruchamia JavaScriptu, nie klika po stronie i nie loguje się przez przeglądarkę. Nagłówka, który pojawia się dopiero po zalogowaniu, ani ciasteczka ustawianego przez skrypt nie widać. Dla API [token Bearer](/docs/bearer-token) daje odpowiedź po zalogowaniu.
+Czyta nagłówki i HTML strony takie, jakie przychodzą. Nie uruchamia JavaScriptu, nie klika po stronie i nie loguje się przez przeglądarkę. Nagłówka, który pojawia się dopiero po zalogowaniu, ani ciasteczka ustawianego przez skrypt nie widać. Dla API [token Bearer](/docs/bearer-token) daje odpowiedź po zalogowaniu.
 
 ## To, co deklaruje strona, a nie to, co zrobi przeglądarka
 
-Polityka może być poprawna na papierze, a mimo to psuć stronę albo zostać obejściem przez jej własny kod. CORS jest czytany ze zwykłego żądania, bez nagłówka `Origin` i bez żądania wstępnego. Wypróbuj zmianę w przeglądarce, zanim na niej polegniesz.
+Polityka może być poprawna na papierze, a mimo to psuć stronę albo zostać obejściem przez jej własny kod. Przy CORS pyta też tak, jak zapytałoby kilka innych witryn, ale nie wysyła żądania wstępnego. Wypróbuj zmianę w przeglądarce, zanim na niej polegniesz.
 
 ## To nie jest skaner podatności
 

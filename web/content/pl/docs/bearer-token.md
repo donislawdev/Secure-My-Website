@@ -1,5 +1,5 @@
 ---
-translatedFrom: d7c7ea7340c30e13ab618cf5889d7c1d8fc69414
+translatedFrom: 7524b074580509b82ca4da3c826e77557b802749
 title: Sprawdź API z tokenem Bearer
 linkTitle: Token Bearer
 seoTitle: "Nagłówki bezpieczeństwa API z tokenem Bearer"
@@ -9,7 +9,7 @@ lead: "Nagłówka, który pojawia się tylko dla zalogowanego użytkownika, nie 
 
 ## Użyj tokenu
 
-W oknie wybierz **{{< program "auth.bearer" >}}** w polu **{{< program "auth.mode" >}}** i wklej token do **{{< program "auth.token" >}}**, bez przedrostka `Bearer `. W wierszu poleceń mając token w pliku, przekaż ten plik do programu. To polecenie działa w PowerShellu, bash i zsh. W Wierszu polecenia Windows wpisz `type` zamiast `cat`:
+W oknie wybierz **{{< program "auth.bearer" >}}** w polu **{{< program "auth.mode" >}}** i wklej token do **{{< program "auth.token" >}}**, bez przedrostka `Bearer `. W wierszu poleceń, gdy token jest w pliku, przekaż ten plik do programu. To polecenie działa w PowerShellu, bash i zsh. W Wierszu polecenia Windows wpisz `type` zamiast `cat`:
 
 ```
 cat token.txt | secure-my-website https://api.example.com/account --bearer-stdin --json

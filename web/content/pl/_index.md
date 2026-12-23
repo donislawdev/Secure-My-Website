@@ -1,5 +1,5 @@
 ---
-translatedFrom: bd1d2e83b7278f23374642b46ff70917289abbbd
+translatedFrom: 9b0c55c54fe04bf1c1161f18aabfe8301dd55650
 title: Secure My Website
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa strony, z poprawkami"
 description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 20 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
@@ -59,7 +59,7 @@ promises:
   title: Bezpieczny dla Twoich własnych stron
   items:
     - title: Tylko zwykłe żądania
-      text: "Wysyła żądania `GET`, takie jak przeglądarka, gdy ktoś otwiera stronę, wpisuje jej adres z http:// albo szuka jej security.txt. Bez ładunków ataku, bez zgadywania haseł, bez szukania ukrytych stron."
+      text: "Pyta o stronę, o jej adres z http:// i o jej security.txt, a potem jeszcze raz o stronę tak, jak zapytałyby inne witryny. Bez ładunków ataku i bez zgadywania haseł. Plików, które nie powinny być publiczne, szuka tylko wtedy, gdy to włączysz."
     - title: Certyfikaty zawsze sprawdzane
       text: "Nie ma przełącznika, który wyłącza sprawdzanie certyfikatów. Token trafia tylko do wpisanych adresów HTTPS i nigdy nie idzie za przekierowaniem."
     - title: Bez konta i telemetrii

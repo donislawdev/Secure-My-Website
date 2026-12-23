@@ -28,7 +28,7 @@ body:
         Two things this project has decided. Saying so here saves you writing a proposal that was
         never going to be accepted.
       options:
-        - label: This is not about attacking a site. The program reads the headers a site sends to an ordinary request, and it does not try passwords, send attack payloads or look for hidden pages.
+        - label: This is not about attacking a site. The program sends ordinary requests and reads the answers. It does not try passwords or send attack payloads, and it looks for files that should not be public only when you turn that on.
           required: true
         - label: This does not need a grade or a score. Each result says what it means instead, and the most serious problems come first.
           required: true

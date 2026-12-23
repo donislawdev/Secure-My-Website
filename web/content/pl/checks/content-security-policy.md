@@ -1,5 +1,5 @@
 ---
-translatedFrom: e70ffcda6f86ce63fce30ff8c157e65f2be8a393
+translatedFrom: 9c21c3f05970eb31230587abb32feca755e7aac0
 title: Content-Security-Policy (CSP)
 linkTitle: Content-Security-Policy
 seoTitle: "Sprawdzenie CSP: czy Content-Security-Policy blokuje skrypt?"
@@ -62,4 +62,4 @@ Content-Security-Policy: script-src 'nonce-R4nd0m' 'strict-dynamic'; object-src 
 - `'unsafe-inline'` w `script-src`. Pozwala uruchomić każdy skrypt wbudowany, także wstrzyknięty. Nonce albo hash na tej samej liście sprawia, że przeglądarki pomijają `'unsafe-inline'`.
 - `https:` albo `*` w `script-src`. Wstrzyknięty znacznik skryptu nadal może załadować kod z dowolnej witryny.
 - Dwie polityki z dwóch miejsc, na przykład z serwera i z aplikacji. Przeglądarki egzekwują obie, więc skrypt musi przejść każdą z nich.
-- Polityka w znaczniku `<meta>` na stronie. Program czyta tylko nagłówki, więc jej nie widzi.
+- `frame-ancestors`, `report-uri` albo `sandbox` w polityce w znaczniku `<meta>`. Przeglądarki pomijają tam wszystkie trzy, więc wysyłaj je w nagłówku. Program czyta oba miejsca.

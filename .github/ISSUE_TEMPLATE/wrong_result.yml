@@ -9,8 +9,8 @@ body:
         means for visitors, so a check that calls a broken header In order, or a good one To fix,
         is a bug here until shown otherwise.
 
-        The program reads one response per address, headers only, without JavaScript and without
-        an `Origin` header. A result that differs from what a browser does after a script runs, or
+        The program reads the headers and the HTML of one page per address, without JavaScript and
+        without signing in. A result that differs from what a browser does after a script runs, or
         after you sign in, may be one of the honest limits in the README. Report it anyway if you
         are not sure.
   - type: dropdown
