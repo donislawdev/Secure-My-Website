@@ -74,7 +74,7 @@ export function socialPreview(report: Report, t: Translate): SocialPreview {
       {
         title: t("social.reports"),
         detail: list(
-          reportFormats.map((format) => t(`export.${format}`)),
+          [...reportFormats.map((format) => t(`export.${format}`)), t("social.bugReports")],
           t,
         ),
       },
