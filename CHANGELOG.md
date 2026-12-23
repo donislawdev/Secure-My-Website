@@ -80,6 +80,9 @@ intermediate certificate, session cookies that scripts can read and a CSP nonce 
   asks the site, and the requests for exposed files share one connection when the site has HTTP/2. A
   site that answers slowly is asked for up to four files at once, so a scan of it no longer runs out
   of time in the middle of the list.
+- The programs for macOS are about a third smaller.
+- The command line writes the result of a scan of many addresses faster, and filtering thousands of
+  found pages in the window takes less time.
 
 ### Fixed
 
