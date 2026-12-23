@@ -68,6 +68,9 @@ pub(crate) fn ipv6(host: &str) -> Answer<Ipv6Addr> {
     answers.into_iter().next().unwrap_or(Answer::Unknown)
 }
 
+/// A way to ask for several records at once, an answer for each question in its place.
+pub(crate) type Ask<'a> = dyn FnMut(&[(Kind, String)]) -> Vec<Answer<Vec<u8>>> + 'a;
+
 /// A kind of record whose data a check reads itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {

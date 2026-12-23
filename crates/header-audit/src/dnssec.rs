@@ -4,7 +4,7 @@
 //!
 //! The numbers and algorithms of the keys are compared, not the signatures.
 
-use crate::dns::{self, Answer, Kind};
+use crate::dns::{self, Answer, Ask, Kind};
 use crate::domain_name::{self, Registered, is_saved_name, levels};
 use crate::text::Language;
 use reqwest::Url;
@@ -60,10 +60,7 @@ pub(crate) fn probe(origin: &Url) -> Dnssec {
 }
 
 /// [`probe`] with any way to ask, so it can run without a network.
-pub(crate) fn look_up(
-    origin: &Url,
-    ask: &mut dyn FnMut(&[(Kind, String)]) -> Vec<Answer<Vec<u8>>>,
-) -> Dnssec {
+pub(crate) fn look_up(origin: &Url, ask: &mut Ask) -> Dnssec {
     let host = domain_name::host(origin);
     if !domain_name::is_public(origin) {
         return Dnssec {

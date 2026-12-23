@@ -118,7 +118,7 @@ fn only_a_record_meant_for_the_policy_is_judged() {
         end(&servers, &["v=spf1 -all"]),
         (MtaStsEnd::Missing {}, false)
     );
-    assert_eq!(end(&servers, &["v=spf1 -all", RECORD]).1, true);
+    assert!(end(&servers, &["v=spf1 -all", RECORD]).1);
     for record in [
         "v=STSv1",
         " v=STSv1; id=1;",

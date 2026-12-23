@@ -6,7 +6,7 @@
 //! The mail servers themselves are never connected to, so whether they offer encryption
 //! stays unknown.
 
-use crate::dns::{self, Answer, Kind};
+use crate::dns::{self, Answer, Ask, Kind};
 use crate::domain_name::{self, Registered, is_saved_name, levels};
 use crate::saved::{all_or_the_most, count};
 use crate::text::{Language, resource_key};
@@ -132,7 +132,7 @@ pub(crate) fn probe(origin: &Url) -> MtaSts {
 /// [`probe`] with any way to ask, so it can run without a network.
 pub(crate) fn look_up(
     origin: &Url,
-    ask: &mut dyn FnMut(&[(Kind, String)]) -> Vec<Answer<Vec<u8>>>,
+    ask: &mut Ask,
     file: &mut dyn FnMut(&str) -> Result<Vec<u8>, FileProblem>,
 ) -> MtaSts {
     let host = domain_name::host(origin);
