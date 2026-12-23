@@ -160,6 +160,11 @@ class Commands(unittest.TestCase):
             self.assertNotRegex(step, r"(?m)^\s+cache:")
             self.assertIn("package-manager-cache: false", step)
 
+    def test_only_a_pull_request_builds_without_optimization(self):
+        self.assertEqual(re.findall(r"(?m)^.*CARGO_PROFILE_.*$", self.text),
+                         ['          if [ "$EVENT" = pull_request ]; then '
+                          "export CARGO_PROFILE_RELEASE_OPT_LEVEL=0; fi"])
+
     def test_the_platforms_come_from_archives_toml_and_not_from_this_file(self):
         build = self.jobs["build"]
         self.assertIn("include: ${{ fromJSON(needs.check.outputs.platforms) }}", build)
