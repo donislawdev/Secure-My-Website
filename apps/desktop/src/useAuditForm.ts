@@ -11,6 +11,8 @@ export function useAuditForm() {
   const [pasteTruncated, setPasteTruncated] = useState(false);
   // The row an error is about, counted from one.
   const [invalidPosition, setInvalidPosition] = useState<number | null>(null);
+  // Counts the addresses put in from a result below, so each one brings the form into view.
+  const [revealId, setRevealId] = useState(0);
   const [authentication, setAuthentication] = useState<Authentication>("none");
   // The token stays in its field and never reaches React state.
   const tokenInput = useRef<HTMLInputElement>(null);
@@ -52,6 +54,14 @@ export function useAuditForm() {
     /** The rows to send. Empty ones are left out, and positions still count the rows on screen. */
     filled: rows.filled(targets),
     loadAddresses,
+    /** Puts an address in the field of the one it takes the place of. Nothing is sent. */
+    replaceAddress: (old: string, url: string) => {
+      const next = rows.replace(targets, old, url);
+      editTargets(next ?? targets, next === null);
+      setInvalidPosition(null);
+      setRevealId((id) => id + 1);
+    },
+    revealId,
     invalidPosition,
     /** Marks the row an error is about, counted from one, or clears the mark. */
     markInvalid: setInvalidPosition,

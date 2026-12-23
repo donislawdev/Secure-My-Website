@@ -503,7 +503,7 @@ fn write_notices(
             style.strong(out, &format!("{title}."))?;
             write!(out, " ")?;
         }
-        plain(out, notice.text)?;
+        plain(out, &notice.text)?;
         writeln!(out)?;
     }
     if let Some(origin) = final_origin_fact(page.final_origin, LANGUAGE) {

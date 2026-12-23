@@ -202,7 +202,7 @@ fn a_server_that_copies_any_origin_gets_one_get() {
             "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Credentials: true\r\n"
         ))
     });
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     assert_eq!(
         probe.answers,
         [CorsAnswer {
@@ -220,6 +220,25 @@ fn a_server_that_copies_any_origin_gets_one_get() {
     assert_eq!(asked(&requests_of), requests);
 }
 
+/// Only pages count, and each of them lists a nonce once however often its policy uses it.
+#[test]
+fn the_nonces_of_every_page_are_handed_over_beside_the_report() {
+    let (address, _) = server(|origin| {
+        if origin == "null" {
+            "HTTP/1.1 404 Not Found\r\nContent-Security-Policy: script-src 'nonce-error'\r\nContent-Length: 0\r\n\r\n"
+                .to_owned()
+        } else {
+            response(
+                "Content-Security-Policy: script-src 'nonce-same'; script-src-elem 'nonce-same'\r\n",
+            )
+        }
+    });
+    let asked = ask_all(&client(), &address);
+    assert_eq!(asked.nonces, ["'nonce-same'", "'nonce-same'"]);
+    let saved = serde_json::to_string(&asked.probe).unwrap();
+    assert!(!saved.contains("nonce"), "{saved}");
+}
+
 #[test]
 fn a_server_that_allows_only_null_is_asked_every_test() {
     let (address, origins) = server(|origin| {
@@ -229,7 +248,7 @@ fn a_server_that_allows_only_null_is_asked_every_test() {
             response("")
         }
     });
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     let results: Vec<_> = probe.answers.iter().map(|a| (a.test, &a.result)).collect();
     assert_eq!(
         results,
@@ -259,7 +278,7 @@ fn a_rate_limit_stops_the_requests_and_proves_nothing() {
             response("")
         }
     });
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     let results: Vec<_> = probe
         .answers
         .iter()
@@ -283,7 +302,7 @@ fn a_rate_limit_stops_the_requests_and_proves_nothing() {
             "HTTP/1.1 429 Too Many Requests\r\nAccess-Control-Allow-Origin: {origin}\r\nContent-Length: 0\r\n\r\n"
         )
     });
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     assert!(probe.answers[0].result.allows());
     assert!(probe.valid());
     assert_eq!(requests.try_iter().count(), 1, "requests after the 429");
@@ -294,7 +313,7 @@ fn redirects_and_closed_connections_are_recorded_not_followed() {
     let (address, origins) = server(|_| {
         "HTTP/1.1 302 Found\r\nLocation: /elsewhere\r\nContent-Length: 0\r\n\r\n".to_owned()
     });
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     assert_eq!(probe.answers.len(), 3);
     assert!(
         probe
@@ -308,7 +327,7 @@ fn redirects_and_closed_connections_are_recorded_not_followed() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = Url::parse(&format!("http://{}/", closed.local_addr().unwrap())).unwrap();
     drop(closed);
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     assert!(probe.answers.iter().all(|a| a.status.is_none()
         && matches!(&a.result, CorsResult::Failed { key } if key == "error.connection")));
     assert!(probe.valid());
@@ -321,7 +340,7 @@ fn the_preflight_asks_as_a_browser_does_and_sends_nothing_else() {
             "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Headers: Content-Type\r\n"
         ))
     });
-    let probe = ask_all(&client(), &address);
+    let probe = ask_all(&client(), &address).probe;
     let sent = requests.try_iter().last().unwrap().to_ascii_lowercase();
     assert!(sent.starts_with("options /page?q=1 http/1.1\r\n"), "{sent}");
     for line in [

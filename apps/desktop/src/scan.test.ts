@@ -142,6 +142,23 @@ test("address rows keep their identity, the limit and at least one field", () =>
   assert.equal(rows.add(full).length, maxScanAddresses);
 });
 
+test("an address takes the place of the one it stands for, then a blank field, then a new one", () => {
+  const rows = addressRows();
+  const old = "https://www.shop.test/";
+  const to = "https://shop.test/";
+  const urls = (list: ReturnType<typeof rows.replace>) => list?.map((row) => row.url);
+  // A report leaves out the query, and a field may hold one.
+  const list = rows.from(["https://a.test/", "https://www.shop.test/?id=1", "https://b.test/"]);
+  const replaced = rows.replace(list, old, to);
+  assert.deepEqual(urls(replaced), ["https://a.test/", to, "https://b.test/"]);
+  assert.equal(replaced![1]!.key, list[1]!.key);
+  assert.deepEqual(urls(rows.replace(rows.initial(), old, to)), [to]);
+  const changed = rows.from(["https://a.test/", "not an address"]);
+  assert.deepEqual(urls(rows.replace(changed, old, to)), ["https://a.test/", "not an address", to]);
+  const full = rows.from(Array.from({ length: maxScanAddresses }, (_, n) => `https://p.test/${n}`));
+  assert.equal(rows.replace(full, old, to), null);
+});
+
 test("a pasted list fills rows after the field, skipping comments, up to the limit", () => {
   const rows = addressRows();
   const list = rows.set(rows.add(rows.initial()), 1, "https://kept.test");

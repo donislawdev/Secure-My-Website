@@ -1,5 +1,8 @@
 use super::{Dnssec, DnssecEnd, key_number, look_up};
-use crate::dns::{Answer, Kind};
+use crate::{
+    dns::{Answer, Kind},
+    text::Language,
+};
 use reqwest::Url;
 
 /// The key of `dskey.example.com` in RFC 4034 section 5.4, whose number is 60485.
@@ -53,11 +56,11 @@ fn asked(parent: Vec<Vec<u8>>, own: Vec<Vec<u8>>) -> DnssecEnd {
     found("https://www.shop.dev/", parent, own).end
 }
 
-fn end(parent: Option<&[u16]>, own: Option<&[u16]>, matches: bool) -> DnssecEnd {
+fn end(parent: Option<&[u16]>, own: Option<&[u16]>, algorithms: &[u8]) -> DnssecEnd {
     DnssecEnd::Asked {
         parent: parent.map(<[u16]>::to_vec),
         own: own.map(<[u16]>::to_vec),
-        matches,
+        algorithms: algorithms.to_vec(),
     }
 }
 
@@ -70,13 +73,34 @@ fn the_number_of_a_key_is_the_one_of_the_standard() {
 
 #[test]
 fn a_named_key_fits_by_its_number_and_its_algorithm() {
-    let both = end(Some(&[60485]), Some(&[60485]), true);
+    let both = end(Some(&[60485]), Some(&[60485]), &[5]);
     assert_eq!(asked(vec![named(60485, 5)], vec![key(256, 5)]), both);
-    let other = end(Some(&[60485]), Some(&[60485]), false);
+    let other = end(Some(&[60485]), Some(&[60485]), &[]);
     assert_eq!(asked(vec![named(60485, 8)], vec![key(256, 5)]), other);
     // One of the named keys is enough, while keys are changed.
     let changing = asked(vec![named(60485, 5), named(12, 5)], vec![key(256, 5)]);
-    assert_eq!(changing, end(Some(&[12, 60485]), Some(&[60485]), true));
+    assert_eq!(changing, end(Some(&[12, 60485]), Some(&[60485]), &[5]));
+}
+
+#[test]
+fn every_algorithm_of_a_confirmed_key_is_named_once() {
+    let numbered = |algorithm| {
+        let key = key(256, algorithm);
+        (named(key_number(&key), algorithm), key)
+    };
+    let (parents, keys): (Vec<_>, Vec<_>) = [13, 8, 200].map(numbered).into_iter().unzip();
+    let end = asked([parents.clone(), parents].concat(), keys);
+    let DnssecEnd::Asked { algorithms, .. } = &end else {
+        panic!("{end:?}");
+    };
+    assert_eq!(algorithms, &[8, 13, 200]);
+    let saved = Dnssec {
+        domain: "shop.dev".into(),
+        end,
+    };
+    let rows = saved.display_rows(Language::En);
+    let names = "RSA with SHA-256, ECDSA P-256 with SHA-256, number 200";
+    assert_eq!(rows[3], ("dnssec.algorithms", names.to_owned()));
 }
 
 #[test]
@@ -86,22 +110,22 @@ fn records_that_name_no_key_of_the_domain_do_not_count() {
     protocol[2] = 1;
     let keys = vec![key(0, 5), protocol, vec![1, 0, 3, 5], key(256, 1)];
     let parents = vec![vec![1, 2, 3], named(60485, 1)];
-    assert_eq!(asked(parents, keys), end(Some(&[]), Some(&[]), false));
+    assert_eq!(asked(parents, keys), end(Some(&[]), Some(&[]), &[]));
 }
 
 #[test]
 fn an_answer_that_did_not_come_stays_unknown() {
     let shop = "https://shop.dev/";
     let silent = found(shop, Answer::Unknown, Answer::Unknown);
-    assert_eq!(silent.end, end(None, None, false));
+    assert_eq!(silent.end, end(None, None, &[]));
     let partly = found(
         shop,
         Answer::Records(vec![named(60485, 5)]),
         Answer::Unknown,
     );
-    assert_eq!(partly.end, end(Some(&[60485]), None, false));
+    assert_eq!(partly.end, end(Some(&[60485]), None, &[]));
     let unsigned = found(shop, Answer::Empty, Answer::Empty);
-    assert_eq!(unsigned.end, end(Some(&[]), Some(&[]), false));
+    assert_eq!(unsigned.end, end(Some(&[]), Some(&[]), &[]));
     let shared = found("https://shop.github.io/", Answer::Empty, Answer::Empty);
     let suffix = "github.io".to_owned();
     assert_eq!(shared.end, DnssecEnd::Shared { suffix });
@@ -116,10 +140,12 @@ fn an_answer_that_did_not_come_stays_unknown() {
 fn a_saved_check_that_contradicts_itself_is_refused() {
     let many: Vec<u16> = (0..11).collect();
     for end in [
-        end(Some(&[7]), Some(&[]), true),
-        end(None, Some(&[7]), true),
-        end(Some(&[9, 7]), Some(&[]), false),
-        end(Some(&many), Some(&[]), false),
+        end(Some(&[7]), Some(&[]), &[8]),
+        end(None, Some(&[7]), &[8]),
+        end(Some(&[9, 7]), Some(&[]), &[]),
+        end(Some(&many), Some(&[]), &[]),
+        end(Some(&[7]), Some(&[7]), &[13, 8]),
+        end(Some(&[7]), Some(&[7]), &[8, 8]),
         DnssecEnd::Shared {
             suffix: "github.io".into(),
         },

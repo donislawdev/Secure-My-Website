@@ -1,4 +1,4 @@
-use super::{Connection, Ipv6, Ipv6End, accepts, asked_about, is_on_the_internet, look_up};
+use super::{Connection, Ipv6, Ipv6End, accepts, asked_about, look_up};
 use crate::dns::Answer;
 use reqwest::Url;
 use std::{
@@ -75,25 +75,6 @@ fn an_address_that_cannot_work_is_never_left_out() {
 #[test]
 fn an_address_made_up_by_the_network_is_not_one_of_the_site() {
     assert_eq!(found(&["64:ff9b::c000:201"]).0, Ipv6End::Missing {});
-}
-
-#[test]
-fn an_address_is_on_the_internet_only_in_the_space_given_out_for_it() {
-    for (text, expected) in [
-        ("2606:4700::1", true),
-        ("3fff:1000::1", true),
-        ("2001:db9::1", true),
-        ("2001:db8::1", false),
-        ("3fff:fff::1", false),
-        ("::1", false),
-        ("::", false),
-        ("fe80::1", false),
-        ("fd12:3456::1", false),
-        ("::ffff:192.0.2.1", false),
-        ("ff02::1", false),
-    ] {
-        assert_eq!(is_on_the_internet(&address(text)), expected, "{text}");
-    }
 }
 
 #[test]

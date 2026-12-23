@@ -4,6 +4,10 @@
   "checks": [
     {
       "id": "https",
+      "note": {
+        "text": "https.scope",
+        "when": "evidence"
+      },
       "results": {
         "detail.cleartext": {
           "weight": 100,
@@ -15,10 +19,20 @@
           "state": "observed",
           "guidance": "guidance.certificateEndsSoon"
         },
+        "detail.certificateChain": {
+          "weight": 50,
+          "state": "observed",
+          "guidance": "guidance.certificateChain"
+        },
         "detail.certificateRenewalDue": {
           "weight": 10,
           "state": "observed",
           "guidance": "guidance.certificateRenewalDue"
+        },
+        "detail.httpsOldTls": {
+          "weight": 10,
+          "state": "observed",
+          "guidance": "guidance.httpsOldTls"
         },
         "detail.https": {
           "weight": 0,
@@ -145,6 +159,11 @@
           "state": "present",
           "guidance": "guidance.cspScriptKeywords"
         },
+        "detail.cspNonceRepeated": {
+          "weight": 20,
+          "state": "present",
+          "guidance": "guidance.cspNonceRepeated"
+        },
         "detail.cspScriptPartial": {
           "weight": 10,
           "state": "present",
@@ -155,10 +174,10 @@
           "state": "present",
           "guidance": "guidance.cspScriptKeywords"
         },
-        "detail.cspMultiple": {
-          "weight": 10,
+        "detail.cspBaseUri": {
+          "weight": 5,
           "state": "present",
-          "guidance": "guidance.cspMultiple"
+          "guidance": "guidance.cspBaseUri"
         },
         "detail.cspUncertain": {
           "weight": 2,
@@ -722,6 +741,11 @@
           "state": "present",
           "guidance": "guidance.cookiesUnencrypted"
         },
+        "detail.cookiesSession": {
+          "weight": 30,
+          "state": "present",
+          "guidance": "guidance.cookiesSession"
+        },
         "detail.cookiesReview": {
           "weight": 15,
           "state": "present",
@@ -859,6 +883,11 @@
           "state": "observed",
           "guidance": "guidance.redirectBroken"
         },
+        "detail.redirectRefused": {
+          "weight": 2,
+          "state": "observed",
+          "guidance": "guidance.redirectRefused"
+        },
         "detail.redirect": {
           "weight": 0,
           "state": "observed",
@@ -977,6 +1006,11 @@
         "when": "evidence"
       },
       "results": {
+        "detail.caaOtherIssuer": {
+          "weight": 10,
+          "state": "observed",
+          "guidance": "guidance.caaOtherIssuer"
+        },
         "detail.caaUnreadable": {
           "weight": 5,
           "state": "observed",
@@ -1035,6 +1069,11 @@
           "weight": 50,
           "state": "invalid",
           "guidance": "guidance.dnssecBroken"
+        },
+        "detail.dnssecOld": {
+          "weight": 5,
+          "state": "observed",
+          "guidance": "guidance.dnssecOld"
         },
         "detail.dnssecNotLinked": {
           "weight": 2,

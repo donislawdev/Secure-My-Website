@@ -85,6 +85,8 @@ export function isReport(r: unknown): r is Report {
   if (!isRecord(r) || !isResponseContext(r)) return false;
   return (
     isObservedSettings(r.settings) &&
+    // Only an audit that stopped at a redirect knows where it leads.
+    (r.redirectStopped || r.settings.redirectTo == null) &&
     (r.http3Probe === "notTested" ||
       (r.http3Probe === "requiresHttps"
         ? r.origin.startsWith("http:")

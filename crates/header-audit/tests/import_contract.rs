@@ -236,13 +236,17 @@ fn stored_settings_reject_unknown_keys_controls_and_unbounded_values() {
         json!({"corsOrigin":"https://user:secret@client.test"}),
         json!({"corsOrigin":"https://client.test/?secret"}),
         json!({"hsts":{"maxAgeSeconds":"18446744073709551616","includeSubdomains":true}}),
-        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"private-canary","sanNames":[]}}),
-        json!({"certificate":{"issuedUtc":"private-canary","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
-        json!({"certificate":{"issuedUtc":"2039-02-29T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
-        json!({"certificate":{"expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
-        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[],"issuerCommonName":"bad\ntext"}}),
-        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":["x.test/path"]}}),
-        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":null,"sanCounts":null}}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"private-canary","sanNames":[]}}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"private-canary","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"2039-02-29T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"certificate":{"chainIncomplete":false,"expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[],"issuerCommonName":"bad\ntext"}}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":["x.test/path"]}}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[],"issuerOrganization":"bad\ntext"}}),
+        json!({"certificate":{"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","sanNames":[]}}),
+        json!({"redirectTo":"https://client.test/?secret"}),
+        json!({"redirectTo":"/start"}),
+        json!({"certificate":{"chainIncomplete":false,"issuedUtc":"2039-10-01T00:00:00Z","expiresUtc":"2040-01-01T00:00:00Z","issuerCommonName":null,"sanCounts":null}}),
     ] {
         let mut input = r.clone();
         input["settings"]
@@ -643,7 +647,12 @@ fn isolation_policies_open_only_in_shapes_an_audit_produces() {
 fn checks_of_the_domain_open_only_in_shapes_an_audit_produces() {
     // The window reads the same file, and shows the same rows.
     let cases: Value = serde_json::from_str(include_str!("fixtures/domain-checks.json")).unwrap();
-    for (setting, check) in [("mtaSts", "mtasts"), ("dnssec", "dnssec"), ("ipv6", "ipv6")] {
+    for (setting, check) in [
+        ("mtaSts", "mtasts"),
+        ("dnssec", "dnssec"),
+        ("ipv6", "ipv6"),
+        ("oldTls", "https"),
+    ] {
         for case in cases[setting].as_array().unwrap() {
             let name = format!("{setting}: {}", case["name"]);
             let mut input = value();

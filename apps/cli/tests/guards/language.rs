@@ -242,6 +242,7 @@ fn prose_has_flat_hyphens_and_no_semicolons() {
 const QUOTED: &[&str] = &[
     "guidance.dmarcMissing",
     "guidance.dmarcUnreadable",
+    "guidance.httpsOldTls",
     "guidance.mtaStsRecord",
     "guidance.preloadListAtRisk",
     "guidance.redirectMissing",

@@ -19,13 +19,14 @@ A CAA record in the DNS of a domain names the certificate authorities that may i
 
 For an `https://` address, the program asks the DNS servers your computer is set to use, not the site, once per host in a scan. It asks about the host and each domain above it, so `www.example.com`, `example.com` and `com`. The nearest name that has any CAA record decides, the same way an authority reads them.
 
-The report keeps the name where the records were found and up to ten authorities for each kind of certificate. It leaves out the rest, such as the number of your account at an authority. Nothing is asked about an IP address or a name that only works inside a network.
+The report keeps the name where the records were found and up to ten authorities for each kind of certificate. It leaves out the rest, such as the number of your account at an authority. The program also compares the records with the authority that issued the certificate in use, by the [public list of authorities](https://www.ccadb.org/resources) that comes with it. An authority that is not on the list is not compared. Nothing is asked about an IP address or a name that only works inside a network.
 
 ## What the program says
 
 | Result | When |
 |---|---|
 | {{< status "warning" >}} | A record has a value that authorities cannot read, such as an address with `https://` or a name with a dot at the end. It allows nobody, so your next certificate may be refused. |
+| {{< status "review" >}} | The records name authorities, but not the one that issued the certificate in use, so it has to refuse to renew it. |
 | {{< status "review" >}} | There is no CAA record, the records limit nobody, or they allow nobody at all. |
 | {{< status "info" >}} | The DNS servers did not answer. |
 | {{< status "pass" >}} | The records name the authorities that may issue certificates. |

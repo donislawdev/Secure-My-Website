@@ -1,5 +1,5 @@
 ---
-translatedFrom: 3ea72c1c26b84215edc8042b95bb510d0678bdc8
+translatedFrom: cb5d4cb33c9fb47295ebc1156b2d94d6d9d7da5a
 title: Przekierowanie z HTTP na HTTPS
 linkTitle: Przekierowanie z HTTP na HTTPS
 seoTitle: "Przekierowanie z HTTP na HTTPS: port 80 i pierwszy krok"
@@ -27,6 +27,7 @@ Dla adresu `https://` program wysyła jedno żądanie do `http://` tego samego h
 |---|---|
 | {{< status "warning" >}} | `http://` odpowiada stroną i nie przenosi odwiedzających na HTTPS. |
 | {{< status "review" >}} | HTTPS pojawia się dopiero po kolejnym nieszyfrowanym kroku, pierwszy krok prowadzi na inny host albo przekierowania nie dało się przejść do końca. |
+| {{< status "review" >}} | `http://` odpowiada błędem, na przykład 403. Niektóre strony odmawiają programom, a przeglądarki przekierowują, więc otwórz adres w przeglądarce, żeby zobaczyć, co dostają odwiedzający. |
 | {{< status "pass" >}} | Pierwsza odpowiedź przenosi na HTTPS na tym samym hoście albo na porcie 80 nic nie odpowiada. |
 | {{< status "info" >}} | Port 80 nie odpowiedział na czas albo przyjmuje połączenie i zamyka je bez odpowiedzi. |
 | {{< status "notApplicable" >}} | Wpisano adres `http://`, który ocenia transport HTTPS, albo to badanie nie sprawdzało `http://`. |

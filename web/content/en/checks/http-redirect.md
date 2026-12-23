@@ -26,6 +26,7 @@ For an `https://` address, the program sends one request to `http://` of the sam
 |---|---|
 | {{< status "warning" >}} | `http://` answers with a page and does not move visitors to HTTPS. |
 | {{< status "review" >}} | HTTPS comes only after another unencrypted step, or the first step goes to another host, or the redirect could not be followed to the end. |
+| {{< status "review" >}} | `http://` answered with an error, such as 403. Some sites refuse programs and redirect browsers, so open the address in a browser to see what visitors get. |
 | {{< status "pass" >}} | The first answer moves visitors to HTTPS on the same host, or nothing answers on port 80. |
 | {{< status "info" >}} | Port 80 did not answer in time, or it takes the connection and closes it without an answer. |
 | {{< status "notApplicable" >}} | You entered an `http://` address, which HTTPS transport judges, or this run did not check `http://`. |

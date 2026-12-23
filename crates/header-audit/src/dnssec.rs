@@ -36,8 +36,9 @@ pub enum DnssecEnd {
         parent: Option<Vec<u16>>,
         /// The numbers of the keys of the domain, sorted. None without an answer.
         own: Option<Vec<u16>>,
-        /// One of the named keys is there.
-        matches: bool,
+        /// How the named keys that are there sign, by their IANA numbers. Empty when the
+        /// domain has none of them, or when one of the two did not answer.
+        algorithms: Vec<u8>,
     },
     /// An unsigned site under a name many sites share, such as github.io.
     Shared { suffix: String },
@@ -80,9 +81,9 @@ pub(crate) fn look_up(origin: &Url, ask: &mut Ask) -> Dnssec {
     let end = match shared_suffix {
         Some(suffix) if nothing(&parent) && nothing(&own) => DnssecEnd::Shared { suffix },
         _ => DnssecEnd::Asked {
-            matches: match (&parent, &own) {
-                (Some(parent), Some(own)) => parent.iter().any(|key| own.contains(key)),
-                _ => false,
+            algorithms: match (&parent, &own) {
+                (Some(parent), Some(own)) => algorithms(parent, own),
+                _ => Vec::new(),
             },
             parent: parent.map(numbers),
             own: own.map(numbers),
@@ -100,6 +101,40 @@ fn keys(answer: Answer<Vec<u8>>, read: fn(&[u8]) -> Option<Key>) -> Option<Vec<K
             Some(keys.filter(|key| key.algorithm != RSA_MD5).collect())
         }
     }
+}
+
+/// What the registry calls an algorithm.
+/// https://www.iana.org/assignments/dns-sec-alg-numbers/
+fn algorithm_name(number: u8, language: Language) -> String {
+    let key = match number {
+        3 => "dnssec.algorithm3",
+        5 => "dnssec.algorithm5",
+        6 => "dnssec.algorithm6",
+        7 => "dnssec.algorithm7",
+        8 => "dnssec.algorithm8",
+        10 => "dnssec.algorithm10",
+        12 => "dnssec.algorithm12",
+        13 => "dnssec.algorithm13",
+        14 => "dnssec.algorithm14",
+        15 => "dnssec.algorithm15",
+        16 => "dnssec.algorithm16",
+        _ => {
+            let number = number.to_string();
+            return language
+                .text("dnssec.algorithmOther")
+                .replace("{number}", &number);
+        }
+    };
+    language.text(key).to_owned()
+}
+
+fn algorithms(parent: &[Key], own: &[Key]) -> Vec<u8> {
+    let there = parent.iter().filter(|key| own.contains(key));
+    let mut algorithms: Vec<_> = there.map(|key| key.algorithm).collect();
+    algorithms.sort_unstable();
+    algorithms.dedup();
+    algorithms.truncate(MAX_KEYS);
+    algorithms
 }
 
 fn numbers(keys: Vec<Key>) -> Vec<u16> {
@@ -153,7 +188,11 @@ impl Dnssec {
     pub(crate) fn display_rows(&self, language: Language) -> Rows {
         let domain = ("dnssec.domain", self.domain.clone());
         match &self.end {
-            DnssecEnd::Asked { parent, own, .. } => {
+            DnssecEnd::Asked {
+                parent,
+                own,
+                algorithms,
+            } => {
                 let list = |keys: &Option<Vec<u16>>| match keys.as_deref() {
                     None => language.text("dnssec.notRead").to_owned(),
                     Some([]) => language.text("dnssec.none").to_owned(),
@@ -162,11 +201,19 @@ impl Dnssec {
                         keys.join(", ")
                     }
                 };
-                vec![
+                let mut rows = vec![
                     domain,
                     ("dnssec.parent", list(parent)),
                     ("dnssec.own", list(own)),
-                ]
+                ];
+                if !algorithms.is_empty() {
+                    let names = algorithms
+                        .iter()
+                        .map(|number| algorithm_name(*number, language));
+                    let names: Vec<_> = names.collect();
+                    rows.push(("dnssec.algorithms", names.join(", ")));
+                }
+                rows
             }
             DnssecEnd::Shared { suffix } => vec![domain, ("dnssec.suffix", suffix.clone())],
             DnssecEnd::NotPublic {} => Vec::new(),
@@ -185,8 +232,14 @@ impl Dnssec {
                 DnssecEnd::Asked {
                     parent,
                     own,
-                    matches,
-                } => sorted(parent) && sorted(own) && (!matches || some(parent) && some(own)),
+                    algorithms,
+                } => {
+                    sorted(parent)
+                        && sorted(own)
+                        && algorithms.len() <= MAX_KEYS
+                        && algorithms.windows(2).all(|pair| pair[0] < pair[1])
+                        && (algorithms.is_empty() || some(parent) && some(own))
+                }
                 DnssecEnd::Shared { suffix } => levels(&self.domain)[1..].contains(suffix),
                 DnssecEnd::NotPublic {} => true,
             }

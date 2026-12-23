@@ -98,6 +98,17 @@ impl BearerToken {
         self.0.clone()
     }
 
+    /// Whether an address a site sent holds the token, also with its signs percent-encoded.
+    /// Upper and lower case count as the same, which can only hide more.
+    pub(crate) fn is_in(&self, address: &str) -> bool {
+        let token = Zeroizing::new(self.for_file_export().to_ascii_lowercase());
+        let mut address = Zeroizing::new(address.to_ascii_lowercase());
+        for (written, sign) in [("%2b", "+"), ("%2f", "/"), ("%3d", "="), ("%7e", "~")] {
+            address = Zeroizing::new(address.replace(written, sign));
+        }
+        address.contains(token.as_str())
+    }
+
     pub(crate) fn for_file_export(&self) -> &str {
         // Construction enforces this prefix and an ASCII token.
         &self.0.to_str().expect("validated ASCII authorization")[7..]

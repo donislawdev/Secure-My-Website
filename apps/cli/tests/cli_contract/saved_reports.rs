@@ -185,22 +185,33 @@ fn saved_report_errors_do_not_echo_paths_or_file_content() {
 
 #[test]
 fn non_success_context_survives_filtering_and_offline_viewing() {
-    let notice = header_audit::text::english("app.statusNotice");
+    let notice =
+        |status| header_audit::text::english("app.statusNotice").replace("{status}", status);
     let directory = tempfile::tempdir().unwrap();
     let saved_path = directory.path().join("unavailable.json");
     let unavailable =
         "HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n";
-    for (response, expected) in [
-        (unavailable, true),
-        ("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", true),
-        ("HTTP/1.1 204 No Content\r\n\r\n", false),
-        ("HTTP/1.1 302 Found\r\nContent-Length: 0\r\n\r\n", false),
+    for (response, status, expected) in [
+        (unavailable, "503", true),
+        (
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n",
+            "404",
+            true,
+        ),
+        ("HTTP/1.1 204 No Content\r\n\r\n", "204", false),
+        (
+            "HTTP/1.1 302 Found\r\nContent-Length: 0\r\n\r\n",
+            "302",
+            false,
+        ),
     ] {
         let live = audited_response(&["--status", "pass"], None, response);
         assert_eq!(live.status.code(), Some(1));
         assert!(live.stderr.is_empty());
         assert_eq!(
-            String::from_utf8(live.stdout).unwrap().contains(notice),
+            String::from_utf8(live.stdout)
+                .unwrap()
+                .contains(&notice(status)),
             expected
         );
     }
@@ -212,5 +223,6 @@ fn non_success_context_survives_filtering_and_offline_viewing() {
         .output()
         .unwrap();
     assert_eq!(saved.status.code(), Some(1));
-    assert!(String::from_utf8(saved.stdout).unwrap().contains(notice));
+    let text = String::from_utf8(saved.stdout).unwrap();
+    assert!(text.contains(&notice("503")));
 }

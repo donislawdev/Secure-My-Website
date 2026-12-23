@@ -27,14 +27,19 @@ The check judges whether the policy stops an injected script. Other directives, 
 | {{< status "warning" >}} | The policy is empty, or has no `script-src` and no `default-src`, so it does not limit scripts. |
 | {{< status "warning" >}} | It allows `'unsafe-inline'` without a nonce or a hash, alone or with `'unsafe-eval'`. |
 | {{< status "warning" >}} | It lets scripts load from anywhere: `*`, `http:`, `https:` or `data:`. |
+| {{< status "warning" >}} | The site sent the same nonce in more than one answer. Whoever reads it once can put it on an injected script. |
 | {{< status "review" >}} | It allows `'unsafe-eval'`, so scripts can turn text into code. |
 | {{< status "review" >}} | It limits only some kinds of scripts, such as `script-src-elem`, and has no `script-src` or `default-src` for the rest. |
-| {{< status "review" >}} | The page sends more than one policy. Browsers apply all of them, and the program does not combine them. |
+| {{< status "review" >}} | It trusts scripts by a nonce, or by a hash with `'strict-dynamic'`, and has no `base-uri`, so an injected `<base>` tag can make the page load its own scripts from another site. |
 | {{< status "review" >}} | The policy uses syntax the program cannot read, or is too long to read. |
 | {{< status "pass" >}} | It limits where scripts come from and allows neither inline scripts nor `'unsafe-eval'`. |
 | {{< status "notApplicable" >}} | The response is not a page, such as JSON or an image. |
 
+When a page sends more than one policy, browsers apply all of them, so a script has to pass every one. The program judges what all of them together still allow.
+
 The technical details list each policy in its own table: every directive, its sources, and notes on keywords such as `'strict-dynamic'`, `'unsafe-hashes'`, `'wasm-unsafe-eval'`, nonces and hashes. A Report-Only policy is shown apart from the enforced one.
+
+The program gets the page more than once when it [asks as other sites](/checks/cors), and compares the nonces of those answers. A nonce that repeats often means that a cache or a CDN keeps the page. The values are never saved.
 
 ## What to send
 

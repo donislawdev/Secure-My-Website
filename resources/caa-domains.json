@@ -1,0 +1,1190 @@
+{
+  "source": "Common CA Database (https://www.ccadb.org), AllCAAIdentifiersReportCSVV2, CDLA-Permissive-2.0",
+  "date": "2026-12-23",
+  "authorities": [
+    {
+      "organizations": [
+        ".NET Foundation",
+        "Abbott Laboratories Inc.",
+        "Abion AB",
+        "Absa Bank Limited",
+        "Absa Group Limited",
+        "Adacom S.A.",
+        "Adobe Inc",
+        "Aetna Inc",
+        "Alcon Vision, LLC",
+        "Aliyun Computing Co, Ltd.",
+        "Attorney Generals Department",
+        "Avalanche Cloud Corporation",
+        "Avaya Inc",
+        "Bechtel Global Corporation",
+        "Berner Kantonalbank AG",
+        "Bloomberg LP",
+        "British Telecommunications Public Limited Company",
+        "British Telecommunications plc",
+        "Brown Brothers Harriman & Co.",
+        "City of New York",
+        "Cloudflare, Inc.",
+        "Comcast Corporation",
+        "Common Securitization Solutions LLC",
+        "Daiichi Sankyo Europe GmbH",
+        "Department for Work & Pensions",
+        "Deutsche Kreditbank AG",
+        "DigiCert  Inc",
+        "DigiCert Europe Belgium B.V.",
+        "DigiCert Europe Netherlands B.V.",
+        "DigiCert Grid",
+        "DigiCert Inc",
+        "DigiCert Inc.",
+        "DigiCert Ireland Limited",
+        "DigiCert Japan G.K.",
+        "DigiCert Switzerland AG",
+        "DigiCert, Inc",
+        "DigiCert, Inc.",
+        "DigitalSign - Certificadora Digital SA",
+        "FAA",
+        "Fannie Mae",
+        "FedEx Corporation",
+        "Fidelity National Information Services, Inc.",
+        "Freistaat Bayern",
+        "Fresenius Kabi AG",
+        "Fuji Xerox Businessforce Pty. Limited",
+        "GE Aerospace",
+        "Gandi SAS",
+        "General Electric Company",
+        "GeoTrust Inc.",
+        "Giesecke+Devrient GmbH",
+        "Government of the District of Columbia",
+        "Henkel AG & Co. KGaA",
+        "Hewlett Packard Enterprise Company",
+        "Hitachi Energy Ltd",
+        "Honeywell International Inc.",
+        "Hostpoint AG",
+        "ITsMine LTD",
+        "Imprivata, Inc.",
+        "International Business Machines Corporation",
+        "Johns Hopkins Aramco Healthcare",
+        "KMS Solutions, LLC",
+        "Kainos Software Ltd",
+        "Kyndryl, Inc.",
+        "LMAX Limited",
+        "Legacy Technologies GmbH",
+        "M.H. Alshaya Co. WLL",
+        "Meraki LLC",
+        "Mitsubishi Electric Information Network Corporation",
+        "Monte Titoli S.P.A.",
+        "NBCUNIVERSAL MEDIA, LLC",
+        "NBN Co Limited",
+        "NCC Group",
+        "National Geospatial-Intelligence Agency",
+        "National University of Singapore",
+        "Nedbank Limited",
+        "Netflix, Inc.",
+        "Noblis, Inc.",
+        "OSRAM Continental GmbH",
+        "Oracle Corporation",
+        "Oxford Nanopore Technologies Ltd",
+        "PerfectSSL",
+        "Qatar Rail",
+        "QuoVadis Limited",
+        "QuoVadis TrustLink Schweiz AG",
+        "QuoVadis Trustlink B.V.",
+        "QuoVadis Trustlink BVBA",
+        "QuoVadis Trustlink Deutschland GmbH",
+        "QuoVadis Trustlink Schweiz AG",
+        "Riverbed Technology, Inc.",
+        "SRI International",
+        "STMicroelectronics International N.V.",
+        "STRATO AG",
+        "Saudi Basic Industries Corporation (SABIC)",
+        "Saudi Telecom Company",
+        "Shell Information Technology International BV",
+        "Solenis LLC",
+        "SupremeSSL",
+        "Symantec Corporation",
+        "TRUSTCUBES LIMITED",
+        "Telenor Norge AS",
+        "Tesla, Inc.",
+        "Thomson Reuters Special Services LLC",
+        "Trust Italia S.p.A.",
+        "Trust Provider B.V.",
+        "Uniper IT GmbH",
+        "United Launch Alliance",
+        "United Launch Alliance, LLC",
+        "VMware, Inc.",
+        "Vitalwerks Internet Solutions, LLC",
+        "Volvo Car Corporation AB",
+        "Wells Fargo & Company",
+        "World Intellectual Property Organization",
+        "ZIPAIR Tokyo, K.K.",
+        "ZONER a.s.",
+        "eGlobalCustody"
+      ],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": [
+        "3CX",
+        "Anson Network Limited",
+        "CLOUDFLARE, INC.",
+        "Domain The Net Technologies Ltd",
+        "E-TUGRA EBG BILISIM TEKNOLOJILERI VE HIZMETLERI ANONIM SIRKETI",
+        "Everything Legal, LLC",
+        "HEALTH GORILLA, INC.",
+        "Hao Quang Viet Software Company Limited",
+        "Isimtescil Bilisim A.S.",
+        "LATSSL (Intradigital Soluciones Tecnologicas S. de R.L. de C.V)",
+        "LEXAGLE PTE. LTD.",
+        "Leocert LLC",
+        "OCLC, Inc.",
+        "Proof.com",
+        "SSL Corp",
+        "SafeToOpen Ltd",
+        "Staclar, Inc.",
+        "swissns GmbH"
+      ],
+      "domains": ["ssl.com"]
+    },
+    {
+      "organizations": [
+        "3S2N Sp. z o.o.",
+        "Abitab S.A.",
+        "Anhui Spider Information Technology Co., Ltd.",
+        "Asseco Data Systems S.A.",
+        "AutonTrust PTE. LTD.",
+        "Beijing Zhongyu Yongxin Network Technology Co., Ltd.",
+        "GeoSSL, Inc.",
+        "Henan Fierce Fire Network Technology Co., Ltd.",
+        "IKARUS Security GmbH",
+        "IKARUS Security Software GmbH",
+        "Kingnet Information Technology Co., Ltd.",
+        "LH.pl Sp. z o.o.",
+        "NYA LABS LLC",
+        "National Agency for Information and Communication Technologies",
+        "Ondokuzon Yazilim AS",
+        "Pardazeshgaran Shahr Hooshmand Yekta Co.",
+        "QiaoKr Corporation Limited",
+        "Root Networks, LLC",
+        "SSL Limited",
+        "Shanghai Ping An Credit Reference Company Limited",
+        "Shenzhen Digital Certificate Authority Center Co., Ltd",
+        "Shoper S.A.",
+        "Sooma.com Web Services Lda",
+        "Suzhou Qiduo Information Technology Co., Ltd.",
+        "TrustAsia Technologies Inc.",
+        "United SSL Deutschland GmbH",
+        "Unizeto Technologies S.A.",
+        "WhiteSSL, LLC",
+        "cyber_Folks S.A.",
+        "home.pl S.A.",
+        "home.pl sp. z o.o.",
+        "iTrusChina Co., Ltd.",
+        "iTrust, Inc",
+        "nazwa.pl Sp. z o.o.",
+        "netart.com sp. z o.o."
+      ],
+      "domains": ["certum.eu", "certum.pl"]
+    },
+    {
+      "organizations": ["AC CAMERFIRMA S.A.", "AC Camerfirma S.A.", "CAMERFIRMA COLOMBIA SAS"],
+      "domains": ["camerfirma.com"]
+    },
+    {
+      "organizations": ["ACCV", "ISTEC"],
+      "domains": ["accv.es"]
+    },
+    {
+      "organizations": ["ANF Autoridad de Certificacion"],
+      "domains": ["anf.es"]
+    },
+    {
+      "organizations": ["AS Sertifitseerimiskeskus"],
+      "domains": ["skidsolutions.eu"]
+    },
+    {
+      "organizations": [
+        "ATT Services Inc",
+        "AbbVie, Inc.",
+        "Accenture Federal Services LLC",
+        "Alibaba Cloud Computing Ltd.",
+        "Banco Votorantim S.A.",
+        "Bechtel Corporation",
+        "Belgian Mobile ID",
+        "CIA DE PROCESSAMENTO DE DADOS DO ESTADO DE SAO PAULO - PRODESP",
+        "COMPANHIA BRASILEIRA DE METALURGIA E MINERACAO",
+        "CRB Group, Inc.",
+        "Clayco, Inc.",
+        "Deutsche Post AG",
+        "DexKo Global Inc.",
+        "Ernst & Young LLP",
+        "European GNSS Agency (GSA)",
+        "European Labour Authority",
+        "European Union Agency for the Space Programme (EUSPA)",
+        "European Union Drug Agency",
+        "FIFCO",
+        "GMO GlobalSign K.K.",
+        "GMO GlobalSign, Inc.",
+        "GROB-WERKE GmbH und Co. KG",
+        "GlobalSign",
+        "GlobalSign nv-sa",
+        "Google Trust Services LLC",
+        "InComm Agent Solutions Inc",
+        "JIPDEC",
+        "KEYSEC LTDA",
+        "LinQuest Corporation",
+        "Ministerio da Defesa",
+        "Osterreichischer Rundfunk",
+        "Prodrive Technologies B.V.",
+        "REDE NACIONAL DE ENSINO E PESQUISA - RNP",
+        "RWE AG",
+        "Real Time Technologies, Inc.",
+        "SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)",
+        "SOLUTI - SOLUCOES EM NEGOCIOS INTELIGENTES S/A",
+        "SWIFT SC",
+        "Spirit AeroSystems, Inc.",
+        "TK Elevator GmbH",
+        "The HERTZ Corporation",
+        "Trafigura PTE Ltd"
+      ],
+      "domains": ["globalsign.com"]
+    },
+    {
+      "organizations": [
+        "Academy of Athens",
+        "Agency for the Cooperation of Energy Regulators",
+        "Aristotle University of Thessaloniki",
+        "Greek Research and Technology Network",
+        "Greek Universities Network (GUnet)",
+        "Hellenic Academic and Research Institutions CA",
+        "Hellenic Academic and Research Institutions Cert. Authority",
+        "National Infrastructures for Research and Technology",
+        "University Ecclesiastical Academy of Vella of Ioannina"
+      ],
+      "domains": ["harica.gr"]
+    },
+    {
+      "organizations": ["Actalis S.p.A.", "Agenzia per l'Italia Digitale"],
+      "domains": ["actalis.it"]
+    },
+    {
+      "organizations": [
+        "Advanced Technology and Cyber Security Company (sirar by stc)",
+        "Baud Telecom Company",
+        "National Center for Digital Certification",
+        "National Information Center",
+        "STCS",
+        "Signit for Information Systems Technology",
+        "Tamkeen Technologies"
+      ],
+      "domains": ["ssl.gov.sa"]
+    },
+    {
+      "organizations": ["AffirmTrust"],
+      "domains": ["affirmtrust.com", "entrust.net"]
+    },
+    {
+      "organizations": ["Agence Nationale de Certification Electronique"],
+      "domains": ["tuntrust.tn"]
+    },
+    {
+      "organizations": [
+        "Agencia Catalana de Certificacio (NIF Q-0801176-I)",
+        "CONSORCI ADMINISTRACIO OBERTA DE CATALUNYA"
+      ],
+      "domains": ["aoc.cat"]
+    },
+    {
+      "organizations": [
+        "Alpiro s.r.o.",
+        "Automation Security Technology Ltd.",
+        "Baidu, Inc.",
+        "Beijing Certificate Authority Co., Ltd.",
+        "BitCert",
+        "CERTDATA SERVICOS DE INFORMACAO LTDA",
+        "COMODO CA Limited",
+        "Centre Testing International Group Co., Ltd.",
+        "CerSign Technology Limited",
+        "Certera",
+        "Certera LLC",
+        "CloudSecure Corporation",
+        "Comodo Japan, Inc.",
+        "Corporation Service Company",
+        "DNEncrypt, Inc",
+        "Digital Trust L.L.C.",
+        "E-SAFER CONSULTORIA EM TECNOLOGIA DA INFORMACAO LTDA",
+        "E-SAFER CYBERSECURITY",
+        "EUNETIC GmbH",
+        "Ensured B.V.",
+        "Entrust",
+        "Entrust EU, S.L.",
+        "Entrust Limited",
+        "Entrust, Inc.",
+        "GEANT Vereniging",
+        "Gandi",
+        "Gehirn Inc.",
+        "Genious Communications",
+        "GeoSSL",
+        "Global Digital Inc.",
+        "GoGetSSL",
+        "Guizhou Electronic Certification Technology Co., Ltd.",
+        "INTEGRITY Security Services LLC",
+        "ITSO LTD",
+        "InCommon, LLC",
+        "Izenpe",
+        "K Software LLC",
+        "KICA",
+        "Key-Systems GmbH",
+        "Lidl & Kaufland Asia Pte. Limited",
+        "McAfee, Inc.",
+        "McAfee, LLC",
+        "Namirial S.p.A",
+        "Network Solutions, LLC",
+        "Nijimo K.K.",
+        "Nijimo, Inc.",
+        "NtangledState Inc.",
+        "Omit Security, Inc",
+        "One Sign Pte. Ltd.",
+        "PSW GROUP GmbH & Co. KG",
+        "Positiwise Software LLC",
+        "SSL2BUY EMEA LLC",
+        "SSLs.com",
+        "SSLs.com (Namecheap, Inc.)",
+        "Sectigo (Europe) SL",
+        "Siemens",
+        "Site Blindado S.A.",
+        "Soluciones Corporativas IP SL",
+        "Soluciones Corporativas IP, SL",
+        "TBS INTERNET Ltd",
+        "TBS INTERNET Ltd.",
+        "TBS Internet Ltd",
+        "TI Trust Technologies S.R.L.",
+        "TRUSTCERT TECNOLOGIA E SERVICOS EM CERTIFICACAO DIGITAL LTDA",
+        "Telecom Italia Trust Technologies S.R.L.",
+        "The Trustico Group Ltd",
+        "The USERTRUST Network",
+        "The University of Texas Health Science Center at Houston",
+        "The University of Texas Health Science Center at San Antonio",
+        "The University of Texas at Arlington",
+        "The University of Texas at Austin",
+        "The University of Texas at Dallas",
+        "TrustSign Certificadora Dig. & Solucoes Seguranca da Inf. Ltda.",
+        "Valid Certificadora Digital LTDA",
+        "WebNIC",
+        "WebNIC (Web Commerce Communications (Singapore) Pte. Ltd.)",
+        "XServer Inc.",
+        "ZeroSSL",
+        "ZeroSSL GmbH",
+        "Zhejiang Huluwa Digital Certification Co., Ltd.",
+        "Zhejiang Xinya Network Technology Co., Ltd.",
+        "Zhongxiong Century Credit Co., Ltd",
+        "Ziwit",
+        "Ziwit SAS",
+        "cPanel, Inc.",
+        "cPanel, LLC",
+        "cnWebTrust Inc"
+      ],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["Amazon"],
+      "domains": [
+        "amazon.com",
+        "amazonaws.com",
+        "amazonaws.eu",
+        "amazontrust.com",
+        "amazontrustservices.eu",
+        "amznts.eu",
+        "aws.amazon.com",
+        "awstrust.com"
+      ]
+    },
+    {
+      "organizations": [
+        "Antares-NetlogiX Netzwerkberatung GmbH",
+        "Energie-Control Austria",
+        "LVA GmbH",
+        "Lunik2 Marketing Services GmbH",
+        "Repower AG",
+        "SNAP Consulting GmbH",
+        "Strobl Advertising Group GmbH",
+        "WIENER LINIEN GmbH & Co KG",
+        "e-commerce monitoring GmbH"
+      ],
+      "domains": ["globaltrust.eu"]
+    },
+    {
+      "organizations": ["Apple Inc."],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "affirmtrust.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "entrust.net",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "pki.apple.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "sectigo.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "trust-provider.com",
+        "usertrust.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["Atos Secure Digital GmbH", "Eviden Germany GmbH"],
+      "domains": ["atos.net", "pki.eviden.com"]
+    },
+    {
+      "organizations": ["BEIJING CERTIFICATE AUTHORITY"],
+      "domains": ["bjca.cn"]
+    },
+    {
+      "organizations": ["Beijing Xinchacha Credit Management Co., Ltd."],
+      "domains": [
+        "affirmtrust.com",
+        "certum.eu",
+        "certum.pl",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["CERTICAMARA S.A"],
+      "domains": ["certicamara.com"]
+    },
+    {
+      "organizations": ["CERTSIGN SA"],
+      "domains": ["certsign.ro"]
+    },
+    {
+      "organizations": ["CertCenter AG", "Verokey"],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "affirmtrust.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "entrust.net",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "sectigo.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "trust-provider.com",
+        "usertrust.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["CertCloud Pte. Ltd.", "iTrust, Inc."],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "trust-provider.com",
+        "trustasia.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["Certainly"],
+      "domains": ["certainly.com"]
+    },
+    {
+      "organizations": ["Certinomis"],
+      "domains": ["www.certinomis.com", "www.certinomis.fr"]
+    },
+    {
+      "organizations": ["China Financial Certification Authority"],
+      "domains": ["certum.eu", "certum.pl", "cfca.com.cn"]
+    },
+    {
+      "organizations": [
+        "China Telecom Cybersecurity Technology Co.,Ltd.",
+        "PKI(Chongqing) Limited",
+        "Shaanxi Digital Certificate Authority",
+        "Shanghai Huandu Info Tech Co. Ltd.",
+        "Shenzhen Yamu Security Technology Co., Ltd.",
+        "Tianyi Security Technology Co., Ltd.",
+        "Wuhu Huawei Cloud Computing Technology Co., Ltd."
+      ],
+      "domains": ["sheca.com"]
+    },
+    {
+      "organizations": ["China Unicom Intelligent Security Technology Co., Ltd"],
+      "domains": ["trustasia.com"]
+    },
+    {
+      "organizations": ["Chunghwa Telecom Co., Ltd."],
+      "domains": [
+        "eca.hinet.net",
+        "epki.com.tw",
+        "globalsign.com",
+        "pki.hinet.net",
+        "publicca.hinet.net",
+        "tls.hinet.net"
+      ]
+    },
+    {
+      "organizations": ["Cisco Systems"],
+      "domains": ["cisco.com"]
+    },
+    {
+      "organizations": ["ComSign Ltd.", "Comsign Ltd.", "ISA"],
+      "domains": ["comsign.co.il", "comsign.co.uk", "comsigneurope.com"]
+    },
+    {
+      "organizations": ["CommScope"],
+      "domains": ["pkiworks.com"]
+    },
+    {
+      "organizations": ["CrowdStrike Inc."],
+      "domains": ["globalsign.com", "identrust.com", "www.identrust.com"]
+    },
+    {
+      "organizations": ["CrowdStrike, Inc."],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "affirmtrust.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "entrust.net",
+        "geotrust.com",
+        "globalsign.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "sectigo.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "trust-provider.com",
+        "usertrust.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["Cybertrust Japan Co., Ltd."],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "cybertrust.co.jp",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["Cybertrust Japan Co.,Ltd."],
+      "domains": ["cybertrust.co.jp", "cybertrust.ne.jp"]
+    },
+    {
+      "organizations": ["D-Trust GmbH"],
+      "domains": ["d-trust.de", "d-trust.net", "dtrust.de"]
+    },
+    {
+      "organizations": ["DHIMYOTIS"],
+      "domains": ["certigna.com", "certigna.fr"]
+    },
+    {
+      "organizations": ["DNSPod, Inc."],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "affirmtrust.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "entrust.net",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "sectigo.com",
+        "sheca.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "trust-provider.com",
+        "trustasia.com",
+        "usertrust.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["DarkMatter LLC", "DigitalTrust L.L.C."],
+      "domains": ["darkmatter.ae"]
+    },
+    {
+      "organizations": [
+        "Deutsche Telekom AG",
+        "Deutsche Telekom Security GmbH",
+        "Fraunhofer",
+        "Karlsruhe Institute of Technology",
+        "Max-Planck-Gesellschaft",
+        "Ruhr-Universitaet Bochum",
+        "Technische Universitaet Dortmund",
+        "Technische Universitaet Dresden",
+        "Technische Universitaet Ilmenau",
+        "Verein zur Foerderung eines Deutschen Forschungsnetzes e. V."
+      ],
+      "domains": ["dfn.de", "pki.dfn.de", "telesec.de"]
+    },
+    {
+      "organizations": ["Deutscher Bundestag"],
+      "domains": ["dfn.de", "globaltrust.eu", "pki.dfn.de", "telesec.de"]
+    },
+    {
+      "organizations": ["Digi- ja vaestotietovirasto CA"],
+      "domains": ["dvv.fi", "fineid.fi"]
+    },
+    {
+      "organizations": ["DigiCert Deutschland GmbH"],
+      "domains": ["digicert.com"]
+    },
+    {
+      "organizations": ["Disig a.s."],
+      "domains": ["disig.sk"]
+    },
+    {
+      "organizations": ["E-Tugra EBG A.S."],
+      "domains": ["e-tugra.com", "e-tugra.com.tr", "etugra.com", "etugra.com.tr"]
+    },
+    {
+      "organizations": ["EDICOM CAPITAL SL"],
+      "domains": ["edicomgroup.com"]
+    },
+    {
+      "organizations": ["Electronic Certification Accreditation Council"],
+      "domains": ["ecac.pki.gov.pk"]
+    },
+    {
+      "organizations": [
+        "Electronic Transactions Development Agency",
+        "Internet Thailand Public Company Limited",
+        "National Telecom Public Company Limited",
+        "TURNKEY COMMUNICATION SERVICES PUBLIC COMPANY LIMITED",
+        "Thai Digital ID Company Limited"
+      ],
+      "domains": ["nrca.go.th"]
+    },
+    {
+      "organizations": ["EnVers Group SIA"],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "certum.eu",
+        "certum.pl",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": [
+        "Ericsson AB",
+        "Telia Company AB",
+        "Telia Finland Oyj",
+        "TeliaSonera",
+        "TeliaSonera Finland Oyj"
+      ],
+      "domains": ["acme.trust.telia.com", "telia.com", "telia.fi", "telia.se", "trust.telia.com"]
+    },
+    {
+      "organizations": ["FNMT-RCM"],
+      "domains": ["fnmt.es"]
+    },
+    {
+      "organizations": [
+        "FUJIFILM",
+        "SECOM Trust Systems CO.,LTD.",
+        "SECOM Trust Systems Co., Ltd."
+      ],
+      "domains": ["secomtrust.net"]
+    },
+    {
+      "organizations": ["Firmaprofesional S.A.", "Firmaprofesional SA", "SIGNE S.A."],
+      "domains": ["firmaprofesional.com"]
+    },
+    {
+      "organizations": ["Global Digital Cybersecurity Authority Co., Ltd."],
+      "domains": ["certum.eu", "certum.pl", "gdca.com.cn"]
+    },
+    {
+      "organizations": [
+        "GoDaddy Inc.",
+        "GoDaddy.com",
+        "GoDaddy.com, Inc.",
+        "GoDaddy.com, LLC",
+        "Starfield Technologies",
+        "Starfield Technologies, Inc.",
+        "Starfield Technologies, LLC"
+      ],
+      "domains": ["godaddy.com", "starfieldtech.com"]
+    },
+    {
+      "organizations": ["Google Trust Services"],
+      "domains": ["pki.goog"]
+    },
+    {
+      "organizations": ["Government Root Certification Authority"],
+      "domains": ["gca.nat.gov.tw"]
+    },
+    {
+      "organizations": ["Hong Kong Internet Registration Corporation Limited"],
+      "domains": ["dcert.org.hk", "hkca.hk"]
+    },
+    {
+      "organizations": ["Hongkong Post"],
+      "domains": ["ecert.gov.hk", "globalsign.com", "hongkongpost.gov.hk"]
+    },
+    {
+      "organizations": ["INSTITUTE FOR DEVELOPMENT AND RESEARCH IN BANKING TECHNOLOGY"],
+      "domains": ["cca.gov.in"]
+    },
+    {
+      "organizations": ["ISRG", "Internet Security Research Group", "Let's Encrypt"],
+      "domains": ["letsencrypt.org"]
+    },
+    {
+      "organizations": ["IZENPE S.A."],
+      "domains": ["izenpe.com", "izenpe.eus"]
+    },
+    {
+      "organizations": ["IdenTrust", "SAIC"],
+      "domains": ["identrust.com", "www.identrust.com"]
+    },
+    {
+      "organizations": ["Internet2", "eMudhra Technologies Limited"],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "emsign.com",
+        "entrust.net",
+        "sectigo.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["Japan Registry Services Co., Ltd."],
+      "domains": ["acme.jprs.jp", "jprs.jp"]
+    },
+    {
+      "organizations": ["JoySSL Limited"],
+      "domains": [
+        "affirmtrust.com",
+        "certum.eu",
+        "certum.pl",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "sheca.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["Krajowa Izba Rozliczeniowa S.A."],
+      "domains": ["elektronicznypodpis.pl"]
+    },
+    {
+      "organizations": ["MSC Trustgate.com Sdn. Bhd."],
+      "domains": ["certum.eu", "certum.pl", "msctrustgate.com"]
+    },
+    {
+      "organizations": ["Microsec Ltd."],
+      "domains": ["e-szigno.hu"]
+    },
+    {
+      "organizations": ["Microsoft Corporation"],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "microsoft.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["Ministry of the Interior and Safety"],
+      "domains": ["ssl.gpki.go.kr"]
+    },
+    {
+      "organizations": ["NAVER Cloud Trust Services Corp."],
+      "domains": ["navercloudtrust.com"]
+    },
+    {
+      "organizations": ["NETLOCK Kft.", "NETLOCK Ltd.", "NetLock Kft.", "NetLock Ltd."],
+      "domains": ["netlock.com", "netlock.eu", "netlock.hu", "netlock.net"]
+    },
+    {
+      "organizations": ["Network Solutions L.L.C."],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "networksolutions.com",
+        "sectigo.com",
+        "trust-provider.com",
+        "usertrust.com",
+        "web.com"
+      ]
+    },
+    {
+      "organizations": ["OISTE Foundation", "TuringSign Global SA", "WISeKey"],
+      "domains": ["certifyid.com", "hightrusted.com", "oiste.org", "wisekey.com"]
+    },
+    {
+      "organizations": ["Open Access Technology International Inc"],
+      "domains": ["oaticerts.com"]
+    },
+    {
+      "organizations": ["OpenTrust", "Orange"],
+      "domains": ["docusign.fr"]
+    },
+    {
+      "organizations": ["Qihoo 360 Technology Limited", "SuperCloudTech Etrust Netspace Inc."],
+      "domains": ["wosign.com"]
+    },
+    {
+      "organizations": ["SSL Corporation", "Sectigo Limited"],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "ssl.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["SSLCom Group ltd."],
+      "domains": ["almostfreessl.com", "sslcomgroup.com"]
+    },
+    {
+      "organizations": ["Soft and Net Solutions SAC", "eMudhra FZCO", "eMudhra Inc"],
+      "domains": ["emsign.com"]
+    },
+    {
+      "organizations": ["Soluti"],
+      "domains": ["solutissl.com"]
+    },
+    {
+      "organizations": ["StartCom CA"],
+      "domains": ["startcomca.com", "startssl.com"]
+    },
+    {
+      "organizations": ["StartCom Ltd."],
+      "domains": ["startcomca.com", "startssl.com", "wosign.com"]
+    },
+    {
+      "organizations": ["Swiss Government PKI"],
+      "domains": ["admin.ch"]
+    },
+    {
+      "organizations": ["SwissSign AG"],
+      "domains": ["swisssign.com"]
+    },
+    {
+      "organizations": ["TAIWAN-CA", "TAIWAN-CA Inc."],
+      "domains": ["twca.com.tw"]
+    },
+    {
+      "organizations": ["TUBITAK Kamu Sertifikasyon Merkezi"],
+      "domains": ["kamusm.gov.tr"]
+    },
+    {
+      "organizations": ["TrustAsia Technologies, Inc."],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "affirmtrust.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "certum.eu",
+        "certum.pl",
+        "comodo.com",
+        "comodoca.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "entrust.net",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "sectigo.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "trust-provider.com",
+        "trustasia.com",
+        "usertrust.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["TrustCor Systems S. de R.L."],
+      "domains": ["trustcor.ca"]
+    },
+    {
+      "organizations": ["TrustFactory(Pty)Ltd"],
+      "domains": ["trustfactory.net"]
+    },
+    {
+      "organizations": ["UAE Government"],
+      "domains": ["darkmatter.ae", "desc.gov.ae"]
+    },
+    {
+      "organizations": ["UniTrust"],
+      "domains": ["certum.eu", "certum.pl", "sheca.com"]
+    },
+    {
+      "organizations": ["VINTEGRIS SL", "VINTEGRIS SLU"],
+      "domains": ["vincasign.net"]
+    },
+    {
+      "organizations": ["VISA"],
+      "domains": ["visa.com"]
+    },
+    {
+      "organizations": ["WoSign CA Limited"],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "certum.eu",
+        "certum.pl",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "volusion.digitalcertvalidation.com",
+        "wosign.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["WoTrus CA Limited"],
+      "domains": [
+        "1and1.digitalcertvalidation.com",
+        "affirmtrust.com",
+        "amazon.com",
+        "amazonaws.com",
+        "amazontrust.com",
+        "awstrust.com",
+        "certum.eu",
+        "certum.pl",
+        "comodo.com",
+        "comodoca.com",
+        "cybertrust.ne.jp",
+        "digicert.com",
+        "digicert.ne.jp",
+        "digitalcertvalidation.com",
+        "entrust.net",
+        "geotrust.com",
+        "intermediatecertificate.digitalcertvalidation.com",
+        "quovadisglobal.com",
+        "rapidssl.com",
+        "sectigo.com",
+        "stratossl.digitalcertvalidation.com",
+        "symantec.com",
+        "thawte.com",
+        "trust-provider.com",
+        "usertrust.com",
+        "volusion.digitalcertvalidation.com",
+        "www.digicert.com"
+      ]
+    },
+    {
+      "organizations": ["Xin Net Technology Corp."],
+      "domains": [
+        "affirmtrust.com",
+        "certum.eu",
+        "certum.pl",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "trust-provider.com",
+        "trustasia.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["ZoTrus Technology Limited"],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "sheca.com",
+        "ssl.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["iTrusChina Co.,Ltd."],
+      "domains": ["itrus.cn"]
+    },
+    {
+      "organizations": ["sslTrus"],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "sectigo.com",
+        "sheca.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    },
+    {
+      "organizations": ["sslTrus Inc."],
+      "domains": [
+        "affirmtrust.com",
+        "comodo.com",
+        "comodoca.com",
+        "entrust.net",
+        "globalsign.com",
+        "sectigo.com",
+        "trust-provider.com",
+        "usertrust.com"
+      ]
+    }
+  ]
+}

@@ -124,6 +124,8 @@ mod tests {
             issued_utc: issued.into(),
             expires_utc: expires.into(),
             issuer_common_name: None,
+            issuer_organization: None,
+            chain_incomplete: false,
             san_counts: None,
             san_names: Vec::new(),
         };

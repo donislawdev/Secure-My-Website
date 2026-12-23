@@ -104,9 +104,12 @@ pub enum CookieNote {
     RejectedSameSiteNone,
     RejectedSecurePrefix,
     RejectedHostPrefix,
+    RejectedHttpPrefix,
     RejectedNamelessPrefix,
     SetOverHttp,
     NotSecure,
+    /// Scripts can read a cookie that keeps somebody signed in.
+    SessionReadable,
     ScriptReadable,
     SameSiteAbsent,
     SameSiteUnrecognized,
@@ -128,9 +131,11 @@ impl CookieNote {
             Self::RejectedSameSiteNone => "cookie.rejectedSameSiteNone",
             Self::RejectedSecurePrefix => "cookie.rejectedSecurePrefix",
             Self::RejectedHostPrefix => "cookie.rejectedHostPrefix",
+            Self::RejectedHttpPrefix => "cookie.rejectedHttpPrefix",
             Self::RejectedNamelessPrefix => "cookie.rejectedNamelessPrefix",
             Self::SetOverHttp => "cookie.setOverHttp",
             Self::NotSecure => "cookie.notSecure",
+            Self::SessionReadable => "cookie.sessionReadable",
             Self::ScriptReadable => "cookie.scriptReadable",
             Self::SameSiteAbsent => "cookie.sameSiteAbsent",
             Self::SameSiteUnrecognized => "cookie.sameSiteUnrecognized",
@@ -153,13 +158,14 @@ impl CookieNote {
                 | Self::RejectedSameSiteNone
                 | Self::RejectedSecurePrefix
                 | Self::RejectedHostPrefix
+                | Self::RejectedHttpPrefix
                 | Self::RejectedNamelessPrefix
         )
     }
 
     const fn status(self) -> Status {
         match self {
-            Self::SetOverHttp | Self::NotSecure => Status::Warning,
+            Self::SetOverHttp | Self::NotSecure | Self::SessionReadable => Status::Warning,
             Self::ScriptReadable
             | Self::SameSiteAbsent
             | Self::SameSiteUnrecognized
@@ -178,6 +184,7 @@ pub(crate) struct Collector {
     text_bytes: usize,
     rejected: bool,
     unencrypted: bool,
+    session_readable: bool,
     review: bool,
     stored: bool,
 }
@@ -197,6 +204,7 @@ impl Collector {
             stored |= matches!(record.effect, Effect::Session | Effect::Persistent);
             for note in &record.notes {
                 self.unencrypted |= matches!(note, CookieNote::SetOverHttp | CookieNote::NotSecure);
+                self.session_readable |= *note == CookieNote::SessionReadable;
                 self.review |= note.status() == Status::Review;
             }
             let inventory = &mut self.inventory;
@@ -224,6 +232,8 @@ impl Collector {
             (Status::Warning, "detail.cookiesRejected")
         } else if self.unencrypted {
             (Status::Warning, "detail.cookiesUnencrypted")
+        } else if self.session_readable {
+            (Status::Warning, "detail.cookiesSession")
         } else if self.review {
             (Status::Review, "detail.cookiesReview")
         } else if !self.stored {
@@ -443,7 +453,7 @@ fn record(url: &Url, field: &[u8], now: i64) -> CookieRecord {
         .or_else(|| found.expires.map(|time| time.saturating_sub(now)));
     record.keep(lifetime);
     if record.effect != Effect::Removal {
-        record.describe(url, &found);
+        record.describe(url, name, &found);
     }
     record
 }
@@ -484,9 +494,74 @@ fn rejection(
     {
         return Some(CookieNote::RejectedHostPrefix);
     }
-    let prefixed =
-        starts_with_ignore_case(value, b"__Secure-") || starts_with_ignore_case(value, b"__Host-");
+    // Chrome since version 140 and Firefox since 143. The rest of __Host-Http- is above.
+    let http_only = [&b"__Http-"[..], b"__Host-Http-"];
+    if http_only.iter().any(|p| starts_with_ignore_case(name, p))
+        && !(found.secure && found.http_only)
+    {
+        return Some(CookieNote::RejectedHttpPrefix);
+    }
+    let prefixed = PREFIXES.iter().any(|p| starts_with_ignore_case(value, p));
     (name.is_empty() && prefixed).then_some(CookieNote::RejectedNamelessPrefix)
+}
+
+/// What the start of a name asks browsers to check. The longer one comes first.
+const PREFIXES: [&[u8]; 4] = [b"__Host-Http-", b"__Host-", b"__Http-", b"__Secure-"];
+
+/// Names frameworks give the cookie that keeps somebody signed in, by their documentation:
+/// PHP, Java, ASP, ASP.NET, ColdFusion, Express, Laravel, CodeIgniter, Django, Spring, Flask,
+/// Rack, Rails, Koa, Moodle and Devise. Their scripts never need to read it.
+const SESSION_NAMES: [&str; 24] = [
+    "PHPSESSID",
+    "JSESSIONID",
+    "JSESSIONIDSSO",
+    "ASP.NET_SessionId",
+    ".ASPXAUTH",
+    ".AspNet.ApplicationCookie",
+    ".AspNetCore.Session",
+    ".AspNetCore.Cookies",
+    ".AspNetCore.Identity.Application",
+    "CFID",
+    "CFTOKEN",
+    "connect.sid",
+    "laravel_session",
+    "ci_session",
+    "sessionid",
+    "session",
+    "rack.session",
+    "_session_id",
+    "koa.sess",
+    "MoodleSession",
+    "remember_user_token",
+    "next-auth.session-token",
+    "authjs.session-token",
+    "SimpleSAMLSessionID",
+];
+
+/// Names that go on with a number or a hash: classic ASP, WordPress and Laravel.
+const SESSION_STARTS: [&str; 4] = [
+    "ASPSESSIONID",
+    "wordpress_logged_in_",
+    "wordpress_sec_",
+    "remember_web_",
+];
+
+/// Whether the name says that the cookie keeps somebody signed in.
+fn keeps_signed_in(name: &[u8]) -> bool {
+    let name = PREFIXES
+        .iter()
+        .find(|prefix| starts_with_ignore_case(name, prefix))
+        .map_or(name, |prefix| &name[prefix.len()..]);
+    let starts = |start: &str| starts_with_ignore_case(name, start.as_bytes());
+    // Drupal: SESS or SSESS and a hash of the address of the site.
+    let hash = name
+        .strip_prefix(b"SSESS")
+        .or_else(|| name.strip_prefix(b"SESS"));
+    SESSION_NAMES
+        .iter()
+        .any(|known| name.eq_ignore_ascii_case(known.as_bytes()))
+        || SESSION_STARTS.into_iter().any(starts)
+        || hash.is_some_and(|hash| hash.len() == 32 && hash.iter().all(u8::is_ascii_hexdigit))
 }
 
 /// Most severe first.
@@ -522,7 +597,7 @@ impl CookieRecord {
     }
 
     /// Notes what the attributes of a stored cookie mean, and judges it by the worst.
-    fn describe(&mut self, url: &Url, found: &Attributes) {
+    fn describe(&mut self, url: &Url, name: &[u8], found: &Attributes) {
         let notes = &mut self.notes;
         match self.channel {
             Channel::Http => notes.insert(0, CookieNote::SetOverHttp),
@@ -530,7 +605,11 @@ impl CookieRecord {
             Channel::Https => {}
         }
         if !found.http_only {
-            notes.push(CookieNote::ScriptReadable);
+            notes.push(if keeps_signed_in(name) {
+                CookieNote::SessionReadable
+            } else {
+                CookieNote::ScriptReadable
+            });
         }
         match found.same_site {
             SameSite::Absent => notes.push(CookieNote::SameSiteAbsent),

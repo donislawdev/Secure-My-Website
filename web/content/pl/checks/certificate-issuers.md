@@ -1,5 +1,5 @@
 ---
-translatedFrom: 53f73ae359dad59c58f994d32d2260cb950e1713
+translatedFrom: 283cef84666508088786ddbf6ef9dd3e39c49d15
 title: Wystawcy certyfikatów (CAA)
 linkTitle: Wystawcy certyfikatów (CAA)
 seoTitle: "Sprawdzenie CAA: kto może wystawić certyfikat strony"
@@ -20,13 +20,14 @@ Rekord CAA w DNS domeny wymienia urzędy certyfikacji, które mogą wystawiać d
 
 Dla adresu `https://` program pyta serwery DNS ustawione na Twoim komputerze, a nie stronę, raz na host w badaniu. Pyta o host i każdą domenę nad nim, czyli o `www.example.com`, `example.com` i `com`. Decyduje najbliższa nazwa, która ma jakikolwiek rekord CAA, tak samo jak czyta je urząd.
 
-Raport zachowuje nazwę, przy której znaleziono rekordy, i do dziesięciu urzędów dla każdego rodzaju certyfikatu. Resztę pomija, na przykład numer Twojego konta w urzędzie. O adres IP i o nazwę, która działa tylko wewnątrz sieci, program nie pyta.
+Raport zachowuje nazwę, przy której znaleziono rekordy, i do dziesięciu urzędów dla każdego rodzaju certyfikatu. Resztę pomija, na przykład numer Twojego konta w urzędzie. Program porównuje też rekordy z urzędem, który wystawił obecny certyfikat, na podstawie dołączonej do niego [publicznej listy urzędów](https://www.ccadb.org/resources). Urzędu, którego na niej nie ma, nie porównuje. O adres IP i o nazwę, która działa tylko wewnątrz sieci, program nie pyta.
 
 ## Co mówi program
 
 | Wynik | Kiedy |
 |---|---|
 | {{< status "warning" >}} | Rekord ma wartość, której urzędy nie odczytają, na przykład adres z `https://` albo nazwę z kropką na końcu. Nie pozwala ona nikomu, więc urząd może odmówić następnego certyfikatu. |
+| {{< status "review" >}} | Rekordy wymieniają urzędy, ale nie ma wśród nich tego, który wystawił obecny certyfikat, więc musi on odmówić odnowienia. |
 | {{< status "review" >}} | Nie ma rekordu CAA, rekordy nikogo nie ograniczają albo nie pozwalają nikomu. |
 | {{< status "info" >}} | Serwery DNS nie odpowiedziały. |
 | {{< status "pass" >}} | Rekordy wymieniają urzędy, które mogą wystawiać certyfikaty. |

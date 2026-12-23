@@ -8,26 +8,32 @@ Notable changes to Secure My Website, newest first. The format follows
 
 Three new checks, twenty-seven in all: whether mail to the domain has to be encrypted, whether its
 DNS is signed and whether the site works over IPv6. The CORS check now also asks whether other sites
-may send changes to yours.
+may send changes to yours. Several checks look further than before: old versions of TLS, a missing
+intermediate certificate, session cookies that scripts can read and a CSP nonce used twice.
 
 ### Breaking changes
 
 - Reports saved by 0.4.0 or earlier do not open in this version, in the window or with `--report`,
   `--compare` and `--baseline`, because they have no results for the new checks. If you use
   `--baseline` in CI, save a new report with this version first, or the command ends with `2`.
-- The new checks can add warnings to a scan of a site that did not change, so a CI job that ended
-  with `0` may now end with `1`. Fix them, accept them in the project file, or save a new baseline.
-- For an `https://` address, the program now also sends one `OPTIONS` request. For every address it
-  also contacts the `mta-sts` name of the domain, such as `mta-sts.example.com`, when its DNS has an
-  MTA-STS record, and tries a connection over IPv6 when your computer has it. Allow these if a
-  firewall limits what the program may reach.
+- The new checks and the new results of the old ones can add warnings to a scan of a site that did not
+  change, so a CI job that ended with `0` may now end with `1`. Fix them, accept them in the project
+  file, or save a new baseline.
+- For an `https://` address, the program now also sends one `OPTIONS` request and opens one or two
+  connections that offer only old versions of TLS. For every address it also contacts the `mta-sts`
+  name of the domain, such as `mta-sts.example.com`, when its DNS has an MTA-STS record, tries a
+  connection over IPv6 when your computer has it, and asks the DNS servers of the domain itself when
+  an answer is too long for the ones your computer uses. Allow these if a firewall limits what the
+  program may reach.
+- In the JSON report, a page with several policies no longer gets `detail.cspMultiple`, but the result
+  of all of them together.
 
 ### Added
 
 - Encrypted mail (MTA-STS), a new check: whether the domain of the site tells other mail servers to
-  deliver mail to it only encrypted. It tells you when the policy leaves out one of your mail
-  servers, which then gets no mail from senders that follow it, when senders cannot use the record or
-  the file, and when the policy is still in test mode.
+  deliver mail to it only encrypted. It tells you when the policy leaves out one of your mail servers,
+  which then gets no mail from senders that follow it, when senders cannot use the record or the file,
+  and when the policy is still in test mode.
 - Signed DNS (DNSSEC), a new check: whether forged DNS answers about the domain can be told apart. It
   tells you when the domain above yours names a key you do not have. Your site then does not open for
   people whose DNS servers check signatures.
@@ -41,18 +47,40 @@ may send changes to yours.
 - Cross-origin access (CORS) now asks the question a browser asks before a page of another site sends
   something a form cannot, such as JSON or a `DELETE` request. It tells you when any site may do that,
   and warns when it may do it with the visitor's cookies.
+- HTTPS transport tells you when the server still accepts TLS 1.0 or 1.1, and warns when it does not
+  send the intermediate certificate. Your browser may open such a site, while Firefox, Android phones
+  and programs such as curl refuse it. The details now name who issued the certificate.
+- Certificate issuers (CAA) tells you when the records leave out the authority that issued the
+  certificate you use now, which would stop the next renewal.
+- Cookies warns when scripts can read a cookie that keeps people signed in, such as `PHPSESSID` or
+  `JSESSIONID`, and knows the `__Http-` and `__Host-Http-` prefixes.
+- Content-Security-Policy (CSP) warns when the site sends the same nonce more than once, and tells you
+  when a policy that trusts scripts by a nonce has no `base-uri`.
+- Signed DNS (DNSSEC) tells you when the key uses an old algorithm that more and more DNS servers
+  skip.
+- When the site redirects to another address, the message names it. In the window, one button puts it
+  in the form.
 
 ### Changed
 
-- While it scans, the window and the command line name the new steps, and the notes in the form say how
-  long an address takes when its servers do not answer.
+- A page with several Content-Security-Policy headers gets one result for all of them together, the
+  way browsers apply them. Before, the program only said that there was more than one.
+- When `http://` of the site answers with an error, such as 403, the redirect check says so instead of
+  warning that visitors are not moved to HTTPS. Some sites refuse programs and redirect browsers.
+- When the page answers with an error, the message says which one.
+- When the program and the server cannot agree on a secure connection, the message says what may be
+  wrong and what to turn on.
+- While it scans, the window and the command line name the new steps, and the notes in the form say
+  how long an address takes when its servers do not answer.
 
 ### Fixed
 
+- The mail and DNS checks no longer say that the DNS servers did not answer when a home router cuts
+  long answers, which domains with many records often have.
 - After a site answers 429 (too many requests), the CORS check sends nothing more, also when that
   answer lets the asking site in.
-- When a sitemap breaks off in the middle, the search keeps the pages it read and says that the rest are
-  missing. Before, it either said nothing or threw those pages away.
+- When a sitemap breaks off in the middle, the search keeps the pages it read and says that the rest
+  are missing. Before, it either said nothing or threw those pages away.
 
 ## [0.4.0] - 2026-12-23
 

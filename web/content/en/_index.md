@@ -62,7 +62,7 @@ promises:
     - title: Certificates always verified
       text: "There is no switch to turn certificate checks off. A token goes only to the HTTPS addresses you enter and never follows a redirect."
     - title: No account, no telemetry
-      text: "It connects only to the sites you check and to the address of the mail encryption policy of their domain, asks the DNS servers of your computer about them, and asks hstspreload.org only when you turn that on. No update check, no scan history and no account."
+      text: "It connects only to the sites you check and to the address of the mail encryption policy of their domain, asks DNS servers about them, and asks hstspreload.org only when you turn that on. No update check, no scan history and no account."
     - title: Reports that run nothing
       text: "The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request."
     - title: Your files stay yours

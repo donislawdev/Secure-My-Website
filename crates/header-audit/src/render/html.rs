@@ -438,7 +438,7 @@ fn report_sections(
             out.push_str("</strong>");
         }
         out.push_str("<p>");
-        text(out, notice.text);
+        text(out, &notice.text);
         out.push_str("</p></div>\n");
     }
     if let Some(origin) = final_origin_fact(final_origin, language) {

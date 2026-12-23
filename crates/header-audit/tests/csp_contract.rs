@@ -97,12 +97,12 @@ fn csp_distinguishes_absent_report_only_empty_and_script_declarations() {
             "detail.cspScriptSources",
         ),
         (
-            "script-src https: 'nonce-abc' 'strict-dynamic'",
+            "script-src https: 'nonce-abc' 'strict-dynamic'; base-uri 'none'",
             "detail.cspScriptSources",
         ),
         ("script-src 'unsafe-inline'", "detail.cspInline"),
         (
-            "script-src 'unsafe-inline' 'nonce-abc'",
+            "script-src 'unsafe-inline' 'nonce-abc'; base-uri 'none'",
             "detail.cspScriptSources",
         ),
         (
@@ -133,7 +133,7 @@ fn csp_distinguishes_absent_report_only_empty_and_script_declarations() {
             "detail.cspInlineEval",
         ),
         (
-            "script-src 'unsafe-inline' 'nonce-abc' 'sha256-YWJj' 'strict-dynamic'",
+            "script-src 'unsafe-inline' 'nonce-abc' 'sha256-YWJj' 'strict-dynamic'; base-uri 'none'",
             "detail.cspScriptSources",
         ),
         (
@@ -141,7 +141,7 @@ fn csp_distinguishes_absent_report_only_empty_and_script_declarations() {
             "detail.cspNoScriptPolicy",
         ),
         (
-            "script-src 'nonce-unsafe-inline' unsafe-inline 'unsafe-eval-extra' https://unsafe-eval.test",
+            "script-src 'nonce-unsafe-inline' unsafe-inline 'unsafe-eval-extra' https://unsafe-eval.test; base-uri 'none'",
             "detail.cspScriptSources",
         ),
     ] {
@@ -217,17 +217,65 @@ fn csp_uses_first_directives_and_context_specific_fallbacks() {
     }
 }
 
+/// A browser asks every policy, so what one refuses is refused.
 #[test]
-fn multiple_policies_never_union_script_permissions_or_weaken_framing() {
-    for policies in [
-        vec!["script-src 'none'", "script-src 'unsafe-inline'"],
-        vec!["script-src 'unsafe-inline'", "script-src 'none'"],
-        vec!["script-src 'unsafe-inline', script-src 'none'"],
-        vec!["script-src 'none', script-src 'unsafe-inline'"],
-        vec!["script-src 'none'", "script-src 'none'"],
-        vec!["script-src 'unsafe-eval'", "frame-ancestors 'none'"],
+fn several_policies_are_judged_by_what_all_of_them_allow() {
+    for (policies, detail) in [
+        (
+            vec!["script-src 'none'", "script-src 'unsafe-inline'"],
+            "detail.cspScriptSources",
+        ),
+        (
+            vec!["script-src 'unsafe-inline'", "script-src 'none'"],
+            "detail.cspScriptSources",
+        ),
+        (
+            vec!["script-src 'unsafe-inline', script-src 'none'"],
+            "detail.cspScriptSources",
+        ),
+        // The policies most sites send twice: one about frames and one about scripts.
+        (
+            vec!["script-src 'self'", "frame-ancestors 'none'"],
+            "detail.cspScriptSources",
+        ),
+        (
+            vec!["script-src 'unsafe-eval'", "frame-ancestors 'none'"],
+            "detail.cspEval",
+        ),
+        (
+            vec!["frame-ancestors 'none'", "upgrade-insecure-requests"],
+            "detail.cspNoScriptPolicy",
+        ),
+        // Each policy leaves a gap that the other one closes.
+        (
+            vec!["script-src https:", "script-src 'self' 'unsafe-inline'"],
+            "detail.cspScriptSources",
+        ),
+        (
+            vec!["script-src-elem 'self'", "script-src-attr 'none'"],
+            "detail.cspScriptPartial",
+        ),
+        // The same gap in both.
+        (
+            vec![
+                "script-src 'self' 'unsafe-inline'",
+                "default-src * 'unsafe-inline' 'unsafe-eval'",
+            ],
+            "detail.cspInline",
+        ),
+        (
+            vec!["script-src https:", "default-src * 'nonce-abc'"],
+            "detail.cspBroadSources",
+        ),
+        (
+            vec![
+                "script-src-attr 'unsafe-inline'; script-src-elem 'self'",
+                "frame-ancestors 'none'",
+            ],
+            "detail.cspInline",
+        ),
     ] {
-        check(&policies, "detail.cspMultiple");
+        check(&policies, detail);
     }
     check(&["", "script-src 'none'", " ; "], "detail.cspScriptSources");
     let result = findings(
@@ -237,9 +285,46 @@ fn multiple_policies_never_union_script_permissions_or_weaken_framing() {
         ]),
         false,
     );
-    assert_eq!(result[2].guidance_key, "guidance.cspMultiple");
+    assert_eq!(result[2].guidance_key, "guidance.cspScriptKeywords");
     assert_eq!(result[5].status, Status::Pass);
     assert_eq!(result[5].detail_key, "detail.framingCspDeny");
+}
+
+/// An injected base element moves the scripts a nonce trusts to another site.
+#[test]
+fn a_policy_that_trusts_a_nonce_needs_a_limit_for_the_base_address() {
+    for (policies, detail) in [
+        (vec!["script-src 'nonce-abc'"], "detail.cspBaseUri"),
+        (
+            vec!["script-src 'sha256-YWJj' 'strict-dynamic'"],
+            "detail.cspBaseUri",
+        ),
+        (
+            vec!["script-src 'nonce-abc'; base-uri https:"],
+            "detail.cspBaseUri",
+        ),
+        // A hash fits only one script, whatever its address.
+        (vec!["script-src 'sha256-YWJj'"], "detail.cspScriptSources"),
+        (
+            vec!["script-src 'nonce-abc'; base-uri 'self'"],
+            "detail.cspScriptSources",
+        ),
+        (
+            vec!["script-src 'nonce-abc'", "base-uri 'none'"],
+            "detail.cspScriptSources",
+        ),
+        // The second policy refuses a script from another site.
+        (
+            vec!["script-src 'nonce-abc'", "script-src 'self'"],
+            "detail.cspScriptSources",
+        ),
+        (
+            vec!["script-src 'nonce-abc' 'unsafe-eval'"],
+            "detail.cspEval",
+        ),
+    ] {
+        check(&policies, detail);
+    }
 }
 
 #[test]
@@ -291,11 +376,11 @@ fn csp_limits_and_unsupported_suffixes_invalidate_both_inspections() {
     assert_eq!(result[2].guidance_key, "guidance.cspInspect");
     assert_eq!(result[5].detail_key, "detail.framingCspUncertain");
 
-    check(&["script-src 'none'"; 32], "detail.cspMultiple");
+    check(&["script-src 'none'"; 32], "detail.cspScriptSources");
     check(&["script-src 'none'"; 33], "detail.cspLimited");
     let first = format!("script-src 'none'{}", ";".repeat(63));
     let second = format!("frame-ancestors 'none'{}", ";".repeat(63));
-    check(&[&first, &second], "detail.cspMultiple");
+    check(&[&first, &second], "detail.cspScriptSources");
     check(&[&(first + ";"), &second], "detail.cspLimited");
 
     check(

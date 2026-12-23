@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Row, Section, type CatalogProps } from "../Frame";
 import { projectStatuses } from "../samples/files.ts";
 import { longest, longOrigin } from "../samples/texts.ts";
+import { longPath } from "../samples/reports.ts";
 import { noop } from "../samples/window.ts";
+import { RedirectNotice } from "../../audit/ResultHeader";
+import { fill } from "../../i18n.ts";
 import { Button } from "../../ui/Button";
 import { Callout } from "../../ui/Callout";
 import { Checkbox, FormGrid, FormRow, SegmentedControl, TextInput } from "../../ui/Form";
@@ -150,6 +153,8 @@ export function Fields({ t }: CatalogProps) {
   );
 }
 
+const otherSite = "https://www.shop.example.test/";
+
 /** Messages that stay on screen and lines about the last action. */
 export function Messages({ t, language }: CatalogProps) {
   return (
@@ -157,12 +162,20 @@ export function Messages({ t, language }: CatalogProps) {
       <Section name="Messages: neutral, caution, error; short and longest">
         <Callout>{t("auth.anonymousContext")}</Callout>
         <Callout title={t("result.tagFile")}>{t("import.notice")}</Callout>
-        <Callout tone="caution" title={t("result.redirectTitle")}>
-          {t("app.redirectNotice")}
+        <Callout tone="caution" title={t("result.statusTitle")}>
+          {fill(t("app.statusNotice"), { status: 403 })}
         </Callout>
         <Callout tone="error" role="alert" title={t("app.errorTitle")}>
           {longest(language, "error.")}
         </Callout>
+      </Section>
+
+      <Section name="A redirect the audit stopped at: another address, form locked, token, no address, longest">
+        <RedirectNotice to={otherSite} bearer={false} onUse={noop} t={t} />
+        <RedirectNotice to={otherSite} bearer={false} onUse={undefined} t={t} />
+        <RedirectNotice to={otherSite} bearer onUse={noop} t={t} />
+        <RedirectNotice to={null} bearer={false} onUse={noop} t={t} />
+        <RedirectNotice to={`${otherSite}${longPath}`} bearer={false} onUse={noop} t={t} />
       </Section>
 
       <Section name="Status lines: every project file state, report saving">

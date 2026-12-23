@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { ActionRow } from "../ui/ActionRow";
+import { Button } from "../ui/Button";
 import { Callout } from "../ui/Callout";
 import { Disclosure } from "../ui/Disclosure";
 import { Facts, type Fact } from "../ui/Facts";
@@ -26,6 +28,7 @@ export function ResultHeader({
   actions,
   status,
   onOpen,
+  onReplaceAddress,
   t,
 }: {
   address: string;
@@ -41,6 +44,8 @@ export function ResultHeader({
   status?: ReactNode | undefined;
   /** Opens a check in the list below. */
   onOpen: (findingId: string) => void;
+  /** Puts an address in the form in place of another one, absent while the form is locked. */
+  onReplaceAddress: ((old: string, url: string) => void) | undefined;
   t: Translate;
 }) {
   const origin: Fact[] = finalOrigin
@@ -90,13 +95,16 @@ export function ResultHeader({
         <Callout tone={authCaution ? "caution" : "neutral"}>{t(authNotice)}</Callout>
       )}
       {report.redirectStopped && (
-        <Callout tone="caution" title={t("result.redirectTitle")}>
-          {t(report.authentication === "bearer" ? "auth.redirectNotice" : "app.redirectNotice")}
-        </Callout>
+        <RedirectNotice
+          to={report.settings.redirectTo ?? null}
+          bearer={report.authentication === "bearer"}
+          onUse={onReplaceAddress && ((to) => onReplaceAddress(address, to))}
+          t={t}
+        />
       )}
       {!report.redirectStopped && (report.httpStatus < 200 || report.httpStatus >= 300) && (
         <Callout tone="caution" title={t("result.statusTitle")}>
-          {t("app.statusNotice")}
+          {fill(t("app.statusNotice"), { status: report.httpStatus })}
         </Callout>
       )}
       {origin.length > 0 && <Facts facts={origin} />}
@@ -104,5 +112,38 @@ export function ResultHeader({
         <Facts facts={facts} layout="strip" />
       </Disclosure>
     </Panel>
+  );
+}
+
+/**
+ * Where the redirect leads that the audit stopped at, and a way to check that page. A
+ * request with a token gets no button, because the token would go to an address the
+ * site chose.
+ */
+export function RedirectNotice({
+  to,
+  bearer,
+  onUse,
+  t,
+}: {
+  /** Null when the answer named no address that can be shown. */
+  to: string | null;
+  bearer: boolean;
+  /** Absent while the form is locked. */
+  onUse: ((to: string) => void) | undefined;
+  t: Translate;
+}) {
+  const known = bearer ? "auth.redirectNotice" : "app.redirectNotice";
+  return (
+    <Callout tone="caution" title={t("result.redirectTitle")}>
+      <p>{to === null ? t("app.redirectUnknown") : fill(t(known), { address: to })}</p>
+      {to !== null && !bearer && (
+        <ActionRow>
+          <Button disabled={!onUse} onClick={() => onUse?.(to)}>
+            {t("app.redirectUse")}
+          </Button>
+        </ActionRow>
+      )}
+    </Callout>
   );
 }

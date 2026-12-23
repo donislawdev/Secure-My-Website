@@ -87,9 +87,10 @@ fn https_audit_reports_http2_selected_by_alpn() {
 
 fn fixture_client(root: Option<CertificateDer<'static>>) -> reqwest::blocking::ClientBuilder {
     let tls = match root {
-        Some(root) => tls::config_with_verifier(|provider| {
-            rustls_platform_verifier::Verifier::new_with_extra_roots([root], provider)
-        }),
+        Some(root) => tls::config_with_verifier(
+            |provider| rustls_platform_verifier::Verifier::new_with_extra_roots([root], provider),
+            &tls::IncompleteChains::default(),
+        ),
         None => tls::config(),
     };
     client_builder(tls.unwrap())
@@ -281,15 +282,41 @@ fn bearer_reaches_only_the_requested_tls_endpoint_and_never_the_report() {
 
 #[test]
 fn bearer_stops_every_redirect_including_same_origin_and_invalid_locations() {
-    for (status, locations) in [
-        (301, vec!["/same-origin"]),
-        (302, vec!["{origin}/same-origin"]),
-        (303, vec!["https://outside.invalid/"]),
-        (307, vec!["http://127.0.0.1:1/downgrade"]),
-        (308, vec!["https://127.0.0.1:1/different-port"]),
-        (302, vec![]),
-        (302, vec!["/one", "/two"]),
-        (302, vec!["https://[invalid"]),
+    let repeated = format!("https://outside.invalid/{TOKEN}/start");
+    let encoded = repeated.replace('~', "%7E").replace('/', "%2f");
+    let encoded = encoded.replacen(
+        "https:%2f%2foutside.invalid%2f",
+        "https://outside.invalid/",
+        1,
+    );
+    for (status, locations, shown) in [
+        (301, vec!["/same-origin"], Some("/same-origin")),
+        (
+            302,
+            vec!["{origin}/same-origin?private"],
+            Some("/same-origin"),
+        ),
+        (
+            303,
+            vec!["https://outside.invalid/"],
+            Some("https://outside.invalid/"),
+        ),
+        (
+            307,
+            vec!["http://127.0.0.1:1/downgrade"],
+            Some("http://127.0.0.1:1/downgrade"),
+        ),
+        (
+            308,
+            vec!["https://127.0.0.1:1/different-port"],
+            Some("https://127.0.0.1:1/different-port"),
+        ),
+        (302, vec![], None),
+        (302, vec!["/one", "/two"], None),
+        (302, vec!["https://[invalid"], None),
+        // The token never gets into a report by a way the site chooses.
+        (302, vec![&*repeated], None),
+        (302, vec![&*encoded], None),
     ] {
         let (report, _) = observe(status, &locations, true);
         let report = report.unwrap();
@@ -300,7 +327,17 @@ fn bearer_stops_every_redirect_including_same_origin_and_invalid_locations() {
             render_report(&report, ReportFormat::Markdown, Language::En).unwrap(),
         )
         .unwrap();
-        assert!(markdown.contains("Bearer requests never follow redirects"));
+        let shown = shown.map(|address| match address.strip_prefix('/') {
+            Some(path) => format!("{}/{path}", report.origin),
+            None => address.to_owned(),
+        });
+        assert_eq!(report.settings.redirect_to, shown, "{locations:?}");
+        let notice = if shown.is_some() {
+            "a request with a token never follows a redirect"
+        } else {
+            "it does not give an address"
+        };
+        assert!(markdown.contains(notice));
     }
 }
 
@@ -402,14 +439,17 @@ fn serve_upgrade(
 }
 
 /// The saved report names the certificate and its own HTTPS result, and no path the
-/// redirects went through.
+/// redirects went through. Only the address the audit did not go to is there.
 fn assert_saved_without_paths(report: &Report, https: (Status, &str)) {
     let bytes = render_report(report, ReportFormat::Json, Language::En).unwrap();
     let json = std::str::from_utf8(&bytes).unwrap();
     assert!(json.contains("Ephemeral audit test CA"));
-    for private_path in ["/entry", "/middle", "/last", "/out"] {
+    for private_path in ["/entry", "/middle", "/last"] {
         assert!(!json.contains(private_path));
     }
+    let to = report.redirect_stopped.then_some("http://upgrade.test/out");
+    assert_eq!(report.settings.redirect_to.as_deref(), to);
+    assert_eq!(json.contains("/out"), report.redirect_stopped);
     let saved = crate::test_support::parse_report(&bytes).unwrap();
     let viewed = saved.findings.iter().find(|f| f.id == "https").unwrap();
     assert_eq!((viewed.status, viewed.detail_key), https);

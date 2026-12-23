@@ -1,5 +1,5 @@
 ---
-translatedFrom: 3ea0fa93ada0d48e7746c7b83a643c145ad2d391
+translatedFrom: 9ff868cc9554b95c6bf4883e0323a8a06f9427fe
 title: Secure My Website
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa strony, z poprawkami"
 description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 23 inne. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
@@ -63,7 +63,7 @@ promises:
     - title: Certyfikaty zawsze sprawdzane
       text: "Nie ma przełącznika, który wyłącza sprawdzanie certyfikatów. Token trafia tylko do wpisanych adresów HTTPS i nigdy nie idzie za przekierowaniem."
     - title: Bez konta i telemetrii
-      text: "Łączy się tylko ze sprawdzanymi stronami i z adresem zasady szyfrowania poczty ich domeny, pyta o nie serwery DNS Twojego komputera, a hstspreload.org tylko wtedy, gdy to włączysz. Bez sprawdzania aktualizacji, bez historii badań i bez konta."
+      text: "Łączy się tylko ze sprawdzanymi stronami i z adresem zasady szyfrowania poczty ich domeny, pyta o nie serwery DNS, a hstspreload.org tylko wtedy, gdy to włączysz. Bez sprawdzania aktualizacji, bez historii badań i bez konta."
     - title: Raporty, które nic nie uruchamiają
       text: "Raport HTML nie uruchamia skryptów i nic nie wczytuje po otwarciu. Jego własny Content-Security-Policy blokuje każde żądanie."
     - title: Twoje pliki zostają Twoje

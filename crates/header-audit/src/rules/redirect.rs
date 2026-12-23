@@ -88,8 +88,14 @@ fn assess(entry: &HttpEntry) -> (Status, &'static str) {
     let secure_here = |url: &Url| url.scheme() == "https" && url.host_str() == host;
     let reached = sequence.iter().skip(1).position(secure_here);
     let last_plain = sequence.last().is_some_and(|url| url.scheme() == "http");
+    let refused = entry.steps.last().is_some_and(|step| step.status >= 400);
     match (&entry.end, reached) {
         (HttpEntryEnd::Failed { .. }, _) => (Status::Review, "detail.redirectBroken"),
+        // Large sites answer 403 to programs and redirect browsers, so an error proves
+        // nothing about visitors.
+        (HttpEntryEnd::Page {}, None) if last_plain && refused => {
+            (Status::Review, "detail.redirectRefused")
+        }
         (HttpEntryEnd::Page {}, None) if last_plain => (Status::Warning, "detail.redirectMissing"),
         (_, Some(0)) => (Status::Pass, "detail.redirect"),
         (_, Some(_)) => (Status::Review, "detail.redirectLate"),
@@ -171,9 +177,25 @@ mod tests {
                 "detail.redirectMissing",
             ),
             (
-                page(&[HTTP, ("http://shop.test/en/", 404)]),
+                page(&[HTTP, ("http://shop.test/en/", 200)]),
                 Status::Warning,
                 "detail.redirectMissing",
+            ),
+            (
+                page(&[("http://shop.test/", 403)]),
+                Status::Review,
+                "detail.redirectRefused",
+            ),
+            (
+                page(&[HTTP, ("http://shop.test/en/", 404)]),
+                Status::Review,
+                "detail.redirectRefused",
+            ),
+            // An error over HTTPS is still an answer over HTTPS.
+            (
+                page(&[HTTP, ("https://shop.test/", 403)]),
+                Status::Pass,
+                "detail.redirect",
             ),
             (
                 page(&[HTTP, ("https://shop.test/", 200)]),

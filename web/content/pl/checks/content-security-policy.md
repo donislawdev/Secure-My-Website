@@ -1,5 +1,5 @@
 ---
-translatedFrom: 9c21c3f05970eb31230587abb32feca755e7aac0
+translatedFrom: ede6c5c08f7425bd1e4a355c170baf0d86cff570
 title: Content-Security-Policy (CSP)
 linkTitle: Content-Security-Policy
 seoTitle: "Sprawdzenie CSP: czy Content-Security-Policy blokuje skrypt?"
@@ -28,14 +28,19 @@ Kontrola ocenia, czy polityka zatrzyma wstrzyknięty skrypt. Inne dyrektywy, tak
 | {{< status "warning" >}} | Polityka jest pusta albo nie ma `script-src` ani `default-src`, więc nie ogranicza skryptów. |
 | {{< status "warning" >}} | Pozwala na `'unsafe-inline'` bez nonce ani hasha, samo albo z `'unsafe-eval'`. |
 | {{< status "warning" >}} | Pozwala ładować skrypty skądkolwiek: `*`, `http:`, `https:` albo `data:`. |
+| {{< status "warning" >}} | Strona wysłała ten sam nonce w więcej niż jednej odpowiedzi. Kto raz go odczyta, może dopisać go do wstrzykniętego skryptu. |
 | {{< status "review" >}} | Pozwala na `'unsafe-eval'`, więc skrypty mogą zamieniać tekst w kod. |
 | {{< status "review" >}} | Ogranicza tylko niektóre rodzaje skryptów, na przykład `script-src-elem`, i nie ma `script-src` ani `default-src` dla reszty. |
-| {{< status "review" >}} | Strona wysyła więcej niż jedną politykę. Przeglądarki stosują wszystkie, a program ich nie łączy. |
+| {{< status "review" >}} | Ufa skryptom po nonce albo po hashu z `'strict-dynamic'` i nie ma `base-uri`, więc wstrzyknięty znacznik `<base>` może sprawić, że strona załaduje własne skrypty z innej witryny. |
 | {{< status "review" >}} | Polityka używa składni, której program nie umie odczytać, albo jest za długa, żeby ją odczytać. |
 | {{< status "pass" >}} | Ogranicza, skąd pochodzą skrypty, i nie pozwala ani na skrypty wbudowane, ani na `'unsafe-eval'`. |
 | {{< status "notApplicable" >}} | Odpowiedź nie jest stroną, tylko na przykład JSON albo obrazem. |
 
+Gdy strona wysyła więcej niż jedną politykę, przeglądarki stosują wszystkie, więc skrypt musi przejść każdą z nich. Program ocenia, na co pozwalają one razem.
+
 Szczegóły techniczne pokazują każdą politykę w osobnej tabeli: każdą dyrektywę, jej źródła i objaśnienia słów kluczowych, takich jak `'strict-dynamic'`, `'unsafe-hashes'`, `'wasm-unsafe-eval'`, nonce i hashe. Polityka Report-Only jest pokazana osobno od egzekwowanej.
+
+Program dostaje stronę więcej niż raz, gdy [pyta tak jak inne witryny](/checks/cors), i porównuje nonce z tych odpowiedzi. Powtórzony nonce często oznacza, że stronę przechowuje pamięć podręczna albo CDN. Tych wartości program nigdy nie zapisuje.
 
 ## Co wysłać
 

@@ -239,7 +239,7 @@ pub enum Tone {
 pub struct Notice {
     pub tone: Tone,
     pub title: Option<&'static str>,
-    pub text: &'static str,
+    pub text: String,
 }
 
 /// The same notices the window shows above the checks.
@@ -254,26 +254,35 @@ pub fn notices(report: &Report, language: Language) -> Vec<Notice> {
                 Tone::Neutral
             },
             title: None,
-            text: t(report.authentication.context_key(report.http_status)),
+            text: t(report.authentication.context_key(report.http_status)).to_owned(),
         });
     }
     if report.redirect_stopped {
         notices.push(Notice {
             tone: Tone::Caution,
             title: Some(t("result.redirectTitle")),
-            text: t(match report.authentication {
-                RequestAuthentication::None => "app.redirectNotice",
-                RequestAuthentication::Bearer => "auth.redirectNotice",
-            }),
+            text: redirect_text(report, language),
         });
     } else if !(200..300).contains(&report.http_status) {
         notices.push(Notice {
             tone: Tone::Caution,
             title: Some(t("result.statusTitle")),
-            text: t("app.statusNotice"),
+            text: t("app.statusNotice").replace("{status}", &report.http_status.to_string()),
         });
     }
     notices
+}
+
+/// Where the redirect leads that the audit stopped at, and what to do about it.
+fn redirect_text(report: &Report, language: Language) -> String {
+    let Some(address) = &report.settings.redirect_to else {
+        return language.text("app.redirectUnknown").to_owned();
+    };
+    let key = match report.authentication {
+        RequestAuthentication::None => "app.redirectNotice",
+        RequestAuthentication::Bearer => "auth.redirectNotice",
+    };
+    language.text(key).replace("{address}", address)
 }
 
 /// What was seen for one check, as label and value pairs. A value can span lines.

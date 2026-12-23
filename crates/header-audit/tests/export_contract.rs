@@ -501,6 +501,8 @@ fn fullest_report() -> Report {
             issued_utc: "2029-10-01T00:00:00Z".into(),
             expires_utc: "2030-01-01T00:00:00Z".into(),
             issuer_common_name: Some("E".repeat(128)),
+            issuer_organization: Some("O".repeat(128)),
+            chain_incomplete: true,
             san_counts: None,
             san_names: vec![longest_name(); 32],
         }),
@@ -918,7 +920,24 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
                 .collect::<Vec<_>>()
                 .join(" ")
         };
-        assert!(words(&failure).contains(&words(language.text("app.statusNotice"))));
+        let notice = language.text("app.statusNotice").replace("{status}", "500");
+        assert!(words(&failure).contains(&words(&notice)));
+        // The address is named when the site gave one.
+        let mut moved = report.clone();
+        let address = "https://other.example/start";
+        moved.settings.redirect_to = Some(address.into());
+        for (authentication, key) in [
+            (RequestAuthentication::None, "app.redirectNotice"),
+            (RequestAuthentication::Bearer, "auth.redirectNotice"),
+        ] {
+            moved.authentication = authentication;
+            let notice = language.text(key).replace("{address}", address);
+            for format in [ReportFormat::Markdown, ReportFormat::Html] {
+                let shown =
+                    String::from_utf8(render_report(&moved, format, language).unwrap()).unwrap();
+                assert!(words(&shown).contains(&words(&notice)), "{key}");
+            }
+        }
         // A scope note stays even when a check found nothing to list.
         let html = String::from_utf8(render_report(&report, ReportFormat::Html, language).unwrap())
             .unwrap();
@@ -927,7 +946,7 @@ fn markdown_retains_all_findings_uncertainty_scope_and_privacy_in_both_languages
             assert!(words(&html).contains(&words(language.text(key))), "{key}");
         }
         for key in [
-            "app.redirectNotice",
+            "app.redirectUnknown",
             "app.scope",
             "report.privacy",
             "finding.nextStep",

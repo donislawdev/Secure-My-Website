@@ -96,7 +96,7 @@
         ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
         [
           "mtaSts.problem",
-          "The request exceeded the 15-second time limit. Check the address and try again."
+          "The server did not answer in time. Check the address and try again."
         ]
       ]
     },
@@ -633,13 +633,35 @@
           "kind": "asked",
           "parent": [60485],
           "own": [257, 60485],
-          "matches": true
+          "algorithms": [8, 13]
         }
       },
       "rows": [
         ["dnssec.domain", "shop.dev"],
         ["dnssec.parent", "60485"],
-        ["dnssec.own", "257, 60485"]
+        ["dnssec.own", "257, 60485"],
+        ["dnssec.algorithms", "RSA with SHA-256, ECDSA P-256 with SHA-256"]
+      ]
+    },
+    {
+      "name": "every other algorithm",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "algorithms": [3, 5, 6, 7, 10, 12, 14, 15, 16, 200]
+        }
+      },
+      "rows": [
+        ["dnssec.domain", "shop.dev"],
+        ["dnssec.parent", "7"],
+        ["dnssec.own", "7"],
+        [
+          "dnssec.algorithms",
+          "DSA with SHA-1, RSA with SHA-1, DSA with SHA-1 (NSEC3), RSA with SHA-1 (NSEC3), RSA with SHA-512, GOST R 34.10-2001, ECDSA P-384 with SHA-384, Ed25519, Ed448, number 200"
+        ]
       ]
     },
     {
@@ -650,7 +672,7 @@
           "kind": "asked",
           "parent": [7],
           "own": [7],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": [
@@ -667,7 +689,7 @@
           "kind": "asked",
           "parent": [],
           "own": [],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": [
@@ -684,7 +706,7 @@
           "kind": "asked",
           "parent": null,
           "own": null,
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": [
@@ -725,7 +747,7 @@
           "kind": "asked",
           "parent": [7],
           "own": [],
-          "matches": true
+          "algorithms": [8]
         }
       },
       "rows": null
@@ -738,7 +760,7 @@
           "kind": "asked",
           "parent": null,
           "own": [7],
-          "matches": true
+          "algorithms": [8]
         }
       },
       "rows": null
@@ -751,7 +773,7 @@
           "kind": "asked",
           "parent": [9, 7],
           "own": [],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": null
@@ -764,7 +786,7 @@
           "kind": "asked",
           "parent": [7, 7],
           "own": [],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": null
@@ -777,7 +799,7 @@
           "kind": "asked",
           "parent": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
           "own": [],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": null
@@ -790,7 +812,7 @@
           "kind": "asked",
           "parent": [65536],
           "own": [],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": null
@@ -803,20 +825,20 @@
           "kind": "asked",
           "parent": [-1],
           "own": [],
-          "matches": false
+          "algorithms": []
         }
       },
       "rows": null
     },
     {
-      "name": "a match as a word",
+      "name": "an algorithm as a word",
       "value": {
         "domain": "shop.dev",
         "end": {
           "kind": "asked",
           "parent": [7],
           "own": [7],
-          "matches": "yes"
+          "algorithms": "13"
         }
       },
       "rows": null
@@ -829,7 +851,7 @@
           "kind": "asked",
           "parent": [7],
           "own": [7],
-          "matches": true,
+          "algorithms": [8],
           "digest": "ab"
         }
       },
@@ -885,6 +907,58 @@
           "kind": "notPublic"
         },
         "ttl": 1
+      },
+      "rows": null
+    },
+    {
+      "name": "algorithms out of order",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "algorithms": [13, 8]
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an algorithm twice",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "algorithms": [8, 8]
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an algorithm over 8 bits",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "algorithms": [256]
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "no algorithms",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "algorithms": null
+        }
       },
       "rows": null
     }
@@ -1147,6 +1221,151 @@
           "kind": "missing"
         },
         "port": 443
+      },
+      "rows": null
+    }
+  ],
+  "oldTls": [
+    {
+      "name": "accepted and accepted",
+      "value": {
+        "tls11": "accepted",
+        "tls10": "accepted"
+      },
+      "rows": [
+        ["oldTls.tls11", "Still accepted"],
+        ["oldTls.tls10", "Still accepted"]
+      ]
+    },
+    {
+      "name": "accepted and refused",
+      "value": {
+        "tls11": "accepted",
+        "tls10": "refused"
+      },
+      "rows": [
+        ["oldTls.tls11", "Still accepted"],
+        ["oldTls.tls10", "Refused, as it should be"]
+      ]
+    },
+    {
+      "name": "accepted and unknown",
+      "value": {
+        "tls11": "accepted",
+        "tls10": "unknown"
+      },
+      "rows": [
+        ["oldTls.tls11", "Still accepted"],
+        ["oldTls.tls10", "Not known, the server did not answer"]
+      ]
+    },
+    {
+      "name": "refused and accepted",
+      "value": {
+        "tls11": "refused",
+        "tls10": "accepted"
+      },
+      "rows": [
+        ["oldTls.tls11", "Refused, as it should be"],
+        ["oldTls.tls10", "Still accepted"]
+      ]
+    },
+    {
+      "name": "refused and refused",
+      "value": {
+        "tls11": "refused",
+        "tls10": "refused"
+      },
+      "rows": [
+        ["oldTls.tls11", "Refused, as it should be"],
+        ["oldTls.tls10", "Refused, as it should be"]
+      ]
+    },
+    {
+      "name": "refused and unknown",
+      "value": {
+        "tls11": "refused",
+        "tls10": "unknown"
+      },
+      "rows": null
+    },
+    {
+      "name": "unknown and accepted",
+      "value": {
+        "tls11": "unknown",
+        "tls10": "accepted"
+      },
+      "rows": null
+    },
+    {
+      "name": "unknown and refused",
+      "value": {
+        "tls11": "unknown",
+        "tls10": "refused"
+      },
+      "rows": null
+    },
+    {
+      "name": "unknown and unknown",
+      "value": {
+        "tls11": "unknown",
+        "tls10": "unknown"
+      },
+      "rows": [
+        ["oldTls.tls11", "Not known, the server did not answer"],
+        ["oldTls.tls10", "Not known, the server did not answer"]
+      ]
+    },
+    {
+      "name": "one answer",
+      "value": {
+        "tls11": "refused"
+      },
+      "rows": null
+    },
+    {
+      "name": "an unknown word",
+      "value": {
+        "tls11": "yes",
+        "tls10": "refused"
+      },
+      "rows": null
+    },
+    {
+      "name": "a name every object has",
+      "value": {
+        "tls11": "constructor",
+        "tls10": "refused"
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to the answers",
+      "value": {
+        "tls11": "refused",
+        "tls10": "refused",
+        "ssl3": "refused"
+      },
+      "rows": null
+    },
+    {
+      "name": "a word",
+      "value": "refused",
+      "rows": null
+    },
+    {
+      "name": "a number",
+      "value": {
+        "tls11": 1,
+        "tls10": 0
+      },
+      "rows": null
+    },
+    {
+      "name": "a word in other letters",
+      "value": {
+        "tls11": "Refused",
+        "tls10": "refused"
       },
       "rows": null
     }

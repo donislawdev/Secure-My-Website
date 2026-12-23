@@ -6,9 +6,9 @@ import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
 /** The settings a report keeps the cases under, and the id of their check. */
-const ids = { mtaSts: "mtasts", dnssec: "dnssec", ipv6: "ipv6" } as const;
+const ids = { mtaSts: "mtasts", dnssec: "dnssec", ipv6: "ipv6", oldTls: "https" } as const;
 
-test("the window reads the same DNS checks as the engine and shows the same rows", () => {
+test("the window reads the same checks of a domain and a host as the engine and shows the same rows", () => {
   for (const setting of Object.keys(ids) as (keyof typeof ids)[]) {
     assert.ok(cases[setting].length > 15, setting);
     for (const { name, value, rows } of cases[setting]) {
