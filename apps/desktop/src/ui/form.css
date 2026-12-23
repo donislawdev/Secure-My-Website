@@ -69,6 +69,15 @@
   font-size: var(--text-lead);
 }
 
+/* A text to copy by hand: tall enough to see what it is, and it scrolls. */
+.input--copy {
+  height: var(--size-copy-field);
+  padding: var(--space-3);
+  font-size: var(--text-small);
+  line-height: var(--leading-body);
+  resize: vertical;
+}
+
 .input--date {
   justify-self: start;
   width: auto;

@@ -30,6 +30,10 @@ intermediate certificate, session cookies that scripts can read and a CSP nonce 
 
 ### Added
 
+- **Copy bug report** in the window and `--bug-report CHECK` in the command line write one problem as a
+  text to paste into a ticket: where it is, what it means, what to do, what the check saw, how to see
+  it without this program and how to check the fix. The same problem at several addresses is one bug
+  report.
 - Encrypted mail (MTA-STS), a new check: whether the domain of the site tells other mail servers to
   deliver mail to it only encrypted. It tells you when the policy leaves out one of your mail servers,
   which then gets no mail from senders that follow it, when senders cannot use the record or the file,

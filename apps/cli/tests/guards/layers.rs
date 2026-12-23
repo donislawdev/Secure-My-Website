@@ -405,6 +405,7 @@ const MAY_PANIC: &[(&str, usize, &str)] = &[
         "a file built into the program, read by its tests",
     ),
     ("pages/site.rs", 2, "joins a path written in the code"),
+    ("render/bug_report.rs", 1, "writing to memory cannot fail"),
     (
         "render/differences.rs",
         1,

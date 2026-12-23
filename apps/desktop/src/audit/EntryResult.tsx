@@ -3,6 +3,7 @@ import { ChecksPanel } from "./ChecksPanel";
 import { ResultHeader } from "./ResultHeader";
 import { useOpenRows } from "./CheckList";
 import type { Acceptance } from "./AcceptedSection";
+import type { BugReports } from "../bugReport.ts";
 import type { Report } from "../model.ts";
 import type { Translate } from "../i18n.ts";
 
@@ -15,11 +16,13 @@ export function EntryResult({
   header,
   report,
   acceptance,
+  bugReports,
   t,
 }: Readonly<{
   header: Omit<ComponentProps<typeof ResultHeader>, "report" | "acceptance" | "onOpen" | "t">;
   report: Report;
   acceptance?: Acceptance | undefined;
+  bugReports?: BugReports | undefined;
   t: Translate;
 }>) {
   const rows = useOpenRows();
@@ -37,6 +40,7 @@ export function EntryResult({
         settings={report.settings}
         rows={rows}
         acceptance={acceptance}
+        bugReports={bugReports}
         t={t}
       />
     </>

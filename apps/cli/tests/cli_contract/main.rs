@@ -3,6 +3,7 @@
 //!
 //! One file for each thing people use the program for. What they share is in `support`.
 
+mod bug_report;
 mod compare;
 mod csp;
 mod exposed_files;

@@ -62,6 +62,22 @@ fn a_broken_promise_is_seen() {
     for text in ["", "a\u{1b}[31m", "a\u{202e}b"] {
         assert!(breaks(|| promises::people_can_read(text)), "{text:?}");
     }
+    for command in [
+        "rm -r x",
+        "curl -sS \"https://a.example/$(id)\"",
+        "curl -sS \"https://a.example/\"; id",
+        "curl -sS \"https://a.example/",
+        "dig +short TXT a.example|id",
+    ] {
+        let report = format!("text\n```\n{command}\n```\n");
+        assert!(
+            breaks(|| promises::commands_do_what_they_say(&report)),
+            "{command}"
+        );
+    }
+    promises::commands_do_what_they_say(
+        "text\n```\ncurl -sSI -X GET \"https://a.example/b;c?d=e&f\"\n```\nrm -r x\n",
+    );
     assert!(breaks(|| {
         let address = reqwest::Url::parse("https://shop.example/").unwrap();
         let mut report = super::plain_audit(&address);

@@ -8,7 +8,7 @@
 //! meaning, instead of every punctuation mark.
 
 use super::{
-    Fact, Group, Tone, asks_for_action,
+    Fact, Group, Notice, Tone, asks_for_action,
     differences::{Difference, differences, none_text, placed_text},
     entry_heading, evidence, evidence_note, failure_lines, final_origin_fact, groups, notices,
     present_groups, response_facts, scan_summary, status_mark, summary,
@@ -21,7 +21,7 @@ use crate::{
 use std::io::{self, Write};
 
 /// The program's own text, safe in a paragraph, a list item or a table cell.
-fn text(out: &mut impl Write, value: &str) -> io::Result<()> {
+pub(super) fn text(out: &mut impl Write, value: &str) -> io::Result<()> {
     let mut buffer = [0; 4];
     for ch in super::visible(value) {
         match ch {
@@ -39,7 +39,7 @@ fn text(out: &mut impl Write, value: &str) -> io::Result<()> {
 /// any run of backticks inside, and a space keeps an edge backtick from joining it.
 /// A value that looks like markup is written as escaped text instead, so the raw
 /// file never holds a tag even for a reader that pastes it somewhere unsafe.
-fn code(out: &mut impl Write, value: &str) -> io::Result<()> {
+pub(super) fn code(out: &mut impl Write, value: &str) -> io::Result<()> {
     code_span(out, value, false)
 }
 
@@ -294,18 +294,8 @@ fn render_report(
             writeln!(out)?;
         }
     }
-    for notice in notices(report, language) {
-        write!(out, "\n> ")?;
-        if notice.tone == Tone::Caution {
-            write!(out, "{} ", status_mark(Status::Warning).text)?;
-        }
-        if let Some(title) = notice.title {
-            write!(out, "**")?;
-            text(out, title)?;
-            write!(out, ".** ")?;
-        }
-        text(out, &notice.text)?;
-        writeln!(out)?;
+    for item in notices(report, language) {
+        notice(out, &item)?;
     }
     if let Some(origin) = final_origin_fact(final_origin, language) {
         writeln!(out)?;
@@ -378,7 +368,22 @@ fn render_report(
     Ok(())
 }
 
-fn fact(out: &mut impl Write, fact: &Fact) -> io::Result<()> {
+/// Something that limits what the checks mean, as a quote.
+pub(super) fn notice(out: &mut impl Write, notice: &Notice) -> io::Result<()> {
+    write!(out, "\n> ")?;
+    if notice.tone == Tone::Caution {
+        write!(out, "{} ", status_mark(Status::Warning).text)?;
+    }
+    if let Some(title) = notice.title {
+        write!(out, "**")?;
+        text(out, title)?;
+        write!(out, ".** ")?;
+    }
+    text(out, &notice.text)?;
+    writeln!(out)
+}
+
+pub(super) fn fact(out: &mut impl Write, fact: &Fact) -> io::Result<()> {
     write!(out, "- **")?;
     text(out, fact.label)?;
     write!(out, ":** ")?;
@@ -407,7 +412,20 @@ fn evidence_section(
     write!(out, "\n{} ", levels.group)?;
     text(out, t(finding.title_key))?;
     write!(out, "\n\n")?;
-    for (label, value) in &rows {
+    evidence_rows(out, &rows)?;
+    if let Some(note) = note {
+        if !rows.is_empty() {
+            writeln!(out)?;
+        }
+        text(out, t(note))?;
+        writeln!(out)?;
+    }
+    Ok(())
+}
+
+/// What a check saw as a list, with a nested list for a value of several lines.
+pub(super) fn evidence_rows(out: &mut impl Write, rows: &[(String, String)]) -> io::Result<()> {
+    for (label, value) in rows {
         write!(out, "- ")?;
         text(out, label)?;
         write!(out, ":")?;
@@ -424,13 +442,6 @@ fn evidence_section(
                 writeln!(out)?;
             }
         }
-    }
-    if let Some(note) = note {
-        if !rows.is_empty() {
-            writeln!(out)?;
-        }
-        text(out, t(note))?;
-        writeln!(out)?;
     }
     Ok(())
 }

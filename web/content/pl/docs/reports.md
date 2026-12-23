@@ -1,5 +1,5 @@
 ---
-translatedFrom: c75cec57d7caff06d530dafb7fd031bfac2df451
+translatedFrom: b80e6f778b99ac2d972f2d7bc15f6b716892b8b8
 title: Raporty
 seoTitle: "Raport nagłówków bezpieczeństwa w HTML, Markdown albo JSON"
 description: "Zapisz raport nagłówków bezpieczeństwa jako HTML, Markdown albo JSON, otwórz go ponownie bez sieci, porównaj dwa raporty i zobacz każde nowe ostrzeżenie."
@@ -19,6 +19,16 @@ Raporty zapisane z okna są w języku okna. Wiersz poleceń pisze po angielsku. 
 ## Co ujawnia raport
 
 Raport zachowuje każdy adres ze ścieżką, adres, z którego przyszła odpowiedź, nazwy z certyfikatu, hosty dozwolone przez Content-Security-Policy albo CORS, nazwy i domeny ciasteczek oraz nazwy oprogramowania z nagłówków. Razem mogą wskazać wewnętrzne hosty. Pomija część adresu po `?` albo `#`, wartości ciasteczek i wartości innych nagłówków. Przejrzyj raport, zanim się nim podzielisz.
+
+## Zgłoś jeden problem
+
+Żeby przekazać jeden problem komuś, kto może go naprawić, otwórz jego wiersz w wyniku i wybierz **{{< program "bugReport.copy" >}}**. Skopiuje to tekst do wklejenia w systemie zgłoszeń, który wyświetla Markdown. W wierszu poleceń podaj nazwę kontroli, także przy zapisanym raporcie:
+
+```
+secure-my-website https://example.com/ --bug-report framing
+```
+
+Tekst mówi, gdzie jest problem, co oznacza, co zrobić, co zobaczyła kontrola, jak zobaczyć to bez tego programu, na przykład przez `curl`, i jak sprawdzić poprawkę. Gdy ten sam problem jest pod kilkoma adresami, powstaje jedno zgłoszenie z listą wszystkich. Przeczytaj je, zanim komuś je przekażesz: zawiera adres, bez części po `?` jak każdy raport, i to, co wysłała strona. Tokenu nigdy w nim nie ma. Nazwy kontroli wypisuje `--help`.
 
 ## Otwórz zapisany raport
 

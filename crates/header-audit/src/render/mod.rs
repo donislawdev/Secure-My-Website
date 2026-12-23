@@ -9,6 +9,7 @@
 //! desktop window reads too, so a status looks and sorts the same on every surface.
 //! Each renderer escapes for its own format.
 
+pub mod bug_report;
 pub(crate) mod differences;
 pub(crate) mod html;
 pub(crate) mod markdown;

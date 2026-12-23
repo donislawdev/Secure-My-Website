@@ -1,5 +1,5 @@
 ---
-translatedFrom: 20809b0a2f04f01085fe191a7b2092a6701f5656
+translatedFrom: f484c9a48d153e6564b5ad9427e1954fa0dfbb54
 title: Wiersz poleceń
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa z wiersza poleceń"
 description: "Sprawdzaj nagłówki bezpieczeństwa z terminala poleceniem secure-my-website: opcje, formaty raportów, kody wyjścia od 0 do 3 i pełny tekst --help."
@@ -11,6 +11,9 @@ lead: "`secure-my-website` daje tę samą odpowiedź co okno, w terminalu albo j
 ```
 # One page, the answer in the terminal
 secure-my-website https://example.com/
+
+# One problem as a text to paste into a ticket
+secure-my-website https://example.com/ --bug-report framing
 
 # A report to attach to a ticket: one HTML page with no script in it
 secure-my-website https://example.com/ --html --output report.html

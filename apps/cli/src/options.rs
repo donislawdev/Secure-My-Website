@@ -1,6 +1,6 @@
 //! The command line, read and checked before anything is opened, read or sent.
 
-use header_audit::{Status, export::ReportFormat};
+use header_audit::{Status, check_ids, export::ReportFormat};
 use std::{ffi::OsString, path::PathBuf, slice::Iter};
 
 #[derive(Default)]
@@ -21,6 +21,8 @@ pub struct Options {
     pub pages_path: Option<PathBuf>,
     pub save_list_path: Option<PathBuf>,
     pub status_filter: Option<Status>,
+    /// The check whose problem is written as a bug report instead of the result.
+    pub bug_report: Option<&'static str>,
     pub dry_run: bool,
     pub bearer_stdin: bool,
     pub include_token: bool,
@@ -83,6 +85,15 @@ fn status(value: Option<&OsString>) -> Result<Status, &'static str> {
     }
 }
 
+/// A check by its name, as in the JSON report and in a project file.
+fn check(value: Option<&OsString>) -> Result<&'static str, &'static str> {
+    value
+        .and_then(|value| value.to_str())
+        .and_then(|value| check_ids().iter().find(|id| **id == value))
+        .copied()
+        .ok_or("error.checkName")
+}
+
 /// A file to read or write.
 fn file(value: Option<&OsString>) -> Result<PathBuf, &'static str> {
     value
@@ -121,6 +132,7 @@ impl Options {
             "--exposed-files" => turn_on(&mut self.exposed_files),
             "--bearer-stdin" => turn_on(&mut self.bearer_stdin),
             "--status" => once(&mut self.status_filter, || status(rest.next())),
+            "--bug-report" => once(&mut self.bug_report, || check(rest.next())),
             "--output" => once(&mut self.output_path, || output(rest.next())),
             "--find-pages" => once(&mut self.find_pages, || address(rest.next())),
             "--sitemap" => once(&mut self.sitemap, || address(rest.next())),
@@ -146,6 +158,11 @@ impl Options {
         self.find_pages.is_some() || self.sitemap.is_some() || self.pages_path.is_some()
     }
 
+    /// The text on the screen is to show a part of the result, or a bug report from it.
+    const fn chooses_text(&self) -> bool {
+        self.status_filter.is_some() || self.bug_report.is_some()
+    }
+
     /// Options that cannot work together are refused before any file is read.
     fn check(&self) -> Result<(), &'static str> {
         let output_file = self
@@ -163,14 +180,13 @@ impl Options {
             }
         };
         fail(self.output_path.is_some() && self.format.is_none())?;
-        fail(self.status_filter.is_some() && self.format.is_some())?;
+        fail(self.status_filter.is_some() && self.bug_report.is_some())?;
+        fail(self.chooses_text() && self.format.is_some())?;
         fail(
-            self.comparison_path.is_some()
-                && (self.report_path.is_none() || self.status_filter.is_some()),
+            self.comparison_path.is_some() && (self.report_path.is_none() || self.chooses_text()),
         )?;
         fail(
-            self.baseline_path.is_some()
-                && (self.comparison_path.is_some() || self.status_filter.is_some()),
+            self.baseline_path.is_some() && (self.comparison_path.is_some() || self.chooses_text()),
         )?;
         if self.report_path.is_some() {
             return fail(
@@ -205,7 +221,7 @@ impl Options {
                     || self.format.is_some()
                     || self.output_path.is_some()
                     || self.baseline_path.is_some()
-                    || self.status_filter.is_some()
+                    || self.chooses_text()
                     || self.dry_run
                     || self.bearer_stdin
                     || self.include_token
@@ -228,7 +244,7 @@ impl Options {
                     || self.format.is_some()
                     || self.output_path.is_some()
                     || self.baseline_path.is_some()
-                    || self.status_filter.is_some()
+                    || self.chooses_text()
                     || self.dry_run
                     || self.include_token,
             );

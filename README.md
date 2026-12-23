@@ -272,6 +272,9 @@ The language menu in the top bar switches the window between English and Polish.
 # One page, the answer in the terminal
 secure-my-website https://example.com/
 
+# One problem as a text to paste into a ticket
+secure-my-website https://example.com/ --bug-report framing
+
 # A report to attach to a ticket: one HTML page with no script in it
 secure-my-website https://example.com/ --html --output report.html
 
@@ -660,6 +663,22 @@ Reports saved from the window use the language of the window. The command line w
 file that already exists is never replaced. The report is written to a temporary file in the same
 folder first and gets its name only when it is complete.
 
+### Report one problem
+
+To hand one problem to somebody who can fix it, open its row in the result and choose **Copy bug
+report**. It copies a text to paste into an issue tracker that shows Markdown. In the command line,
+name the check, also with a saved report:
+
+```
+secure-my-website https://example.com/ --bug-report framing
+```
+
+The text says where the problem is, what it means, what to do, what the check saw, how to see it
+without this program, for example with `curl`, and how to check the fix. When several addresses have
+the same problem, it is one bug report that lists them all. Read it before you share it: it names the
+address, without the part after `?` like every report, and shows what the site sent. A token is never
+in it. `--help` lists the names of the checks. The exit code stays the one of the scan.
+
 ### Open and compare saved reports
 
 **Open report** in the window, or `--report FILE`, shows a saved JSON report without sending anything.
@@ -837,13 +856,13 @@ cargo clippy --locked --workspace --lib --bins -- -D clippy::unwrap_used -D clip
 npm run desktop:build
 ```
 
-`main` takes changes only from a pull request whose checks passed. The run on macOS is the one a
-merge does not wait for, because GitHub often has no machine free for it, and a release does wait
-for it. Besides the ones above, Semgrep and CodeQL look for code that is known to be dangerous, two
-more checks refuse a dependency with a known vulnerability, and the workflows, the release scripts
-and the spelling have linters of their own. Every week the dependencies already in use are asked
-about again, because a vulnerability is often found long after the package was added. The files
-under `.github/workflows/` say what each check does and what makes it fail.
+`main` takes changes only from a pull request whose checks passed. A merge does not wait for two of
+them, and a release waits for both: the run on macOS, because GitHub often has no machine free for
+it, and CodeQL. Besides the ones above, Semgrep and CodeQL look for code that is known to be
+dangerous, two more checks refuse a dependency with a known vulnerability, and the workflows, the
+release scripts and the spelling have linters of their own. Every week the dependencies already in
+use are asked about again, because a vulnerability is often found long after the package was added.
+The files under `.github/workflows/` say what each check does and what makes it fail.
 
 The window has a hidden catalogue of every control in every state, with long translations and
 extreme values. Start the built window with `--component-catalog`. A test fails on a colour, a size

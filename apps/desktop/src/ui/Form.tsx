@@ -266,3 +266,17 @@ export function Select<T extends string>({
     </select>
   );
 }
+
+/** A long text to select and copy, which nobody can change. A click selects all of it. */
+export function CopyField({ label, text }: Readonly<{ label: string; text: string }>) {
+  return (
+    <textarea
+      className="input input--data input--copy"
+      aria-label={label}
+      value={text}
+      readOnly
+      spellCheck={false}
+      onFocus={(event) => event.currentTarget.select()}
+    />
+  );
+}

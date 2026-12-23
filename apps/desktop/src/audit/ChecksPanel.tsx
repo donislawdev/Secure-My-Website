@@ -7,6 +7,7 @@ import { CheckList, type OpenRows } from "./CheckList";
 import type { Acceptance } from "./AcceptedSection";
 import { Help } from "./Help";
 import { byPriority, groupLabelKey, statusGroups, type StatusGroup } from "./status.ts";
+import type { BugReports } from "../bugReport.ts";
 import type { Finding } from "../model.ts";
 import type { ObservedSettings } from "../observedSettings.ts";
 import type { Translate } from "../i18n.ts";
@@ -23,6 +24,7 @@ export function ChecksPanel({
   settings,
   rows,
   acceptance,
+  bugReports,
   t,
 }: Readonly<{
   findings: readonly Finding[];
@@ -30,6 +32,7 @@ export function ChecksPanel({
   rows: OpenRows;
   /** The project's accepted warnings, for a scan run from the form. */
   acceptance?: Acceptance | undefined;
+  bugReports?: BugReports | undefined;
   t: Translate;
 }>) {
   const [foldedOpen, setFoldedOpen] = useState(false);
@@ -94,6 +97,7 @@ export function ChecksPanel({
             onToggle={rows.toggle}
             showStatus={group.statuses.length > 1}
             acceptance={acceptance}
+            bugReports={bugReports}
             label={label}
             t={t}
           />

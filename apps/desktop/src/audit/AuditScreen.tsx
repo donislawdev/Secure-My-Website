@@ -7,6 +7,7 @@ import { EmptyResult, FailedResult, WaitingResult } from "./ResultStates";
 import { ScanResult } from "./ScanResult";
 import { useReveal } from "./useReveal";
 import { StatusLine } from "../ui/StatusLine";
+import { useBugReports } from "../useBugReports";
 import { useReportExport } from "../useReportExport";
 import type { Audit } from "../useAudit";
 import type { ProjectFile } from "../useProjectFile";
@@ -43,6 +44,7 @@ export function AuditScreen({
   const { busy, run } = audit;
   const { scan, imported, id: resultId } = audit.result;
   const exporter = useReportExport(language, onExportBusy, resultId);
+  const writeBugReport = useBugReports(language);
   const reveal = useReveal(resultId);
   const revealPages = useReveal(pages.revealId);
   const revealForm = useReveal(audit.form.revealId);
@@ -88,6 +90,7 @@ export function AuditScreen({
                 }
               : undefined
           }
+          writeBugReport={writeBugReport}
           exporter={exporter}
           disabled={disabled || pages.busy}
           reveal={reveal}
@@ -103,6 +106,7 @@ export function AuditScreen({
 function Outcome({
   audit,
   accepting,
+  writeBugReport,
   exporter,
   disabled,
   reveal,
@@ -111,6 +115,7 @@ function Outcome({
 }: Readonly<{
   audit: Audit;
   accepting: ComponentProps<typeof ScanResult>["accepting"];
+  writeBugReport: ReturnType<typeof useBugReports>;
   exporter: ReturnType<typeof useReportExport>;
   disabled: boolean;
   reveal: ReturnType<typeof useReveal>;
@@ -151,6 +156,7 @@ function Outcome({
               selected={result.selected}
               imported={imported}
               accepting={accepting}
+              writeBugReport={writeBugReport}
               actions={
                 <ResultActions
                   imported={imported}
