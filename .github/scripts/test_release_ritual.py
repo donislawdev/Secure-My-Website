@@ -161,9 +161,9 @@ class Commands(unittest.TestCase):
             self.assertIn("package-manager-cache: false", step)
 
     def test_only_a_pull_request_builds_without_optimization(self):
-        self.assertEqual(re.findall(r"(?m)^ *CARGO_PROFILE_\w+: .*$", self.text),
-                         ["          CARGO_PROFILE_RELEASE_OPT_LEVEL: "
-                          "${{ github.event_name == 'pull_request' && '0' || '3' }}"])
+        self.assertEqual(re.findall(r"(?m)^.*CARGO_PROFILE_.*$", self.text),
+                         ['          if [ "$EVENT" = pull_request ]; then '
+                          "export CARGO_PROFILE_RELEASE_OPT_LEVEL=0; fi"])
 
     def test_the_platforms_come_from_archives_toml_and_not_from_this_file(self):
         build = self.jobs["build"]

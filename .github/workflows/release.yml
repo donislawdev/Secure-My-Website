@@ -285,11 +285,13 @@ jobs:
       - name: Build each program on its own
         env:
           OS: ${{ matrix.os }}
-          # A pull request asks whether the machinery works, and nobody gets what it
-          # builds, so it does not wait for the optimizer. 3 is what Cargo builds a
-          # release with on its own.
-          CARGO_PROFILE_RELEASE_OPT_LEVEL: ${{ github.event_name == 'pull_request' && '0' || '3' }}
+          EVENT: ${{ github.event_name }}
+        # A pull request asks whether the machinery works, and nobody gets what it
+        # builds, so it does not wait for the optimizer. For a release the variable is
+        # not there at all: any value would win over Cargo.toml, and Cargo refuses an
+        # empty one.
         run: |
+          if [ "$EVENT" = pull_request ]; then export CARGO_PROFILE_RELEASE_OPT_LEVEL=0; fi
           npm ci --ignore-scripts
           python .github/scripts/release.py build --os "$OS"
 
