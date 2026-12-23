@@ -11,6 +11,7 @@ use crate::{
 use reqwest::Url;
 use serde::Serialize;
 use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -337,7 +338,8 @@ pub fn address(url: &Url) -> String {
 /// Checks the planned addresses in order. `progress` is called before the first
 /// request of each address, at the start of each step and after each request for
 /// exposed files. Once `stop` is set, the remaining addresses are recorded as
-/// stopped instead of being requested.
+/// stopped instead of being requested. A mistake of the program that ends the audit of
+/// one address is recorded as its failure, and the others keep their results.
 pub fn run(
     plan: &ScanPlan,
     token: Option<&BearerToken>,
@@ -443,26 +445,32 @@ pub(crate) fn run_with(
             let probe: Option<&mut dyn FnMut(&str) -> Http3Probe> =
                 if probe_http3 { Some(&mut probe) } else { None };
             // Asked for every address: two pages of one site can answer differently.
-            match crate::inspect_with(
-                request,
-                token,
-                crate::Probes {
-                    http3: probe,
-                    host: Some(&mut entry_check),
-                    domain: Some(&mut domain_check),
-                    ipv6: Some(&mut ipv6_check),
-                    preload_list: list_check
-                        .as_mut()
-                        .map(|check| check as &mut dyn FnMut(&reqwest::Url) -> _),
-                    cors: Some(&mut crate::cors_probe::probe),
-                    exposed_files: files_probe
-                        .as_mut()
-                        .map(|probe| probe as &mut crate::ExposedFilesProbe<'_>),
-                    step: &mut step,
-                },
-            ) {
-                Ok(report) => ScanOutcome::Report(Box::new(report)),
-                Err(failure) => ScanOutcome::Failure(failure),
+            let mut cors = crate::cors_probe::probe;
+            let audit = || {
+                crate::inspect_with(
+                    request,
+                    token,
+                    crate::Probes {
+                        http3: probe,
+                        host: Some(&mut entry_check),
+                        domain: Some(&mut domain_check),
+                        ipv6: Some(&mut ipv6_check),
+                        preload_list: list_check
+                            .as_mut()
+                            .map(|check| check as &mut dyn FnMut(&reqwest::Url) -> _),
+                        cors: Some(&mut cors),
+                        exposed_files: files_probe
+                            .as_mut()
+                            .map(|probe| probe as &mut crate::ExposedFilesProbe<'_>),
+                        step: &mut step,
+                    },
+                )
+            };
+            // What the memories of the checks hold is complete at any moment.
+            match catch_unwind(AssertUnwindSafe(audit)) {
+                Ok(Ok(report)) => ScanOutcome::Report(Box::new(report)),
+                Ok(Err(failure)) => ScanOutcome::Failure(failure),
+                Err(_) => ScanOutcome::Failure(InspectionFailure::from("error.addressBroke")),
             }
         };
         entries.push(ScanEntry {

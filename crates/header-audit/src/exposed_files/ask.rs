@@ -6,9 +6,10 @@ use super::{
     kinds::{ExposedFile, FILES},
     missing_page::{MissingPage, PageResult, recognize},
     own,
+    pace::{PATIENCE, ask_each},
     page_paths::{PageProbe, PathAnswer, PathResult},
 };
-use crate::{AuditError, DEADLINE, client_builder, tls, transport_error, validate_headers};
+use crate::{AuditError, DEADLINE, client_for_many, tls, transport_error, validate_headers};
 use reqwest::{Url, blocking::Client, header::HeaderMap};
 use std::{
     io::Read,
@@ -30,10 +31,10 @@ const PAGE_PATHS_BUDGET: Duration = Duration::from_secs(5);
 
 /// Asks `base`, an origin such as https://shop.test or a folder of it such as
 /// https://shop.test/app, for the missing page, then for each file, then for
-/// each path in `own`, and calls `sent` after each request.
+/// each path in `own`, and calls `sent` after each answer.
 pub(crate) fn ask_list(base: &str, own: &[String], sent: &mut dyn FnMut()) -> List {
-    match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
-        Ok(client) => ask_all(&client, base, own, sent),
+    match tls::config().and_then(|tls| client_for_many(tls).build().map_err(transport_error)) {
+        Ok(client) => ask_all(&client, base, own, PATIENCE, sent),
         Err(error) => List {
             missing_page: MissingPage {
                 status: None,
@@ -46,20 +47,29 @@ pub(crate) fn ask_list(base: &str, own: &[String], sent: &mut dyn FnMut()) -> Li
     }
 }
 
-/// [`ask_list`] with any client, so tests can use a local port.
-pub(super) fn ask_all(client: &Client, base: &str, own: &[String], sent: &mut dyn FnMut()) -> List {
+/// [`ask_list`] with any client and patience, so tests can use a local port.
+pub(super) fn ask_all(
+    client: &Client,
+    base: &str,
+    own: &[String],
+    patience: Duration,
+    sent: &mut dyn FnMut(),
+) -> List {
     let budget = Budget::for_list(own.len());
     let (missing_page, missing_shape) = ask_missing_page(client, base, budget);
     sent();
     let files = FILES.iter().map(|file| (file.path, Some(file)));
     let own = own.iter().map(|path| (path.as_str(), None));
-    let mut answers = Vec::new();
-    for (path, file) in files.chain(own).take_while(|_| !missing_page.result.ends()) {
+    let paths: Vec<_> = files
+        .chain(own)
+        .take_while(|_| !missing_page.result.ends())
+        .collect();
+    let answer = |at: usize| {
+        let (path, file) = paths[at];
         let asked = match file {
             Some(file) => ask(client, base, file, budget),
             None => ask_own(client, base, path, budget, missing_shape.as_ref()),
         };
-        sent();
         let (status, result) = match asked {
             Ok((status, result)) => (Some(status), result),
             Err(error) => (
@@ -69,19 +79,16 @@ pub(super) fn ask_all(client: &Client, base: &str, own: &[String], sent: &mut dy
                 },
             ),
         };
-        let ends = result.ends();
-        answers.push(FileAnswer {
+        FileAnswer {
             path: path.to_owned(),
             status,
             result,
-        });
-        if ends {
-            break;
         }
-    }
+    };
+    let ends = |answer: &FileAnswer| answer.result.ends();
     List {
         missing_page,
-        answers,
+        answers: ask_each(paths.len(), patience, answer, ends, sent),
     }
 }
 
@@ -222,67 +229,56 @@ pub(super) fn occurrences(bytes: &[u8], needle: &[u8]) -> usize {
 }
 
 /// Asks each path of one kind taken from a page under `origin`, such as
-/// https://shop.test, in order and within [`PAGE_PATHS_BUDGET`]: each folder
-/// whether it shows a list of its files, each source map whether it can be
-/// downloaded. After a 429 or a failed request the rest are not asked. `sent` is
-/// called after each request.
+/// https://shop.test, within [`PAGE_PATHS_BUDGET`]: each folder whether it shows a list of
+/// its files, each source map whether it can be downloaded. After a 429 or a failed
+/// request the rest are not asked. `sent` is called after each request.
 pub(crate) fn ask_page_paths(
     probe: PageProbe,
     origin: &str,
     paths: &[String],
     sent: &mut dyn FnMut(),
 ) -> Vec<PathAnswer> {
-    match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
-        Ok(client) => ask_paths(&client, probe, origin, paths, sent),
-        Err(error) => in_turn(paths, |_| {
-            (
-                None,
-                PathResult::Failed {
-                    key: error.key().to_owned(),
-                },
-            )
-        }),
+    match tls::config().and_then(|tls| client_for_many(tls).build().map_err(transport_error)) {
+        Ok(client) => ask_paths(&client, probe, origin, paths, PATIENCE, sent),
+        Err(error) => {
+            let failed = PathResult::Failed {
+                key: error.key().to_owned(),
+            };
+            with_the_rest(paths, vec![(None, failed)])
+        }
     }
 }
 
-/// [`ask_page_paths`] with any client, so tests can use a local port.
+/// [`ask_page_paths`] with any client and patience, so tests can use a local port.
 pub(super) fn ask_paths(
     client: &Client,
     probe: PageProbe,
     origin: &str,
     paths: &[String],
+    patience: Duration,
     sent: &mut dyn FnMut(),
 ) -> Vec<PathAnswer> {
     let budget = Budget::new(PAGE_PATHS_BUDGET);
-    in_turn(paths, |path| {
-        let answer = ask_path(client, probe, origin, path, budget);
-        sent();
-        answer
-    })
+    let answers = ask_each(
+        paths.len(),
+        patience,
+        |at| ask_path(client, probe, origin, &paths[at], budget),
+        |(_, result)| result.ends(),
+        sent,
+    );
+    with_the_rest(paths, answers)
 }
 
-/// The answer of each path from `ask`, and stopped after one that ends.
-fn in_turn(
-    paths: &[String],
-    mut ask: impl FnMut(&str) -> (Option<u16>, PathResult),
-) -> Vec<PathAnswer> {
-    let mut ended = false;
-    paths
-        .iter()
-        .map(|path| {
-            let (status, result) = if ended {
-                (None, PathResult::Stopped {})
-            } else {
-                ask(path)
-            };
-            ended |= result.ends();
-            PathAnswer {
-                path: path.clone(),
-                status,
-                result,
-            }
-        })
-        .collect()
+/// An answer for each path: the ones that came, then the paths that were not asked.
+fn with_the_rest(paths: &[String], answers: Vec<(Option<u16>, PathResult)>) -> Vec<PathAnswer> {
+    let not_asked = std::iter::repeat((None, PathResult::Stopped {}));
+    let answers = answers.into_iter().chain(not_asked);
+    let answer = |(path, (status, result)): (&String, _)| PathAnswer {
+        path: path.clone(),
+        status,
+        result,
+    };
+    paths.iter().zip(answers).map(answer).collect()
 }
 
 fn ask_path(

@@ -528,7 +528,7 @@ of the file. Two addresses that differ only after `?` or `#` count as one, becau
 not keep that part. An address without `http://` or `https://` gets `https://`.
 
 An address usually takes a few seconds. Each part of its check has its own limit, at most 15 seconds,
-so an address whose servers do not answer can take almost two minutes, and several minutes more with
+so an address whose servers do not answer can take about a minute, and several minutes more with
 exposed files. When one fails, the scan goes on, the report says why that address has no result,
 and the command line ends with `3`.
 
@@ -787,8 +787,9 @@ token, and the token is never decoded, checked or refreshed.
   prints the list. It follows no redirects and reads at most 8 KB of each answer to compare it with what
   that page or file looks like, unpacking the start of a `.gz` file, then drops it. For Spring Boot it asks for the list of endpoints,
   never for the memory dump itself. The report keeps only which files could be downloaded and which
-  debug page or server the error page is, never what is in them. After a 429 answer or a request
-  that gets no answer, the rest are not asked. A project file never turns it on. With
+  debug page or server the error page is, never what is in them. It asks for one at a time, and for
+  up to four at once when the site answers slowly. After a 429 answer or a request that gets no
+  answer, it asks for no more. A project file never turns it on. With
   `--exposed-files-from FILE`, or **Add paths from a file** in the window, it also asks each site
   for up to 100 paths of your own after the list, never in a folder. Last, one `GET` for each of at
   most 5 folders each page loads files from, such as `/assets/js/`, to see whether it shows a list

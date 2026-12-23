@@ -179,7 +179,13 @@ fn a_scan_asks_for_each_address_once_and_loads_nothing_else() {
 
 /// The names of the headers a request may have. A name that is not here says something
 /// about the person or the scan that the README does not mention.
-const HEADERS: &[&str] = &["accept", "accept-encoding", "host", "user-agent"];
+const HEADERS: &[&str] = &[
+    "accept",
+    "accept-encoding",
+    "connection",
+    "host",
+    "user-agent",
+];
 
 #[test]
 fn requests_say_nothing_about_the_person_or_the_answers_before() {
@@ -206,6 +212,10 @@ fn requests_say_nothing_about_the_person_or_the_answers_before() {
                     value,
                     concat!("SecureMyWebsite/", env!("CARGO_PKG_VERSION"))
                 );
+            }
+            // Of the requests that would share a connection over HTTP/2.
+            if name == "connection" {
+                assert_eq!(value, "close");
             }
         }
     }

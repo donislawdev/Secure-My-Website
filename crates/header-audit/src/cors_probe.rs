@@ -11,7 +11,7 @@
 pub mod preflight;
 
 use crate::{
-    ACCEPT, AuditError, DEADLINE, client_builder,
+    ACCEPT, AuditError, DEADLINE, client_for_many,
     rules::{cors::supported_origin, csp::script_nonces},
     text::Language,
     tls, transport_error, validate_headers,
@@ -103,7 +103,7 @@ pub(crate) struct Asked {
 
 /// Sends the tests to `target`, the https address the audit ended on.
 pub(crate) fn probe(target: &Url) -> Asked {
-    match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
+    match tls::config().and_then(|tls| client_for_many(tls).build().map_err(transport_error)) {
         Ok(client) => ask_all(&client, target),
         Err(error) => Asked {
             nonces: Vec::new(),

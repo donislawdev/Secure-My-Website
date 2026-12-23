@@ -186,7 +186,7 @@ fn asked(requests: &std::sync::mpsc::Receiver<String>) -> Vec<String> {
 }
 
 fn client() -> reqwest::blocking::Client {
-    crate::client_builder(crate::tls::config().unwrap())
+    crate::client_for_many(crate::tls::config().unwrap())
         .build()
         .unwrap()
 }

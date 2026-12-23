@@ -184,8 +184,11 @@ impl<'a> Lists<'a> {
     }
 }
 
+/// Read once per policy, because a page can hold a thousand scripts and a policy
+/// thousands of sources.
 struct SourceList<'a> {
-    tokens: Vec<&'a str>,
+    nonces: Vec<&'a str>,
+    sources: Vec<Source<'a>>,
     unsafe_inline: bool,
     nonce_or_hash: bool,
     hashes: bool,
@@ -195,10 +198,10 @@ struct SourceList<'a> {
 
 impl<'a> SourceList<'a> {
     fn read(value: &'a str, script: bool) -> Self {
-        let tokens: Vec<&str> = value.split_ascii_whitespace().collect();
-        let keyword = |name: &str| tokens.iter().any(|token| token.eq_ignore_ascii_case(name));
+        let tokens = || value.split_ascii_whitespace();
+        let keyword = |name: &str| tokens().any(|token| token.eq_ignore_ascii_case(name));
         let prefixed = |prefixes: &[&str]| {
-            tokens.iter().any(|token| {
+            tokens().any(|token| {
                 prefixes.iter().any(|prefix| {
                     token
                         .get(..prefix.len())
@@ -208,11 +211,12 @@ impl<'a> SourceList<'a> {
         };
         let hashes = prefixed(&["'sha256-", "'sha384-", "'sha512-"]);
         Self {
+            nonces: tokens().filter_map(nonce_of).collect(),
+            sources: tokens().filter_map(Source::read).collect(),
             unsafe_inline: keyword("'unsafe-inline'"),
             nonce_or_hash: hashes || prefixed(&["'nonce-"]),
             hashes,
             strict_dynamic: script && keyword("'strict-dynamic'"),
-            tokens,
         }
     }
 
@@ -221,7 +225,7 @@ impl<'a> SourceList<'a> {
             return Verdict::Uncertain;
         }
         if let Some(nonce) = &item.nonce
-            && self.tokens.iter().any(|token| nonce_matches(token, nonce))
+            && self.nonces.contains(&nonce.as_str())
         {
             return Verdict::Allowed;
         }
@@ -238,8 +242,8 @@ impl<'a> SourceList<'a> {
         // With strict-dynamic, browsers ignore host and scheme sources and 'self'.
         if !self.strict_dynamic {
             let mut uncertain = false;
-            for token in &self.tokens {
-                match matches(token, url, page) {
+            for source in &self.sources {
+                match source.matches(url, page) {
                     Some(true) => return Verdict::Allowed,
                     Some(false) => {}
                     None => uncertain = true,
@@ -258,107 +262,175 @@ impl<'a> SourceList<'a> {
     }
 }
 
-fn nonce_matches(token: &str, nonce: &str) -> bool {
-    token.len() > 8
-        && token
-            .get(..7)
-            .is_some_and(|start| start.eq_ignore_ascii_case("'nonce-"))
-        && token.ends_with('\'')
-        && &token[7..token.len() - 1] == nonce
-}
-
-/// Whether one source expression matches the address, or None when that
-/// depends on something not compared here.
-fn matches(token: &str, url: &Url, page: &Url) -> Option<bool> {
-    if token == "*" {
-        // The address is http or https, which a lone asterisk covers.
-        return Some(true);
-    }
-    if token.eq_ignore_ascii_case("'self'") {
-        return Some(same_self(url, page));
-    }
-    if token.starts_with('\'') {
-        return Some(false);
-    }
-    if let Some(scheme) = token.strip_suffix(':')
-        && is_scheme(scheme)
-    {
-        return Some(scheme_matches(&scheme.to_ascii_lowercase(), url.scheme()));
-    }
-    host_source(token, url, page)
-}
-
-fn host_source(token: &str, url: &Url, page: &Url) -> Option<bool> {
-    let (scheme, rest) = match token.split_once("://") {
-        Some((scheme, rest)) if is_scheme(scheme) => (Some(scheme), rest),
-        Some(_) => return Some(false),
-        None => (None, token),
-    };
-    let host_end = rest.find([':', '/']).unwrap_or(rest.len());
-    let (host, rest) = rest.split_at(host_end);
-    let (port, path) = match rest.strip_prefix(':') {
-        Some(rest) => {
-            let end = rest.find('/').unwrap_or(rest.len());
-            (Some(&rest[..end]), &rest[end..])
-        }
-        None => (None, rest),
-    };
-    let host = host.to_ascii_lowercase();
-    let pattern = host.strip_prefix("*.").unwrap_or(&host);
-    if host.is_empty()
-        || (host != "*"
-            && (pattern.is_empty()
-                || !pattern
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')))
-    {
-        return Some(false);
-    }
-    let scheme_ok = match scheme {
-        Some(scheme) => scheme_matches(&scheme.to_ascii_lowercase(), url.scheme()),
-        None => scheme_matches(page.scheme(), url.scheme()),
-    };
-    let Some(url_host) = url.host_str() else {
-        return Some(false);
-    };
-    let url_host = url_host.trim_end_matches('.').to_ascii_lowercase();
-    let pattern = pattern.trim_end_matches('.');
-    let host_ok = if host == "*" {
-        true
-    } else if host.starts_with("*.") {
-        url_host
-            .strip_suffix(pattern)
-            .is_some_and(|start| start.len() > 1 && start.ends_with('.'))
-    } else {
-        url_host == pattern
-    };
-    let url_port = url.port_or_known_default();
-    let port_ok = match port {
-        None => url.port().is_none(),
-        Some("*") => true,
-        Some(number) => match number.parse::<u16>() {
-            Ok(number) => {
-                Some(number) == url_port
-                    || (number == 80 && url.scheme() == "https" && url_port == Some(443))
-            }
-            Err(_) => return Some(false),
-        },
-    };
-    if !(scheme_ok && host_ok && port_ok) {
-        return Some(false);
-    }
-    if path.is_empty() {
-        return Some(true);
-    }
-    // Both sides would need percent-decoding first.
-    if path.contains('%') || url.path().contains('%') {
+/// The value of a nonce source.
+fn nonce_of(token: &str) -> Option<&str> {
+    let start = token.get(..7)?;
+    if !start.eq_ignore_ascii_case("'nonce-") {
         return None;
     }
-    Some(if path.ends_with('/') {
-        url.path().starts_with(path)
-    } else {
-        url.path() == path
-    })
+    token[7..]
+        .strip_suffix('\'')
+        .filter(|nonce| !nonce.is_empty())
+}
+
+/// A source expression that can match an address.
+enum Source<'a> {
+    Any,
+    OwnOrigin,
+    Scheme(&'a str),
+    Host(HostPattern<'a>),
+}
+
+struct HostPattern<'a> {
+    scheme: Option<&'a str>,
+    host: Host<'a>,
+    port: Port,
+    path: &'a str,
+}
+
+enum Host<'a> {
+    Any,
+    Under(&'a str),
+    Exactly(&'a str),
+}
+
+enum Port {
+    /// The one of the scheme.
+    Unnamed,
+    Any,
+    Number(u16),
+}
+
+impl<'a> Source<'a> {
+    /// None for a keyword, a nonce, a hash and anything browsers ignore.
+    fn read(token: &'a str) -> Option<Self> {
+        if token == "*" {
+            return Some(Self::Any);
+        }
+        if token.eq_ignore_ascii_case("'self'") {
+            return Some(Self::OwnOrigin);
+        }
+        if token.starts_with('\'') {
+            return None;
+        }
+        if let Some(scheme) = token.strip_suffix(':')
+            && is_scheme(scheme)
+        {
+            return Some(Self::Scheme(scheme));
+        }
+        HostPattern::read(token).map(Self::Host)
+    }
+
+    /// Whether the source matches the address, or None when that depends on something
+    /// not compared here.
+    fn matches(&self, url: &Url, page: &Url) -> Option<bool> {
+        match self {
+            // The address is http or https, which a lone asterisk covers.
+            Self::Any => Some(true),
+            Self::OwnOrigin => Some(same_self(url, page)),
+            Self::Scheme(scheme) => Some(scheme_matches(scheme, url.scheme())),
+            Self::Host(source) => source.matches(url, page),
+        }
+    }
+}
+
+impl<'a> HostPattern<'a> {
+    fn read(token: &'a str) -> Option<Self> {
+        let (scheme, rest) = match token.split_once("://") {
+            Some((scheme, rest)) if is_scheme(scheme) => (Some(scheme), rest),
+            Some(_) => return None,
+            None => (None, token),
+        };
+        let (host, rest) = rest.split_at(rest.find([':', '/']).unwrap_or(rest.len()));
+        let (port, path) = match rest.strip_prefix(':') {
+            Some(rest) => {
+                let (port, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+                let port = match port {
+                    "*" => Port::Any,
+                    number => Port::Number(number.parse().ok()?),
+                };
+                (port, path)
+            }
+            None => (Port::Unnamed, rest),
+        };
+        Some(Self {
+            scheme,
+            host: Host::read(host)?,
+            port,
+            path,
+        })
+    }
+
+    fn matches(&self, url: &Url, page: &Url) -> Option<bool> {
+        // The host first: it alone rules out nearly every source of a long list.
+        let applies = url.host_str().is_some_and(|host| self.host.matches(host))
+            && self.port.matches(url)
+            && scheme_matches(self.scheme.unwrap_or(page.scheme()), url.scheme());
+        if !applies {
+            return Some(false);
+        }
+        if self.path.is_empty() {
+            return Some(true);
+        }
+        // Both sides would need percent-decoding first.
+        if self.path.contains('%') || url.path().contains('%') {
+            return None;
+        }
+        Some(if self.path.ends_with('/') {
+            url.path().starts_with(self.path)
+        } else {
+            url.path() == self.path
+        })
+    }
+}
+
+impl<'a> Host<'a> {
+    fn read(host: &'a str) -> Option<Self> {
+        if host == "*" {
+            return Some(Self::Any);
+        }
+        let parent = host.strip_prefix("*.");
+        let name = parent.unwrap_or(host);
+        let known = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'.';
+        if name.is_empty() || !name.bytes().all(known) {
+            return None;
+        }
+        let name = name.trim_end_matches('.');
+        Some(if parent.is_some() {
+            Self::Under(name)
+        } else {
+            Self::Exactly(name)
+        })
+    }
+
+    fn matches(&self, host: &str) -> bool {
+        let host = host.trim_end_matches('.');
+        match self {
+            Self::Any => true,
+            Self::Exactly(name) => host.eq_ignore_ascii_case(name),
+            Self::Under(name) => host
+                .len()
+                .checked_sub(name.len())
+                .and_then(|start| host.split_at_checked(start))
+                .is_some_and(|(start, end)| {
+                    start.len() > 1 && start.ends_with('.') && end.eq_ignore_ascii_case(name)
+                }),
+        }
+    }
+}
+
+impl Port {
+    fn matches(&self, url: &Url) -> bool {
+        match self {
+            Self::Unnamed => url.port().is_none(),
+            Self::Any => true,
+            Self::Number(number) => {
+                let port = url.port_or_known_default();
+                Some(*number) == port
+                    || (*number == 80 && url.scheme() == "https" && port == Some(443))
+            }
+        }
+    }
 }
 
 /// The origin of the page, or the same host upgraded from http to https.
@@ -375,7 +447,8 @@ fn same_self(url: &Url, page: &Url) -> bool {
 
 /// http: also matches https addresses, the upgrade browsers allow.
 fn scheme_matches(expression: &str, scheme: &str) -> bool {
-    expression == scheme || (expression == "http" && scheme == "https")
+    expression.eq_ignore_ascii_case(scheme)
+        || (expression.eq_ignore_ascii_case("http") && scheme == "https")
 }
 
 fn is_scheme(text: &str) -> bool {
@@ -386,13 +459,17 @@ fn is_scheme(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{SourceList, Verdict, matches, page_load};
+    use super::{Source, SourceList, Verdict, page_load};
     use crate::page::{CodeItem, CodeKind};
     use http::{HeaderMap, HeaderValue};
     use reqwest::Url;
 
     fn url(text: &str) -> Url {
         Url::parse(text).unwrap()
+    }
+
+    fn matches(token: &str, url: &Url, page: &Url) -> Option<bool> {
+        Source::read(token).map_or(Some(false), |source| source.matches(url, page))
     }
 
     #[test]
@@ -430,6 +507,17 @@ mod tests {
             ("'unsafe-inline'", "https://cdn.test/a.js", Some(false)),
             ("'nonce-abc'", "https://cdn.test/a.js", Some(false)),
             ("c*n.test", "https://cdn.test/a.js", Some(false)),
+            ("HTTPS://*.CDN.test", "https://a.cdn.test/x.js", Some(true)),
+            ("HTTP:", "https://cdn.test/a.js", Some(true)),
+            ("*.cdn.test", "https://.cdn.test/x.js", Some(false)),
+            ("cdn.test.", "https://cdn.test/a.js", Some(true)),
+            ("cdn.test", "https://cdn.test./a.js", Some(true)),
+            ("*.", "https://cdn.test/a.js", Some(false)),
+            ("*..", "https://cdn.test/a.js", Some(false)),
+            ("cdn.test:x", "https://cdn.test/a.js", Some(false)),
+            ("cdn.test:99999", "https://cdn.test/a.js", Some(false)),
+            ("*:8443", "https://cdn.test:8443/a.js", Some(true)),
+            ("1:://cdn.test", "https://cdn.test/a.js", Some(false)),
             ("data:", "https://cdn.test/a.js", Some(false)),
         ];
         for (source, address, expected) in cases {
@@ -485,6 +573,8 @@ mod tests {
             ("'unsafe-inline' 'nonce-abc'", inline(Some("abc")), Allowed),
             ("'NONCE-abc'", inline(Some("abc")), Allowed),
             ("'nonce-abc'", inline(Some("ABC")), Blocked),
+            ("'nonce-abc", inline(Some("abc")), Blocked),
+            ("'nonce-'", inline(Some("")), Blocked),
             ("'unsafe-inline' 'sha256-x'", inline(None), Uncertain),
             ("'unsafe-inline' 'strict-dynamic'", inline(None), Blocked),
             ("cdn.test", external(None), Allowed),

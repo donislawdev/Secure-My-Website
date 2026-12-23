@@ -171,6 +171,7 @@ fn each_folder_is_asked_once_in_order_and_only_the_start_of_its_answer_counts() 
         PageProbe::Listing,
         &origin,
         &folders,
+        super::ONE_BY_ONE,
         &mut || sent += 1,
     );
     // One GET for each folder, in order, and no redirect followed.
@@ -209,7 +210,14 @@ fn a_rate_limit_or_a_failed_request_stops_the_other_folders() {
         _ => html("404 Not Found", b"missing"),
     });
     let folders = ["/a/", "/b/", "/c/"].map(str::to_owned).to_vec();
-    let answers = ask_paths(&client(), PageProbe::Listing, &origin, &folders, &mut || {});
+    let answers = ask_paths(
+        &client(),
+        PageProbe::Listing,
+        &origin,
+        &folders,
+        super::ONE_BY_ONE,
+        &mut || {},
+    );
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), ["/a/", "/b/"]);
     assert_eq!(
         answers,
@@ -228,6 +236,7 @@ fn a_rate_limit_or_a_failed_request_stops_the_other_folders() {
         PageProbe::Listing,
         &origin,
         &folders[..2],
+        super::ONE_BY_ONE,
         &mut || {},
     );
     assert_eq!(

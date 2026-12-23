@@ -12,7 +12,13 @@ mod listings;
 mod signatures;
 mod source_maps;
 use reqwest::{Url, header::HeaderMap};
-use std::io::{Read, Write};
+use std::{
+    io::{Read, Write},
+    time::Duration,
+};
+
+/// Never asks for the next path before an answer, however busy the computer is.
+const ONE_BY_ONE: Duration = Duration::MAX;
 
 fn content_type(value: &str) -> HeaderMap {
     let mut map = HeaderMap::new();
@@ -240,7 +246,7 @@ fn server(answer: fn(&str) -> Vec<u8>) -> (String, std::sync::mpsc::Receiver<Str
 }
 
 fn client() -> reqwest::blocking::Client {
-    crate::client_builder(crate::tls::config().unwrap())
+    crate::client_for_many(crate::tls::config().unwrap())
         .build()
         .unwrap()
 }
@@ -295,7 +301,10 @@ fn every_file_is_asked_once_in_order_and_only_its_contents_count() {
         _ => response("404 Not Found", "", b"missing"),
     });
     let mut sent = 0;
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || sent += 1));
+    let files = at_origin(
+        &origin,
+        ask_all(&client(), &origin, &[], ONE_BY_ONE, &mut || sent += 1),
+    );
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(FILES.len()));
     // Each request is told once it has its answer: the missing page and each file.
     assert_eq!(sent, 1 + FILES.len());
@@ -331,7 +340,10 @@ fn a_large_file_is_read_only_up_to_the_limit() {
         "/.env" => response("200 OK", "", "SECRET=1\n".repeat(200_000).as_bytes()),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
+    let files = at_origin(
+        &origin,
+        ask_all(&client(), &origin, &[], ONE_BY_ONE, &mut || {}),
+    );
     assert_eq!(files.answers[0].result, FileResult::Found {});
     assert_eq!(files.answers.len(), FILES.len());
 }
@@ -342,7 +354,10 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
         "/.git/config" => response("429 Too Many Requests", "Retry-After: 60\r\n", b""),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
+    let files = at_origin(
+        &origin,
+        ask_all(&client(), &origin, &[], ONE_BY_ONE, &mut || {}),
+    );
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(3));
     assert_eq!(files.answers.len(), 3);
     assert_eq!(files.answers[2].result, FileResult::RateLimited {});
@@ -352,7 +367,10 @@ fn a_rate_limit_or_a_failed_request_ends_the_list() {
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let origin = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
+    let files = at_origin(
+        &origin,
+        ask_all(&client(), &origin, &[], ONE_BY_ONE, &mut || {}),
+    );
     assert_eq!(
         files.missing_page,
         MissingPage {
@@ -376,7 +394,10 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
         ),
         _ => response("404 Not Found", "", b""),
     });
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
+    let files = at_origin(
+        &origin,
+        ask_all(&client(), &origin, &[], ONE_BY_ONE, &mut || {}),
+    );
     assert_eq!(
         files.missing_page.result,
         PageResult::Debug {
@@ -386,7 +407,10 @@ fn the_error_page_is_read_whatever_its_status_and_can_end_the_list() {
     assert_eq!(files.answers.len(), FILES.len());
 
     let (origin, asked) = server(|_| response("429 Too Many Requests", "", b""));
-    let files = at_origin(&origin, ask_all(&client(), &origin, &[], &mut || {}));
+    let files = at_origin(
+        &origin,
+        ask_all(&client(), &origin, &[], ONE_BY_ONE, &mut || {}),
+    );
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), paths(0));
     assert_eq!(files.missing_page.status, Some(429));
     assert_eq!(files.missing_page.result, PageResult::RateLimited {});
@@ -400,7 +424,13 @@ fn a_folder_is_asked_with_the_same_paths_under_it() {
         "/app/.git/HEAD" => response("200 OK", "", b"ref: refs/heads/main\n"),
         _ => response("404 Not Found", "", b""),
     });
-    let list = ask_all(&client(), &format!("{origin}/app"), &[], &mut || {});
+    let list = ask_all(
+        &client(),
+        &format!("{origin}/app"),
+        &[],
+        ONE_BY_ONE,
+        &mut || {},
+    );
     let expected: Vec<_> = paths(FILES.len())
         .into_iter()
         .map(|path| format!("/app{path}"))
@@ -989,7 +1019,7 @@ fn paths_of_the_user_are_asked_after_the_list_and_count_when_they_answer_unlike_
     let files = with_own(
         &origin,
         &added,
-        ask_all(&client(), &origin, &added, &mut || {}),
+        ask_all(&client(), &origin, &added, ONE_BY_ONE, &mut || {}),
     );
     let mut expected = paths(FILES.len());
     expected.extend(added.iter().cloned());
@@ -1046,7 +1076,7 @@ fn a_site_that_answers_every_address_alike_hides_no_path_of_the_user() {
         "/a-much-longer-path-than-the-others/x.html",
         "/sklep%20w%C3%B3z",
     ]);
-    let list = ask_all(&client(), &origin, &added, &mut || {});
+    let list = ask_all(&client(), &origin, &added, ONE_BY_ONE, &mut || {});
     let found: Vec<_> = list.answers[FILES.len()..]
         .iter()
         .filter(|answer| answer.result == FileResult::Found {})
@@ -1074,7 +1104,7 @@ fn a_rate_limit_among_the_paths_of_the_user_ends_the_list() {
     let files = with_own(
         &origin,
         &added,
-        ask_all(&client(), &origin, &added, &mut || {}),
+        ask_all(&client(), &origin, &added, ONE_BY_ONE, &mut || {}),
     );
     assert!(files.valid());
     assert_eq!(files.answers.len(), FILES.len() + 2);

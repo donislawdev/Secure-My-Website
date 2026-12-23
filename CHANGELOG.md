@@ -73,8 +73,19 @@ intermediate certificate, session cookies that scripts can read and a CSP nonce 
 - While it scans, the window and the command line name the new steps, and the notes in the form say
   how long an address takes when its servers do not answer.
 
+- A scan takes less time. The questions about the domain and its IPv6 address run while the program
+  asks the site, and the requests for exposed files share one connection when the site has HTTP/2. A
+  site that answers slowly is asked for up to four files at once, so a scan of it no longer runs out
+  of time in the middle of the list.
+
 ### Fixed
 
+- A page with a Content-Security-Policy of thousands of sources and many scripts no longer keeps a
+  scan busy for long. One such page took over 20 seconds, now it takes about one.
+- If the program makes a mistake on one address, only that address has no result, and the report says
+  so. Before, the results of every address in the scan were lost.
+- **Stop** ends a search for pages at once, also when the site does not answer. A page that does not
+  answer is given up after 15 seconds instead of 60.
 - The mail and DNS checks no longer say that the DNS servers did not answer when a home router cuts
   long answers, which domains with many records often have.
 - After a site answers 429 (too many requests), the CORS check sends nothing more, also when that

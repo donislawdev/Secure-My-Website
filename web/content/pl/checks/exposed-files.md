@@ -1,5 +1,5 @@
 ---
-translatedFrom: c86faf33fbbd4b25aadf11a9c475962833ee3c71
+translatedFrom: 6c35df21c10182429c0bb8c34b4454d09623df94
 title: Odsłonięte pliki
 linkTitle: Odsłonięte pliki
 seoTitle: "Odsłonięte pliki: /.env, /.git i phpinfo na Twojej stronie"
@@ -58,7 +58,7 @@ Raz na każdą witrynę badania program najpierw pyta o stronę, której nigdzie
 
 {{< fact-list "exposedFiles" >}}
 
-Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD`, `DB_PASSWORD` w kopii `wp-config.php` albo `"openapi"` z numerem wersji obok `"info"` w opisie API, czego wymagają specyfikacje OpenAPI i Swagger, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. Skompresowana kopia, na przykład `backup.sql.gz` albo `backup.tar.gz`, liczy się tylko wtedy, gdy w środku jest zrzut bazy albo archiwum, które program rozpakowuje z tych pierwszych 8 KB. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, i nazwę rozpoznanej strony debugowania albo serwera, nigdy ich treść ani numer wersji. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o pozostałe pliki nie pyta, a wynik to mówi.
+Każde to jedno `GET` bez Twojego tokena i ciasteczek, a przekierowanie nie jest wykonywane. Z każdej odpowiedzi czyta najwyżej 8 KB i porównuje początek z tym, jak wygląda ten plik, na przykład `ref: refs/` w `.git/HEAD`, `DB_PASSWORD` w kopii `wp-config.php` albo `"openapi"` z numerem wersji obok `"info"` w opisie API, czego wymagają specyfikacje OpenAPI i Swagger, więc strona, którą Twoja witryna pokazuje pod każdym adresem, się nie liczy. Skompresowana kopia, na przykład `backup.sql.gz` albo `backup.tar.gz`, liczy się tylko wtedy, gdy w środku jest zrzut bazy albo archiwum, które program rozpakowuje z tych pierwszych 8 KB. W Spring Boot pyta o listę punktów końcowych, `/actuator`, a nigdy o sam zrzut pamięci, bo prośba o niego każe serwerowi zapisać zrzut całej pamięci. Raport zachowuje tylko to, które pliki dało się pobrać, i nazwę rozpoznanej strony debugowania albo serwera, nigdy ich treść ani numer wersji. Pyta o jeden plik naraz, a gdy witryna odpowiada wolno, najwyżej o cztery naraz. Po odpowiedzi 429 albo zapytaniu bez odpowiedzi o nic więcej nie pyta, a wynik to mówi.
 
 Potem pyta o to samo w pierwszym folderze każdego adresu, bo aplikację często publikuje się w osobnym folderze. Dla `https://example.com/app/strona` to `/app{{< fact "exposedFilesMissingPage" >}}`, `/app/.env` i reszta listy. Pierwszym folderem `/blog/2024/01/wpis` jest `/blog/`, a adres bez folderu, na przykład `/` albo `/index.php`, nie dodaje żadnego. O każdy folder pyta raz, najwyżej o {{< fact "exposedFilesMaxFolders" >}} foldery jednej witryny w jednym badaniu. O folder ponad ten limit i o każdy folder po prośbie witryny o zwolnienie nie pyta, a wynik to mówi.
 
