@@ -640,6 +640,41 @@ fn isolation_policies_open_only_in_shapes_an_audit_produces() {
 }
 
 #[test]
+fn checks_of_the_domain_open_only_in_shapes_an_audit_produces() {
+    // The window reads the same file, and shows the same rows.
+    let cases: Value = serde_json::from_str(include_str!("fixtures/domain-checks.json")).unwrap();
+    for (setting, check) in [("mtaSts", "mtasts"), ("dnssec", "dnssec"), ("ipv6", "ipv6")] {
+        for case in cases[setting].as_array().unwrap() {
+            let name = format!("{setting}: {}", case["name"]);
+            let mut input = value();
+            input["settings"] = json!({ "facts": [], setting: case["value"] });
+            let Some(expected) = case["rows"].as_array() else {
+                assert!(parse(&input).is_err(), "{name}");
+                continue;
+            };
+            let settings = parse(&input).expect(&name).settings;
+            let expected: Vec<_> = expected
+                .iter()
+                .map(|row| (row[0].as_str().unwrap(), row[1].as_str().unwrap()))
+                .collect();
+            let shown = settings.display_rows(check, Language::En);
+            let shown: Vec<_> = shown
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            let wanted: Vec<_> = expected
+                .iter()
+                .map(|(key, text)| (Language::En.text(key), *text))
+                .collect();
+            assert_eq!(shown, wanted, "{name}");
+            let polish = settings.display_rows(check, Language::Pl);
+            assert_eq!(polish.len(), expected.len(), "{name}");
+            assert!(polish.iter().all(|(_, text)| !text.contains('{')), "{name}");
+        }
+    }
+}
+
+#[test]
 fn disclosure_inventories_open_only_in_shapes_an_audit_produces() {
     let mut input = value();
     input["settings"] = json!({"facts": [], "disclosure": {"observed": 3, "records": [

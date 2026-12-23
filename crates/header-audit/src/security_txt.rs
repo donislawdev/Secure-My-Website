@@ -273,9 +273,8 @@ impl SecurityTxt {
         &self,
         language: crate::text::Language,
     ) -> Vec<(&'static str, String)> {
-        let fill = |key: &str, values: &[(&str, String)]| {
-            crate::text::fill(language.text(key), &values.iter().cloned().collect())
-        };
+        let fill =
+            |key: &str, values: &[(&str, String)]| language.filled(key, values.iter().cloned());
         let address = match self.status {
             Some(status) => fill(
                 "securityTxt.addressStatus",
@@ -326,7 +325,7 @@ impl SecurityTxt {
             let more = u64::from(file.contact_count).saturating_sub(file.contacts.len() as u64);
             if more > 0 {
                 shown.push(' ');
-                shown.push_str(&fill("securityTxt.andMore", &[("count", more.to_string())]));
+                shown.push_str(&fill("value.andMore", &[("count", more.to_string())]));
             }
             shown
         };

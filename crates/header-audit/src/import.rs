@@ -108,7 +108,10 @@ struct InputSettings {
     integrity_policy: Option<crate::IntegrityPolicies>,
     security_txt: Option<crate::security_txt::SecurityTxt>,
     caa: Option<crate::caa::Caa>,
+    dnssec: Option<crate::dnssec::Dnssec>,
+    ipv6: Option<crate::ipv6::Ipv6>,
     mail: Option<crate::mail::Mail>,
+    mta_sts: Option<crate::mta_sts::MtaSts>,
     preload_list: Option<crate::preload_list::PreloadList>,
     cors_origin: Option<String>,
     cors_exposure: Option<crate::CorsExposure>,
@@ -142,6 +145,15 @@ fn structured_label(label: &str) -> bool {
 }
 
 impl InputSettings {
+    /// What the DNS says about the site and its domain.
+    fn dns_valid(&self) -> bool {
+        self.caa.as_ref().is_none_or(|c| c.valid())
+            && self.dnssec.as_ref().is_none_or(|d| d.valid())
+            && self.ipv6.as_ref().is_none_or(|i| i.valid())
+            && self.mail.as_ref().is_none_or(|m| m.valid())
+            && self.mta_sts.as_ref().is_none_or(|m| m.valid())
+    }
+
     fn validate(self) -> Result<ObservedSettings, ImportError> {
         if self.facts.len() > 200
             || self.facts.iter().any(|f| structured_label(&f.label_key))
@@ -200,8 +212,7 @@ impl InputSettings {
             || self.reporting.as_ref().is_some_and(|r| !r.valid())
             || self.integrity_policy.as_ref().is_some_and(|p| !p.valid())
             || self.security_txt.as_ref().is_some_and(|s| !s.valid())
-            || self.caa.as_ref().is_some_and(|c| !c.valid())
-            || self.mail.as_ref().is_some_and(|m| !m.valid())
+            || !self.dns_valid()
             || self.preload_list.as_ref().is_some_and(|l| !l.valid())
         {
             return Err(ImportError::Invalid);
@@ -241,7 +252,10 @@ impl InputSettings {
             integrity_policy: self.integrity_policy,
             security_txt: self.security_txt,
             caa: self.caa,
+            dnssec: self.dnssec,
+            ipv6: self.ipv6,
             mail: self.mail,
+            mta_sts: self.mta_sts,
             preload_list: self.preload_list,
             cors_origin: self.cors_origin,
             cors_exposure: self.cors_exposure,

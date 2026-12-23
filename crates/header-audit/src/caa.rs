@@ -174,7 +174,7 @@ impl Issuers {
         if more > 0 {
             let more = [("count", more.to_string())].into();
             shown.push(' ');
-            shown.push_str(&fill(language.text("caa.andMore"), &more));
+            shown.push_str(&fill(language.text("value.andMore"), &more));
         }
         shown
     }

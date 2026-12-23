@@ -16,12 +16,17 @@ use crate::{
     Answer as Response, AuditError, Report, accepted,
     auth::BearerToken,
     caa, certificate,
-    dns::{Answer, CaaRecord},
+    cors_probe::{
+        CorsAnswer, CorsProbe, CorsResult, CorsTest, OTHER_SITE,
+        preflight::{Preflight, judge},
+    },
+    dns::{Answer, CaaRecord, Kind},
+    dnssec,
     exposed_files::{
         ExposedFiles, FILES, FileAnswer, FileResult, MAX_READ_BYTES, MissingPage, PagePaths,
         PageProbe, PathAnswer, PathResult, recognize,
     },
-    follow, import, mail,
+    follow, import, ipv6, mail, mta_sts,
     pages::{self, site},
     preload_list::{self, PreloadList, PreloadListEnd},
     project, rules, scan,
@@ -133,19 +138,39 @@ fn plain_audit(address: &Url) -> Report {
 }
 
 /// An address, and the responses of its site: every header check, the reading of the
-/// page and the redirects.
+/// page and the redirects. The first one also answers the question whether another site
+/// may send changes.
 pub fn response(data: &[u8]) {
     let Some((address, bearer, rest)) = asked(data) else {
         return;
     };
-    if let Some(report) = audited(&address, bearer, rest) {
-        promises::every_report_opens_again(&address, report);
+    let Some(mut report) = audited(&address, bearer, rest) else {
+        return;
+    };
+    if let Ok(first) = next_response(&mut &*rest) {
+        let probe = CorsProbe {
+            answers: vec![CorsAnswer {
+                test: CorsTest::OtherSite,
+                origin: OTHER_SITE.to_owned(),
+                status: Some(200),
+                result: CorsResult::NotAllowed {},
+            }],
+            preflight: Some(Preflight {
+                status: Some(200),
+                result: judge(&first.headers),
+            }),
+        };
+        rules::cors::apply_probe(&mut report.findings, &probe);
+        report.settings.cors_probe = Some(probe);
     }
+    promises::every_report_opens_again(&address, report);
 }
 
 /// An address, and the records of its name servers: lines such as
-/// `example.com TXT v=spf1 -all` and `example.com CAA 0 issue ca.example`. A line with a
-/// name and `?` is a name no server answers for.
+/// `example.com TXT v=spf1 -all`, `example.com CAA 0 issue ca.example`,
+/// `example.com MX mail.example.com` and `example.com AAAA 2606:4700::1`. DS and DNSKEY
+/// hold their bytes as hexadecimal digits. A line with a name and `?` is a name no server
+/// answers for, and the lines `example.com FILE mode: enforce` are its MTA-STS policy.
 pub fn dns(data: &[u8]) {
     let Some((address, _, rest)) = asked(data) else {
         return;
@@ -156,6 +181,34 @@ pub fn dns(data: &[u8]) {
     let mut report = plain_audit(&address);
     rules::mail::apply(&mut report.findings, &found);
     report.settings.mail = Some(found);
+    let mut bytes = |questions: &[(Kind, String)]| {
+        let one = |(kind, name): &(Kind, String)| match kind {
+            Kind::Txt => texts(name),
+            Kind::Mx => records(&lines, name, b" MX ", |server| Some(server.to_vec())),
+            Kind::Ds => records(&lines, name, b" DS ", hexadecimal),
+            Kind::Dnskey => records(&lines, name, b" DNSKEY ", hexadecimal),
+        };
+        questions.iter().map(one).collect()
+    };
+    let keys = dnssec::look_up(&address, &mut bytes);
+    rules::dnssec::apply(&mut report.findings, &keys);
+    report.settings.dnssec = Some(keys);
+    let policy = mta_sts::look_up(&address, &mut bytes, &mut |domain| {
+        let name = domain.to_owned();
+        match records(&lines, &name, b" FILE ", |line| Some(line.to_vec())) {
+            Answer::Records(lines) => Ok(lines.join(&b'\n')),
+            _ => Err(mta_sts::FileProblem::Status { status: 404 }),
+        }
+    });
+    rules::mta_sts::apply(&mut report.findings, &policy);
+    report.settings.mta_sts = Some(policy);
+    let over_ipv6 = ipv6::look_up(
+        &address,
+        |name| records(&lines, name, b" AAAA ", ipv6_address),
+        |_| ipv6::Connection::Accepted,
+    );
+    rules::ipv6::apply(&mut report.findings, &over_ipv6);
+    report.settings.ipv6 = Some(over_ipv6);
     // As in a scan, only a site over https is asked who may issue its certificate.
     if address.scheme() == "https" {
         let issuers = caa::look_up(&address, |names| {
@@ -188,6 +241,20 @@ fn records<T>(
     } else {
         Answer::Records(found)
     }
+}
+
+fn ipv6_address(text: &[u8]) -> Option<std::net::Ipv6Addr> {
+    std::str::from_utf8(text).ok()?.parse().ok()
+}
+
+fn hexadecimal(text: &[u8]) -> Option<Vec<u8>> {
+    let digit = |byte: u8| char::from(byte).to_digit(16);
+    text.chunks(2)
+        .map(|pair| match pair {
+            [high, low] => u8::try_from(digit(*high)? << 4 | digit(*low)?).ok(),
+            _ => None,
+        })
+        .collect()
 }
 
 /// `0 issue ca.example`, as a zone file writes it without the quotes. The first bit of

@@ -298,6 +298,7 @@ const ASKED: &[(&str, &[&str], &str)] = &[
         "a timer",
         &[
             "cors_probe.rs",
+            "cors_probe/preflight.rs",
             "exposed_files/ask.rs",
             "http_entry.rs",
             "lib.rs",
@@ -322,6 +323,11 @@ const ASKED: &[(&str, &[&str], &str)] = &[
         "the system",
         &["files.rs"],
         "on Windows a name with a colon is a hidden part of another file",
+    ),
+    (
+        "threads",
+        &["lib.rs"],
+        "the checks of a domain run side by side, so a silent DNS costs the time of one",
     ),
 ];
 

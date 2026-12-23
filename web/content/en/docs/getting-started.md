@@ -9,7 +9,7 @@ lead: "Pick a page of your site, check it, and read what to fix first. It takes 
 
 Any address works: a public site, a staging server, a site on `localhost` or one inside your company network. Secure My Website runs on your machine, so it reaches what your machine reaches. An address without `http://` or `https://` gets `https://`.
 
-Check only your own sites, or sites you have permission to check. The program sends the same `GET` request a browser sends when somebody opens the page, and nothing else.
+Check only your own sites, or sites you have permission to check. The program sends the same `GET` request a browser sends when somebody opens the page, and a few more questions to the site and to the DNS. [What it sends](/security) lists every one.
 
 ## In the window
 

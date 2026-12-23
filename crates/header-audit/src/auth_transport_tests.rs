@@ -486,8 +486,11 @@ fn transport_remembers_http_entry_after_verified_tls_redirects() {
                                 | "redirect"
                                 | "securitytxt"
                                 | "caa"
+                                | "dnssec"
+                                | "ipv6"
                                 | "spf"
                                 | "dmarc"
+                                | "mtasts"
                                 | "preloadlist"
                                 | "exposedfiles"
                         )

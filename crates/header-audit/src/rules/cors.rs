@@ -1,5 +1,5 @@
 //! Observed CORS declarations, and in a scan of an https address the answers to
-//! requests as other sites (`cors_probe`). No preflight and no browser access test.
+//! requests as other sites (`cors_probe`), the last one a preflight. No browser access test.
 
 pub(crate) mod exposure;
 #[cfg(test)]
@@ -17,7 +17,7 @@ mod request_notes_tests;
 pub(crate) mod token_list;
 
 use super::{finding, rank};
-use crate::cors_probe::{CorsProbe, CorsResult, CorsTest};
+use crate::cors_probe::{CorsProbe, CorsResult, CorsTest, preflight::PreflightResult};
 use crate::evidence::SettingFact;
 use crate::{Finding, Status};
 use reqwest::{Url, header::HeaderMap};
@@ -166,8 +166,19 @@ pub(super) fn evaluate(headers: &HeaderMap, settings: &mut crate::ObservedSettin
 }
 
 /// What the requests as other sites show, when one of them was let in. The most
-/// serious answer wins, and the first test at the same level.
+/// serious answer wins, and the first test at the same level. The preflight is the last.
 pub(crate) fn probe_outcome(probe: &CorsProbe) -> Option<(Status, &'static str)> {
+    let changes = probe
+        .preflight
+        .as_ref()
+        .and_then(|asked| match asked.result {
+            PreflightResult::Allowed { credentials, .. } => Some(if credentials {
+                (Status::Warning, "detail.corsPreflightCredentials")
+            } else {
+                (Status::Review, "detail.corsPreflight")
+            }),
+            _ => None,
+        });
     probe
         .answers
         .iter()
@@ -189,6 +200,7 @@ pub(crate) fn probe_outcome(probe: &CorsProbe) -> Option<(Status, &'static str)>
                 (CorsTest::Http, false) => (Status::Info, "detail.corsProbeHttp"),
             })
         })
+        .chain(changes)
         .fold(None, |worst, next| match worst {
             Some(worst) if rank(worst.0) <= rank(next.0) => Some(worst),
             _ => Some(next),

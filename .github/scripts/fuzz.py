@@ -74,14 +74,14 @@ LIMITS = ("-max_len=16384", "-timeout=10", "-rss_limit_mb=2048")
 SOURCES = (CRATE / "src", ROOT / "src")
 WORDS = {
     "certificate": ("certificate.rs",),
-    "dns": ("caa.rs", "mail.rs", "mail/*.rs", "domain_name.rs"),
+    "dns": ("caa.rs", "mail.rs", "mail/*.rs", "mta_sts.rs", "domain_name.rs"),
     "exposed_files": ("exposed_files/*.rs",),
     "lists": ("scan.rs", "exposed_files/own.rs", "exposed_files/kinds.rs"),
     "pages_file": ("pages/*.rs", "pages.rs"),
     "preload_list": ("preload_list.rs", "domain_name.rs"),
     "project": ("project.rs", "accepted.rs", "checks.rs"),
     "response": ("lib.rs", "page.rs", "page/*.rs", "rules.rs", "rules/*.rs", "rules/*/*.rs", "evidence.rs",
-                 "headers.rs", "hsts.rs", "hsts/*.rs"),
+                 "cors_probe/preflight.rs", "headers.rs", "hsts.rs", "hsts/*.rs"),
     "saved_report": ("import.rs", "comparison.rs", "evidence.rs", "rules/*.rs", "exposed_files/*.rs"),
     "security_txt": ("security_txt.rs", "rules/date.rs"),
     "sitemaps": ("pages/*.rs", "pages.rs"),

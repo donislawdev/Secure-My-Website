@@ -149,6 +149,20 @@
       "titleKey": "check.caa"
      },
      {
+      "detailKey": "detail.dnssec",
+      "guidanceKey": "guidance.dnssec",
+      "id": "dnssec",
+      "status": "pass",
+      "titleKey": "check.dnssec"
+     },
+     {
+      "detailKey": "detail.ipv6NoConnection",
+      "guidanceKey": "guidance.ipv6NoConnection",
+      "id": "ipv6",
+      "status": "review",
+      "titleKey": "check.ipv6"
+     },
+     {
       "detailKey": "detail.mailNotChecked",
       "guidanceKey": "guidance.mailNotChecked",
       "id": "spf",
@@ -161,6 +175,13 @@
       "id": "dmarc",
       "status": "notApplicable",
       "titleKey": "check.dmarc"
+     },
+     {
+      "detailKey": "detail.mtaStsTestingLeavesOut",
+      "guidanceKey": "guidance.mtaStsTestingLeavesOut",
+      "id": "mtasts",
+      "status": "review",
+      "titleKey": "check.mtasts"
      },
      {
       "detailKey": "detail.preloadListOff",
@@ -229,6 +250,58 @@
      "corsExposure": "missing",
      "corsMaxAge": "missing",
      "corsOrigin": null,
+     "corsProbe": {
+      "answers": [
+       {
+        "test": "otherSite",
+        "origin": "https://secure-my-website.invalid",
+        "status": 200,
+        "result": {
+         "kind": "notAllowed"
+        }
+       },
+       {
+        "test": "null",
+        "origin": "null",
+        "status": 403,
+        "result": {
+         "kind": "notAllowed"
+        }
+       },
+       {
+        "test": "prefix",
+        "origin": "https://shop.example.secure-my-website.invalid",
+        "status": 200,
+        "result": {
+         "kind": "allowed",
+         "credentials": true,
+         "varyOrigin": false
+        }
+       },
+       {
+        "test": "http",
+        "origin": "http://shop.example",
+        "status": null,
+        "result": {
+         "kind": "failed",
+         "key": "error.timeout"
+        }
+       }
+      ],
+      "preflight": {
+       "status": 200,
+       "result": {
+        "kind": "allowed",
+        "credentials": false,
+        "json": false,
+        "methods": [
+         "PUT",
+         "PATCH",
+         "DELETE"
+        ]
+       }
+      }
+     },
      "corsRequests": {
       "headers": "missing",
       "methods": "missing"
@@ -284,6 +357,20 @@
        }
       ]
      },
+     "dnssec": {
+      "domain": "shop.dev",
+      "end": {
+       "kind": "asked",
+       "parent": [
+        60485
+       ],
+       "own": [
+        257,
+        60485
+       ],
+       "matches": true
+      }
+     },
      "facts": [
       {
        "labelKey": "fact.hsts.preload",
@@ -326,6 +413,21 @@
        }
       ]
      },
+     "ipv6": {
+      "host": "shop.dev",
+      "end": {
+       "kind": "found",
+       "addresses": [
+        "2606:4700::1",
+        "2606:4700::2",
+        "2606:4700::3",
+        "2606:4700::4",
+        "2606:4700::5"
+       ],
+       "count": 8,
+       "connection": "failed"
+      }
+     },
      "isolation": {
       "embedder": "missing",
       "embedderReportOnly": "missing",
@@ -343,6 +445,25 @@
         "block"
        ],
        "repeated": false
+      }
+     },
+     "mtaSts": {
+      "domain": "shop.dev",
+      "reports": false,
+      "end": {
+       "kind": "policy",
+       "policy": {
+        "mode": "testing",
+        "maxAgeSeconds": 86399,
+        "leftOut": [
+         "mx1.other.dev",
+         "mx2.other.dev",
+         "mx3.other.dev",
+         "mx4.other.dev",
+         "mx5.other.dev"
+        ],
+        "leftOutCount": 7
+       }
       }
      },
      "nosniff": null,

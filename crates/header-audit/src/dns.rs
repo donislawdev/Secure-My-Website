@@ -9,7 +9,7 @@ use hickory_resolver::{
     config::{ResolveHosts, ServerOrderingStrategy},
     proto::rr::{Name, RData, RecordType},
 };
-use std::time::Duration;
+use std::{net::Ipv6Addr, time::Duration};
 use tokio::{task::JoinSet, time::timeout};
 
 /// Time one server gets to answer once.
@@ -38,27 +38,86 @@ pub(crate) struct CaaRecord {
 
 /// The CAA records of each name, in the order of `names`.
 pub(crate) fn caa(names: &[String]) -> Vec<Answer<CaaRecord>> {
-    run(names, system_resolver, RecordType::CAA, |data| match data {
-        RData::CAA(record) => Some(CaaRecord {
-            critical: record.issuer_critical,
-            tag: record.tag.clone(),
-            value: record.value.clone(),
-        }),
-        _ => None,
-    })
+    run(
+        &of_kind(RecordType::CAA, names),
+        system_resolver,
+        |data| match data {
+            RData::CAA(record) => Some(CaaRecord {
+                critical: record.issuer_critical,
+                tag: record.tag.clone(),
+                value: record.value.clone(),
+            }),
+            _ => None,
+        },
+    )
 }
 
-/// The TXT records of each name, in the order of `names`. A record made of several
-/// strings is one text (RFC 7208 section 3.3).
+/// The TXT records of each name, in the order of `names`.
 pub(crate) fn txt(names: &[String]) -> Vec<Answer<Vec<u8>>> {
-    run(names, system_resolver, RecordType::TXT, text)
+    run(&of_kind(RecordType::TXT, names), system_resolver, bytes)
 }
 
-fn text(data: &RData) -> Option<Vec<u8>> {
+/// The IPv6 addresses of `host`.
+pub(crate) fn ipv6(host: &str) -> Answer<Ipv6Addr> {
+    let names = [host.to_owned()];
+    let questions = of_kind(RecordType::AAAA, &names);
+    let answers = run(&questions, system_resolver, |data| match data {
+        RData::AAAA(address) => Some(address.0),
+        _ => None,
+    });
+    answers.into_iter().next().unwrap_or(Answer::Unknown)
+}
+
+/// A kind of record whose data a check reads itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// The text. One made of several strings is one text (RFC 7208 section 3.3).
+    Txt,
+    /// The name of a mail server without the dot at its end. The null MX of RFC 7505
+    /// leaves no name.
+    Mx,
+    /// The bytes of a DS record (RFC 4034 section 5.1).
+    Ds,
+    /// The bytes of a DNSKEY record (RFC 4034 section 2.1).
+    Dnskey,
+}
+
+/// The records each question asks for, in the order of the questions.
+pub(crate) fn records(questions: &[(Kind, String)]) -> Vec<Answer<Vec<u8>>> {
+    let questions: Vec<_> = questions
+        .iter()
+        .map(|(kind, name)| {
+            let kind = match kind {
+                Kind::Txt => RecordType::TXT,
+                Kind::Mx => RecordType::MX,
+                Kind::Ds => RecordType::DS,
+                Kind::Dnskey => RecordType::DNSKEY,
+            };
+            (kind, name.as_str())
+        })
+        .collect();
+    run(&questions, system_resolver, bytes)
+}
+
+/// The data of the records in [`Kind`].
+fn bytes(data: &RData) -> Option<Vec<u8>> {
     match data {
         RData::TXT(record) => Some(record.txt_data.concat()),
+        RData::MX(record) => {
+            let server = record.exchange.to_ascii();
+            Some(server.trim_end_matches('.').as_bytes().to_vec())
+        }
+        // The client reads these two only when it is built to check signatures.
+        RData::Unknown {
+            code: RecordType::DS | RecordType::DNSKEY,
+            rdata,
+        } => Some(rdata.anything.clone()),
         _ => None,
     }
+}
+
+fn of_kind(kind: RecordType, names: &[String]) -> Vec<(RecordType, &str)> {
+    names.iter().map(|name| (kind, name.as_str())).collect()
 }
 
 /// A client for the servers of the system, or none when they cannot be read.
@@ -75,12 +134,11 @@ fn system_resolver() -> Option<TokioResolver> {
 }
 
 fn run<T: Send + 'static>(
-    names: &[String],
+    asked: &[(RecordType, &str)],
     resolver: impl FnOnce() -> Option<TokioResolver>,
-    kind: RecordType,
     pick: fn(&RData) -> Option<T>,
 ) -> Vec<Answer<T>> {
-    let mut answers: Vec<_> = names.iter().map(|_| Answer::Unknown).collect();
+    let mut answers: Vec<_> = asked.iter().map(|_| Answer::Unknown).collect();
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -92,7 +150,7 @@ fn run<T: Send + 'static>(
             return;
         };
         let mut questions = JoinSet::new();
-        for (index, name) in names.iter().enumerate() {
+        for (index, &(kind, name)) in asked.iter().enumerate() {
             let resolver = resolver.clone();
             let name = absolute(name);
             questions.spawn(async move { (index, ask(&resolver, name, kind, pick).await) });
@@ -130,6 +188,7 @@ async fn ask<T>(
             let records: Vec<T> = found
                 .answers()
                 .iter()
+                .filter(|record| record.record_type() == kind)
                 .filter_map(|record| pick(&record.data))
                 .collect();
             if records.is_empty() {
@@ -145,7 +204,7 @@ async fn ask<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::{Answer, CaaRecord, RecordType, run, text};
+    use super::{Answer, CaaRecord, RecordType, bytes, run};
     use hickory_resolver::{
         TokioResolver,
         config::{NameServerConfig, ResolverConfig},
@@ -154,7 +213,7 @@ mod tests {
             op::{Message, ResponseCode},
             rr::{
                 Name, RData, Record,
-                rdata::{CAA, CNAME, TXT},
+                rdata::{CAA, CNAME, MX, NULL, TXT},
             },
         },
     };
@@ -194,6 +253,14 @@ mod tests {
                 strings(&["other"]),
             ]),
             "large.test." => Ok((0..40).map(large).collect()),
+            "servers.test." => Ok(vec![
+                RData::MX(MX::new(10, Name::from_ascii("Mail.shop.test.").unwrap())),
+                RData::MX(MX::new(0, Name::root())),
+            ]),
+            "signed.test." => Ok(vec![RData::Unknown {
+                code: RecordType::DS,
+                rdata: NULL::with(vec![0x30, 0x39, 13, 2, 0xab]),
+            }]),
             "empty.test." => Ok(Vec::new()),
             "broken.test." => Err(ResponseCode::ServFail),
             _ => Err(ResponseCode::NXDomain),
@@ -284,16 +351,20 @@ mod tests {
     }
 
     fn ask(port: u16, names: &[&str]) -> Vec<Answer<Vec<u8>>> {
-        let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+        let asked: Vec<_> = names.iter().map(|name| (RecordType::CAA, *name)).collect();
         run(
-            &names,
+            &asked,
             || client(port),
-            RecordType::CAA,
             |data| match data {
                 RData::CAA(record) => Some(record.value.clone()),
                 _ => None,
             },
         )
+    }
+
+    /// The answer to one question about records read as bytes.
+    fn read(port: u16, kind: RecordType, name: &str) -> Answer<Vec<u8>> {
+        run(&[(kind, name)], || client(port), bytes).remove(0)
     }
 
     #[test]
@@ -337,31 +408,39 @@ mod tests {
     #[test]
     fn the_strings_of_one_text_record_are_joined_without_a_space() {
         let (port, _) = server();
-        let answers = run(
-            &["mail.test".to_owned()],
-            || client(port),
-            RecordType::TXT,
-            text,
-        );
         let expected = vec![b"v=spf1 ip4:192.0.2.10 -all".to_vec(), b"other".to_vec()];
-        assert_eq!(answers, [Answer::Records(expected)]);
+        let found = read(port, RecordType::TXT, "mail.test");
+        assert_eq!(found, Answer::Records(expected));
+    }
+
+    #[test]
+    fn a_mail_server_is_its_name_and_a_key_record_its_bytes() {
+        let (port, _) = server();
+        let servers = vec![b"Mail.shop.test".to_vec(), Vec::new()];
+        let found = read(port, RecordType::MX, "servers.test");
+        assert_eq!(found, Answer::Records(servers));
+        let found = read(port, RecordType::DS, "signed.test");
+        let signed = vec![vec![0x30, 0x39, 13, 2, 0xab]];
+        assert_eq!(found, Answer::Records(signed));
+        // Nothing of another kind passes for an answer.
+        let found = read(port, RecordType::MX, "mail.test");
+        assert_eq!(found, Answer::Empty);
     }
 
     /// Large domains have more TXT records than one UDP answer holds.
     #[test]
     fn an_answer_too_large_for_udp_is_asked_for_again_over_tcp() {
         let (port, asked) = server();
-        let names = ["large.test".to_owned()];
-        let answers = run(&names, || client(port), RecordType::TXT, text);
-        let expected = (0..40).filter_map(|number| text(&large(number))).collect();
-        assert_eq!(answers, [Answer::Records(expected)]);
+        let found = read(port, RecordType::TXT, "large.test");
+        let expected = (0..40).filter_map(|number| bytes(&large(number))).collect();
+        assert_eq!(found, Answer::Records(expected));
         assert_eq!(*asked.lock().unwrap(), ["large.test.", "large.test."]);
     }
 
     #[test]
     fn a_system_without_readable_servers_leaves_every_answer_unknown() {
-        let names = ["shop.test".to_owned(), "test".to_owned()];
-        let answers: Vec<Answer<CaaRecord>> = run(&names, || None, RecordType::CAA, |_| None);
+        let asked = [(RecordType::CAA, "shop.test"), (RecordType::TXT, "test")];
+        let answers: Vec<Answer<CaaRecord>> = run(&asked, || None, |_| None);
         assert_eq!(answers, [Answer::Unknown, Answer::Unknown]);
     }
 }

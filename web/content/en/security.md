@@ -2,7 +2,7 @@
 title: What it sends and what it keeps
 seoTitle: "Is Secure My Website safe to run? What it sends and keeps"
 description: "Exactly what Secure My Website sends to the sites you check, what it saves on your machine, what a report reveals, and how to report a security problem."
-lead: "Secure My Website runs on your machine, connects only to the sites you check, asks the DNS servers of your computer about them, and asks one other service only when you turn that on. This page lists everything it sends and everything it keeps."
+lead: "Secure My Website runs on your machine, connects only to the sites you check and to the address where their domain keeps its mail encryption policy, asks the DNS servers of your computer about them, and asks one other service only when you turn that on. This page lists everything it sends and everything it keeps."
 ---
 
 ## What it sends
@@ -12,7 +12,11 @@ lead: "Secure My Website runs on your machine, connects only to the sites you ch
 - For an `https://` address, one `GET` of `http://` of the same host (port 80, path `/`), and one `GET` of `/.well-known/security.txt` over HTTPS, each once per host in a scan and never with a token. The request to `http://` is not encrypted, so others on the network can see the host name and the answer.
 - For an `https://` address, questions to the DNS servers your computer is set to use about the CAA records of the host and of each domain above it, once per host in a scan. They are not encrypted, like most DNS questions. Nothing is asked about an IP address or a name that only works inside a network, such as `localhost`.
 - Questions to the same DNS servers about the [SPF](/checks/spf) and [DMARC](/checks/dmarc) records of the registered domain of each address, such as `example.com` for `www.example.com`: the TXT records of the domain, of `_dmarc.example.com` and `_dmarc.com`, and of the names its SPF record includes, once per domain in a scan.
+- Questions to the same DNS servers about the mail servers of that domain, its [MTA-STS](/checks/mta-sts) record at `_mta-sts.example.com` and the TXT record at `_smtp._tls.example.com`, once per domain in a scan. When there is an MTA-STS record, one `GET` of `/.well-known/mta-sts.txt` on the `mta-sts` name of the domain, such as `mta-sts.example.com`, the address every mail server gets the policy from, without a token and without redirects. It never connects to a mail server.
+- Questions to the same DNS servers about the [DNSSEC](/checks/dnssec) keys of that domain and the ones the domain above it names, once per domain in a scan.
+- Questions to the same DNS servers about the [IPv6](/checks/ipv6) addresses of each host, once per host and port in a scan. If your computer has a public IPv6 address itself, the program opens a connection to one of them and closes it without sending anything, and tries a second one when the first does not accept it.
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each naming another site in the `Origin` header, to see which sites may read the response: `https://secure-my-website.invalid`, `null`, the host name followed by `.secure-my-website.invalid`, and `http://` of the same host. Never with a token, no redirects followed, and only the CORS headers of the answers are read. When the first one may read the response, or the site answers 429 (too many requests), the others are not sent.
+- After those, one `OPTIONS` request, the question a browser asks before it lets a page of another site send something a form cannot, such as JSON. It asks as `https://secure-my-website.invalid`, carries no token, cookies or data, follows no redirects and changes nothing on the site. It is not sent after a 429 answer.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.
 - Only when you turn on the [HSTS preload list](/checks/hsts-preload-list), one `GET` to `https://hstspreload.org` for each public host of a scan, without a token. It names the host, never the rest of the address, so the service learns which sites you check. A project file never turns it on.
@@ -32,7 +36,7 @@ GitHub and Donate in the top bar of the window open a page in your browser only 
 
 ## What a report can reveal
 
-A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, software names from headers and from the page's generator tag, the addresses of the scripts, styles and forms of the page, the first five contacts in its security.txt, the certificate authorities its DNS names, and what its mail records say. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values, the values of other headers and the token, unless you ask to include the token. Look through a report before you share it.
+A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, software names from headers and from the page's generator tag, the addresses of the scripts, styles and forms of the page, the first five contacts in its security.txt, the certificate authorities its DNS names, what its mail records say, the mail servers its MTA-STS policy leaves out, the numbers of its DNSSEC keys and its IPv6 addresses. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values, the values of other headers and the token, unless you ask to include the token. Look through a report before you share it.
 
 The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request.
 

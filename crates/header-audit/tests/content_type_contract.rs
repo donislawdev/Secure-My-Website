@@ -246,8 +246,11 @@ fn a_stopped_redirect_stays_unassessed_regardless_of_content_type() {
                     | "redirect"
                     | "securitytxt"
                     | "caa"
+                    | "dnssec"
+                    | "ipv6"
                     | "spf"
                     | "dmarc"
+                    | "mtasts"
                     | "preloadlist"
                     | "exposedfiles"
             )
@@ -343,7 +346,11 @@ fn not_modified_cannot_establish_cached_policies_from_supplied_or_missing_fields
                 "redirect" => assert_eq!(f.detail_key, "detail.redirectNotChecked"),
                 "securitytxt" => assert_eq!(f.detail_key, "detail.securityTxtNotChecked"),
                 "caa" => assert_eq!(f.detail_key, "detail.caaNotChecked"),
-                "spf" | "dmarc" => assert_eq!(f.detail_key, "detail.mailNotChecked"),
+                "dnssec" => assert_eq!(f.detail_key, "detail.dnssecNotChecked"),
+                "ipv6" => assert_eq!(f.detail_key, "detail.ipv6NotChecked"),
+                "spf" | "dmarc" | "mtasts" => {
+                    assert_eq!(f.detail_key, "detail.mailNotChecked");
+                }
                 "preloadlist" => assert_eq!(f.detail_key, "detail.preloadListOff"),
                 "exposedfiles" => assert_eq!(f.detail_key, "detail.exposedFilesOff"),
                 _ => assert_eq!(

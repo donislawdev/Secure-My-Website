@@ -2,7 +2,10 @@ use super::exposure_tests::report;
 use super::{apply_probe, probe_outcome};
 use crate::{
     Status,
-    cors_probe::{CorsAnswer, CorsProbe, CorsResult, CorsTest, OTHER_SITE},
+    cors_probe::{
+        CorsAnswer, CorsProbe, CorsResult, CorsTest, OTHER_SITE,
+        preflight::{ChangeMethod, Preflight, PreflightResult},
+    },
     export::ReportFormat,
     test_support::{parse_report, render_report, report_json},
     text::Language,
@@ -41,6 +44,7 @@ fn probe(test: CorsTest, result: CorsResult) -> CorsProbe {
     if test == CorsTest::OtherSite && result.allows() {
         return CorsProbe {
             answers: vec![answer(test, result)],
+            preflight: None,
         };
     }
     CorsProbe {
@@ -59,7 +63,19 @@ fn probe(test: CorsTest, result: CorsResult) -> CorsProbe {
             }
         })
         .collect(),
+        preflight: None,
     }
+}
+
+const fn may_send(credentials: bool) -> Option<Preflight> {
+    Some(Preflight {
+        status: Some(204),
+        result: PreflightResult::Allowed {
+            credentials,
+            json: true,
+            methods: Vec::new(),
+        },
+    })
 }
 
 fn headers(fields: &[(&'static str, &str)]) -> HeaderMap {
@@ -149,6 +165,56 @@ fn each_answer_that_lets_a_site_in_has_its_own_result() {
     );
 }
 
+/// Reading with cookies is already the worst, so sending wins only over less than that.
+#[test]
+fn a_site_that_may_send_changes_has_a_result_of_its_own() {
+    let with = |test, result, preflight| {
+        let mut probe = probe(test, result);
+        probe.preflight = preflight;
+        assert!(probe.valid(), "{probe:?}");
+        probe_outcome(&probe)
+    };
+    let refused = CorsResult::NotAllowed {};
+    let cookies = Some((Status::Warning, "detail.corsPreflightCredentials"));
+    let open = Some((Status::Review, "detail.corsPreflight"));
+    for (test, result, credentials, expected) in [
+        (CorsTest::Null, refused.clone(), true, cookies),
+        (CorsTest::Null, refused, false, open),
+        (CorsTest::Null, allowed(false), true, cookies),
+        (CorsTest::Http, allowed(false), false, open),
+        (
+            CorsTest::Null,
+            allowed(true),
+            true,
+            Some((Status::Warning, "detail.corsNullCredentials")),
+        ),
+        (
+            CorsTest::OtherSite,
+            CorsResult::AnySite {},
+            false,
+            Some((Status::Review, "detail.corsWildcard")),
+        ),
+    ] {
+        let found = with(test, result.clone(), may_send(credentials));
+        assert_eq!(found, expected, "{test:?} {result:?} {credentials}");
+    }
+    for (status, result) in [
+        (Some(200), PreflightResult::NotAllowed {}),
+        (Some(302), PreflightResult::Redirect {}),
+        (Some(429), PreflightResult::RateLimited {}),
+        (
+            None,
+            PreflightResult::Failed {
+                key: "error.timeout".into(),
+            },
+        ),
+    ] {
+        let asked = Some(Preflight { status, result });
+        let found = with(CorsTest::Null, CorsResult::NotAllowed {}, asked);
+        assert_eq!(found, None);
+    }
+}
+
 #[test]
 fn the_answer_replaces_the_result_without_origin_only_when_it_says_more() {
     let wildcard_credentials = [
@@ -215,6 +281,14 @@ fn answers_reach_every_report_format_and_read_back_unchanged() {
         key: "error.timeout".into(),
     };
     found.answers[3].status = None;
+    found.preflight = Some(Preflight {
+        status: Some(204),
+        result: PreflightResult::Allowed {
+            credentials: true,
+            json: true,
+            methods: vec![ChangeMethod::Put, ChangeMethod::Delete],
+        },
+    });
     apply_probe(&mut r.findings, &found);
     r.settings.cors_probe = Some(found.clone());
     let encoded = render_report(&r, ReportFormat::Json, Language::En).unwrap();
@@ -223,6 +297,8 @@ fn answers_reach_every_report_format_and_read_back_unchanged() {
         value["settings"]["corsProbe"]["answers"][2]["test"],
         "prefix"
     );
+    let methods = &value["settings"]["corsProbe"]["preflight"]["result"]["methods"];
+    assert_eq!(*methods, serde_json::json!(["PUT", "DELETE"]));
     let reopened = parse_report(&encoded).unwrap();
     assert_eq!(reopened.settings.cors_probe.as_ref(), Some(&found));
     assert_eq!(reopened.findings, r.findings);
@@ -236,6 +312,7 @@ fn answers_reach_every_report_format_and_read_back_unchanged() {
             "corsProbe.prefix",
             "corsProbe.http",
             "corsProbe.rest",
+            "corsProbe.preflight",
         ]
         .map(|key| language.text(key));
         let rows = reopened.settings.display_rows("cors", language);
@@ -243,13 +320,14 @@ fn answers_reach_every_report_format_and_read_back_unchanged() {
             .iter()
             .filter(|(label, _)| labels.contains(&label.as_str()))
             .collect();
-        assert_eq!(probe_rows.len(), 4, "{rows:?}");
+        assert_eq!(probe_rows.len(), 5, "{rows:?}");
         assert!(
             probe_rows[2]
                 .1
                 .contains("https://example.test.secure-my-website.invalid")
         );
         assert!(probe_rows[2].1.contains("200"));
+        assert!(probe_rows[4].1.contains("JSON, PUT, DELETE"));
         assert!(!probe_rows[3].1.contains("{"), "{:?}", probe_rows[3]);
         for format in [ReportFormat::Markdown, ReportFormat::Html] {
             let text =

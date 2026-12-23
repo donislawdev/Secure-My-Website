@@ -255,9 +255,10 @@ def packages(product, shortcut, version, digests, archives, installer, download)
     checks = ("HTTPS and HSTS, the Content Security Policy, frame protection, cookies, CORS and the "
               "other headers that tell browsers how to protect your visitors")
     local = ("It runs on your computer, so it reaches a staging server, a site on localhost or one inside "
-             "your company network as easily as a public site. It connects only to the sites you check and asks "
-             "the DNS servers of your computer about them. Only when you turn it on, it also asks hstspreload.org "
-             "about the HSTS preload list.")
+             "your company network as easily as a public site. It connects only to the sites you check and to the "
+             "address where their domain keeps its mail encryption policy, and asks the DNS servers of your "
+             "computer about them. Only when you turn it on, it also asks hstspreload.org about the HSTS "
+             "preload list.")
     webview = "The window needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes."
     msi_name, window_zip, cli_zip = installer.file_name(version), window.name(version), cli.name(version)
     return [

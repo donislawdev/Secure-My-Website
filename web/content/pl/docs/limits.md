@@ -1,5 +1,5 @@
 ---
-translatedFrom: 9de20adcc3dc2b147140659397ec024cc98bf75b
+translatedFrom: 1b47dcbc657748519344970c0ea052226978a979
 title: Uczciwe granice
 seoTitle: "Czego Secure My Website nie sprawdza"
 description: "Czego Secure My Website nie widzi: bez JavaScriptu, bez logowania przez przeglądarkę, bez proxy, do 20 stron i nie jest skanerem podatności."
@@ -12,11 +12,15 @@ Czyta nagłówki i HTML strony takie, jakie przychodzą. Nie uruchamia JavaScrip
 
 ## To, co deklaruje strona, a nie to, co zrobi przeglądarka
 
-Polityka może być poprawna na papierze, a mimo to psuć stronę albo zostać obejściem przez jej własny kod. Przy CORS pyta też tak, jak zapytałoby kilka innych witryn, ale nie wysyła żądania wstępnego. Wypróbuj zmianę w przeglądarce, zanim na niej polegniesz.
+Polityka może być poprawna na papierze, a mimo to psuć stronę albo zostać obejściem przez jej własny kod. Przy CORS pyta jako kilka zmyślonych witryn, więc nie znajdzie reguły, która wpuszcza jakąś inną nazwę. Wypróbuj zmianę w przeglądarce, zanim na niej polegniesz.
 
 ## To nie jest skaner podatności
 
 {{< program "status.pass" >}} oznacza, że sprawdzane nagłówki są ustawione tak, jak zalecają wytyczne. Nie mówi nic o kodzie, serwerze ani danych za nimi. Celowo nie ma ogólnej oceny.
+
+## Poczta, DNSSEC i IPv6
+
+[SPF](/checks/spf), [DMARC](/checks/dmarc), [MTA-STS](/checks/mta-sts) i [DNSSEC](/checks/dnssec) program czyta dla zarejestrowanej domeny strony. Gdy Twoja poczta używa innej domeny, sprawdź stronę pod nią. Program nie łączy się z serwerami poczty i nie sprawdza podpisów DNSSEC, tylko klucze. To, czy strona [działa przez IPv6](/checks/ipv6), powie tylko z komputera, który ma IPv6.
 
 ## Każda strona może wysyłać inne nagłówki
 

@@ -143,6 +143,20 @@
       "titleKey": "check.caa"
     },
     {
+      "detailKey": "detail.dnssecNotChecked",
+      "guidanceKey": "guidance.dnssecNotChecked",
+      "id": "dnssec",
+      "status": "notApplicable",
+      "titleKey": "check.dnssec"
+    },
+    {
+      "detailKey": "detail.ipv6NotChecked",
+      "guidanceKey": "guidance.ipv6NotChecked",
+      "id": "ipv6",
+      "status": "notApplicable",
+      "titleKey": "check.ipv6"
+    },
+    {
       "detailKey": "detail.mailNotChecked",
       "guidanceKey": "guidance.mailNotChecked",
       "id": "spf",
@@ -155,6 +169,13 @@
       "id": "dmarc",
       "status": "notApplicable",
       "titleKey": "check.dmarc"
+    },
+    {
+      "detailKey": "detail.mailNotChecked",
+      "guidanceKey": "guidance.mailNotChecked",
+      "id": "mtasts",
+      "status": "notApplicable",
+      "titleKey": "check.mtasts"
     },
     {
       "detailKey": "detail.preloadListOff",

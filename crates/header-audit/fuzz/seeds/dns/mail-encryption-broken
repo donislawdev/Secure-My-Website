@@ -1,0 +1,12 @@
+http://shop.dev/
+shop.dev MX 
+shop.dev MX mail.shop.dev
+_mta-sts.shop.dev TXT v=STSv1; id=2019-07-23;
+_mta-sts.shop.dev TXT v=STSv1; id=1;
+_smtp._tls.shop.dev ?
+shop.dev FILE version: STSv1
+shop.dev FILE mode: testing
+shop.dev FILE max_age: 99999999999
+shop.dev DS 0001
+shop.dev DNSKEY ?
+shop.dev AAAA 64:ff9b::c000:201

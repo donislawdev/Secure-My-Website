@@ -11,11 +11,15 @@ It reads the headers and the HTML of the page as they arrive. It does not run Ja
 
 ## What the site declares, not what a browser does with it
 
-A policy can be right on paper and still break the page, or be undone by the page's own code. For CORS it also asks as a few other sites would, but sends no preflight. Try a change in a browser before you rely on it.
+A policy can be right on paper and still break the page, or be undone by the page's own code. For CORS it asks as a few made-up sites, so it does not find a rule that lets in some other name. Try a change in a browser before you rely on it.
 
 ## Not a vulnerability scanner
 
 {{< program "status.pass" >}} means the checked headers are set the way the guidance recommends. It says nothing about the code, the server or the data behind them. There is no overall score, on purpose.
+
+## Mail, DNSSEC and IPv6
+
+[SPF](/checks/spf), [DMARC](/checks/dmarc), [MTA-STS](/checks/mta-sts) and [DNSSEC](/checks/dnssec) are read for the registered domain of the site. When your mail uses another domain, check a site under that one. The program does not connect to mail servers and does not check DNSSEC signatures, only the keys. Whether a site [works over IPv6](/checks/ipv6) it can tell only from a computer that has IPv6.
 
 ## Each page can send different headers
 

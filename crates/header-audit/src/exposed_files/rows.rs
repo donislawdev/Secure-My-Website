@@ -91,7 +91,7 @@ impl ExposedFiles {
 
 /// A text with its values filled in.
 fn fill<const N: usize>(language: Language, key: &str, values: [(&str, String); N]) -> String {
-    crate::text::fill(language.text(key), &values.into_iter().collect())
+    language.filled(key, values)
 }
 
 impl PagePaths {

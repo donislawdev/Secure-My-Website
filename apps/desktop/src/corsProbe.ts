@@ -1,3 +1,4 @@
+import { isPreflight, preflightText, redirects, type Preflight } from "./corsPreflight.ts";
 import { fill } from "./i18n.ts";
 import { hasOnly, isErrorWithText } from "./savedValues.ts";
 import { isWebOrigin } from "./webOrigin.ts";
@@ -29,9 +30,12 @@ export interface CorsAnswer {
 /** What the address answered to requests as other sites. */
 export interface CorsProbe {
   answers: CorsAnswer[];
+  /** Absent when the site asked to slow down before, or no request could be sent. */
+  preflight?: Preflight | null;
 }
 
-const REDIRECTS = [301, 302, 303, 307, 308];
+/** The status of a site that asks for fewer requests. Nothing more is sent after it. */
+const SLOW_DOWN = 429;
 
 function isResult(value: unknown): value is CorsResult {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -87,17 +91,21 @@ function isAnswer(value: unknown): value is CorsAnswer {
   const status = a.status;
   if (a.result.kind === "failed") return status === null;
   if (typeof status !== "number" || !Number.isInteger(status)) return false;
-  if (a.result.kind === "redirect") return REDIRECTS.includes(status);
-  if (a.result.kind === "rateLimited") return status === 429;
-  if (a.result.kind === "notAllowed" && status === 429) return false;
-  return status >= 100 && status <= 599 && !REDIRECTS.includes(status);
+  if (a.result.kind === "redirect") return redirects.includes(status);
+  if (a.result.kind === "rateLimited") return status === SLOW_DOWN;
+  if (a.result.kind === "notAllowed" && status === SLOW_DOWN) return false;
+  return status >= 100 && status <= 599 && !redirects.includes(status);
 }
 
 /** A probe the audit can produce. Mirrors CorsProbe::valid in Rust. */
 export function isCorsProbe(value: unknown): value is CorsProbe {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const p = value as Record<string, unknown>;
-  if (!hasOnly(p, ["answers"]) || !Array.isArray(p.answers) || !p.answers.every(isAnswer)) {
+  if (
+    !hasOnly(p, ["answers", "preflight"]) ||
+    !Array.isArray(p.answers) ||
+    !p.answers.every(isAnswer)
+  ) {
     return false;
   }
   const answers = p.answers as CorsAnswer[];
@@ -110,7 +118,8 @@ export function isCorsProbe(value: unknown): value is CorsProbe {
         index === 0 || TESTS.indexOf(answers[index - 1]!.test) < TESTS.indexOf(answer.test),
     ) &&
     (!allows(first.result) || answers.length === 1) &&
-    answers.slice(0, -1).every((answer) => answer.result.kind !== "rateLimited")
+    answers.slice(0, -1).every((answer) => answer.status !== SLOW_DOWN) &&
+    (p.preflight == null || (isPreflight(p.preflight) && answers.at(-1)?.status !== SLOW_DOWN))
   );
 }
 
@@ -121,7 +130,7 @@ const RESULTS = {
   rateLimited: "corsProbe.rateLimited",
 } as const;
 
-/** One row for each request, then a row for the requests not sent. Mirrors display_rows in Rust. */
+/** One row for each request, with a row for the requests not sent. Mirrors display_rows in Rust. */
 export function corsProbeRows(probe: CorsProbe, t: (key: string) => string) {
   const rows = probe.answers.map((answer) => {
     const key = `corsProbe.${answer.test}`;
@@ -148,13 +157,17 @@ export function corsProbeRows(probe: CorsProbe, t: (key: string) => string) {
     return { key, label: t(key), value };
   });
   const last = probe.answers.at(-1);
-  // The http:// test is always the last one sent.
+  // The preflight comes after all of them, so something was always left.
   const rest =
     probe.answers.length === 1 && last && allows(last.result)
       ? "corsProbe.restNotSent"
-      : last?.result.kind === "rateLimited" && last.test !== "http"
+      : last?.status === SLOW_DOWN
         ? "corsProbe.restRateLimited"
         : undefined;
   if (rest) rows.push({ key: "corsProbe.rest", label: t("corsProbe.rest"), value: t(rest) });
+  if (probe.preflight) {
+    const key = "corsProbe.preflight";
+    rows.push({ key, label: t(key), value: preflightText(probe.preflight, OTHER_SITE, t) });
+  }
   return rows;
 }

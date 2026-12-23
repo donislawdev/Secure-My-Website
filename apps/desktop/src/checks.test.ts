@@ -79,8 +79,11 @@ test("the component catalogue shows what every check found", () => {
     "redirect",
     "securitytxt",
     "caa",
+    "dnssec",
+    "ipv6",
     "spf",
     "dmarc",
+    "mtasts",
     "preloadlist",
   ]);
 });

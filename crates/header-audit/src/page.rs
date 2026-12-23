@@ -252,7 +252,7 @@ impl PageContent {
             let more = u64::from(count).saturating_sub(list.len() as u64);
             if more > 0 {
                 value.push(' ');
-                value.push_str(&fill(language, "cspLoad.andMore", &[("count", more)]));
+                value.push_str(&fill(language, "value.andMore", &[("count", more)]));
             }
             rows.push((key, value));
         }

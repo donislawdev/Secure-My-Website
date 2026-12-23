@@ -1,0 +1,13 @@
+https://www.shop.dev/
+shop.dev MX mail.shop.dev
+shop.dev MX backup.mail.dev
+_mta-sts.shop.dev TXT v=STSv1; id=20190723;
+_smtp._tls.shop.dev TXT v=TLSRPTv1; rua=mailto:tls@shop.dev
+shop.dev FILE version: STSv1
+shop.dev FILE mode: enforce
+shop.dev FILE mx: *.shop.dev
+shop.dev FILE max_age: 604800
+shop.dev DS 30390802abcdef
+shop.dev DNSKEY 01010308030100019a
+www.shop.dev AAAA 2606:4700::1
+www.shop.dev AAAA fd00::1

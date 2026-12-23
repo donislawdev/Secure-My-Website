@@ -1,5 +1,5 @@
 ---
-translatedFrom: 48ec9dd2f26210686f23021f9dc2489039849e6e
+translatedFrom: 9c09ca1fb74055256b89d555981909544acc38e2
 title: Dostęp między originami (CORS)
 linkTitle: CORS
 seoTitle: "Sprawdzenie CORS: Access-Control-Allow-Origin wyjaśniony"
@@ -10,6 +10,7 @@ lead: "Domyślnie strona jednej witryny nie może odczytać odpowiedzi innej. Na
 sources:
   - "[WHATWG Fetch: CORS protocol](https://fetch.spec.whatwg.org/#http-cors-protocol)"
   - "[MDN: Cross-Origin Resource Sharing (CORS)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)"
+  - "[MDN: żądanie wstępne](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request)"
   - "[PortSwigger: CORS vulnerabilities](https://portswigger.net/web-security/cors)"
 ---
 
@@ -23,7 +24,9 @@ Odwiedzający zalogowany na twojej witrynie ma jej ciasteczka. Jeśli twoje API 
 |---|---|
 | {{< status "warning" >}} | `Access-Control-Allow-Origin: null` razem z `Access-Control-Allow-Credentials: true`. Każda witryna może otworzyć ramkę w piaskownicy z originem `null` i odczytać odpowiedź z ciasteczkami odwiedzającego. |
 | {{< status "warning" >}} | Witryna odsyła każdy `Origin` albo wpuszcza podobną nazwę, taką jak `https://example.com.other.test`, i pozwala na poświadczenia. Każda witryna albo każdy, kto utworzy taką nazwę, może odczytać odpowiedź z ciasteczkami odwiedzającego. |
+| {{< status "warning" >}} | Witryna pozwala każdej innej witrynie wysyłać do niej dane, których formularz nie wyśle, na przykład JSON, razem z ciasteczkami odwiedzającego. Taka witryna może wtedy wprowadzać zmiany jako zalogowany odwiedzający. |
 | {{< status "review" >}} | Witryna odsyła każdy `Origin` albo wpuszcza podobną nazwę, bez poświadczeń. |
+| {{< status "review" >}} | Witryna pozwala każdej innej witrynie wysyłać do niej takie dane, bez ciasteczek. W porządku dla publicznego API. |
 | {{< status "review" >}} | `http://` tego samego hosta może odczytać odpowiedź z poświadczeniami. Może to wykorzystać ktoś, kto potrafi zmieniać nieszyfrowany ruch. |
 | {{< status "review" >}} | `*`: każda witryna może odczytać odpowiedź, bez ciasteczek. W porządku dla danych publicznych, nie dla prywatnych. |
 | {{< status "review" >}} | `*` razem z poświadczeniami. Przeglądarki odrzucają to połączenie, więc ustawienie to najpewniej pomyłka. |
@@ -47,11 +50,13 @@ Dla adresu https:// program wysyła do czterech dodatkowych żądań na adres, n
 | `https://<twój host>.secure-my-website.invalid` | sprawdzenie, które porównuje tylko początek nazwy. |
 | `http://<twój host>` | serwer, który ufa własnemu nieszyfrowanemu adresowi. |
 
-Nie niosą tokenu ani ciasteczek i nie idą za przekierowaniami. Gdy pierwsze może odczytać odpowiedź albo witryna odpowie 429 (za dużo żądań), pozostałych program nie wysyła. Szczegóły techniczne pokazują każdą odpowiedź z jej kodem HTTP.
+Nie niosą tokenu ani ciasteczek i nie idą za przekierowaniami. Gdy pierwsze może odczytać odpowiedź albo witryna odpowie 429 (za dużo żądań), pozostałych program nie wysyła.
+
+Potem wysyła jedno żądanie `OPTIONS` jako `https://secure-my-website.invalid`. To pytanie, które przeglądarka zadaje najpierw (żądanie wstępne, preflight), gdy strona innej witryny chce wysłać coś, czego formularz nie wyśle, na przykład JSON albo żądanie `DELETE`. Tylko pyta i niczego na stronie nie zmienia. Szczegóły techniczne pokazują każdą odpowiedź z jej kodem HTTP i to, na co z `POST` z JSON, `PUT`, `PATCH` i `DELETE` witryna by pozwoliła.
 
 ## Granica, którą warto znać
 
-Program nie wysyła żądania wstępnego (`OPTIONS`) i nie uruchamia skryptu innej witryny. Serwer może inaczej odpowiedzieć na żądanie wstępne albo sprawdzać nazwy w sposób, do którego te cztery żądania nie sięgają, na przykład nazwę, która tylko kończy się twoją domeną. Wypróbuj zmianę w przeglądarce, zanim na niej polegasz.
+Program pyta wpisany adres, jako jedna inna witryna, i nie uruchamia jej skryptu. Inny adres twojego API może odpowiadać inaczej, a serwer może sprawdzać nazwy w sposób, do którego te żądania nie sięgają, na przykład nazwę, która tylko kończy się twoją domeną. Wypróbuj zmianę w przeglądarce, zanim na niej polegasz.
 
 ## Co wysłać
 

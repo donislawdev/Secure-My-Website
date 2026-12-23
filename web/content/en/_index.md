@@ -1,14 +1,14 @@
 ---
 title: Secure My Website
 seoTitle: "Security headers checker for your website, with fixes"
-description: "Check the security headers of your website: HSTS, CSP, CORS, cookies and 20 more. See what to fix first, save reports, run it in CI. Free and open source."
+description: "Check the security headers of your website: HSTS, CSP, CORS, cookies and 23 more. See what to fix first, save reports, run it in CI. Free and open source."
 hero:
   eyebrow: Security headers checker
   lead: "**Secure My Website** checks the security headers of your website and tells you, in plain words, what to fix first. It sends a few ordinary requests, reads the headers and the HTML that tell browsers how to protect your visitors, and names the header and the value to send for each problem."
 checks:
-  eyebrow: Twenty-four checks
+  eyebrow: Twenty-seven checks
   title: Everything one response says about your visitors' safety
-  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers, its security.txt, who its DNS lets issue certificates and who may send mail for its domain, and, when you turn them on, whether the site is on the HSTS preload list and whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
+  text: "The checks read the response of the page you enter, the redirects on the way to it and the HTML of the page, then what http:// of your site answers, its security.txt, who its DNS lets issue certificates and send mail for its domain, whether that DNS is signed and mail to the domain encrypted, whether the site works over IPv6, and, when you turn them on, whether the site is on the HSTS preload list and whether files that should never be public can be downloaded. Each result says what it means for your visitors and, for a problem, what to send instead."
   link:
     text: What each check looks at
     page: /checks
@@ -58,11 +58,11 @@ promises:
   title: Safe to point at your own sites
   items:
     - title: Ordinary requests only
-      text: "It asks for the page, its address with http:// and its security.txt, and asks for the page again as other sites would. No attack payloads and no password guessing. It looks for files that should not be public only when you turn that on."
+      text: "It asks for the page, its address with http:// and its security.txt, asks for the page again as other sites would, and downloads the mail encryption policy of its domain. No attack payloads and no password guessing. It looks for files that should not be public only when you turn that on."
     - title: Certificates always verified
       text: "There is no switch to turn certificate checks off. A token goes only to the HTTPS addresses you enter and never follows a redirect."
     - title: No account, no telemetry
-      text: "It connects only to the sites you check, asks the DNS servers of your computer about them, and asks hstspreload.org only when you turn that on. No update check, no scan history and no account."
+      text: "It connects only to the sites you check and to the address of the mail encryption policy of their domain, asks the DNS servers of your computer about them, and asks hstspreload.org only when you turn that on. No update check, no scan history and no account."
     - title: Reports that run nothing
       text: "The HTML report runs no script and loads nothing when opened. Its own Content-Security-Policy blocks every request."
     - title: Your files stay yours
