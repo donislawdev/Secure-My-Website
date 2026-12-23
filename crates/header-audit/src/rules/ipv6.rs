@@ -4,8 +4,8 @@
 
 use super::finding;
 use crate::{
-    Finding, Status,
-    ipv6::{Connection, Ipv6, Ipv6End, is_on_the_internet},
+    Finding, Status, internet,
+    ipv6::{Connection, Ipv6, Ipv6End},
 };
 
 /// Before the check ran, or without it in this run.
@@ -28,7 +28,7 @@ fn assess(end: &Ipv6End) -> (Status, &'static str) {
             connection,
             ..
         } => {
-            if !addresses.iter().all(is_on_the_internet) {
+            if !addresses.iter().all(internet::holds_v6) {
                 return (Status::Warning, "detail.ipv6NotPublic");
             }
             match connection {

@@ -223,7 +223,24 @@
        "reuses": "600"
       }
      },
-     "certificate": null,
+     "certificate": {
+      "issuedUtc": "2026-10-01T00:00:00Z",
+      "expiresUtc": "2027-01-30T23:59:59Z",
+      "issuerCommonName": "Example Test CA",
+      "issuerOrganization": "Example Trust",
+      "chainIncomplete": true,
+      "sanCounts": {
+       "dns": 1,
+       "ip": 0
+      },
+      "sanNames": [
+       "shop.dev"
+      ]
+     },
+     "oldTls": {
+      "tls11": "accepted",
+      "tls10": "refused"
+     },
      "contentType": {
       "mediaType": "text/html"
      },
@@ -368,7 +385,9 @@
         257,
         60485
        ],
-       "matches": true
+       "algorithms": [
+        8
+       ]
       }
      },
      "facts": [

@@ -669,7 +669,14 @@ test("the transport row shows the recorded TLS version and preserves the HTTP up
       nosniff: null,
       facts: [{ labelKey: "fact.https.tls", valueKey: "value.tls12" }],
     };
-    for (const key of ["https", "httpsAfterHttp", "certificateRenewalDue", "certificateEndsSoon"]) {
+    for (const key of [
+      "https",
+      "httpsAfterHttp",
+      "certificateRenewalDue",
+      "certificateEndsSoon",
+      "certificateChain",
+      "httpsOldTls",
+    ]) {
       const finding: Finding = { ...sample.findings[0]!, detailKey: `detail.${key}` };
       assert.equal(observedSetting(finding, settings, t), `${t(`observed.${key}`)} · TLS 1.2`);
       assert.equal(observedSetting(finding, noSettings, t), t(`observed.${key}`));
@@ -1060,6 +1067,21 @@ test("the desktop accepts version 3 guidance and ignores additional fields", () 
   assert.equal(isReport(value), true);
 });
 
+test("the target of a redirect is shown only by a result that stopped there", () => {
+  const to = "https://www.example.test/start";
+  const withTarget = (redirectTo: unknown, redirectStopped: boolean) => {
+    const value = { ...report(), redirectStopped };
+    return isReport({ ...value, settings: { ...value.settings, redirectTo } });
+  };
+  assert.equal(withTarget(to, true), true);
+  assert.equal(withTarget(null, true), true);
+  assert.equal(withTarget(null, false), true);
+  assert.equal(withTarget(to, false), false);
+  for (const hidden of [`${to}?token=1`, "javascript:alert(1)", "/start", 1]) {
+    assert.equal(withTarget(hidden, true), false, String(hidden));
+  }
+});
+
 test("missing or unsupported guidance cannot silently become a desktop result", () => {
   for (const key of [undefined, null, 0, "", "guidance.unknown", "error.response", "__proto__"]) {
     const value = report();
@@ -1093,7 +1115,8 @@ test("the desktop accepts detailed CSP findings", () => {
     ["detail.cspInline", "guidance.cspScriptKeywords"],
     ["detail.cspEval", "guidance.cspScriptKeywords"],
     ["detail.cspInlineEval", "guidance.cspScriptKeywords"],
-    ["detail.cspMultiple", "guidance.cspMultiple"],
+    ["detail.cspNonceRepeated", "guidance.cspNonceRepeated"],
+    ["detail.cspBaseUri", "guidance.cspBaseUri"],
     ["detail.cspUncertain", "guidance.cspInspect"],
     ["detail.cspLimited", "guidance.cspInspect"],
   ] as const) {

@@ -45,6 +45,7 @@ export function AuditScreen({
   const exporter = useReportExport(language, onExportBusy, resultId);
   const reveal = useReveal(resultId);
   const revealPages = useReveal(pages.revealId);
+  const revealForm = useReveal(audit.form.revealId);
   const disabled = busy || project.busy || exporting;
   // Accepted warnings judge only a scan run from this form. A report from a file may
   // come from another project.
@@ -53,17 +54,19 @@ export function AuditScreen({
   const unused = judged ? reviewScan(accepted.list, judged, today).unused : [];
   return (
     <>
-      <InspectPanel
-        audit={audit}
-        project={project}
-        accepted={accepted}
-        pages={pages}
-        today={today}
-        unused={unused}
-        locked={exporting || pages.busy}
-        onOpenOwnPaths={() => void audit.openOwnPaths(language)}
-        t={t}
-      />
+      <div className="revealed" ref={revealForm} tabIndex={-1}>
+        <InspectPanel
+          audit={audit}
+          project={project}
+          accepted={accepted}
+          pages={pages}
+          today={today}
+          unused={unused}
+          locked={exporting || pages.busy}
+          onOpenOwnPaths={() => void audit.openOwnPaths(language)}
+          t={t}
+        />
+      </div>
       {pages.open && (
         <div className="revealed" ref={revealPages} tabIndex={-1}>
           <PageFinder pages={pages} disabled={disabled} t={t} />
@@ -166,6 +169,7 @@ function Outcome({
                 )
               }
               onSelect={result.select}
+              onReplaceAddress={disabled ? undefined : form.replaceAddress}
               t={t}
             />
           </div>

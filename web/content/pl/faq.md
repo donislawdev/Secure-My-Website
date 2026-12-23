@@ -1,5 +1,5 @@
 ---
-translatedFrom: d031038065da7f2a6f2c2063032ed12340ee32b7
+translatedFrom: c0123726e48f480e5176df6888e9fe4cfe9d6771
 title: Pytania i odpowiedzi
 linkTitle: FAQ
 layout: faq
@@ -20,7 +20,7 @@ faq:
   - question: Czy zmienia coś na mojej witrynie?
     answer: "Nie. Wysyła żądania `GET`, jedno żądanie `HEAD`, gdy włączysz kontrolę HTTP/3, i czyta jedną stronę, `robots.txt` oraz mapy witryny, gdy poprosisz o znalezienie stron. [Co wysyła i co zachowuje](/security) wymienia wszystko."
   - question: Czy potrzebuje internetu?
-    answer: "Tylko po to, żeby dotrzeć do sprawdzanych witryn i zapytać o nie Twoje serwery DNS, a także hstspreload.org, gdy włączysz listę HSTS preload. Objaśnienia są wbudowane, po angielsku i po polsku. Nie ma telemetrii, sprawdzania aktualizacji ani konta."
+    answer: "Tylko po to, żeby dotrzeć do sprawdzanych witryn i zapytać o nie serwery DNS, a także hstspreload.org, gdy włączysz listę HSTS preload. Objaśnienia są wbudowane, po angielsku i po polsku. Nie ma telemetrii, sprawdzania aktualizacji ani konta."
   - question: Czy sprawdza strony za logowaniem?
     answer: "Nie przez przeglądarkę: nie uruchamia JavaScriptu i nie loguje się. Dla API [token Bearer](/docs/bearer-token) daje odpowiedź po zalogowaniu. Ciasteczka ustawiane przez stronę logowania są sprawdzane, gdy sprawdzasz stronę logowania."
   - question: Czy mogę użyć go w CI?

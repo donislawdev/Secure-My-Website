@@ -18,7 +18,7 @@ sources:
 - **HttpOnly** hides it from scripts, so an injected script cannot steal it.
 - **SameSite** leaves it out of most requests that other sites start, which blocks many cross-site request forgery attacks. `Lax` and `Strict` do that, `None` sends it everywhere and needs `Secure`.
 - **Domain** shares it with every subdomain. Without it, the cookie stays on the host that set it.
-- A **`__Host-`** prefix makes browsers insist on `Secure`, `Path=/` and no `Domain`.
+- A **`__Host-`** prefix makes browsers insist on `Secure`, `Path=/` and no `Domain`. In Chrome and Firefox, **`__Host-Http-`** insists on `HttpOnly` as well.
 
 ## What the program says
 
@@ -28,6 +28,7 @@ The check reads every cookie the responses set, including those on the redirects
 |---|---|
 | {{< status "warning" >}} | Browsers reject at least one cookie because of a wrong attribute, such as `SameSite=None` without `Secure`, so the site does not get the cookie it set. |
 | {{< status "warning" >}} | At least one cookie has no `Secure`, so it can travel over plain HTTP. |
+| {{< status "warning" >}} | Scripts can read a cookie that keeps people signed in, because it has no `HttpOnly`. The program knows such cookies by the names common frameworks give them, such as `PHPSESSID`, `JSESSIONID` or `connect.sid`. |
 | {{< status "review" >}} | Some cookies can be read by scripts (no `HttpOnly`), are sent with requests from other sites (no `SameSite`) or are shared with subdomains (`Domain`). Whether that matters depends on what each cookie does. |
 | {{< status "pass" >}} | Every cookie is `Secure`, `HttpOnly`, has `SameSite` and stays on its host. |
 | {{< status "info" >}} | The responses only delete cookies and set no new ones. |

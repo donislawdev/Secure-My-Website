@@ -1,9 +1,12 @@
-//! The result of the CAA check, read from the saved check.
+//! The result of the CAA check, read from the saved check and the certificate in use.
+
+mod authorities;
 
 use super::finding;
 use crate::{
     Finding, Status,
     caa::{Caa, CaaEnd, CaaRecords, Issuers},
+    certificate::CertificateSummary,
 };
 use reqwest::Url;
 
@@ -18,8 +21,18 @@ pub(super) fn pending(entry: &Url) -> Finding {
 }
 
 /// Puts the result of the CAA check in place.
-pub(crate) fn apply(findings: &mut [Finding], found: &Caa) {
-    let (status, detail) = assess(&found.end);
+pub(crate) fn apply(
+    findings: &mut [Finding],
+    found: &Caa,
+    certificate: Option<&CertificateSummary>,
+) {
+    let (mut status, mut detail) = assess(&found.end);
+    if status == Status::Pass
+        && let CaaEnd::Found { records } = &found.end
+        && certificate.is_some_and(|current| leaves_out(records, &found.host, current))
+    {
+        (status, detail) = (Status::Review, "detail.caaOtherIssuer");
+    }
     if let Some(slot) = findings.iter_mut().find(|slot| slot.id == "caa") {
         *slot = finding("caa", status, detail);
     }
@@ -53,11 +66,125 @@ fn assess_records(records: &CaaRecords) -> (Status, &'static str) {
     }
 }
 
+/// Whether the records do not allow the authority that signed the certificate in use, so
+/// it could not sign the next one. Anything not known for sure is not said.
+fn leaves_out(records: &CaaRecords, host: &str, current: &CertificateSummary) -> bool {
+    let Some(domains) = current
+        .issuer_organization
+        .as_deref()
+        .and_then(authorities::domains)
+    else {
+        return false;
+    };
+    let named = |name: &str| {
+        current
+            .san_names
+            .iter()
+            .any(|san| san.eq_ignore_ascii_case(name))
+    };
+    let wildcard = host
+        .split_once('.')
+        .map(|(_, parent)| format!("*.{parent}"));
+    let issuers = if named(host) {
+        records.issue.as_ref()
+    } else if wildcard.is_some_and(|name| named(&name)) && records.domain != host {
+        // For *.example.com an authority reads the records of example.com and above, never
+        // those of the host.
+        records.issue_wildcard.as_ref().or(records.issue.as_ref())
+    } else {
+        None
+    };
+    issuers.is_some_and(|issuers| {
+        usize::try_from(issuers.count).is_ok_and(|count| count == issuers.names.len())
+            && !issuers.names.iter().any(|name| domains.contains(name))
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::assess;
+    use super::{assess, leaves_out};
     use crate::Status;
     use crate::caa::{CaaEnd, CaaRecords, Issuers};
+    use crate::certificate::CertificateSummary;
+
+    #[test]
+    fn an_authority_the_records_leave_out_cannot_renew_the_certificate() {
+        let certificate = |organization: &str, names: &[&str]| CertificateSummary {
+            issued_utc: "2026-10-01T00:00:00Z".into(),
+            expires_utc: "2026-12-30T00:00:00Z".into(),
+            issuer_common_name: None,
+            issuer_organization: Some(organization.into()),
+            chain_incomplete: false,
+            san_counts: None,
+            san_names: names.iter().map(|name| (*name).to_owned()).collect(),
+        };
+        let ours = &["shop.example.com"][..];
+        let wildcard = &["example.com", "*.example.com"][..];
+        let encrypt = "Let's Encrypt";
+        let at = |domain: &str, issue, issue_wildcard| CaaRecords {
+            domain: domain.into(),
+            ..found(issue, issue_wildcard)
+        };
+        let google = || naming(&["pki.goog"]);
+        let allowed = || naming(&["pki.goog", "letsencrypt.org"]);
+        let cut_short = Some(Issuers {
+            count: 11,
+            ..google().unwrap()
+        });
+        for (records, organization, names, expected) in [
+            (at("example.com", google(), None), encrypt, ours, true),
+            (at("shop.example.com", google(), None), encrypt, ours, true),
+            (at("example.com", allowed(), None), encrypt, ours, false),
+            // A wildcard certificate follows the records for wildcards when there are any.
+            (at("example.com", google(), None), encrypt, wildcard, true),
+            (
+                at("example.com", google(), allowed()),
+                encrypt,
+                wildcard,
+                false,
+            ),
+            (
+                at("example.com", allowed(), naming(&[])),
+                encrypt,
+                wildcard,
+                true,
+            ),
+            (
+                at("example.com", allowed(), naming(&[])),
+                encrypt,
+                ours,
+                false,
+            ),
+            // The records of the host say nothing about *.example.com.
+            (
+                at("shop.example.com", google(), None),
+                encrypt,
+                wildcard,
+                false,
+            ),
+            // Not known: the authority, the rest of the list, the name in the certificate.
+            (
+                at("example.com", google(), None),
+                "Example Office",
+                ours,
+                false,
+            ),
+            (at("example.com", cut_short, None), encrypt, ours, false),
+            (
+                at("example.com", google(), None),
+                encrypt,
+                &["other.test"],
+                false,
+            ),
+        ] {
+            let current = certificate(organization, names);
+            assert_eq!(
+                leaves_out(&records, "shop.example.com", &current),
+                expected,
+                "{records:?} {names:?}"
+            );
+        }
+    }
 
     fn naming(names: &[&str]) -> Option<Issuers> {
         Some(Issuers {

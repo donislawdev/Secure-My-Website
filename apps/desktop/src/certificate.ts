@@ -8,6 +8,9 @@ export interface Certificate {
   expiresUtc: string;
   sanNames: string[];
   issuerCommonName: string | null;
+  issuerOrganization: string | null;
+  /** The server did not send the certificate that signed this one. */
+  chainIncomplete: boolean;
   sanCounts: { dns: number; ip: number } | null;
 }
 
@@ -25,13 +28,15 @@ const isIssuer = (value: unknown) => typeof value === "string" && /^[ -~]{1,128}
 export function isCertificate(value: unknown): value is Certificate {
   if (!isRecord(value)) return false;
   const { issuedUtc, expiresUtc, sanNames, issuerCommonName, sanCounts } = value;
+  const { issuerOrganization, chainIncomplete } = value;
   return (
     isUtc(issuedUtc) &&
     isUtc(expiresUtc) &&
     Array.isArray(sanNames) &&
     sanNames.length <= 32 &&
     sanNames.every(isSanName) &&
-    (issuerCommonName === null || isIssuer(issuerCommonName)) &&
+    [issuerCommonName, issuerOrganization].every((name) => name === null || isIssuer(name)) &&
+    typeof chainIncomplete === "boolean" &&
     (sanCounts === null ||
       (isRecord(sanCounts) && isNameCount(sanCounts.dns) && isNameCount(sanCounts.ip)))
   );
@@ -39,11 +44,13 @@ export function isCertificate(value: unknown): value is Certificate {
 
 export function certificateRows(certificate: Certificate, t: Translate): FactRow[] {
   const { issuedUtc, expiresUtc, sanNames, issuerCommonName, sanCounts } = certificate;
+  const organization = certificate.issuerOrganization;
   return [
     factRow("cert.issued", issuedUtc, t),
     factRow("cert.expires", expiresUtc, t),
     ...listRow("cert.sanList", sanNames, t),
     factRow("cert.issuer", issuerCommonName ?? t("value.unassessed"), t),
+    ...(organization === null ? [] : [factRow("cert.issuerOrganization", organization, t)]),
     factRow(
       "cert.san",
       sanCounts

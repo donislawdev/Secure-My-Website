@@ -1,7 +1,8 @@
 import { isSavedName, levels } from "./domainName.ts";
-import { factRow, type FactRow } from "./factRow.ts";
-import type { Translate } from "./i18n.ts";
+import { factRow, listRow, type FactRow } from "./factRow.ts";
+import { fill, type Translate } from "./i18n.ts";
 import { hasOnly, isRecord } from "./savedValues.ts";
+import en from "../../../resources/en.json" with { type: "json" };
 
 /** The numbers of the keys in one place, or null when the DNS servers did not say. */
 type Keys = number[] | null;
@@ -10,8 +11,11 @@ type Keys = number[] | null;
 export interface Dnssec {
   domain: string;
   end:
-    /** The keys the domain above names, and the ones the domain has. */
-    | { kind: "asked"; parent: Keys; own: Keys; matches: boolean }
+    /**
+     * The keys the domain above names, the ones the domain has, and how the ones in both
+     * places sign, by the number of the algorithm.
+     */
+    | { kind: "asked"; parent: Keys; own: Keys; algorithms: number[] }
     /** An unsigned site under a name many sites share. */
     | { kind: "shared"; suffix: string }
     | { kind: "notPublic" };
@@ -20,28 +24,32 @@ export interface Dnssec {
 /** Mirrors MAX_KEYS in dnssec.rs. */
 const maxKeys = 10;
 
-/** Numbers of 16 bits, each larger than the one before. */
-const isKeys = (value: unknown): value is Keys =>
-  value === null ||
-  (Array.isArray(value) &&
-    value.length <= maxKeys &&
-    value.every(
-      (key, at) =>
-        Number.isInteger(key) && key >= 0 && key <= 0xffff && (at === 0 || value[at - 1] < key),
-    ));
+/** Numbers up to `largest`, each larger than the one before. */
+const areNumbers = (value: unknown, largest: number): value is number[] =>
+  Array.isArray(value) &&
+  value.length <= maxKeys &&
+  value.every(
+    (number, at) =>
+      Number.isInteger(number) &&
+      number >= 0 &&
+      number <= largest &&
+      (at === 0 || value[at - 1] < number),
+  );
+
+const isKeys = (value: unknown): value is Keys => value === null || areNumbers(value, 0xffff);
 
 function isEnd(end: unknown, domain: string) {
   if (!isRecord(end)) return false;
   switch (end.kind) {
     case "asked": {
-      const { matches } = end;
+      const { algorithms } = end;
       const [parent, own] = [end.parent ?? null, end.own ?? null];
       return (
-        hasOnly(end, ["kind", "parent", "own", "matches"]) &&
+        hasOnly(end, ["kind", "parent", "own", "algorithms"]) &&
         isKeys(parent) &&
         isKeys(own) &&
-        typeof matches === "boolean" &&
-        (!matches || (Boolean(parent?.length) && Boolean(own?.length)))
+        areNumbers(algorithms, 0xff) &&
+        (algorithms.length === 0 || (Boolean(parent?.length) && Boolean(own?.length)))
       );
     }
     case "shared":
@@ -66,6 +74,12 @@ function keysText(keys: Keys | undefined, t: Translate) {
   return keys.length > 0 ? keys.join(", ") : t("dnssec.none");
 }
 
+/** What the registry calls an algorithm. Mirrors algorithm_name in dnssec.rs. */
+function algorithmText(number: number, t: Translate) {
+  const key = `dnssec.algorithm${number}`;
+  return Object.hasOwn(en, key) ? t(key) : fill(t("dnssec.algorithmOther"), { number });
+}
+
 export function dnssecRows({ domain, end }: Dnssec, t: Translate): FactRow[] {
   const asked = factRow("dnssec.domain", domain, t);
   switch (end.kind) {
@@ -74,6 +88,11 @@ export function dnssecRows({ domain, end }: Dnssec, t: Translate): FactRow[] {
         asked,
         factRow("dnssec.parent", keysText(end.parent, t), t),
         factRow("dnssec.own", keysText(end.own, t), t),
+        ...listRow(
+          "dnssec.algorithms",
+          end.algorithms.map((number) => algorithmText(number, t)),
+          t,
+        ),
       ];
     case "shared":
       return [asked, factRow("dnssec.suffix", end.suffix, t)];

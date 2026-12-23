@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Scene, type CatalogProps } from "../Frame";
 import { acceptedStates } from "../samples/accepted.ts";
 import { auditComparison, comparison, scanComparison } from "../samples/comparisons.ts";
-import { liveReport, savedReport, scanOf, severalScan } from "../samples/reports.ts";
+import { liveReport, movedReport, savedReport, scanOf, severalScan } from "../samples/reports.ts";
 import { formScreens, waitingScreens, type Screen } from "../samples/screens.ts";
 import {
   acceptedState,
@@ -98,6 +98,10 @@ export function Screens({ t, language }: CatalogProps) {
 
       <Scene name="Screen: saved report, Bearer 401, redirect stopped" t={t} language={language}>
         <InteractiveResult scan={scanOf(savedReport)} imported t={t} language={language} />
+      </Scene>
+
+      <Scene name="Screen: an address that redirects to another site" t={t} language={language}>
+        <InteractiveResult scan={scanOf(movedReport)} t={t} language={language} />
       </Scene>
 
       <InspectionScreens screens={formScreens} t={t} language={language} />

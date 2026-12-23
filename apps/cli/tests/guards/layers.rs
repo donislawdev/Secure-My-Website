@@ -303,6 +303,7 @@ const ASKED: &[(&str, &[&str], &str)] = &[
             "http_entry.rs",
             "lib.rs",
             "mail.rs",
+            "old_tls.rs",
             "page.rs",
             "page/links.rs",
             "pages/site.rs",
@@ -409,6 +410,11 @@ const MAY_PANIC: &[(&str, usize, &str)] = &[
         "a test holds every status to a group",
     ),
     ("render/mod.rs", 2, "a test holds every status to a group"),
+    (
+        "rules/caa/authorities.rs",
+        1,
+        "a file built into the program, read by its tests",
+    ),
     (
         "rules/csp/sandbox.rs",
         1,

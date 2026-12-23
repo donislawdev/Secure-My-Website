@@ -8,6 +8,7 @@
 
 use crate::dns::{self, Answer};
 use crate::domain_name::{self, is_saved_name};
+use crate::internet;
 use crate::saved::{self, all_or_the_most};
 use crate::text::Language;
 use reqwest::Url;
@@ -91,7 +92,7 @@ pub(crate) fn look_up(
         Answer::Records(mut addresses) => {
             addresses.retain(|address| !made_by_the_network(address));
             // In one order, because a DNS server gives them in any.
-            addresses.sort_unstable_by_key(|address| (is_on_the_internet(address), *address));
+            addresses.sort_unstable_by_key(|address| (internet::holds_v6(address), *address));
             addresses.dedup();
             if addresses.is_empty() {
                 Ipv6End::Missing {}
@@ -99,7 +100,7 @@ pub(crate) fn look_up(
                 let reachable: Vec<_> = addresses
                     .iter()
                     .copied()
-                    .filter(is_on_the_internet)
+                    .filter(internet::holds_v6)
                     .collect();
                 let connection = if reachable.is_empty() {
                     Connection::NotTried
@@ -117,15 +118,6 @@ pub(crate) fn look_up(
         }
     };
     Ipv6 { host, end }
-}
-
-/// The space given out for the internet (2000::/3) without the addresses set aside for
-/// examples (RFC 3849, RFC 9637).
-pub(crate) fn is_on_the_internet(address: &Ipv6Addr) -> bool {
-    let [first, second, ..] = address.segments();
-    first & 0xE000 == 0x2000
-        && (first, second) != (0x2001, 0x0DB8)
-        && !(first == 0x3FFF && second < 0x1000)
 }
 
 /// An address a network without IPv4 makes up for a site that has only that (DNS64, RFC
@@ -164,7 +156,7 @@ fn has_ipv6(address: Ipv6Addr) -> bool {
     match from {
         Ok(SocketAddr::V6(from)) => {
             let [first, second, ..] = from.ip().segments();
-            is_on_the_internet(from.ip()) && (first, second) != (0x2001, 0) && first != 0x2002
+            internet::holds_v6(from.ip()) && (first, second) != (0x2001, 0) && first != 0x2002
         }
         _ => false,
     }

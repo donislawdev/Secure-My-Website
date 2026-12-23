@@ -22,9 +22,11 @@ pub mod files;
 pub mod fuzzing;
 pub mod http_entry;
 pub mod import;
+mod internet;
 pub mod ipv6;
 pub mod mail;
 pub mod mta_sts;
+pub mod old_tls;
 pub mod page;
 pub mod pages;
 pub mod preload_list;
@@ -148,8 +150,14 @@ pub struct ObservedSettings {
     /// should never be public. Only when the scan was asked to look for them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposed_files: Option<exposed_files::ExposedFiles>,
+    /// Where the redirect the audit stopped at leads, without query and fragment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redirect_to: Option<String>,
     pub cors_origin: Option<String>,
     pub certificate: Option<certificate::CertificateSummary>,
+    /// Whether the server still takes TLS 1.1 and 1.0, for an https address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old_tls: Option<old_tls::OldTls>,
     /// What http://<host>/ answered, for an https address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_entry: Option<http_entry::HttpEntry>,
@@ -359,7 +367,7 @@ pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
 /// Performs GETs only for the supplied origin and permitted same-host upgrade.
 /// Limits here do not claim to bound allocations made inside the HTTP parser.
 pub fn audit(input: &str) -> Result<Report, AuditError> {
-    inspect_response(input, None).map(|(report, _)| report)
+    inspect_response(input, None).map(|observed| observed.report)
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -417,7 +425,7 @@ pub(crate) struct Probes<'a> {
     /// Asks the keeper of the HSTS preload list about the host of an origin.
     pub(crate) preload_list: Option<&'a mut dyn FnMut(&Url) -> preload_list::PreloadList>,
     /// Asks the https address the audit ended on as other sites.
-    pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::CorsProbe>,
+    pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::Asked>,
     /// Asks the origin the audit ended on for files that should not be public.
     pub(crate) exposed_files: Option<&'a mut ExposedFilesProbe<'a>>,
     /// Told before each of the requests above, and after each request for
@@ -441,16 +449,29 @@ pub(crate) struct HostChecks {
     pub(crate) http_entry: http_entry::HttpEntry,
     pub(crate) security_txt: security_txt::SecurityTxt,
     pub(crate) caa: caa::Caa,
+    pub(crate) old_tls: old_tls::OldTls,
 }
 
-/// Checks http://<host>/, the security.txt and the CAA records of `origin`, an https
-/// origin.
+/// Checks http://<host>/, the security.txt, the CAA records and the old TLS versions of
+/// `origin`, an https origin. The two that are not requests for a page run beside them.
 pub(crate) fn host_checks(origin: &Url) -> HostChecks {
-    HostChecks {
-        http_entry: http_entry::probe(origin),
-        security_txt: security_txt::probe(origin),
-        caa: caa::probe(origin),
-    }
+    std::thread::scope(|scope| {
+        let caa = scope.spawn(|| caa::probe(origin));
+        let old_tls = scope.spawn(|| old_tls::probe(origin));
+        HostChecks {
+            http_entry: http_entry::probe(origin),
+            security_txt: security_txt::probe(origin),
+            caa: finished(caa),
+            old_tls: finished(old_tls),
+        }
+    })
+}
+
+/// What a check that ran beside another one found.
+fn finished<T>(check: std::thread::ScopedJoinHandle<'_, T>) -> T {
+    check
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 /// The checks about the domain somebody registered, once per domain.
@@ -469,10 +490,8 @@ pub(crate) fn domain_checks(origin: &Url) -> DomainChecks {
         let mta_sts = scope.spawn(|| mta_sts::probe(origin));
         let dnssec = dnssec::probe(origin);
         DomainChecks {
-            mail: mail.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
-            mta_sts: mta_sts
-                .join()
-                .unwrap_or_else(|e| std::panic::resume_unwind(e)),
+            mail: finished(mail),
+            mta_sts: finished(mta_sts),
             dnssec,
         }
     })
@@ -482,10 +501,13 @@ impl HostChecks {
     fn apply(self, audit: &mut Report) {
         rules::redirect::apply(&mut audit.findings, &self.http_entry);
         rules::securitytxt::apply(&mut audit.findings, &self.security_txt);
-        rules::caa::apply(&mut audit.findings, &self.caa);
+        let certificate = audit.settings.certificate.as_ref();
+        rules::caa::apply(&mut audit.findings, &self.caa, certificate);
+        rules::old_tls::apply(&mut audit.findings, self.old_tls);
         audit.settings.http_entry = Some(self.http_entry);
         audit.settings.security_txt = Some(self.security_txt);
         audit.settings.caa = Some(self.caa);
+        audit.settings.old_tls = Some(self.old_tls);
     }
 }
 
@@ -516,7 +538,11 @@ pub(crate) fn inspect_with(
         exposed_files,
         step,
     } = probes;
-    let (mut audit, target) = inspect_response(input, token).map_err(|error| {
+    let Observed {
+        report: mut audit,
+        target,
+        mut nonces,
+    } = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
         if let Some(probe) = probe.as_mut()
             && matches!(
@@ -576,8 +602,15 @@ pub(crate) fn inspect_with(
         && !audit.redirect_stopped
     {
         step(scan::Step::Cors);
-        let probe = check(&target);
+        let cors_probe::Asked {
+            probe,
+            nonces: more,
+        } = check(&target);
         rules::cors::apply_probe(&mut audit.findings, &probe);
+        nonces.extend(more);
+        if has_a_repeat(&mut nonces) {
+            rules::csp::apply_repeated_nonce(&mut audit.findings);
+        }
         audit.settings.cors_probe = Some(probe);
     }
     // Also over http:// and after a redirect the audit did not follow: the files
@@ -603,20 +636,32 @@ pub(crate) fn inspect_with(
     Ok(audit)
 }
 
-fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<(Report, Url), AuditError> {
+/// Whether a nonce came back in more than one answer. Each answer lists its own once.
+fn has_a_repeat(nonces: &mut [String]) -> bool {
+    nonces.sort_unstable();
+    nonces.windows(2).any(|pair| pair[0] == pair[1])
+}
+
+/// One audit of an address, and what the later checks need from it.
+struct Observed {
+    report: Report,
+    /// The address the audit ended on.
+    target: Url,
+    /// The nonces of the CSP of the page, never saved.
+    nonces: Vec<String>,
+}
+
+fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<Observed, AuditError> {
     let target = parse_target(input)?;
     if token.is_some() && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
     }
     let start = Instant::now();
-    observe(
-        target,
-        token,
-        client_builder(tls::config()?)
-            .build()
-            .map_err(transport_error)?,
-        start,
-    )
+    let chains = tls::IncompleteChains::default();
+    let client = client_builder(tls::config_noting(&chains)?)
+        .build()
+        .map_err(transport_error)?;
+    observe(target, token, client, chains, start)
 }
 
 pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
@@ -636,7 +681,7 @@ pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::Cl
         .user_agent(concat!("SecureMyWebsite/", env!("CARGO_PKG_VERSION")))
 }
 
-/// [`observe`] without the address it ended on.
+/// The report of [`observe`].
 #[cfg(test)]
 fn collect(
     target: Url,
@@ -644,22 +689,30 @@ fn collect(
     client: Client,
     start: Instant,
 ) -> Result<Report, AuditError> {
-    observe(target, token, client, start).map(|(report, _)| report)
+    observe(
+        target,
+        token,
+        client,
+        tls::IncompleteChains::default(),
+        start,
+    )
+    .map(|observed| observed.report)
 }
 
-/// The audit of `target`, and the address it ended on.
+/// The audit of `target`. The connections of `client` note incomplete chains in `chains`.
 fn observe(
     target: Url,
     token: Option<&BearerToken>,
     client: Client,
+    chains: tls::IncompleteChains,
     start: Instant,
-) -> Result<(Report, Url), AuditError> {
+) -> Result<Observed, AuditError> {
     let authentication = if token.is_some() {
         RequestAuthentication::Bearer
     } else {
         RequestAuthentication::None
     };
-    follow(target, authentication, start, &mut |target, remaining| {
+    let mut observed = follow(target, authentication, start, &mut |target, remaining| {
         let mut request = client
             .get(target.clone())
             .timeout(remaining)
@@ -673,10 +726,19 @@ fn observe(
             version: response.version(),
             headers: std::mem::take(response.headers_mut()),
             tls: response.extensions().get().cloned(),
+            chains: chains.clone(),
             // The client timeout set above also bounds reading the body.
             body: Box::new(response),
         })
-    })
+    })?;
+    // A site can repeat the token in the address it redirects to.
+    let shown = &mut observed.report.settings.redirect_to;
+    if let (Some(token), Some(address)) = (token, &shown)
+        && token.is_in(address)
+    {
+        *shown = None;
+    }
+    Ok(observed)
 }
 
 /// One response of the audited site, before its body is read.
@@ -685,6 +747,7 @@ struct Answer {
     version: http::Version,
     headers: HeaderMap,
     tls: Option<reqwest::tls::TlsInfo>,
+    chains: tls::IncompleteChains,
     body: Box<dyn std::io::Read>,
 }
 
@@ -695,7 +758,7 @@ fn follow(
     authentication: RequestAuthentication,
     start: Instant,
     get: &mut dyn FnMut(&Url, Duration) -> Result<Answer, AuditError>,
-) -> Result<(Report, Url), AuditError> {
+) -> Result<Observed, AuditError> {
     let bearer = authentication == RequestAuthentication::Bearer;
     if bearer && target.scheme() != "https" {
         return Err(AuditError::BearerRequiresHttps);
@@ -713,6 +776,7 @@ fn follow(
             version,
             headers,
             tls,
+            chains,
             body,
         } = get(&target, remaining)?;
         validate_headers(&headers)?;
@@ -738,11 +802,20 @@ fn follow(
         let mut settings = ObservedSettings::default();
         // Before the rules, because the HTTPS check reads the certificate dates.
         if target.scheme() == "https" {
-            certificate::observe(tls.as_ref(), &mut settings);
+            certificate::observe(tls.as_ref(), &chains, &mut settings);
+        }
+        if redirects && let Ok(Some(next)) = redirect_destination(&target, &headers) {
+            let address = http_entry::shown(&next);
+            settings.redirect_to = http_entry::saved_address(&address).then_some(address);
         }
         if !redirects && rules::reads_page(status, &headers) {
             settings.page = Some(page::read(body, encoded(&headers), &target));
         }
+        let nonces = if (200..300).contains(&status) {
+            rules::csp::script_nonces(&headers)
+        } else {
+            Vec::new()
+        };
         let findings = rules::evaluate_response(
             entry,
             &target,
@@ -765,6 +838,10 @@ fn follow(
             elapsed_ms: start.elapsed().as_millis(),
             findings,
         };
-        return Ok((report, target));
+        return Ok(Observed {
+            report,
+            target,
+            nonces,
+        });
     }
 }

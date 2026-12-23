@@ -11,7 +11,9 @@
 pub mod preflight;
 
 use crate::{
-    ACCEPT, AuditError, DEADLINE, client_builder, rules::cors::supported_origin, text::Language,
+    ACCEPT, AuditError, DEADLINE, client_builder,
+    rules::{cors::supported_origin, csp::script_nonces},
+    text::Language,
     tls, transport_error, validate_headers,
 };
 use preflight::Preflight;
@@ -91,23 +93,34 @@ pub enum CorsResult {
     Failed { key: String },
 }
 
+/// What the tests found, and what only this run may know.
+pub(crate) struct Asked {
+    pub(crate) probe: CorsProbe,
+    /// The nonces of the CSP of every page that came back, once for each page. They are
+    /// compared and forgotten, never saved.
+    pub(crate) nonces: Vec<String>,
+}
+
 /// Sends the tests to `target`, the https address the audit ended on.
-pub(crate) fn probe(target: &Url) -> CorsProbe {
+pub(crate) fn probe(target: &Url) -> Asked {
     match tls::config().and_then(|tls| client_builder(tls).build().map_err(transport_error)) {
         Ok(client) => ask_all(&client, target),
-        Err(error) => CorsProbe {
-            answers: tests(target)
-                .into_iter()
-                .map(|(test, origin)| CorsAnswer {
-                    test,
-                    origin,
-                    status: None,
-                    result: CorsResult::Failed {
-                        key: error.key().to_owned(),
-                    },
-                })
-                .collect(),
-            preflight: None,
+        Err(error) => Asked {
+            nonces: Vec::new(),
+            probe: CorsProbe {
+                answers: tests(target)
+                    .into_iter()
+                    .map(|(test, origin)| CorsAnswer {
+                        test,
+                        origin,
+                        status: None,
+                        result: CorsResult::Failed {
+                            key: error.key().to_owned(),
+                        },
+                    })
+                    .collect(),
+                preflight: None,
+            },
         },
     }
 }
@@ -121,11 +134,12 @@ const fn is_redirect(status: u16) -> bool {
 }
 
 /// [`probe`] with any client and address, so tests can use a local port.
-fn ask_all(client: &Client, target: &Url) -> CorsProbe {
+fn ask_all(client: &Client, target: &Url) -> Asked {
     let started = Instant::now();
     let mut answers = Vec::new();
+    let mut nonces = Vec::new();
     for (test, origin) in tests(target) {
-        let (status, result) = match ask(client, target, &origin, started) {
+        let (status, result) = match ask(client, target, &origin, started, &mut nonces) {
             Ok((status, result)) => (Some(status), result),
             Err(error) => (
                 None,
@@ -148,9 +162,10 @@ fn ask_all(client: &Client, target: &Url) -> CorsProbe {
     let slow_down = answers
         .last()
         .is_some_and(|answer| answer.status == Some(SLOW_DOWN));
-    CorsProbe {
-        answers,
-        preflight: (!slow_down).then(|| preflight::ask(client, target, started)),
+    let preflight = (!slow_down).then(|| preflight::ask(client, target, started));
+    Asked {
+        probe: CorsProbe { answers, preflight },
+        nonces,
     }
 }
 
@@ -185,6 +200,7 @@ fn ask(
     target: &Url,
     origin: &str,
     started: Instant,
+    nonces: &mut Vec<String>,
 ) -> Result<(u16, CorsResult), AuditError> {
     let remaining = DEADLINE
         .checked_sub(started.elapsed())
@@ -200,6 +216,9 @@ fn ask(
         .map_err(transport_error)?;
     validate_headers(response.headers())?;
     let status = response.status().as_u16();
+    if response.status().is_success() {
+        nonces.extend(script_nonces(response.headers()));
+    }
     if is_redirect(status) {
         return Ok((status, CorsResult::Redirect {}));
     }

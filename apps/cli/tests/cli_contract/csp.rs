@@ -366,10 +366,11 @@ fn csp_script_details_survive_http_and_all_cli_output_formats() {
             "so scripts can turn text into code",
         ),
         (
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-eval'\r\nContent-Security-Policy: script-src 'none'\r\nContent-Length: 0\r\n\r\n",
-            "detail.cspMultiple",
-            "guidance.cspMultiple",
-            "Browsers apply all of them together",
+            // Browsers apply both, so the second one takes away unsafe-inline alone.
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Security-Policy: script-src 'unsafe-inline' 'unsafe-eval'\r\nContent-Security-Policy: script-src 'unsafe-eval'\r\nContent-Length: 0\r\n\r\n",
+            "detail.cspEval",
+            "guidance.cspScriptKeywords",
+            "so scripts can turn text into code",
         ),
     ] {
         // The JSON report comes first, so the other formats can be held to it.

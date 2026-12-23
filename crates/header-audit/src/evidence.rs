@@ -129,6 +129,7 @@ impl ObservedSettings {
 
     fn rows_after_facts(&self, check: &str, language: Language) -> Vec<Row> {
         match check {
+            "https" => rows_of(self.old_tls.as_ref(), |old| old.display_rows(language)),
             "cache" => rows_of(self.cache.as_ref(), |cache| cache.rows(language)),
             "cors" => {
                 let mut rows = rows_of(self.cors_max_age.as_ref(), |age| age.rows(language));
@@ -180,6 +181,9 @@ fn certificate_rows(certificate: &CertificateSummary, language: Language) -> Vec
     }
     let issuer = certificate.issuer_common_name.clone();
     rows.push(("cert.issuer", issuer.unwrap_or_else(unassessed)));
+    if let Some(organization) = &certificate.issuer_organization {
+        rows.push(("cert.issuerOrganization", organization.clone()));
+    }
     let counts = certificate.san_counts.as_ref().map(|counts| {
         t("cert.sanCounts")
             .replace("{dns}", &counts.dns.to_string())

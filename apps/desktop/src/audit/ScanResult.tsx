@@ -20,6 +20,7 @@ export function ScanResult({
   actions,
   status,
   onSelect,
+  onReplaceAddress,
   t,
 }: {
   scan: ScanRun;
@@ -30,6 +31,8 @@ export function ScanResult({
   actions: ReactNode;
   status: ReactNode;
   onSelect: (index: number) => void;
+  /** Puts an address in the form in place of another one, absent while the form is locked. */
+  onReplaceAddress: ((old: string, url: string) => void) | undefined;
   t: Translate;
 }) {
   const entry = scan.entries[selected];
@@ -60,7 +63,7 @@ export function ScanResult({
       {entry.report ? (
         <EntryResult
           key={selected}
-          header={{ ...header, finalOrigin: finalOrigin(entry), imported }}
+          header={{ ...header, finalOrigin: finalOrigin(entry), imported, onReplaceAddress }}
           report={entry.report}
           acceptance={accepting && { ...accepting, page: entry.address, several }}
           t={t}

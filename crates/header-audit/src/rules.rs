@@ -1,6 +1,6 @@
 use crate::{
     AuditError, Finding, ObservedHsts, ObservedSettings, Status, auth::RequestAuthentication,
-    checks, evidence::SettingFact, validate_headers,
+    certificate::CertificateSummary, checks, evidence::SettingFact, validate_headers,
 };
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
@@ -22,6 +22,7 @@ pub(crate) mod isolation;
 pub(crate) mod legacy;
 pub(crate) mod mail;
 pub(crate) mod mta_sts;
+pub(crate) mod old_tls;
 mod permissions;
 pub(crate) mod preload_list;
 pub(crate) mod redirect;
@@ -202,6 +203,27 @@ pub(super) fn evaluate_response(
     Ok(results)
 }
 
+/// The page came over HTTPS or it did not, and what its certificate says about it.
+fn transport(entry: &Url, response_url: &Url, certificate: Option<&CertificateSummary>) -> Finding {
+    // The collector permits HTTP-to-HTTPS upgrades and refuses downgrades. Moving a
+    // visitor from HTTP to HTTPS is what a site should do. Only HSTS protects that
+    // first request, and the HSTS check judges it.
+    let reached = match (entry.scheme(), response_url.scheme()) {
+        ("http", "https") => (Status::Pass, "detail.httpsAfterHttp"),
+        (_, "https") => (Status::Pass, "detail.https"),
+        _ => return finding("https", Status::Warning, "detail.cleartext"),
+    };
+    // A result has one text, so a problem with the certificate outranks the pass texts.
+    let renewal = certificate.and_then(|found| renewal::assess(found, date::now()));
+    let incomplete = certificate.is_some_and(|found| found.chain_incomplete);
+    let (status, detail) = match renewal {
+        Some(ending @ (Status::Warning, _)) => ending,
+        _ if incomplete => (Status::Warning, "detail.certificateChain"),
+        other => other.unwrap_or(reached),
+    };
+    finding("https", status, detail)
+}
+
 fn evaluate_policies(
     entry: &Url,
     response_url: &Url,
@@ -211,24 +233,11 @@ fn evaluate_policies(
     settings: &mut ObservedSettings,
 ) -> Result<Vec<Finding>, AuditError> {
     validate_headers(headers)?;
-    // The collector permits HTTP-to-HTTPS upgrades and refuses downgrades. Moving a
-    // visitor from HTTP to HTTPS is what a site should do. Only HSTS protects that
-    // first request, and the HSTS check judges it.
-    let (mut transport, mut detail) = match (entry.scheme(), response_url.scheme()) {
-        ("http", "https") => (Status::Pass, "detail.httpsAfterHttp"),
-        (_, "https") => (Status::Pass, "detail.https"),
-        _ => (Status::Warning, "detail.cleartext"),
-    };
-    // A result has one text, so a certificate near its end outranks the pass texts.
-    if response_url.scheme() == "https"
-        && let Some(found) = settings
-            .certificate
-            .as_ref()
-            .and_then(|certificate| renewal::assess(certificate, date::now()))
-    {
-        (transport, detail) = found;
-    }
-    let mut results = vec![finding("https", transport, detail)];
+    let mut results = vec![transport(
+        entry,
+        response_url,
+        settings.certificate.as_ref(),
+    )];
     let policy_checks = [
         "csp",
         "nosniff",

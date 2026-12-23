@@ -80,8 +80,9 @@ wonders whether their site sends HSTS finds out it exists.
   the same answer.
 - **Offline help, no account, no telemetry** - every explanation is built in. The program connects
   only to the sites you check and to the address where their domain keeps its mail encryption
-  policy, and asks the DNS servers of your computer about them. Only when you turn it on, it also
-  asks hstspreload.org about the HSTS preload list.
+  policy, and asks the DNS servers of your computer about them, or those of the domain when an answer
+  is too long for yours. Only when you turn it on, it also asks hstspreload.org about the HSTS
+  preload list.
 
 <p align="center">
   <img src=".github/media/secure-my-website.webp" width="860" alt="The Secure My Website window on Windows: example.com typed and inspected, the answer with the three problems to fix first, the HSTS check opened to show what it means and what to do, the menu that saves the report as HTML, Markdown or JSON, and the same result in Polish.">
@@ -338,10 +339,11 @@ something actually gets worse.
 Every check reads the response of the page you entered, and the redirects on the way to it. A few
 checks make requests of their own: the HTTP to HTTPS redirect check asks `http://` of the same host,
 security.txt asks `/.well-known/security.txt`, and Cross-origin access (CORS) asks each `https://`
-address again as other sites would. Certificate issuers (CAA), signed DNS (DNSSEC) and the mail
-checks (SPF, DMARC and MTA-STS) ask the DNS servers of your computer, not the site. MTA-STS also
-downloads the policy file of the domain, and Access over IPv6 opens a connection to the IPv6 address
-of the site when your computer has IPv6. The HSTS preload list, which you turn on for a scan,
+address again as other sites would. HTTPS transport also tries whether the server still accepts
+old TLS. Certificate issuers (CAA), signed DNS (DNSSEC) and the mail checks (SPF, DMARC and MTA-STS)
+ask the DNS servers of your computer, not the site. MTA-STS also downloads the policy file of the
+domain, and Access over IPv6 opens a connection to the IPv6 address of the site when your computer
+has IPv6. The HSTS preload list, which you turn on for a scan,
 asks hstspreload.org. Looking for exposed files, which you turn on for a scan, asks each site and the first
 folder of each address for a page that does not exist and for a fixed list of files, and asks the
 folders the page loads files from whether they list them. Each result says what it means, what could
@@ -349,10 +351,10 @@ go wrong and, for a problem, what to send instead.
 
 | Check | What it looks at | To fix when |
 |---|---|---|
-| HTTPS transport | the connection, the TLS version, and the certificate with the dates it is valid from and until | the page loads over plain HTTP, or the certificate is about to expire |
+| HTTPS transport | the connection, the TLS version, whether the server still accepts TLS 1.0 and 1.1, and the certificate with the dates it is valid from and until and the intermediate certificate that signed it | the page loads over plain HTTP, the certificate is about to expire, or the server does not send the intermediate certificate |
 | HTTP to HTTPS redirect | for an https:// address, what `http://` of the same host answers, once per host | `http://` answers without moving visitors to HTTPS |
 | Strict-Transport-Security (HSTS) | whether browsers keep using HTTPS for the site, and for how long. With `preload`, also whether the site meets the [HSTS preload list](https://hstspreload.org/) requirements this program can check (not the subdomains) | it is missing, has a mistake browsers ignore it for, or turns HSTS off with `max-age=0` |
-| Content-Security-Policy (CSP) | whether the policy stops a script injected into the page | it is missing or empty, does not limit scripts, allows `'unsafe-inline'` without a nonce or a hash, or loads scripts from anywhere |
+| Content-Security-Policy (CSP) | whether the policy stops a script injected into the page | it is missing or empty, does not limit scripts, allows `'unsafe-inline'` without a nonce or a hash, loads scripts from anywhere, or uses the same nonce twice |
 | X-Content-Type-Options | `nosniff`, and the type the response declares | there is no valid `nosniff` |
 | Referrer-Policy | how much of the page address other sites see, from the header or a `<meta name="referrer">` tag in the page, which replaces it | it sends the full address to other sites (`unsafe-url`, `no-referrer-when-downgrade`) |
 | Frame protection | whether other sites may show the page inside a frame | nothing stops them, or `frame-ancestors` allows any site |
@@ -364,11 +366,11 @@ go wrong and, for a problem, what to send instead.
 | Integrity of external code (SRI) | scripts and stylesheets from other hosts in the HTML of the page, with their `integrity` and `crossorigin` attributes, and `Integrity-Policy` | browsers refuse one, because it has `integrity` but no `crossorigin`, or `Integrity-Policy` blocks part of the page |
 | CSP and what the page loads | the scripts and stylesheets in the HTML of the page, compared with each Content-Security-Policy as a browser would, and the hosts they come from | the CSP blocks a script or stylesheet the page loads |
 | Violation reporting | where CSP, COOP, COEP and NEL ask browsers to send reports, and whether `Reporting-Endpoints` or the old `Report-To` gives each name an https address | a report name has no address, or only an address browsers ignore |
-| Cookies | every cookie the responses set: `Secure`, `HttpOnly`, `SameSite`, domain and lifetime | browsers reject a cookie, or a cookie can travel over plain HTTP |
+| Cookies | every cookie the responses set: `Secure`, `HttpOnly`, `SameSite`, domain and lifetime | browsers reject a cookie, a cookie can travel over plain HTTP, or scripts can read one that keeps people signed in |
 | Software disclosure | headers that name the server software or its version, such as `Server` and `X-Powered-By`, and the `<meta name="generator">` tag of the page | never, a version is worth a look but proves no flaw |
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
-| Certificate issuers (CAA) | for an https:// address, the CAA records in the DNS of the host or its nearest parent domain that has any (RFC 8659), once per host: which certificate authorities may issue certificates for the name, and which may issue wildcard ones | a record has a value certificate authorities cannot read, so it allows nobody |
+| Certificate issuers (CAA) | for an https:// address, the CAA records in the DNS of the host or its nearest parent domain that has any (RFC 8659), once per host: which certificate authorities may issue certificates for the name, which may issue wildcard ones, and whether the one that issued the current certificate is among them | a record has a value certificate authorities cannot read, so it allows nobody |
 | Signed DNS (DNSSEC) | the keys of the registered domain, such as example.com for www.example.com, and the ones the domain above it names, once per domain: whether a forged answer of the DNS can be told apart | the domain above names a key the domain does not have, so DNS servers that check signatures refuse every answer about it |
 | Access over IPv6 | the IPv6 addresses in the DNS of the host, once per host and port, and, when your computer has IPv6 itself, whether the site accepts a connection there | the DNS gives an address nobody can reach from the internet |
 | Mail senders (SPF) | the SPF record in the DNS of the registered domain, such as example.com for www.example.com, and the records it includes (RFC 7208), once per domain: what receivers should think of mail from a server the record does not name | any server may send, there are two records, or the record has a mistake or needs more than 10 DNS lookups, so receivers give up on it |
@@ -440,11 +442,11 @@ while when you look for them.
 
 ## Your report can name private hosts
 
-A report keeps each address with its path, the address the response came from, the names on the
-certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, and
-software names from headers. Together they can name internal hosts. It leaves out the part of an
-address after `?` or `#`, cookie values and the values of other headers. Look through a report before
-you share it.
+A report keeps each address with its path, the address the response came from, the address of a
+redirect the check did not follow, the names on the certificate and who issued it, the hosts a
+Content-Security-Policy or CORS allows, cookie names and domains, and software names from headers.
+Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie
+values and the values of other headers. Look through a report before you share it.
 
 ---
 
@@ -728,6 +730,10 @@ token, and the token is never decoded, checked or refreshed.
   host in a scan and never with a token. It follows redirects within that site only and reads at
   most 32 KB. The report keeps the first five contacts and the expiry date from the file, nothing
   else.
+- For an `https://` address, it opens one or two connections to the site that offer only TLS 1.1 and
+  TLS 1.0, once per host in a scan, to see whether the server still accepts these old versions. Each
+  one is closed after the first answer of the server. It carries the name of the host, like every
+  connection to a site, and no request, token or cookies.
 - For an `https://` address, it asks the DNS servers this computer is set to use for the CAA records
   of the host and of each domain above it, such as `www.example.com`, `example.com` and `com`, once
   per host in a scan. The questions are not encrypted, like most DNS questions. Nothing is asked
@@ -754,6 +760,9 @@ token, and the token is never decoded, checked or refreshed.
   host and port in a scan. If this computer has a public IPv6 address itself, it opens a connection to
   one of them and closes it without sending anything, and tries a second one when the first does not
   accept it. The report keeps up to five addresses.
+- When the DNS servers this computer is set to use cannot give a long answer whole, as many home
+  routers cannot, it asks up to three DNS servers of the domain itself the same question. Every DNS
+  server gets the answer from them. Only public addresses are asked.
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each
   naming another site in the `Origin` header: `https://secure-my-website.invalid`, `null`, the host
   name followed by `.secure-my-website.invalid`, and `http://` of the same host. They carry no token

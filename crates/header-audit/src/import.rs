@@ -102,6 +102,8 @@ struct InputSettings {
     permission_policies: Option<crate::evidence::PermissionPolicies>,
     csp: Option<crate::CspInventory>,
     certificate: Option<CertificateSummary>,
+    redirect_to: Option<String>,
+    old_tls: Option<crate::old_tls::OldTls>,
     http_entry: Option<crate::http_entry::HttpEntry>,
     page: Option<crate::page::PageContent>,
     reporting: Option<crate::Reporting>,
@@ -207,6 +209,11 @@ impl InputSettings {
                 .certificate
                 .as_ref()
                 .is_some_and(|c| !c.valid_for_display())
+            || self
+                .redirect_to
+                .as_ref()
+                .is_some_and(|to| !crate::http_entry::saved_address(to))
+            || self.old_tls.is_some_and(|old| !old.valid())
             || self.http_entry.as_ref().is_some_and(|e| !e.valid())
             || self.page.as_ref().is_some_and(|p| !p.valid())
             || self.reporting.as_ref().is_some_and(|r| !r.valid())
@@ -246,6 +253,8 @@ impl InputSettings {
             csp: self.csp,
             facts,
             certificate: self.certificate,
+            redirect_to: self.redirect_to,
+            old_tls: self.old_tls,
             http_entry: self.http_entry,
             page: self.page,
             reporting: self.reporting,
@@ -452,6 +461,10 @@ fn validate_report(input: InputReport, address: &Url) -> Result<Report, ImportEr
         || (input.authentication == RequestAuthentication::Bearer
             && (origin.scheme() != "https" || input.redirects_followed != 0))
     {
+        return Err(ImportError::Invalid);
+    }
+    // Only an audit that stopped at a redirect knows where it leads.
+    if input.settings.redirect_to.is_some() && !input.redirect_stopped {
         return Err(ImportError::Invalid);
     }
     if input.findings.len() != crate::check_ids().len() {

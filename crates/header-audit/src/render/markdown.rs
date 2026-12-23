@@ -304,7 +304,7 @@ fn render_report(
             text(out, title)?;
             write!(out, ".** ")?;
         }
-        text(out, notice.text)?;
+        text(out, &notice.text)?;
         writeln!(out)?;
     }
     if let Some(origin) = final_origin_fact(final_origin, language) {

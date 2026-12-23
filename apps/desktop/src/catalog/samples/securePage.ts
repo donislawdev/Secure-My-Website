@@ -87,8 +87,11 @@ const report: unknown = {
       expiresUtc: "2027-01-30T23:59:59Z",
       sanNames: ["shop.example.test", "*.shop.example.test"],
       issuerCommonName: "Example Test CA",
+      issuerOrganization: "Example Trust Services",
+      chainIncomplete: false,
       sanCounts: { dns: 2, ip: 0 },
     },
+    oldTls: { tls11: "accepted", tls10: "refused" },
     corsProbe: {
       answers: [
         { test: "otherSite", origin: OTHER_SITE, status: 200, result: { kind: "anySite" } },
@@ -201,7 +204,7 @@ const report: unknown = {
     },
     dnssec: {
       domain: "example.test",
-      end: { kind: "asked", parent: [20326], own: [2371, 34505], matches: false },
+      end: { kind: "asked", parent: [20326], own: [2371, 34505], algorithms: [] },
     },
     ipv6: {
       host: "shop.example.test",

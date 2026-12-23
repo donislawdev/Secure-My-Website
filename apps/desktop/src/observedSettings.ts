@@ -2,7 +2,7 @@ import type { Finding } from "./model.ts";
 import { fill, type Translate } from "./i18n.ts";
 import { factRow, type FactRow } from "./factRow.ts";
 import { resultOf } from "./checks.ts";
-import { isRecord } from "./savedValues.ts";
+import { isRecord, isSavedAddress } from "./savedValues.ts";
 import { isPermissionPolicies, type PermissionPolicies } from "./permissionSettings.ts";
 import { cspCounts, cspRows, isCspInventory, type CspInventory } from "./cspSettings.ts";
 import en from "../../../resources/en.json" with { type: "json" };
@@ -26,6 +26,7 @@ import { isPreloadList, preloadListRows, type PreloadList } from "./preloadList.
 import { cacheRows, isCachePolicy, type CachePolicy } from "./cache.ts";
 import { isLegacyHeaders, legacyRows, type LegacyHeaders } from "./legacy.ts";
 import { certificateRows, isCertificate, type Certificate } from "./certificate.ts";
+import { isOldTls, oldTlsRows, type OldTls } from "./oldTls.ts";
 import { httpEntryRows, isHttpEntry, type HttpEntry } from "./httpEntry.ts";
 import { isPageContent, pageRows, type PageContent } from "./pageContent.ts";
 import { isReporting, reportingRows, type Reporting } from "./reporting.ts";
@@ -51,6 +52,10 @@ export interface ObservedSettings {
   permissionPolicies?: PermissionPolicies;
   csp?: CspInventory;
   certificate?: Certificate | null;
+  /** Where the redirect leads that the audit stopped at. */
+  redirectTo?: string | null;
+  /** Recorded for an https address in a scan. */
+  oldTls?: OldTls | null;
   /** Recorded for an https address in a scan. */
   httpEntry?: HttpEntry | null;
   /** Recorded when the HTML of the final page was read. */
@@ -187,6 +192,8 @@ const nullable: Checks = {
   legacy: isLegacyHeaders,
   isolation: isIsolationPolicies,
   certificate: isCertificate,
+  redirectTo: isSavedAddress,
+  oldTls: isOldTls,
   httpEntry: isHttpEntry,
   page: isPageContent,
   reporting: isReporting,
@@ -239,7 +246,10 @@ const findings = new Map<string, RowsOf>([
     "cors",
     (s, t) => rowsOf(s.corsOrigin, (origin) => [factRow("finding.corsOrigin", origin, t)], t),
   ],
-  ["https", (s, t) => rowsOf(s.certificate, certificateRows, t)],
+  [
+    "https",
+    (s, t) => [...rowsOf(s.certificate, certificateRows, t), ...rowsOf(s.oldTls, oldTlsRows, t)],
+  ],
   ["integrity", (s, t) => rowsOf(s.integrityPolicy, integrityPolicyRows, t)],
   ["redirect", (s, t) => rowsOf(s.httpEntry, httpEntryRows, t)],
   ["reporting", (s, t) => rowsOf(s.reporting, reportingRows, t)],
@@ -311,6 +321,8 @@ const transportDetails = [
   "detail.httpsAfterHttp",
   "detail.certificateRenewalDue",
   "detail.certificateEndsSoon",
+  "detail.certificateChain",
+  "detail.httpsOldTls",
 ];
 const tlsVersions = ["value.tls10", "value.tls11", "value.tls12", "value.tls13"];
 

@@ -90,6 +90,21 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "the standard library can only look up addresses, not other records",
     ),
     (
+        "crates/header-audit/src/dns/client.rs",
+        "a DNS question",
+        "sets up the servers of this computer, the only place that does",
+    ),
+    (
+        "crates/header-audit/src/dns/own_servers.rs",
+        "a DNS question",
+        "asks the servers of the domain when those of this computer cut an answer",
+    ),
+    (
+        "crates/header-audit/src/old_tls.rs",
+        "a socket",
+        "offers versions of TLS that no TLS library here can speak any more",
+    ),
+    (
         "crates/header-audit/src/ipv6.rs",
         "a socket",
         "tries whether the site accepts a connection over IPv6, and sends nothing over it",
@@ -172,7 +187,7 @@ fn every_way_out_is_noticed() {
     assert!(ways_out(&[harmless]).is_empty());
 }
 
-/// The names of an address open nothing. Two files do more with the standard library.
+/// The names of an address open nothing. Three files do more with the standard library.
 #[test]
 fn the_standard_library_opens_a_connection_only_where_it_is_listed() {
     const ADDRESSES: &[&str] = &["IpAddr", "Ipv4Addr", "Ipv6Addr", "SocketAddr"];
@@ -181,6 +196,7 @@ fn the_standard_library_opens_a_connection_only_where_it_is_listed() {
         // Tries whether the port of the site accepts a connection, and closes it. The
         // UDP socket only shows the address of this computer, and sends nothing.
         ("/ipv6.rs", &["TcpStream", "UdpSocket"]),
+        ("/old_tls.rs", &["TcpStream"]),
     ];
     for source in shipped_rust() {
         for path in ["std::net::", "tokio::net::"] {
@@ -248,9 +264,19 @@ const REQUESTS: &[(&str, usize, &str)] = &[
     ),
     ("protocol.rs", 1, "One `HEAD` request to `/` over HTTP/3"),
     (
-        "dns.rs",
+        "old_tls.rs",
         1,
+        "one or two connections to the site that offer only TLS 1.1 and TLS 1.0",
+    ),
+    (
+        "dns/client.rs",
+        2,
         "asks the DNS servers this computer is set to use for",
+    ),
+    (
+        "dns/own_servers.rs",
+        3,
+        "it asks up to three DNS servers of the domain itself the same question",
     ),
     (
         "preload_list.rs",
@@ -264,7 +290,9 @@ fn requests(code: &str) -> usize {
         ".send()",
         ".execute(",
         ".send_request(",
-        "resolver.lookup(",
+        "short.lookup(",
+        "long.lookup(",
+        "client.lookup(",
         "TcpStream::connect_timeout",
     ]
     .iter()

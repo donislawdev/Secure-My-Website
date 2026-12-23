@@ -326,7 +326,7 @@ fn guidance_is_available_in_every_cli_format_without_exposing_response_values() 
             "that matches the content, such as text/html for a page",
         ),
         (
-            "HTTP/1.1 302 Found\r\nLocation: https://example.test/private-canary\r\nContent-Length: 0\r\n\r\n",
+            "HTTP/1.1 302 Found\r\nLocation: https://example.test/start?private-canary\r\nContent-Length: 0\r\n\r\n",
             "guidance.redirect",
             "Check where the site redirects",
         ),

@@ -1,4 +1,4 @@
-use crate::{ObservedSettings, evidence::SettingFact, rules::date};
+use crate::{ObservedSettings, evidence::SettingFact, rules::date, tls::IncompleteChains};
 use reqwest::tls::{TlsInfo, Version};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -31,6 +31,10 @@ pub struct CertificateSummary {
     pub expires_utc: String,
     /// A common name can identify a private CA.
     pub issuer_common_name: Option<String>,
+    /// The organization that signed it, by which the CAA check knows the authority.
+    pub issuer_organization: Option<String>,
+    /// The server did not send the certificate that signed this one.
+    pub chain_incomplete: bool,
     /// None means the extension could not be interpreted.
     pub san_counts: Option<SanCounts>,
     pub san_names: Vec<String>,
@@ -51,11 +55,10 @@ impl CertificateSummary {
                 .san_names
                 .iter()
                 .all(|s| dns_name(s) || s.parse::<IpAddr>().is_ok())
-            && self.issuer_common_name.as_ref().is_none_or(|name| {
-                !name.trim().is_empty()
-                    && name.len() <= 128
-                    && name.bytes().all(|byte| (b' '..=b'~').contains(&byte))
-            })
+            && [&self.issuer_common_name, &self.issuer_organization]
+                .into_iter()
+                .flatten()
+                .all(|name| is_shown(name))
             && self
                 .san_counts
                 .as_ref()
@@ -63,7 +66,24 @@ impl CertificateSummary {
     }
 }
 
-pub(crate) fn observe(info: Option<&TlsInfo>, settings: &mut ObservedSettings) {
+/// A name a report may show.
+fn is_shown(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.len() <= 128
+        && name.bytes().all(|byte| (b' '..=b'~').contains(&byte))
+}
+
+/// The one name of its kind in an issuer, when a report may show it.
+fn only<'a>(mut names: impl Iterator<Item = &'a AttributeTypeAndValue<'a>>) -> Option<String> {
+    let name = names.next()?.as_str().ok()?;
+    (names.next().is_none() && is_shown(name)).then(|| name.to_owned())
+}
+
+pub(crate) fn observe(
+    info: Option<&TlsInfo>,
+    chains: &IncompleteChains,
+    settings: &mut ObservedSettings,
+) {
     let version = match info.and_then(TlsInfo::version) {
         Some(Version::TLS_1_0) => "value.tls10",
         Some(Version::TLS_1_1) => "value.tls11",
@@ -74,7 +94,11 @@ pub(crate) fn observe(info: Option<&TlsInfo>, settings: &mut ObservedSettings) {
     settings
         .facts
         .push(SettingFact::new("fact.https.tls", version));
-    settings.certificate = info.and_then(TlsInfo::peer_certificate).and_then(summarize);
+    settings.certificate = info.and_then(TlsInfo::peer_certificate).and_then(|leaf| {
+        let mut summary = summarize(leaf)?;
+        summary.chain_incomplete = chains.hold(leaf);
+        Some(summary)
+    });
 }
 
 pub(crate) fn parse_leaf(der: &[u8]) -> Option<X509Certificate<'_>> {
@@ -107,17 +131,9 @@ pub(crate) fn summarize(der: &[u8]) -> Option<CertificateSummary> {
     let certificate = parse_leaf(der)?;
     let issued_utc = utc(&certificate.validity().not_before)?;
     let expires_utc = utc(&certificate.validity().not_after)?;
-    let mut names = certificate.issuer().iter_common_name();
-    let issuer_common_name = names
-        .next()
-        .and_then(|name| name.as_str().ok())
-        .filter(|s| {
-            names.next().is_none()
-                && !s.trim().is_empty()
-                && s.len() <= 128
-                && s.bytes().all(|byte| (b' '..=b'~').contains(&byte))
-        })
-        .map(str::to_owned);
+    let issuer = certificate.issuer();
+    let issuer_common_name = only(issuer.iter_common_name());
+    let issuer_organization = only(issuer.iter_organization());
     let mut san_names = Vec::new();
     let san_counts = certificate
         .subject_alternative_name()
@@ -153,6 +169,8 @@ pub(crate) fn summarize(der: &[u8]) -> Option<CertificateSummary> {
         issued_utc,
         expires_utc,
         issuer_common_name,
+        issuer_organization,
+        chain_incomplete: false,
         san_counts,
         san_names,
     })

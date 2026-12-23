@@ -104,6 +104,18 @@ files = [{ path = "resources/" }]
 own = true
 
 [[components]]
+name = "Common CA Database, names of certificate authorities"
+version = "2026-12-23"
+licence = "CDLA-Permissive-2.0"
+licence-text = "resources/CDLA-Permissive-2.0.txt"
+source = "https://www.ccadb.org/resources"
+programs = ["secure-my-website", "secure-my-website-desktop"]
+# Which domains a CAA record uses for each authority, made from the report
+# AllCAAIdentifiersReportCSVV2 and shortened to the names of organizations and
+# their domains. The version is the day of the report, and the `date` in the file.
+files = [{ path = "resources/caa-domains.json" }]
+
+[[components]]
 name = "Secure My Website window pages"
 licence = "GPL-3.0-only"
 source = "https://github.com/donislawdev/Secure-My-Website/tree/main/apps/desktop/src"

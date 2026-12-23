@@ -26,12 +26,13 @@ use crate::{
         ExposedFiles, FILES, FileAnswer, FileResult, MAX_READ_BYTES, MissingPage, PagePaths,
         PageProbe, PathAnswer, PathResult, recognize,
     },
-    follow, import, ipv6, mail, mta_sts,
+    follow, import, ipv6, mail, mta_sts, old_tls,
     pages::{self, LookIn, site},
     preload_list::{self, PreloadList, PreloadListEnd},
     project, rules, scan,
     security_txt::{self, SecurityTxt},
     text::Language,
+    tls,
 };
 use http::{HeaderMap, HeaderName, HeaderValue, Version};
 use reqwest::Url;
@@ -114,6 +115,7 @@ fn next_response(rest: &mut &[u8]) -> Result<Response, AuditError> {
         version: Version::HTTP_11,
         headers,
         tls: None,
+        chains: tls::IncompleteChains::default(),
         body: Box::new(std::io::Cursor::new(after.to_vec())),
     })
 }
@@ -129,7 +131,7 @@ fn audited(address: &Url, bearer: bool, mut rest: &[u8]) -> Option<Report> {
     let audit = follow(address.clone(), authentication, started, &mut |_, _| {
         next_response(&mut rest)
     });
-    audit.ok().map(|(report, _)| report)
+    audit.ok().map(|observed| observed.report)
 }
 
 /// The audit of an address whose site answers with an empty page.
@@ -215,7 +217,7 @@ pub fn dns(data: &[u8]) {
             let one = |name: &String| records(&lines, name, b" CAA ", caa_record);
             names.iter().map(one).collect()
         });
-        rules::caa::apply(&mut report.findings, &issuers);
+        rules::caa::apply(&mut report.findings, &issuers, None);
         report.settings.caa = Some(issuers);
     }
     promises::every_report_opens_again(&address, report);
@@ -359,14 +361,17 @@ pub fn preload_list(data: &[u8]) {
     promises::every_report_opens_again(&address, report);
 }
 
-/// The certificate of a site, as DER.
+/// The certificate of a site, as DER, and the same bytes as the reply of its server to an
+/// offer of old TLS.
 pub fn certificate(data: &[u8]) {
-    let Some(summary) = certificate::summarize(data) else {
-        return;
-    };
     let address = Url::parse("https://shop.example/").expect("an address");
     let mut report = plain_audit(&address);
-    report.settings.certificate = Some(summary);
+    let old = old_tls::look_up(|_| old_tls::read_reply(data));
+    rules::old_tls::apply(&mut report.findings, old);
+    report.settings.old_tls = Some(old);
+    if let Some(summary) = certificate::summarize(data) {
+        report.settings.certificate = Some(summary);
+    }
     promises::every_report_opens_again(&address, report);
 }
 

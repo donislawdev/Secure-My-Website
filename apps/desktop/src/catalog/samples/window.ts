@@ -34,6 +34,8 @@ export function formState(partial: Partial<AuditForm> = {}): AuditForm {
     pasteTruncated: false,
     filled: filled(targets),
     loadAddresses: noop,
+    replaceAddress: noop,
+    revealId: 0,
     invalidPosition: null,
     markInvalid: noop,
     authentication: "none",

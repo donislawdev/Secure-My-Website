@@ -15,6 +15,8 @@ mod inline_tests;
 pub(crate) mod inventory;
 #[cfg(test)]
 mod none_tests;
+#[cfg(test)]
+mod repeated_nonce_tests;
 mod sandbox;
 #[cfg(test)]
 mod sandbox_tests;
@@ -38,6 +40,8 @@ use inventory::{CspInventory, InventoryBuilder, PolicyList};
 
 const MAX_POLICIES: usize = 32;
 const MAX_DIRECTIVES: usize = 128;
+/// The place of `base-uri` in [`DIRECTIVES`].
+const BASE_URI: usize = 12;
 const DIRECTIVES: [&str; 23] = [
     "default-src",
     "script-src",
@@ -87,7 +91,8 @@ pub(super) enum Issue {
 pub(super) struct Inspection {
     pub(super) frames: FrameAncestors,
     pub(super) single_policy: bool,
-    script: (Status, &'static str),
+    /// What scripts may do. None when every policy is empty.
+    script: Option<Scripts>,
     element_wildcard: Option<bool>,
 }
 
@@ -95,8 +100,7 @@ impl Inspection {
     pub(super) const EMPTY: Self = Self {
         frames: FrameAncestors::Absent,
         single_policy: false,
-        // An empty policy restricts nothing, the same as no policy.
-        script: (Status::Warning, "detail.cspEmpty"),
+        script: None,
         element_wildcard: None,
     };
 }
@@ -205,11 +209,48 @@ pub(super) fn evaluate(
         );
     }
     let (status, detail) = match inspection {
-        Ok(value) => value.script,
+        // An empty policy restricts nothing, the same as no policy.
+        Ok(value) => value
+            .script
+            .map_or((Status::Warning, "detail.cspEmpty"), Scripts::verdict),
         Err(Issue::Uncertain) => (Status::Review, "detail.cspUncertain"),
         Err(Issue::Limited) => (Status::Review, "detail.cspLimited"),
     };
     finding("csp", status, detail)
+}
+
+/// Puts a warning in place of a result that trusts the nonce, when the site sent the same
+/// nonce twice.
+pub(crate) fn apply_repeated_nonce(findings: &mut [Finding]) {
+    if let Some(slot) = findings
+        .iter_mut()
+        .find(|slot| slot.id == "csp" && slot.status != Status::Warning)
+    {
+        *slot = finding("csp", Status::Warning, "detail.cspNonceRepeated");
+    }
+}
+
+/// The nonces scripts are trusted by in the enforced policies of a response.
+pub(crate) fn script_nonces(headers: &HeaderMap) -> Vec<String> {
+    let policies = headers.get_all("content-security-policy").iter();
+    let policies = policies.filter_map(|value| value.to_str().ok());
+    let mut nonces: Vec<_> = policies
+        .flat_map(|value| value.split([',', ';']))
+        .filter(|directive| {
+            let name = directive.split_ascii_whitespace().next();
+            name.is_some_and(|name| {
+                DIRECTIVES[..3]
+                    .iter()
+                    .any(|known| name.eq_ignore_ascii_case(known))
+            })
+        })
+        .flat_map(|directive| directive.split_ascii_whitespace().skip(1))
+        .filter(|token| inventory::source_category(token) == "value.cspNonce")
+        .map(str::to_owned)
+        .collect();
+    nonces.sort_unstable();
+    nonces.dedup();
+    nonces
 }
 
 /// Shared header byte/field limits must be checked before calling this function.
@@ -347,11 +388,7 @@ impl Inspection {
         self.element_wildcard = elements
             .filter(|_| only)
             .map(|list| has_keyword(Some(list), "*"));
-        self.script = if only {
-            script_verdict(sources)
-        } else {
-            (Status::Review, "detail.cspMultiple")
-        };
+        self.script.get_or_insert_default().add(sources);
         if let Some(value) = sources[4] {
             self.frames = self.frames.max(frame_ancestors(value));
         }
@@ -378,32 +415,90 @@ fn frame_ancestors(value: &str) -> FrameAncestors {
     }
 }
 
-/// The script verdict of one enforcing policy. The weights follow the Mozilla HTTP
-/// Observatory: unsafe-inline, broad sources and no script restriction at all leave
-/// the page open to injected scripts, unsafe-eval weakens it less.
-fn script_verdict(sources: &Sources) -> (Status, &'static str) {
-    let [
-        default_src,
-        script_src,
-        script_src_elem,
-        script_src_attr,
-        ..,
-    ] = *sources;
-    let base = script_src.or(default_src);
-    let elements = ScriptList::read(script_src_elem.or(base));
-    let attributes = ScriptList::read(script_src_attr.or(base));
-    let inline = elements.allows_inline() || attributes.allows_inline();
-    let eval = ScriptList::read(base).eval;
-    match (inline, eval) {
-        (true, true) => (Status::Warning, "detail.cspInlineEval"),
-        (true, false) => (Status::Warning, "detail.cspInline"),
-        _ if elements.loads_from_anywhere() => (Status::Warning, "detail.cspBroadSources"),
-        (false, true) => (Status::Review, "detail.cspEval"),
-        _ if base.is_some() => (Status::Pass, "detail.cspScriptSources"),
-        _ if script_src_elem.is_some() || script_src_attr.is_some() => {
-            (Status::Review, "detail.cspScriptPartial")
+/// What the enforcing policies let scripts do together. A script runs only when every
+/// policy allows it, so a policy that has no list for it changes nothing.
+#[derive(Clone, Copy, Default)]
+struct Scripts {
+    /// Script tags. None until a policy limits them.
+    elements: Option<Allowed>,
+    /// Event handlers and other attributes. None until a policy limits them.
+    attributes: Option<Allowed>,
+    /// Whether code built from text runs. None until a policy has script-src or
+    /// default-src, which also stand for scripts no other directive names.
+    eval: Option<bool>,
+    /// A policy limits what the base element may say.
+    base_uri: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Allowed {
+    inline: bool,
+    anywhere: bool,
+    /// Scripts are trusted by a nonce, or by strict-dynamic with a hash, and not by where
+    /// they come from.
+    by_mark: bool,
+}
+
+impl Scripts {
+    fn add(&mut self, sources: &Sources) {
+        let [
+            default_src,
+            script_src,
+            script_src_elem,
+            script_src_attr,
+            ..,
+        ] = *sources;
+        let base = script_src.or(default_src);
+        let narrow = |allowed: &mut Option<Allowed>, list: Option<&str>| {
+            if list.is_none() {
+                return;
+            }
+            let list = ScriptList::read(list);
+            let before = allowed.unwrap_or(Allowed {
+                inline: true,
+                anywhere: true,
+                by_mark: true,
+            });
+            *allowed = Some(Allowed {
+                inline: before.inline && list.allows_inline(),
+                anywhere: before.anywhere && list.loads_from_anywhere(),
+                by_mark: before.by_mark && list.trusts_by_mark(),
+            });
+        };
+        narrow(&mut self.elements, script_src_elem.or(base));
+        narrow(&mut self.attributes, script_src_attr.or(base));
+        if base.is_some() {
+            self.eval = Some(self.eval.unwrap_or(true) && ScriptList::read(base).eval);
         }
-        _ => (Status::Warning, "detail.cspNoScriptPolicy"),
+        // CSP Evaluator asks for 'none' or 'self', and a list that takes any site is
+        // no limit.
+        self.base_uri |= sources[BASE_URI].is_some() && !ScriptList::read(sources[BASE_URI]).broad;
+    }
+
+    /// The weights follow the Mozilla HTTP Observatory: unsafe-inline, broad sources and
+    /// no script restriction at all leave the page open to injected scripts, unsafe-eval
+    /// weakens it less.
+    fn verdict(self) -> (Status, &'static str) {
+        let is = |allowed: Option<Allowed>, what: fn(&Allowed) -> bool| {
+            allowed.as_ref().is_some_and(what)
+        };
+        let inline = is(self.elements, |a| a.inline) || is(self.attributes, |a| a.inline);
+        match (inline, self.eval) {
+            (true, Some(true)) => (Status::Warning, "detail.cspInlineEval"),
+            (true, _) => (Status::Warning, "detail.cspInline"),
+            _ if is(self.elements, |a| a.anywhere) => (Status::Warning, "detail.cspBroadSources"),
+            (false, Some(true)) => (Status::Review, "detail.cspEval"),
+            // An injected base element would send the page's own marked scripts with a
+            // relative address to another site. The condition is that of CSP Evaluator.
+            (false, Some(false)) if is(self.elements, |a| a.by_mark) && !self.base_uri => {
+                (Status::Review, "detail.cspBaseUri")
+            }
+            (false, Some(false)) => (Status::Pass, "detail.cspScriptSources"),
+            _ if self.elements.is_some() || self.attributes.is_some() => {
+                (Status::Review, "detail.cspScriptPartial")
+            }
+            _ => (Status::Warning, "detail.cspNoScriptPolicy"),
+        }
     }
 }
 
@@ -412,7 +507,8 @@ fn script_verdict(sources: &Sources) -> (Status, &'static str) {
 struct ScriptList {
     inline: bool,
     eval: bool,
-    nonce_or_hash: bool,
+    nonce: bool,
+    hash: bool,
     strict_dynamic: bool,
     broad: bool,
 }
@@ -424,7 +520,8 @@ impl ScriptList {
             match inventory::source_category(token) {
                 "value.cspInline" => list.inline = true,
                 "value.cspEval" => list.eval = true,
-                "value.cspNonce" | "value.cspHash" => list.nonce_or_hash = true,
+                "value.cspNonce" => list.nonce = true,
+                "value.cspHash" => list.hash = true,
                 "value.cspStrictDynamic" => list.strict_dynamic = true,
                 "value.wildcard" | "value.httpScheme" | "value.httpsScheme"
                 | "value.dataScheme" => {
@@ -439,7 +536,11 @@ impl ScriptList {
     /// CSP3 "Does a source list allow all inline behavior": a nonce, a hash or, for
     /// scripts, strict-dynamic makes browsers ignore unsafe-inline.
     fn allows_inline(&self) -> bool {
-        self.inline && !self.nonce_or_hash && !self.strict_dynamic
+        self.inline && !self.nonce && !self.hash && !self.strict_dynamic
+    }
+
+    fn trusts_by_mark(&self) -> bool {
+        self.nonce || (self.hash && self.strict_dynamic)
     }
 
     /// `*`, `http:`, `https:` or `data:` let scripts come from any site. With

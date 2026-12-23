@@ -8,6 +8,7 @@ headers: ["DNSSEC"]
 lead: "DNSSEC signs the answers the DNS gives about your domain, so that a forged one can be told apart."
 sources:
   - "[RFC 9364: DNS Security Extensions](https://www.rfc-editor.org/rfc/rfc9364)"
+  - "[RFC 9905: SHA-1 in DNSSEC is deprecated](https://www.rfc-editor.org/rfc/rfc9905)"
   - "[ICANN: What is DNSSEC and why is it important?](https://www.icann.org/resources/pages/dnssec-what-is-it-why-important-2019-03-05-en)"
 ---
 
@@ -21,19 +22,22 @@ With DNSSEC, your DNS provider signs every answer, and the domain above yours, s
 
 The program takes the registered domain of the address, so `example.com` for `www.example.com`, and asks the DNS servers your computer is set to use, once per domain in a scan, for the keys of the domain (DNSKEY) and for the ones the domain above it names (DS). One key with the same number and algorithm in both places is enough.
 
-The report keeps the numbers of up to ten keys from each place. The signatures themselves are not checked, so an expired one is not found. Nothing is asked about an IP address or a name that only works inside a network.
+The report keeps the numbers of up to ten keys from each place and the algorithm of the ones that fit. The signatures themselves are not checked, so an expired one is not found. Nothing is asked about an IP address or a name that only works inside a network.
 
 ## What the program says
 
 | Result | When |
 |---|---|
 | {{< status "warning" >}} | The domain above names a key the domain does not have. DNS servers that check signatures refuse every answer about it. |
+| {{< status "review" >}} | The only keys that fit use an old algorithm, such as RSA with SHA-1. More and more DNS servers skip such signatures. |
 | {{< status "review" >}} | The answers are signed, but the domain above does not confirm any key, so nobody can check them. |
 | {{< status "info" >}} | The domain is not signed, or the DNS servers did not give its keys. |
 | {{< status "pass" >}} | The domain is signed, and the domain above it confirms the key. |
 | {{< status "notApplicable" >}} | The site uses a name many sites share, such as one under `github.io`, an IP address or a private name, or this run did not check the keys. |
 
 ## What to set
+
+Choose ECDSA P-256 with SHA-256 (number 13) when the provider asks for an algorithm. RSA with SHA-256 (number 8) is fine too.
 
 Turn on signing at your DNS provider first. It shows a DS record with a long code at the end, which you then add at the registrar where you bought the domain. With one company for both, it is often a single switch.
 

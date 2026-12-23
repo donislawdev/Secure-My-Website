@@ -99,8 +99,19 @@ const emptyLists: Record<string, Pick<Finding, "status" | "detailKey" | "guidanc
 export const savedReport: Report = {
   ...fixedReport,
   redirectStopped: true,
-  settings: settingsWithoutLists,
+  settings: {
+    ...settingsWithoutLists,
+    redirectTo: "https://login.shop.example.test/start",
+  },
   findings: fixedReport.findings.map((finding) => ({ ...finding, ...emptyLists[finding.id] })),
+};
+
+/** An address that moved to another site, checked without a token. */
+export const movedReport: Report = {
+  ...savedReport,
+  authentication: "none",
+  httpStatus: 301,
+  settings: { ...settingsWithoutLists, redirectTo: "https://www.shop.example.test/" },
 };
 
 export const noWarnings: Pick<Report, "findings"> = {

@@ -11,6 +11,9 @@ extend-exclude = [
     "crates/header-audit/fuzz/seeds/",
     # Licences, quoted exactly as their authors wrote them.
     "THIRD_PARTY_NOTICES.md",
+    "resources/CDLA-Permissive-2.0.txt",
+    # Names of companies and their domains, as the Common CA Database gives them.
+    "resources/caa-domains.json",
 ]
 
 [default]
@@ -21,6 +24,8 @@ extend-ignore-re = [
     # A header name in mixed case, and the made-up nonces of the examples.
     'aUThOrIzAtIoN',
     "'nonce-[^']+'",
+    # Russian standards for signatures.
+    '\bGOST\b',
     # A tag of DMARC records.
     'fo=1',
     # A Polish word the language guard looks for.

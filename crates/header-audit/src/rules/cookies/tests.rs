@@ -146,6 +146,18 @@ fn every_rejection_names_one_reason_in_the_order_browsers_apply_them() {
         ("", CookieNote::RejectedEmpty),
         ("  ; Secure", CookieNote::RejectedEmpty),
         ("__Host-private-canary", CookieNote::RejectedNamelessPrefix),
+        ("__Http-private-canary", CookieNote::RejectedNamelessPrefix),
+        ("__Http-a=b; Secure", CookieNote::RejectedHttpPrefix),
+        ("__http-a=b; HttpOnly", CookieNote::RejectedHttpPrefix),
+        (
+            "__Host-Http-a=b; Secure; Path=/",
+            CookieNote::RejectedHttpPrefix,
+        ),
+        // The longer prefix asks for everything the shorter one does.
+        (
+            "__Host-Http-a=b; Secure; HttpOnly; Path=/app",
+            CookieNote::RejectedHostPrefix,
+        ),
         (
             "=__secure-private-canary; Secure",
             CookieNote::RejectedNamelessPrefix,
@@ -443,6 +455,63 @@ fn the_report_keeps_a_bounded_prefix_while_the_result_counts_every_field() {
 }
 
 #[test]
+fn a_cookie_that_keeps_somebody_signed_in_is_known_by_its_whole_name() {
+    let site = "https://example.test/";
+    let note = |name: &str, rest: &str| {
+        let record = one(site, &format!("{name}=v; SameSite=Lax; Path=/{rest}"));
+        assert_ne!(record.effect, Effect::Rejected, "{name}");
+        let known = record.notes.contains(&CookieNote::SessionReadable);
+        assert_ne!(
+            known,
+            record.notes.contains(&CookieNote::ScriptReadable),
+            "{name} gets one note about scripts"
+        );
+        known
+    };
+    let hash = "0123456789abcdef0123456789abcdef";
+    let drupal = [format!("SESS{hash}"), format!("SSESS{hash}")];
+    let laravel = format!("remember_web_{hash}");
+    for name in [
+        "PHPSESSID",
+        "phpsessid",
+        "connect.sid",
+        "ASP.NET_SessionId",
+        "ASPSESSIONIDQQABCDEF",
+        "wordpress_logged_in_abc",
+        "__Host-session",
+        "__Secure-next-auth.session-token",
+        &laravel,
+        &drupal[0],
+        &drupal[1],
+    ] {
+        assert!(note(name, "; Secure"), "{name}");
+    }
+    // Names that only look alike, and those a script has to read.
+    for name in [
+        "session_hint",
+        "my-PHPSESSID",
+        "SESSION_LANGUAGE",
+        "XSRF-TOKEN",
+        "csrftoken",
+        "wordpress_test_cookie",
+        "SESS0123",
+        "_ga",
+    ] {
+        assert!(!note(name, "; Secure"), "{name}");
+    }
+    let protected = one(site, "PHPSESSID=v; Secure; HttpOnly; SameSite=Lax");
+    assert!(protected.notes.is_empty());
+    assert!(
+        one(
+            site,
+            "__Host-Http-a=b; Secure; HttpOnly; SameSite=Lax; Path=/"
+        )
+        .notes
+        .is_empty()
+    );
+}
+
+#[test]
 fn the_check_result_puts_ignored_cookies_first_and_says_when_none_were_set() {
     let site = "https://example.test/";
     let good = "g=v; Secure; HttpOnly; SameSite=Lax";
@@ -463,6 +532,15 @@ fn the_check_result_puts_ignored_cookies_first_and_says_when_none_were_set() {
         ),
         (
             vec!["s=v; Secure; SameSite=Lax", "n=v; HttpOnly; SameSite=Lax"],
+            (Status::Warning, "detail.cookiesUnencrypted"),
+        ),
+        (
+            vec![good, "PHPSESSID=v; Secure; SameSite=Lax"],
+            (Status::Warning, "detail.cookiesSession"),
+        ),
+        // A cookie anyone on the network can read says more than one scripts can.
+        (
+            vec!["PHPSESSID=v; Secure; SameSite=Lax", "n=v; HttpOnly"],
             (Status::Warning, "detail.cookiesUnencrypted"),
         ),
         (
