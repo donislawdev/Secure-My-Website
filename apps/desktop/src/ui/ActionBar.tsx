@@ -10,11 +10,11 @@ export function ActionBar({
   note,
   noteId,
   children,
-}: {
+}: Readonly<{
   note?: ReactNode | undefined;
   noteId?: string | undefined;
   children: ReactNode;
-}) {
+}>) {
   return (
     <div className="action-bar">
       {note && (

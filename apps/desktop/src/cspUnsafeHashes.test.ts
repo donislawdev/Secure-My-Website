@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspRows, isCspInventory } from "./cspSettings.ts";
+import { inBothModes, policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-unsafe-hashes-notes.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -21,23 +22,8 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases as Case[]) {
-      const policies = [
-        {
-          directives: c.directives,
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-        {
-          directives: { "default-src": ["value.cspHash"] },
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-      ];
-      const inventory: unknown = JSON.parse(
-        JSON.stringify({ enforced: { policies }, reportOnly: { policies } }),
-      );
+      const policies = [policyOf(c.directives), policyOf({ "default-src": ["value.cspHash"] })];
+      const inventory: unknown = inBothModes(policies);
       assert.ok(isCspInventory(inventory), c.input);
       const rows = cspRows(inventory, t);
       for (const mode of ["value.enforcement", "value.reportOnly"]) {
@@ -78,14 +64,7 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
       "unsupported",
       { policies: [] },
       {
-        policies: [
-          {
-            directives: { "script-src": ["value.otherExpressions", "value.cspHash"] },
-            otherDirectives: false,
-            hostSources: {},
-            duplicateDirectives: {},
-          },
-        ],
+        policies: [policyOf({ "script-src": ["value.otherExpressions", "value.cspHash"] })],
       },
     ]) {
       const inventory: unknown = { enforced: list };
@@ -94,19 +73,16 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
     }
     const full = {
       enforced: {
-        policies: Array.from({ length: 32 }, () => ({
-          directives: {
+        policies: Array.from({ length: 32 }, () =>
+          policyOf({
             "default-src": [
               "value.cspSelf",
               "value.cspInline",
               "value.cspUnsafeHashes",
               "value.cspHash",
             ],
-          },
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        })),
+          }),
+        ),
       },
     };
     assert.ok(isCspInventory(full));
@@ -119,14 +95,7 @@ test("CSP unsafe-hashes explanations follow selected attribute lists without com
       assert.equal(
         isCspInventory({
           enforced: {
-            policies: [
-              {
-                directives: { "script-src": values },
-                otherDirectives: false,
-                hostSources: {},
-                duplicateDirectives: {},
-              },
-            ],
+            policies: [policyOf({ "script-src": values })],
           },
         }),
         false,

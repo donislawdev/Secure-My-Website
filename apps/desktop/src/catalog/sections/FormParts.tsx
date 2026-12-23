@@ -11,7 +11,7 @@ import { FormGrid, FormRow } from "../../ui/Form";
 import { Panel } from "../../ui/Panel";
 
 /** The paths the user adds to the exposed files. */
-export function OwnPaths({ t }: CatalogProps) {
+export function OwnPaths({ t }: Readonly<CatalogProps>) {
   return (
     <Section name="Your paths for exposed files: none, opening, a list from the longest file name, every error, disabled">
       <FormGrid>
@@ -26,7 +26,7 @@ export function OwnPaths({ t }: CatalogProps) {
 }
 
 /** Accepted warnings, in the form and under the warning itself. */
-export function AcceptedWarnings({ t }: CatalogProps) {
+export function AcceptedWarnings({ t }: Readonly<CatalogProps>) {
   return (
     <>
       <Section name="Accepted warnings: the list in the form, every state">

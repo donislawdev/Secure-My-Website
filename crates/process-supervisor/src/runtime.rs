@@ -7,7 +7,7 @@ use crate::{
 use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::thread::{self, JoinHandle};
 
@@ -156,7 +156,7 @@ impl Shared {
         let wake = self
             .wake
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .clone();
         if let Some(wake) = wake {
             wake.wake();
@@ -236,7 +236,7 @@ impl ProcessRuntime {
         shared
             .join
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .handle = Some(handle);
         Ok(Self { shared })
     }
@@ -492,10 +492,7 @@ fn drive<D: OwnedDriver>(
     generation: u64,
 ) {
     let set_waker = |waker| {
-        *shared
-            .wake
-            .lock()
-            .unwrap_or_else(|error| error.into_inner()) = waker;
+        *shared.wake.lock().unwrap_or_else(PoisonError::into_inner) = waker;
     };
     let mut stop_sent = false;
     runtime.block_on(poll_fn(|cx| {

@@ -30,7 +30,7 @@ export function ResultHeader({
   onOpen,
   onReplaceAddress,
   t,
-}: {
+}: Readonly<{
   address: string;
   heading?: string | undefined;
   /** The origin that answered, when it is not the address's own. */
@@ -47,7 +47,7 @@ export function ResultHeader({
   /** Puts an address in the form in place of another one, absent while the form is locked. */
   onReplaceAddress: ((old: string, url: string) => void) | undefined;
   t: Translate;
-}) {
+}>) {
   const origin: Fact[] = finalOrigin
     ? [{ key: "origin", label: t("result.finalOrigin"), value: finalOrigin, data: true }]
     : [];
@@ -125,14 +125,14 @@ export function RedirectNotice({
   bearer,
   onUse,
   t,
-}: {
+}: Readonly<{
   /** Null when the answer named no address that can be shown. */
   to: string | null;
   bearer: boolean;
   /** Absent while the form is locked. */
   onUse: ((to: string) => void) | undefined;
   t: Translate;
-}) {
+}>) {
   const known = bearer ? "auth.redirectNotice" : "app.redirectNotice";
   return (
     <Callout tone="caution" title={t("result.redirectTitle")}>

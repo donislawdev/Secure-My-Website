@@ -24,7 +24,7 @@ export function AddressList({
   onPaste,
   actions,
   t,
-}: {
+}: Readonly<{
   rows: readonly AddressRow[];
   limit: number;
   disabled: boolean;
@@ -40,7 +40,7 @@ export function AddressList({
   /** More ways to fill the list, beside the button that adds a field. */
   actions?: ReactNode | undefined;
   t: Translate;
-}) {
+}>) {
   const several = rows.length > 1;
   return (
     <div className="inspect__addresses">

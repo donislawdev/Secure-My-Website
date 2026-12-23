@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspRows, isCspInventory } from "./cspSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-none-notes.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -20,15 +21,7 @@ test("CSP none explanations use saved categories within each directive and polic
       const inventory: unknown = JSON.parse(
         JSON.stringify({
           enforced: {
-            policies: [
-              policy,
-              {
-                directives: { "script-src": ["value.cspNone"] },
-                otherDirectives: false,
-                hostSources: {},
-                duplicateDirectives: {},
-              },
-            ],
+            policies: [policy, policyOf({ "script-src": ["value.cspNone"] })],
           },
           reportOnly: { policies: [policy] },
         }),

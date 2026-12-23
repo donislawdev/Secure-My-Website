@@ -1,16 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspRows, isCspInventory } from "./cspSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-duplicate-counts.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
-const policy = {
-  directives: { "script-src": ["value.cspSelf"] },
-  otherDirectives: false,
-  hostSources: {},
-  duplicateDirectives: {},
-};
+const policy = policyOf({ "script-src": ["value.cspSelf"] });
 
 test("CSP duplicate counts validate types, presence and a shared budget", () => {
   const { duplicateDirectives: _, ...withoutCounts } = policy;

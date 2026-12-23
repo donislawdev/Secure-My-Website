@@ -10,10 +10,20 @@ name: Fuzzing
 # broke something is saved in crates/header-audit/fuzz/seeds, and the tests, which main
 # does require, ask it on every system from then on.
 #
-# A pull request gets a minute for each target. The weekly run gets longer, and starts from
-# what the ones before it learned.
+# A pull request gets half a minute for each target. The weekly run gets longer. Both start
+# from what the weekly runs before them learned.
+#
+# New packages run it on main as well, which leaves their compiled code in the cache a pull
+# request reads.
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/fuzz.yml"
+      - "Cargo.lock"
+      - "crates/header-audit/fuzz/Cargo.toml"
+      - "rust-toolchain.toml"
   pull_request:
     paths:
       - ".github/scripts/fuzz.py"
@@ -42,7 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SMW_ROUNDS: ${{ github.event_name == 'pull_request' && '4000' || '40000' }}
+      SMW_ROUNDS: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '4000' || '40000' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +60,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.100.1
+      # The packages of others, already compiled, as in ci.yml. Only main writes it.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # The number of the run is the start of its draw, and a failure prints it.
       - name: Arguments and damaged files nobody has tried yet
         run: SMW_SEED="$GITHUB_RUN_ID" cargo test --locked -p secure-my-website-cli --test cli_contract hostile_input
@@ -59,7 +74,9 @@ jobs:
     timeout-minutes: 120
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      SECONDS_EACH: ${{ github.event_name == 'pull_request' && '60' || inputs.seconds || '900' }}
+      SECONDS_EACH: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '30' || inputs.seconds || '900' }}
+      # Only what a scheduled or a started run learned is kept, so only they put it together.
+      LEARN: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--learn' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +87,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.100.1
+      # The fuzzer builds with the lock file of the programs. The cache below is named after
+      # what it finds in this folder, so without the file it would never follow new packages.
+      - run: cp Cargo.lock crates/header-audit/fuzz/Cargo.lock
+      # The packages of others, already compiled, as in ci.yml. Only main writes it.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: crates/header-audit/fuzz
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-fuzz, held to its checksum
         run: python .github/scripts/fuzz.py install
       # Only a run on main writes it, so a pull request cannot change what others read.
@@ -82,9 +108,9 @@ jobs:
       - name: Run every target
         run: |
           python .github/scripts/fuzz.py run --seconds "$SECONDS_EACH" \
-            --found "$RUNNER_TEMP/found" --corpus "$RUNNER_TEMP/corpus"
+            --found "$RUNNER_TEMP/found" --corpus "$RUNNER_TEMP/corpus" ${LEARN:+"$LEARN"}
       - name: Keep what this run learned
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: env.LEARN && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/corpus

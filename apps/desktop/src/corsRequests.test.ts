@@ -27,12 +27,8 @@ test("CORS request lists preserve exact methods and normalized header names in b
         ["fact.cors.methods", c.expected.methods],
         ["fact.cors.headers", c.expected.headers],
       ] as const) {
-        const expected =
-          typeof list === "object"
-            ? list.names.length
-              ? list.names.join(", ")
-              : t("cors.listEmpty")
-            : t(list === "missing" ? "cors.listMissing" : "cors.listInvalid");
+        let expected = t(list === "missing" ? "cors.listMissing" : "cors.listInvalid");
+        if (typeof list === "object") expected = list.names.join(", ") || t("cors.listEmpty");
         assert.equal(rows.find((r) => r.key === key)!.value, expected);
         assert.equal(rows.filter((r) => r.key === key).length, 1);
       }

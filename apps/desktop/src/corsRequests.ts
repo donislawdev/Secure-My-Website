@@ -33,8 +33,8 @@ export function corsRequestNotes(requests: CorsRequestLists, t: (key: string) =>
   if (lists(requests.methods, "*"))
     rows.push(row("cors.requestMethodsWildcard", "cors.requestMethodsWildcardNote"));
   if (lists(requests.headers, "*")) {
-    rows.push(row("cors.requestHeadersWildcard", "cors.requestHeadersWildcardNote"));
     rows.push(
+      row("cors.requestHeadersWildcard", "cors.requestHeadersWildcardNote"),
       row(
         "cors.requestAuthorization",
         lists(requests.headers, "authorization")
@@ -46,25 +46,24 @@ export function corsRequestNotes(requests: CorsRequestLists, t: (key: string) =>
   return rows;
 }
 
+const UNREAD_LISTS = {
+  missing: "cors.listMissing",
+  invalid: "cors.listInvalid",
+  limited: "cors.listLimited",
+} as const;
+
+function listText(list: CorsRequestLists["methods"], t: (key: string) => string): string {
+  if (typeof list !== "object") return t(UNREAD_LISTS[list]);
+  return list.names.length ? list.names.join(", ") : t("cors.listEmpty");
+}
+
 export function corsRequestRows(requests: CorsRequestLists, t: (key: string) => string) {
   const rows: Row[] = [];
   for (const [key, list] of [
     ["fact.cors.methods", requests.methods],
     ["fact.cors.headers", requests.headers],
   ] as const) {
-    const value =
-      typeof list === "object"
-        ? list.names.length
-          ? list.names.join(", ")
-          : t("cors.listEmpty")
-        : t(
-            {
-              missing: "cors.listMissing",
-              invalid: "cors.listInvalid",
-              limited: "cors.listLimited",
-            }[list],
-          );
-    rows.push({ key, label: t(key), value });
+    rows.push({ key, label: t(key), value: listText(list, t) });
   }
   rows.push(...corsRequestNotes(requests, t), {
     key: "cors.requestScope",

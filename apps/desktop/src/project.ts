@@ -59,7 +59,7 @@ export type ProjectStatus =
     };
 
 /** Settings whose wrong value has a description of the value expected. */
-const settingsWithValues = [
+const settingsWithValues = new Set([
   "addresses",
   "authentication",
   "probeHttp3",
@@ -69,7 +69,7 @@ const settingsWithValues = [
   "address",
   "reason",
   "lastDay",
-];
+]);
 
 const isCount = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -114,7 +114,7 @@ export function projectErrorText(error: ProjectError, t: Translate): string {
   if (error.first !== undefined) values.first = error.first + 1;
   if (error.setting !== undefined) {
     values.setting = error.setting;
-    if (settingsWithValues.includes(error.setting)) {
+    if (settingsWithValues.has(error.setting)) {
       values.expected = t(`project.expected.${error.setting}`);
     }
   }

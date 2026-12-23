@@ -16,12 +16,12 @@ export function EntryResult({
   report,
   acceptance,
   t,
-}: {
+}: Readonly<{
   header: Omit<ComponentProps<typeof ResultHeader>, "report" | "acceptance" | "onOpen" | "t">;
   report: Report;
   acceptance?: Acceptance | undefined;
   t: Translate;
-}) {
+}>) {
   const rows = useOpenRows();
   return (
     <>

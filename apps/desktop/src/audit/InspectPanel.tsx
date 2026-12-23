@@ -33,7 +33,7 @@ export function InspectPanel({
   locked,
   onOpenOwnPaths,
   t,
-}: {
+}: Readonly<{
   audit: Audit;
   project: ProjectFile;
   accepted: AcceptedWarningsState;
@@ -46,7 +46,7 @@ export function InspectPanel({
   /** Opens the dialog for a file of paths, in the language of the window. */
   onOpenOwnPaths: () => void;
   t: Translate;
-}) {
+}>) {
   const { form } = audit;
   const disabled = audit.busy || project.busy || locked;
   const scanning = audit.run.kind === "scanning";

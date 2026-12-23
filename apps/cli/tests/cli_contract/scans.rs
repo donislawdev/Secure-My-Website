@@ -2,7 +2,6 @@
 
 use crate::support::{
     SCAN_PAGE, cli, complete_with_open_stdin, refused_address, report_of, serve_in_order,
-    serve_recording,
 };
 
 /// A JSON report summed up as the overview of a scan counts it: the groups of its
@@ -33,7 +32,7 @@ fn overview_counts(report: &serde_json::Value) -> String {
 fn several_addresses_share_one_report_and_a_failed_one_makes_it_incomplete() {
     let t = header_audit::text::english;
     static PAGES: [&str; 8] = [SCAN_PAGE; 8];
-    let (server, worker) = serve_recording(&PAGES);
+    let (server, worker) = serve_in_order(&PAGES);
     let down = refused_address();
     let first = format!("{server}/");
     let login = format!("{server}/login?session=private-canary");
@@ -377,7 +376,7 @@ fn accepted_warnings_of_a_project_keep_the_gate_open_until_their_last_day() {
 fn a_project_file_saves_and_runs_the_same_scan() {
     let t = header_audit::text::english;
     static PAGES: [&str; 2] = [SCAN_PAGE; 2];
-    let (server, worker) = serve_recording(&PAGES);
+    let (server, worker) = serve_in_order(&PAGES);
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path().join("shop.json");
     let project_arg = project.to_str().unwrap();

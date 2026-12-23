@@ -17,13 +17,13 @@ export function ExposedFilesRows({
   disabled,
   onOpenOwnPaths,
   t,
-}: {
+}: Readonly<{
   form: AuditForm;
   disabled: boolean;
   /** Opens the dialog for a file of paths, in the language of the window. */
   onOpenOwnPaths: () => void;
   t: Translate;
-}) {
+}>) {
   const optionHelp = fill(t("exposedFiles.optionHelp"), {
     count: EXPOSED_FILES.length,
     folders: MAX_FOLDERS,

@@ -24,7 +24,7 @@ export function ResultActions({
   disabled,
   onCompare,
   t,
-}: {
+}: Readonly<{
   imported: boolean;
   compareLabel: string;
   bearer: boolean;
@@ -34,7 +34,7 @@ export function ResultActions({
   disabled: boolean;
   onCompare: () => void;
   t: Translate;
-}) {
+}>) {
   const [includeToken, setIncludeToken] = useState(false);
   return (
     <>

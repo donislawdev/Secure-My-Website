@@ -25,7 +25,10 @@ const columns = [
  * One row per Set-Cookie field in the order received: its status, its
  * protections, where the browser sends it and for how long, then what to know.
  */
-export function CookieEvidence({ inventory, t }: { inventory: CookieInventory; t: Translate }) {
+export function CookieEvidence({
+  inventory,
+  t,
+}: Readonly<{ inventory: CookieInventory; t: Translate }>) {
   const flag = (set: boolean) => t(set ? "cookie.yes" : "cookie.no");
   return (
     <div className="table-frame">

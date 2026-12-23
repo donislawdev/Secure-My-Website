@@ -22,9 +22,10 @@ from test_release_ritual import WORKFLOWS, block, jobs, read
 RULESET = os.path.join(os.path.dirname(WORKFLOWS), "rulesets", "main.json")
 # The checks a pull request does not wait for, each with its reason.
 NOT_REQUIRED = {
-    "application (macos-latest)": "GitHub often has no macOS machine free and cancels the job after hours, "
-                                  "so it would hold back changes for no fault of theirs. A release waits for it.",
     "publish the website": "It runs only after a merge.",
+    **{f"codeql ({language})": "The rule about code scanning waits for what it finds, which says more than "
+                               "that the job ended."
+       for language in ("actions", "javascript-typescript", "rust")},
 }
 
 
@@ -34,8 +35,9 @@ def names_of(job_id: str, job: str) -> list[str]:
     named = re.search(r"(?m)^    name: (.+)$", job)
     if named:
         return [named.group(1)]
-    matrix = re.search(r"(?m)^        \w+: \[(.+)\]$", block(job, "matrix:", 6)) if "matrix:" in job else None
-    return [f"{job_id} ({value.strip()})" for value in matrix.group(1).split(",")] if matrix else [job_id]
+    # The values stand there as a list, or as what a workflow takes when nobody gave it others.
+    matrix = re.search(r"(?m)^        \w+: .*?\[(.+)\]", block(job, "matrix:", 6)) if "matrix:" in job else None
+    return [f"{job_id} ({value.strip(' \"')})" for value in matrix.group(1).split(",")] if matrix else [job_id]
 
 
 def checks_of_a_pull_request(workflows: dict[str, str]) -> set[str]:

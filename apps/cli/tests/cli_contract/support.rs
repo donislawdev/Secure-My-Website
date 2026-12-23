@@ -1,6 +1,12 @@
 //! Running the program, sites on this computer that answer it, and reading its reports.
 
-use std::process::Command;
+use std::{
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
 
 /// Runs the program and checks that it never prints the names of the report files.
 pub(crate) fn cli_without_paths(args: &[&str]) -> (Option<i32>, String, String) {
@@ -10,11 +16,6 @@ pub(crate) fn cli_without_paths(args: &[&str]) -> (Option<i32>, String, String) 
 }
 
 pub(crate) fn complete_with_open_stdin(args: &[&str], input: &[u8]) -> std::process::Output {
-    use std::{
-        io::Write,
-        process::Stdio,
-        time::{Duration, Instant},
-    };
     let mut child = Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
         .args(args)
         .stdin(Stdio::piped())
@@ -32,7 +33,7 @@ pub(crate) fn complete_with_open_stdin(args: &[&str], input: &[u8]) -> std::proc
             child.wait().unwrap();
             panic!("CLI waited for stdin EOF or made an unexpected request");
         }
-        std::thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(10));
     }
     drop(stdin);
     child.wait_with_output().unwrap()
@@ -54,12 +55,6 @@ pub(crate) fn audited_response(
     path: Option<&std::path::Path>,
     response: &'static str,
 ) -> std::process::Output {
-    use std::{
-        io::{Read, Write},
-        net::TcpListener,
-        thread,
-        time::{Duration, Instant},
-    };
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = server.local_addr().unwrap();
     server.set_nonblocking(true).unwrap();
@@ -77,17 +72,7 @@ pub(crate) fn audited_response(
             }
         };
         stream.set_nonblocking(false).unwrap();
-        stream
-            .set_read_timeout(Some(std::time::Duration::from_secs(3)))
-            .unwrap();
-        let mut request = Vec::new();
-        while !request.ends_with(b"\r\n\r\n") {
-            let mut byte = [0];
-            assert_eq!(stream.read(&mut byte).unwrap(), 1);
-            request.push(byte[0]);
-            assert!(request.len() < 8192);
-        }
-        let request = String::from_utf8(request).unwrap().to_ascii_lowercase();
+        let request = read_request(&mut stream).to_ascii_lowercase();
         assert!(request.starts_with("get "));
         assert!(!request.contains("\r\norigin:"));
         assert!(!request.contains("\r\naccess-control-request-"));
@@ -107,32 +92,27 @@ pub(crate) fn audited_response(
     output
 }
 
-/// Answers one connection per response, in order, on a loopback port.
+/// Reads a request to the end of its headers.
+fn read_request(stream: &mut TcpStream) -> String {
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    let mut request = Vec::new();
+    while !request.ends_with(b"\r\n\r\n") {
+        let mut byte = [0];
+        assert_eq!(stream.read(&mut byte).unwrap(), 1);
+        request.push(byte[0]);
+        assert!(request.len() < 8192);
+    }
+    String::from_utf8(request).unwrap()
+}
+
+/// Answers one connection per response, in order, on a loopback port. Returns the request
+/// lines received.
 pub(crate) fn serve_in_order(
     responses: &'static [&'static str],
-) -> (String, std::thread::JoinHandle<()>) {
-    use std::{
-        io::{Read, Write},
-        net::TcpListener,
-    };
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}", server.local_addr().unwrap());
-    let worker = std::thread::spawn(move || {
-        for response in responses {
-            let (mut stream, _) = server.accept().unwrap();
-            stream
-                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
-                .unwrap();
-            let mut request = Vec::new();
-            while !request.ends_with(b"\r\n\r\n") {
-                let mut byte = [0];
-                assert_eq!(stream.read(&mut byte).unwrap(), 1);
-                request.push(byte[0]);
-            }
-            stream.write_all(response.as_bytes()).unwrap();
-        }
-    });
-    (address, worker)
+) -> (String, thread::JoinHandle<Vec<String>>) {
+    serve_site(|_| responses.iter().map(ToString::to_string).collect())
 }
 
 /// Whether a status from a JSON report asks for action, so its check says what to do.
@@ -172,41 +152,9 @@ pub(crate) fn scan_bytes(report: &serde_json::Value) -> Vec<u8> {
 pub(crate) const SCAN_PAGE: &str =
     "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 
-/// Answers one connection per response, in order, and returns each request line.
-pub(crate) fn serve_recording(
-    responses: &'static [&'static str],
-) -> (String, std::thread::JoinHandle<Vec<String>>) {
-    use std::{
-        io::{Read, Write},
-        net::TcpListener,
-    };
-    let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}", server.local_addr().unwrap());
-    let worker = std::thread::spawn(move || {
-        let mut lines = Vec::new();
-        for response in responses {
-            let (mut stream, _) = server.accept().unwrap();
-            stream
-                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
-                .unwrap();
-            let mut request = Vec::new();
-            while !request.ends_with(b"\r\n\r\n") {
-                let mut byte = [0];
-                assert_eq!(stream.read(&mut byte).unwrap(), 1);
-                request.push(byte[0]);
-            }
-            let request = String::from_utf8(request).unwrap();
-            lines.push(request.lines().next().unwrap().to_owned());
-            stream.write_all(response.as_bytes()).unwrap();
-        }
-        lines
-    });
-    (address, worker)
-}
-
 /// An HTTP address on a loopback port that refuses connections.
 pub(crate) fn refused_address() -> String {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}/down", listener.local_addr().unwrap());
     drop(listener);
     address
@@ -228,28 +176,15 @@ pub(crate) fn cli(args: &[&str]) -> (Option<i32>, String, String) {
 /// loopback address is known. Returns the request lines received.
 pub(crate) fn serve_site(
     build: impl FnOnce(&str) -> Vec<String>,
-) -> (String, std::thread::JoinHandle<Vec<String>>) {
-    use std::{
-        io::{Read, Write},
-        net::TcpListener,
-    };
+) -> (String, thread::JoinHandle<Vec<String>>) {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", server.local_addr().unwrap());
     let responses = build(&address);
-    let worker = std::thread::spawn(move || {
+    let worker = thread::spawn(move || {
         let mut lines = Vec::new();
         for response in responses {
             let (mut stream, _) = server.accept().unwrap();
-            stream
-                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
-                .unwrap();
-            let mut request = Vec::new();
-            while !request.ends_with(b"\r\n\r\n") {
-                let mut byte = [0];
-                assert_eq!(stream.read(&mut byte).unwrap(), 1);
-                request.push(byte[0]);
-            }
-            let request = String::from_utf8(request).unwrap();
+            let request = read_request(&mut stream);
             lines.push(request.lines().next().unwrap_or_default().to_owned());
             stream.write_all(response.as_bytes()).unwrap();
         }

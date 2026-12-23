@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 import "./form.css";
 
 /** A form is a grid: labels share one column, values share the other. */
-export function FormGrid({ children }: { children: ReactNode }) {
+export function FormGrid({ children }: Readonly<{ children: ReactNode }>) {
   return <div className="form-grid">{children}</div>;
 }
 
@@ -15,7 +15,7 @@ export function FormRow({
   hint,
   hintId,
   children,
-}: {
+}: Readonly<{
   label: string;
   htmlFor?: string | undefined;
   labelId?: string | undefined;
@@ -25,7 +25,7 @@ export function FormRow({
   hint?: ReactNode | undefined;
   hintId?: string | undefined;
   children: ReactNode;
-}) {
+}>) {
   return (
     <div className="form-row">
       <div className="form-row__head">
@@ -68,7 +68,7 @@ export function TextInput({
   inputRef,
   onChange,
   onPasteText,
-}: {
+}: Readonly<{
   id: string;
   /** Names the field when no visible label points at it. */
   label?: string | undefined;
@@ -86,7 +86,7 @@ export function TextInput({
   onChange?: ((value: string) => void) | undefined;
   /** Receives pasted text first. True means it was used and the field stays as it was. */
   onPasteText?: ((text: string) => boolean) | undefined;
-}) {
+}>) {
   const classes = ["input", data && "input--data", large && "input--large"].filter(Boolean);
   return (
     <input
@@ -131,7 +131,7 @@ export function DateInput({
   describedBy,
   inputRef,
   onChange,
-}: {
+}: Readonly<{
   id: string;
   value: string;
   min?: string | undefined;
@@ -140,7 +140,7 @@ export function DateInput({
   describedBy?: string | undefined;
   inputRef?: Ref<HTMLInputElement> | undefined;
   onChange: (value: string) => void;
-}) {
+}>) {
   return (
     <input
       id={id}
@@ -169,7 +169,7 @@ export function Checkbox({
   data = false,
   describedBy,
   onChange,
-}: {
+}: Readonly<{
   checked: boolean;
   disabled?: boolean | undefined;
   label: string;
@@ -177,7 +177,7 @@ export function Checkbox({
   data?: boolean | undefined;
   describedBy?: string | undefined;
   onChange: (checked: boolean) => void;
-}) {
+}>) {
   return (
     <label className={data ? "checkbox checkbox--data" : "checkbox"}>
       <input
@@ -203,14 +203,14 @@ export function SegmentedControl<T extends string>({
   labelledBy,
   disabled = false,
   onChange,
-}: {
+}: Readonly<{
   name: string;
   value: T;
   options: readonly { value: T; label: string }[];
   labelledBy: string;
   disabled?: boolean | undefined;
   onChange: (value: T) => void;
-}) {
+}>) {
   return (
     <div className="segmented" role="radiogroup" aria-labelledby={labelledBy}>
       {options.map((option) => (
@@ -238,14 +238,14 @@ export function Select<T extends string>({
   label,
   disabled = false,
   onChange,
-}: {
+}: Readonly<{
   id: string;
   value: T;
   options: readonly { value: T; label: string }[];
   label: string;
   disabled?: boolean | undefined;
   onChange: (value: T) => void;
-}) {
+}>) {
   return (
     <select
       id={id}

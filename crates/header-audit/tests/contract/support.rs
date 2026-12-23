@@ -1,5 +1,4 @@
 //! A single report as a scan of its origin, for contract tests about one report.
-#![allow(dead_code, reason = "each contract test uses a part of it")]
 
 use header_audit::{
     Report,
@@ -12,11 +11,11 @@ use header_audit::{
 use serde_json::{Value, json};
 use std::path::Path;
 
-pub fn scan_of(report: &Report) -> ScanRun {
+pub(crate) fn scan_of(report: &Report) -> ScanRun {
     ScanRun::single(format!("{}/", report.origin), report.clone())
 }
 
-pub fn render_report(
+pub(crate) fn render_report(
     report: &Report,
     format: ReportFormat,
     language: Language,
@@ -24,7 +23,7 @@ pub fn render_report(
     render_scan(&scan_of(report), format, language)
 }
 
-pub fn save_report(
+pub(crate) fn save_report(
     report: &Report,
     format: ReportFormat,
     language: Language,
@@ -33,7 +32,7 @@ pub fn save_report(
     save_scan(&scan_of(report), format, language, path)
 }
 
-pub fn save_report_with_token(
+pub(crate) fn save_report_with_token(
     report: &Report,
     format: ReportFormat,
     language: Language,
@@ -54,22 +53,22 @@ fn only(scan: ScanRun) -> Result<Report, ImportError> {
 }
 
 /// The report of a saved scan of one address.
-pub fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
+pub(crate) fn parse_report(bytes: &[u8]) -> Result<Report, ImportError> {
     only(parse_scan(bytes)?)
 }
 
-pub fn load_report(path: &Path) -> Result<Report, ImportError> {
+pub(crate) fn load_report(path: &Path) -> Result<Report, ImportError> {
     only(load_scan(path)?)
 }
 
 /// The JSON of the report inside a saved scan of one address.
-pub fn report_json(bytes: &[u8]) -> Value {
+pub(crate) fn report_json(bytes: &[u8]) -> Value {
     let mut scan: Value = serde_json::from_slice(bytes).unwrap();
     scan["entries"][0]["report"].take()
 }
 
 /// Report JSON as the only entry of a saved scan of its origin.
-pub fn scan_value(report: &Value) -> Value {
+pub(crate) fn scan_value(report: &Value) -> Value {
     let origin = report["origin"].as_str().unwrap_or_default();
     json!({
         "schemaVersion": 3,
@@ -79,6 +78,6 @@ pub fn scan_value(report: &Value) -> Value {
 }
 
 /// Opens report JSON as the only entry of a saved scan of its origin.
-pub fn parse_report_value(report: &Value) -> Result<Report, ImportError> {
+pub(crate) fn parse_report_value(report: &Value) -> Result<Report, ImportError> {
     parse_report(&serde_json::to_vec(&scan_value(report)).unwrap())
 }

@@ -36,7 +36,7 @@ export function PageResult({
   onClear,
   onUse,
   t,
-}: {
+}: Readonly<{
   choice: PageChoice;
   filter: string;
   selection: Selection;
@@ -47,7 +47,7 @@ export function PageResult({
   onClear: () => void;
   onUse: () => void;
   t: Translate;
-}) {
+}>) {
   const view = useMemo(() => pageView(choice, filter), [choice, filter]);
   const found = choice.pages.length > 0;
   return (

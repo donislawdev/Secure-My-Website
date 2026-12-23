@@ -1,0 +1,24 @@
+name: Build and test on macOS
+
+# The same checks as ci.yml, on macOS, for every commit on main. A pull request does not
+# wait for them, because GitHub often has no macOS machine free. A release does: it is
+# refused unless this passed on its commit (.github/scripts/release.py), so a newer commit
+# does not end the run of an older one.
+#
+# A run that ends "cancelled" without a single step had no machine and says nothing about
+# the code. Start it again with `gh run rerun ID --failed`. A branch is checked with
+# `gh workflow run macos.yml --ref BRANCH`.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    uses: ./.github/workflows/ci.yml
+    with:
+      systems: '["macos-latest"]'

@@ -4,6 +4,7 @@ import { checkIds } from "./checks.ts";
 import { type Finding, isReport, isReportComparison } from "./model.ts";
 import { observedSetting, settingRows, settingState } from "./observedSettings.ts";
 import { permissionPolicyTable, type PermissionPolicies } from "./permissionSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import permissionFeatures from "../../../resources/permission-features.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -155,12 +156,7 @@ test("CSP host details validate saved projections and preserve policy scope in b
     assert.equal(isReport(wrap(policy(sources))), false);
   }
   for (const bad of [
-    {
-      directives: { "img-src": ["value.cspHosts"] },
-      otherDirectives: false,
-      hostSources: {},
-      duplicateDirectives: {},
-    },
+    policyOf({ "img-src": ["value.cspHosts"] }),
     {
       directives: { "img-src": ["value.cspSelf"] },
       hostSources: { "img-src": [host("host.test")] },
@@ -268,12 +264,7 @@ test("CSP host details validate saved projections and preserve policy scope in b
 
 test("CSP details keep repeated directive names separate across policies and modes", () => {
   const sample = report();
-  const policy = (source: string) => ({
-    directives: { "script-src": [source] },
-    otherDirectives: false,
-    hostSources: {},
-    duplicateDirectives: {},
-  });
+  const policy = (source: string) => policyOf({ "script-src": [source] });
   const settings = {
     hsts: null,
     framing: null,

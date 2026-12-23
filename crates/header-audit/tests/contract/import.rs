@@ -1,5 +1,4 @@
-mod support;
-use support::*;
+use super::support::*;
 
 use header_audit::{
     Report,
@@ -92,7 +91,7 @@ fn csp_duplicate_counts_validate_presence_types_and_shared_directive_budget() {
         r
     };
     let cases: Value =
-        serde_json::from_str(include_str!("fixtures/csp-duplicate-counts.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/csp-duplicate-counts.json")).unwrap();
     for case in cases.as_array().unwrap() {
         let mut p = policy.clone();
         if let Some(counts) = case.get("counts") {
@@ -159,7 +158,7 @@ fn csp_hosts_validate_projection_consistency_and_limits() {
     };
     let host = |source: &str| json!({"source":source,"pathOmitted":false});
     let cases: Value =
-        serde_json::from_str(include_str!("fixtures/csp-host-sources.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/csp-host-sources.json")).unwrap();
     for case in cases.as_array().unwrap() {
         if let Some(source) = case["source"].as_str() {
             let p = policy(json!([{"source":source,"pathOmitted":case["pathOmitted"]}]));
@@ -530,7 +529,7 @@ fn cookie_inventories_open_only_in_shapes_an_audit_produces() {
 fn cache_policies_open_only_in_shapes_an_audit_produces() {
     // The desktop validator reads the same file.
     let cases: Vec<Value> =
-        serde_json::from_str(include_str!("fixtures/cache-policies.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/cache-policies.json")).unwrap();
     assert!(cases.iter().filter(|c| c["valid"] == false).count() >= 32);
     for case in &cases {
         let mut input = value();
@@ -569,7 +568,7 @@ fn cache_policies_open_only_in_shapes_an_audit_produces() {
 fn outdated_headers_open_only_in_shapes_an_audit_produces() {
     // The rule tests and the desktop validator read the same file.
     let cases: Vec<Value> =
-        serde_json::from_str(include_str!("fixtures/legacy-headers.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/legacy-headers.json")).unwrap();
     for case in &cases {
         let mut input = value();
         input["settings"] = json!({"facts": [], "legacy": case["legacy"]});
@@ -608,7 +607,7 @@ fn outdated_headers_open_only_in_shapes_an_audit_produces() {
 fn isolation_policies_open_only_in_shapes_an_audit_produces() {
     // The rule tests and the desktop validator read the same file.
     let cases: Vec<Value> =
-        serde_json::from_str(include_str!("fixtures/isolation-policies.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/isolation-policies.json")).unwrap();
     for case in &cases {
         let mut input = value();
         input["settings"] = json!({"facts": [], "isolation": case["isolation"]});
@@ -646,7 +645,8 @@ fn isolation_policies_open_only_in_shapes_an_audit_produces() {
 #[test]
 fn checks_of_the_domain_open_only_in_shapes_an_audit_produces() {
     // The window reads the same file, and shows the same rows.
-    let cases: Value = serde_json::from_str(include_str!("fixtures/domain-checks.json")).unwrap();
+    let cases: Value =
+        serde_json::from_str(include_str!("../fixtures/domain-checks.json")).unwrap();
     for (setting, check) in [
         ("mtaSts", "mtasts"),
         ("dnssec", "dnssec"),
@@ -709,7 +709,7 @@ fn disclosure_inventories_open_only_in_shapes_an_audit_produces() {
     );
     // The desktop app checks the same cases in disclosure.test.ts.
     let cases: Vec<Value> =
-        serde_json::from_str(include_str!("fixtures/disclosure-inventories.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/disclosure-inventories.json")).unwrap();
     assert!(cases.iter().filter(|c| c["valid"] == false).count() >= 30);
     for case in &cases {
         let mut input = value();
@@ -858,7 +858,7 @@ fn malformed_or_ambiguous_json_is_rejected_without_raw_error_details() {
 fn a_saved_scan_names_canonical_unique_addresses_that_match_their_reports() {
     // The desktop validator reads the same cases.
     let cases: Vec<Value> =
-        serde_json::from_str(include_str!("fixtures/scan-shapes.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/scan-shapes.json")).unwrap();
     assert!(cases.iter().filter(|case| case["valid"] == false).count() >= 25);
     let base = value();
     let build = |case: &Value| {

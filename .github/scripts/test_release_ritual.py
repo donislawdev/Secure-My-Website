@@ -405,7 +405,8 @@ class RequiredWorkflows(unittest.TestCase):
     def test_every_workflow_a_release_waits_for_runs_on_every_push_to_main(self):
         # A workflow that does not run on a push to main never has a run on the
         # commit a tag points at, and a release would wait for it for good.
-        self.assertEqual(release.REQUIRED_WORKFLOWS, ("ci.yml", "lint.yml", "security.yml"))
+        self.assertEqual(release.REQUIRED_WORKFLOWS,
+                         ("ci.yml", "macos.yml", "lint.yml", "security.yml", "codeql.yml"))
         for name in release.REQUIRED_WORKFLOWS:
             with self.subTest(workflow=name):
                 on = block(read(os.path.join(WORKFLOWS, name)), "on:", 0)
@@ -413,14 +414,16 @@ class RequiredWorkflows(unittest.TestCase):
 
     def test_no_workflow_that_runs_on_main_is_left_out(self):
         # The reverse: a new workflow that checks every push to main is one the
-        # release has to wait for too, or the release does not hear it.
+        # release has to wait for too, or the release does not hear it. One that
+        # starts only when some files change cannot be waited for.
         for name in sorted(os.listdir(WORKFLOWS)):
             if name == "release.yml" or not name.endswith(".yml"):
                 continue
             on = block(read(os.path.join(WORKFLOWS, name)), "on:", 0)
-            pushes = re.search(r"(?m)^  push:\s*$", on) and "branches: [main]" in block(on, "push:", 2)
+            push = block(on, "push:", 2) if re.search(r"(?m)^  push:\s*$", on) else ""
+            pushes = "branches: [main]" in push and "    paths:" not in push
             with self.subTest(workflow=name):
-                self.assertEqual(bool(pushes), name in release.REQUIRED_WORKFLOWS)
+                self.assertEqual(pushes, name in release.REQUIRED_WORKFLOWS)
 
 
 if __name__ == "__main__":

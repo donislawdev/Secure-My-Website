@@ -16,7 +16,7 @@ export function AcceptedList({
   disabled,
   onRemove,
   t,
-}: {
+}: Readonly<{
   list: readonly AcceptedWarning[];
   /** YYYY-MM-DD in UTC. */
   today: string;
@@ -27,7 +27,7 @@ export function AcceptedList({
   disabled: boolean;
   onRemove: (index: number) => void;
   t: Translate;
-}) {
+}>) {
   if (list.length === 0) {
     return <p className="accepted-list__empty">{t("accepted.empty")}</p>;
   }

@@ -16,10 +16,10 @@ export interface Fact {
 export function Facts({
   facts,
   layout = "grid",
-}: {
+}: Readonly<{
   facts: readonly Fact[];
   layout?: "grid" | "strip" | undefined;
-}) {
+}>) {
   return (
     <dl className={`facts facts--${layout}`}>
       {facts.map((fact) => (

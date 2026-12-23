@@ -31,9 +31,10 @@ export function isTrustedPolicyValues(values: unknown[], names: unknown): values
 
 export function trustedPolicyNotes(values: string[], names: string[], reportOnly: boolean) {
   const wildcard = values.includes("value.cspPolicyWildcard");
+  const listed = names.length ? "csp.policyListedNames" : "csp.policyNoNames";
   return {
     uses: [
-      wildcard ? "csp.policyAnyName" : names.length ? "csp.policyListedNames" : "csp.policyNoNames",
+      wildcard ? "csp.policyAnyName" : listed,
       values.includes("value.cspPolicyDuplicates") ? "csp.policyDuplicates" : "csp.policyUnique",
       ...(reportOnly ? ["csp.policyReportOnly"] : []),
     ],

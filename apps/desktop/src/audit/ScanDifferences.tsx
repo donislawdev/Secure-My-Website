@@ -11,7 +11,7 @@ import "./scan.css";
  * with the addresses of each group as their numbers in the list above, or that
  * there are none. Nothing when fewer than two addresses have a report.
  */
-export function ScanDifferences({ scan, t }: { scan: ScanRun; t: Translate }) {
+export function ScanDifferences({ scan, t }: Readonly<{ scan: ScanRun; t: Translate }>) {
   const differences = scanDifferences(scan);
   if (!differences) return null;
   const checked = scan.entries.length - scanFailures(scan);

@@ -20,6 +20,8 @@
     // A status or an effect added later has to be answered everywhere it is read.
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/no-deprecated": "error",
+    // Read from the inside out, and wrong in a way nobody sees.
+    "eslint/no-nested-ternary": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspRows, isCspInventory } from "./cspSettings.ts";
+import { policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-strict-dynamic-notes.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -21,24 +22,11 @@ test("CSP strict-dynamic explanations stay within selected script lists and poli
   for (const dictionary of [en, pl]) {
     const t = (key: string) => (dictionary as Record<string, string>)[key] ?? key;
     for (const c of cases as Case[]) {
-      const policy = {
-        directives: c.directives,
-        otherDirectives: false,
-        hostSources: {},
-        duplicateDirectives: {},
-      };
+      const policy = policyOf(c.directives);
       const inventory: unknown = JSON.parse(
         JSON.stringify({
           enforced: {
-            policies: [
-              policy,
-              {
-                directives: { "script-src": ["value.cspNonce"] },
-                otherDirectives: false,
-                hostSources: {},
-                duplicateDirectives: {},
-              },
-            ],
+            policies: [policy, policyOf({ "script-src": ["value.cspNonce"] })],
           },
           reportOnly: { policies: [policy] },
         }),
@@ -74,24 +62,10 @@ test("CSP strict-dynamic explanations stay within selected script lists and poli
     }
     const separated = {
       enforced: {
-        policies: [
-          {
-            directives: { "script-src": ["value.cspStrictDynamic"] },
-            otherDirectives: false,
-            hostSources: {},
-            duplicateDirectives: {},
-          },
-        ],
+        policies: [policyOf({ "script-src": ["value.cspStrictDynamic"] })],
       },
       reportOnly: {
-        policies: [
-          {
-            directives: { "script-src": ["value.cspNonce"] },
-            otherDirectives: false,
-            hostSources: {},
-            duplicateDirectives: {},
-          },
-        ],
+        policies: [policyOf({ "script-src": ["value.cspNonce"] })],
       },
     };
     assert.ok(isCspInventory(separated));

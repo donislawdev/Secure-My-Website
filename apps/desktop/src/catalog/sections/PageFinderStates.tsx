@@ -15,13 +15,13 @@ function InteractivePages({
   initialSelection,
   disabled = false,
   t,
-}: {
+}: Readonly<{
   choice: PageChoice;
   initialFilter?: string;
   initialSelection?: Selection;
   disabled?: boolean;
   t: Translate;
-}) {
+}>) {
   const [filter, setFilter] = useState(initialFilter);
   const [selection, setSelection] = useState<Selection>(
     initialSelection ?? suggestedSelection(choice),
@@ -47,7 +47,7 @@ function InteractivePages({
 }
 
 /** Finding pages, from the first look to a full list. */
-export function PageFinderStates({ t }: CatalogProps) {
+export function PageFinderStates({ t }: Readonly<CatalogProps>) {
   return (
     <>
       <Section name="Find pages: every state of the section">

@@ -11,7 +11,7 @@ import "./evidence.css";
  * Every recorded CSP policy as its own table: the directive, the sources it
  * declares and what the directive governs. Explanations open per directive.
  */
-export function CspEvidence({ inventory, t }: { inventory: CspInventory; t: Translate }) {
+export function CspEvidence({ inventory, t }: Readonly<{ inventory: CspInventory; t: Translate }>) {
   const details = cspDetails(inventory, t);
   return (
     <div className="evidence">

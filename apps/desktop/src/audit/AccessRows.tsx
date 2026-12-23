@@ -9,11 +9,11 @@ export function AccessRows({
   form,
   disabled,
   t,
-}: {
+}: Readonly<{
   form: AuditForm;
   disabled: boolean;
   t: Translate;
-}) {
+}>) {
   return (
     <>
       <FormRow label={t("auth.mode")} labelId="access-label">

@@ -24,7 +24,7 @@ function InspectionScreens({
   screens,
   t,
   language,
-}: CatalogProps & { screens: readonly Screen[] }) {
+}: Readonly<CatalogProps & { screens: readonly Screen[] }>) {
   return screens.map((screen) => (
     <Scene key={screen.name} name={screen.name} t={t} language={language}>
       <AuditScreen
@@ -48,11 +48,13 @@ function InteractiveResult({
   initialAccepted = [],
   t,
   language,
-}: CatalogProps & {
-  scan: ScanRun;
-  imported?: boolean;
-  initialAccepted?: readonly AcceptedWarning[];
-}) {
+}: Readonly<
+  CatalogProps & {
+    scan: ScanRun;
+    imported?: boolean;
+    initialAccepted?: readonly AcceptedWarning[];
+  }
+>) {
   const [selected, setSelected] = useState(0);
   const accepted = useAcceptedWarnings(initialAccepted);
   return (
@@ -73,7 +75,7 @@ function InteractiveResult({
 }
 
 /** Whole screens, in the order a person meets them. */
-export function Screens({ t, language }: CatalogProps) {
+export function Screens({ t, language }: Readonly<CatalogProps>) {
   return (
     <>
       <InspectionScreens screens={waitingScreens} t={t} language={language} />

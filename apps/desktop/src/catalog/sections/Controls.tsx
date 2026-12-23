@@ -13,7 +13,7 @@ import { StatusLine } from "../../ui/StatusLine";
 import { projectStatusText } from "../../project.ts";
 
 /** Colours and type, the values every other part is made of. */
-export function Foundations({ t }: CatalogProps) {
+export function Foundations({ t }: Readonly<CatalogProps>) {
   return (
     <>
       <Section name="Colours">
@@ -63,7 +63,7 @@ export function Foundations({ t }: CatalogProps) {
 }
 
 /** Every button in every state. */
-export function Buttons({ t }: CatalogProps) {
+export function Buttons({ t }: Readonly<CatalogProps>) {
   return (
     <Section name="Buttons: primary, secondary, quiet; regular and large; disabled, busy, pressed, icon only">
       {(["primary", "secondary", "quiet"] as const).map((variant) => (
@@ -100,7 +100,7 @@ export function Buttons({ t }: CatalogProps) {
 }
 
 /** Every field of a form in every state. */
-export function Fields({ t }: CatalogProps) {
+export function Fields({ t }: Readonly<CatalogProps>) {
   const [checked, setChecked] = useState(true);
   const [access, setAccess] = useState<"none" | "bearer">("bearer");
   return (
@@ -156,7 +156,7 @@ export function Fields({ t }: CatalogProps) {
 const otherSite = "https://www.shop.example.test/";
 
 /** Messages that stay on screen and lines about the last action. */
-export function Messages({ t, language }: CatalogProps) {
+export function Messages({ t, language }: Readonly<CatalogProps>) {
   return (
     <>
       <Section name="Messages: neutral, caution, error; short and longest">

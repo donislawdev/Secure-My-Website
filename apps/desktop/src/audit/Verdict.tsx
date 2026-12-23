@@ -16,11 +16,11 @@ export function Verdict({
   verdict,
   onOpen,
   t,
-}: {
+}: Readonly<{
   verdict: Summary;
   onOpen: (findingId: string) => void;
   t: Translate;
-}) {
+}>) {
   const headingId = useId();
   return (
     <div className="verdict">

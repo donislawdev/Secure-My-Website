@@ -21,8 +21,9 @@ type Start = { view: View; language: Language };
 
 /** The view a browser preview asks for in its address. */
 function previewView(): View {
-  if (window.location.hash === "#catalog") return "catalog";
-  return window.location.hash === "#social-preview" ? "social" : "app";
+  const { hash } = globalThis.location;
+  if (hash === "#catalog") return "catalog";
+  return hash === "#social-preview" ? "social" : "app";
 }
 
 function Root() {

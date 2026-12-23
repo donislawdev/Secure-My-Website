@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspDetails, cspRows, isCspInventory } from "./cspSettings.ts";
+import { inBothModes, policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-upgrade.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
 
 const name = "upgrade-insecure-requests";
-const policy = (value: string) => ({
-  directives: { [name]: [value] },
-  otherDirectives: false,
-  hostSources: {},
-  duplicateDirectives: {},
-});
+const policy = (value: string) => policyOf({ [name]: [value] });
 
 test("CSP upgrades distinguish declaration, unexpected arguments and ignored Report-Only", () => {
   for (const dictionary of [en, pl]) {
@@ -24,9 +20,7 @@ test("CSP upgrades distinguish declaration, unexpected arguments and ignored Rep
         ...policy(c.value),
         duplicateDirectives: c.duplicates ? { [name]: c.duplicates } : {},
       };
-      const inventory: unknown = JSON.parse(
-        JSON.stringify({ enforced: { policies: [p] }, reportOnly: { policies: [p] } }),
-      );
+      const inventory: unknown = inBothModes([p]);
       assert.ok(isCspInventory(inventory), c.input);
       const details = cspDetails(inventory, t);
       const enforced = details.modes[0]!.policies[0]!.directives[0]!;
@@ -85,14 +79,7 @@ test("CSP upgrade imports reject cross-kind values without inventing missing dec
     assert.equal(
       isCspInventory({
         enforced: {
-          policies: [
-            {
-              directives: { [other]: ["value.cspUpgrade"] },
-              otherDirectives: false,
-              hostSources: {},
-              duplicateDirectives: {},
-            },
-          ],
+          policies: [policyOf({ [other]: ["value.cspUpgrade"] })],
         },
       }),
       false,
@@ -118,17 +105,14 @@ test("CSP upgrade imports reject cross-kind values without inventing missing dec
   }
   const full = {
     enforced: {
-      policies: Array.from({ length: 32 }, () => ({
-        directives: {
+      policies: Array.from({ length: 32 }, () =>
+        policyOf({
           [name]: ["value.cspUpgrade"],
           "default-src": ["value.cspNone"],
           "script-src": ["value.cspSelf"],
           "object-src": ["value.cspNone"],
-        },
-        otherDirectives: false,
-        hostSources: {},
-        duplicateDirectives: {},
-      })),
+        }),
+      ),
     },
   };
   assert.ok(isCspInventory(full));

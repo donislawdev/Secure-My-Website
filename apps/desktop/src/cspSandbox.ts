@@ -36,12 +36,8 @@ export function sandboxNotes(values: string[], reportOnly: boolean) {
   const uses: string[] = checks.map(([key, allowed, restricted]) =>
     has(key) ? allowed : restricted,
   );
-  uses.push(
-    has("value.sandboxTop")
-      ? "csp.sandboxNavigation.exception"
-      : has("value.sandboxTopActivation")
-        ? "csp.sandboxNavigation.activation"
-        : "csp.sandboxNavigation.restricted",
-  );
+  if (has("value.sandboxTop")) uses.push("csp.sandboxNavigation.exception");
+  else if (has("value.sandboxTopActivation")) uses.push("csp.sandboxNavigation.activation");
+  else uses.push("csp.sandboxNavigation.restricted");
   return { uses, explanations };
 }

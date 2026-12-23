@@ -42,7 +42,7 @@ fn names_context(value: &str, note_prefix: Option<&str>, context: &str) -> bool 
 #[test]
 fn csp_source_selection_preserves_fallback_precedence_and_policy_boundaries() {
     let cases: Vec<Case> =
-        serde_json::from_str(include_str!("fixtures/csp-source-selection.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/csp-source-selection.json")).unwrap();
     let policies: Vec<_> = cases
         .iter()
         .map(|case| CspPolicy {

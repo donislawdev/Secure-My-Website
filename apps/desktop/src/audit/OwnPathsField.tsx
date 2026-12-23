@@ -15,13 +15,13 @@ export function OwnPathsField({
   onOpen,
   onRemove,
   t,
-}: {
+}: Readonly<{
   state: OwnPathsState;
   disabled: boolean;
   onOpen: () => void;
   onRemove: () => void;
   t: Translate;
-}) {
+}>) {
   if (state.kind === "loaded") {
     const { fileName, paths } = state.choice;
     return (

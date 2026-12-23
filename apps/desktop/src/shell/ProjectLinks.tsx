@@ -4,7 +4,10 @@ import type { LinkFailure, ProjectPage } from "../useProjectLinks";
 import { fill, type Translate } from "../i18n.ts";
 
 /** The project's repository and its support page, in the top bar on every screen. */
-export function ProjectLinks({ onOpen, t }: { onOpen: (page: ProjectPage) => void; t: Translate }) {
+export function ProjectLinks({
+  onOpen,
+  t,
+}: Readonly<{ onOpen: (page: ProjectPage) => void; t: Translate }>) {
   return (
     <>
       <Button variant="quiet" icon="code" onClick={() => onOpen("source")}>
@@ -18,7 +21,7 @@ export function ProjectLinks({ onOpen, t }: { onOpen: (page: ProjectPage) => voi
 }
 
 /** Says that a page did not open, with its address to open by hand. */
-export function LinkFailureLine({ failure, t }: { failure: LinkFailure; t: Translate }) {
+export function LinkFailureLine({ failure, t }: Readonly<{ failure: LinkFailure; t: Translate }>) {
   return (
     <StatusLine error>
       {"address" in failure

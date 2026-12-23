@@ -1,6 +1,7 @@
 use crate::{
     AuditError, Finding, ObservedHsts, ObservedSettings, Status, auth::RequestAuthentication,
-    certificate::CertificateSummary, checks, evidence::SettingFact, validate_headers,
+    certificate::CertificateSummary, checks, evidence::SettingFact, text::Language,
+    validate_headers,
 };
 use audit_core::{headers::*, hsts::*, response::*};
 use reqwest::{Url, header::HeaderMap};
@@ -46,6 +47,23 @@ const fn rank(status: Status) -> u8 {
         Status::Pass => 3,
         Status::NotApplicable => 4,
     }
+}
+
+/// The first rows about a list kept within the budget of a report: how many there were, and
+/// how many of them the list leaves out. `labels` are the text keys of the two.
+fn totals(
+    language: Language,
+    labels: [&'static str; 2],
+    seen: u16,
+    listed: usize,
+) -> Vec<(String, String)> {
+    let row = |key, count: usize| (language.text(key).to_owned(), count.to_string());
+    let seen = usize::from(seen);
+    let mut rows = vec![row(labels[0], seen)];
+    if seen > listed {
+        rows.push(row(labels[1], seen - listed));
+    }
+    rows
 }
 
 fn finding(id: &'static str, status: Status, detail_key: &'static str) -> Finding {

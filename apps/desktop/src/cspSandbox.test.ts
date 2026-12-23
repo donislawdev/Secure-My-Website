@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cspDetails, cspRows, isCspInventory } from "./cspSettings.ts";
+import { inBothModes, policyOf } from "./cspPolicies.test.ts";
 import cases from "../../../crates/header-audit/tests/fixtures/csp-sandbox.json" with { type: "json" };
 import en from "../../../resources/en.json" with { type: "json" };
 import pl from "../../../resources/pl.json" with { type: "json" };
@@ -31,9 +32,7 @@ test("CSP sandbox distinguishes declared exceptions, restrictions and ignored Re
         duplicateDirectives: c.duplicates ? { sandbox: c.duplicates } : {},
         hostSources: {},
       };
-      const inventory: unknown = JSON.parse(
-        JSON.stringify({ enforced: { policies: [policy] }, reportOnly: { policies: [policy] } }),
-      );
+      const inventory: unknown = inBothModes([policy]);
       assert.ok(isCspInventory(inventory), c.input);
       const details = cspDetails(inventory, t);
       const enforced = details.modes[0]!.policies[0]!.directives[0]!;
@@ -71,14 +70,7 @@ test("CSP sandbox distinguishes declared exceptions, restrictions and ignored Re
 test("CSP sandbox import rejects cross-kind categories and keeps missing observations unknown", () => {
   const inventory = (name: string, values: string[]) => ({
     enforced: {
-      policies: [
-        {
-          directives: { [name]: values },
-          otherDirectives: false,
-          hostSources: {},
-          duplicateDirectives: {},
-        },
-      ],
+      policies: [policyOf({ [name]: values })],
     },
   });
   for (const [name, values] of [
@@ -102,19 +94,16 @@ test("CSP sandbox import rejects cross-kind categories and keeps missing observa
   assert.ok(cspRows(withoutSandbox, t).every((r) => !r.key.endsWith(".sandbox")));
   const full = {
     enforced: {
-      policies: Array.from({ length: 32 }, () => ({
-        directives: {
+      policies: Array.from({ length: 32 }, () =>
+        policyOf({
           sandbox: [
             "value.sandboxForms",
             "value.sandboxScripts",
             "value.sandboxPopups",
             "value.sandboxDownloads",
           ],
-        },
-        otherDirectives: false,
-        hostSources: {},
-        duplicateDirectives: {},
-      })),
+        }),
+      ),
     },
   };
   assert.ok(isCspInventory(full));

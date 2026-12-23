@@ -15,14 +15,14 @@ export function Disclosure({
   open,
   onToggle,
   children,
-}: {
+}: Readonly<{
   summary: ReactNode;
   /** "link" for a line inside a section, "heading" for a group of a list. */
   look?: "link" | "heading" | undefined;
   open?: boolean | undefined;
   onToggle?: ((open: boolean) => void) | undefined;
   children: ReactNode;
-}) {
+}>) {
   return (
     <details
       className={`disclosure disclosure--${look}`}

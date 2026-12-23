@@ -13,7 +13,7 @@ import { useLanguage } from "./useLanguage";
 import { StatusLine } from "./ui/StatusLine";
 import { translator, type Language } from "./i18n.ts";
 
-export function App({ initialLanguage }: { initialLanguage: Language }) {
+export function App({ initialLanguage }: Readonly<{ initialLanguage: Language }>) {
   const { language, choose: chooseLanguage, notSaved } = useLanguage(initialLanguage);
   const [screen, setScreen] = useState<"audit" | "about">("audit");
   const [exporting, setExporting] = useState(false);

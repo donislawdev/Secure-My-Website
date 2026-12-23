@@ -25,7 +25,7 @@ export function Button({
   chevron = false,
   buttonRef,
   onClick,
-}: {
+}: Readonly<{
   children: ReactNode;
   variant?: ButtonVariant | undefined;
   size?: "regular" | "large" | undefined;
@@ -43,7 +43,7 @@ export function Button({
   chevron?: boolean | undefined;
   buttonRef?: Ref<HTMLButtonElement> | undefined;
   onClick?: (() => void) | undefined;
-}) {
+}>) {
   return (
     <button
       ref={buttonRef}

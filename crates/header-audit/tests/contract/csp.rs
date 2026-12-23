@@ -1,5 +1,4 @@
-mod support;
-use support::*;
+use super::support::*;
 
 use header_audit::{
     AuditError, Finding, Report, Status, evaluate, export::ReportFormat, text::Language,

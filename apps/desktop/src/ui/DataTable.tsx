@@ -26,11 +26,11 @@ export function DataTable({
   caption,
   columns,
   rows,
-}: {
+}: Readonly<{
   caption: string;
   columns: readonly DataColumn[];
   rows: readonly DataRow[];
-}) {
+}>) {
   return (
     <div className="table-frame">
       <table className="table">

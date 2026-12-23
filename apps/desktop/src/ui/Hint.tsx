@@ -8,7 +8,7 @@ import "./hint.css";
  * bubble on hover, on keyboard focus or after a click, so the screen keeps only the
  * labels. Screen readers hear the explanation as the description of the icon.
  */
-export function Hint({ label, children }: { label: string; children: ReactNode }) {
+export function Hint({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   const id = useId();
   const hint = useHint();
   return (

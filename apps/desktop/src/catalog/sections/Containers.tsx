@@ -21,7 +21,7 @@ const idleExport: ReportExport = {
 };
 
 /** A panel with everything it can hold, and explanations behind their icons. */
-export function PanelsAndHints({ t, language }: CatalogProps) {
+export function PanelsAndHints({ t, language }: Readonly<CatalogProps>) {
   const longDetail = longest(language, "detail.");
   return (
     <>
@@ -49,7 +49,7 @@ export function PanelsAndHints({ t, language }: CatalogProps) {
 }
 
 /** Rows of actions, in a form, about the project and about a result. */
-export function Actions({ t, language }: CatalogProps) {
+export function Actions({ t, language }: Readonly<CatalogProps>) {
   const longDetail = longest(language, "detail.");
   return (
     <>
@@ -148,7 +148,7 @@ export function Actions({ t, language }: CatalogProps) {
 }
 
 /** What differs between the addresses of one scan. */
-export function Differences({ t }: CatalogProps) {
+export function Differences({ t }: Readonly<CatalogProps>) {
   return (
     <Section name="Differences between addresses: some, none, every address in every group; nothing with one checked address">
       <ScanDifferences scan={severalScan} t={t} />

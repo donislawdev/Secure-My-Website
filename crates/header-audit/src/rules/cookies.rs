@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{date, finding};
+use super::{date, finding, totals};
 use crate::{Finding, ObservedSettings, Status, text::Language};
 use reqwest::{Url, header::HeaderMap};
 use serde::{Deserialize, Serialize};
@@ -759,13 +759,12 @@ impl CookieInventory {
 
     /// The totals: fields seen, and those over the report budget.
     pub fn summary_rows(&self, language: Language) -> Vec<(String, String)> {
-        let t = |key| language.text(key);
-        let mut rows = vec![(t("cookie.fields").to_owned(), self.observed.to_string())];
-        let omitted = usize::from(self.observed) - self.records.len();
-        if omitted > 0 {
-            rows.push((t("cookie.omitted").to_owned(), omitted.to_string()));
-        }
-        rows
+        totals(
+            language,
+            ["cookie.fields", "cookie.omitted"],
+            self.observed,
+            self.records.len(),
+        )
     }
 
     /// The totals, then each cookie with its attributes and notes as lines.

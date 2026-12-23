@@ -37,7 +37,7 @@ export function placedText(placed: PlacedGroup, t: Translate): string {
  * Checks that differ from page to page on purpose: only some pages set cookies,
  * private pages are cached differently, and an API answers other sites.
  */
-const pageSpecific: readonly string[] = ["cors", "cookies", "cache"];
+const pageSpecific: ReadonlySet<string> = new Set(["cors", "cookies", "cache"]);
 
 /**
  * The differing checks, the worst group first and then in the order of the audit.
@@ -49,7 +49,7 @@ export function scanDifferences(scan: ScanRun): ScanDifference[] | undefined {
   );
   if (reports.length < 2) return undefined;
   const found: ScanDifference[] = [];
-  for (const id of checkIds.filter((id) => !pageSpecific.includes(id))) {
+  for (const id of checkIds.filter((id) => !pageSpecific.has(id))) {
     const placed = statusGroups.map((group) => ({
       group,
       positions: [] as number[],
