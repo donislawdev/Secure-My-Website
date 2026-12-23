@@ -18,7 +18,7 @@ Exit codes: 0 nothing broke, 1 an input breaks a promise, 2 the run did not happ
 
 Usage:
     python .github/scripts/fuzz.py install
-    python .github/scripts/fuzz.py run --seconds 60 [--jobs 4] [--found FOLDER] [--corpus FOLDER] [TARGET ...]
+    python .github/scripts/fuzz.py run --seconds 60 [--jobs 4] [--found FOLDER] [--corpus FOLDER [--learn]] [TARGET ...]
 """
 from __future__ import annotations
 
@@ -208,9 +208,9 @@ def emptied(folder: Path) -> Path:
     return folder
 
 
-def run(target: str, seconds: int, corpus: Path | None = None) -> Answer:
+def run(target: str, seconds: int, corpus: Path | None = None, learn: bool = False) -> Answer:
     """One target for a time. With a corpus it starts from the inputs an earlier run
-    learned from, and leaves there what it learned."""
+    learned from, and with `learn` it leaves there what it learned."""
     learned, broken = emptied(FUZZ / "corpus" / target), emptied(FUZZ / "artifacts" / target)
     options = [*LIMITS, f"-max_total_time={seconds}", f"-artifact_prefix={broken}{os.sep}", "-print_final_stats=1"]
     folders = [learned]
@@ -222,7 +222,7 @@ def run(target: str, seconds: int, corpus: Path | None = None) -> Answer:
     if corpus is not None and (corpus / target).is_dir():
         folders.append(corpus / target)
     code, log = started([str(program(target)), *options, *map(str, folders)], seconds)
-    if corpus is not None and code == 0:
+    if corpus is not None and learn and code == 0:
         tidy(target, folders, corpus / target)
     # It also leaves inputs that were only slow, which break nothing.
     found = sorted(path for path in broken.iterdir() if not path.name.startswith("slow-unit-"))
@@ -276,7 +276,7 @@ def keep(answers: list[Answer], folder: Path) -> None:
             shutil.copy2(path, place)
 
 
-def fuzz(chosen: list[str], seconds: int, jobs: int, found: Path | None, corpus: Path | None) -> int:
+def fuzz(chosen: list[str], seconds: int, jobs: int, found: Path | None, corpus: Path | None, learn: bool) -> int:
     known = targets()
     unknown = sorted(set(chosen) - set(known))
     if unknown:
@@ -285,7 +285,7 @@ def fuzz(chosen: list[str], seconds: int, jobs: int, found: Path | None, corpus:
     prove(run(CANARY, CANARY_SECONDS))
     print("The canary was found, so a fault would be.", flush=True)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        answers = list(pool.map(lambda target: run(target, seconds, corpus), chosen or known))
+        answers = list(pool.map(lambda target: run(target, seconds, corpus, learn), chosen or known))
     if found is not None:
         keep(answers, found)
     return judged(answers)
@@ -317,14 +317,16 @@ def main(argv: list[str] | None = None) -> int:
     start.add_argument("--seconds", type=int, required=True, help="the time each target gets")
     start.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="how many run at once")
     start.add_argument("--found", type=Path, help="where to copy the inputs that broke something")
-    start.add_argument("--corpus", type=Path, help="a folder that keeps what the runs learn, one after another")
+    start.add_argument("--corpus", type=Path, help="a folder with the inputs earlier runs learned from")
+    start.add_argument("--learn", action="store_true",
+                       help="leave in the corpus what this run learned, which takes a while of its own")
     start.add_argument("target", nargs="*", help="all of them when none is named")
     args = parser.parse_args(argv)
     try:
         if args.command == "install":
             install()
             return HOLDS
-        return fuzz(args.target, args.seconds, args.jobs, args.found, args.corpus)
+        return fuzz(args.target, args.seconds, args.jobs, args.found, args.corpus, args.learn)
     except (Unusable, OSError) as reason:
         print(f"fuzz: {reason}", file=sys.stderr)
         return UNUSABLE

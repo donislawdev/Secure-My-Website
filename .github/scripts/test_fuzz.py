@@ -65,7 +65,8 @@ class Runs(unittest.TestCase):
         patched.start()
         self.addCleanup(patched.stop)
 
-    def run_target(self, code: int, leaves: tuple[str, ...] = (), corpus: Path | None = None) -> fuzz.Answer:
+    def run_target(self, code: int, leaves: tuple[str, ...] = (), corpus: Path | None = None,
+                   learn: bool = False) -> fuzz.Answer:
         def started(command: list[str], seconds: int) -> tuple[int, str]:
             self.commands.append(command)
             if "-merge=1" in command:
@@ -78,7 +79,7 @@ class Runs(unittest.TestCase):
             return code, "#9 DONE cov: 40 ft: 90\n#12 DONE cov: 41 ft: 99\nstat::number_of_executed_units: 12\n"
 
         with unittest.mock.patch.object(fuzz, "started", started):
-            return fuzz.run("dns", 5, corpus)
+            return fuzz.run("dns", 5, corpus, learn)
 
     def test_the_last_numbers_are_read(self):
         found = self.run_target(0)
@@ -92,11 +93,17 @@ class Runs(unittest.TestCase):
         self.run_target(77, ("crash-1",))
         self.assertEqual(self.run_target(0).broken, ())
 
+    def test_a_run_that_does_not_learn_reads_the_corpus_and_leaves_it_alone(self):
+        corpus = self.folder / "corpus"
+        self.run_target(0, (), corpus)
+        self.assertFalse(corpus.exists())
+        self.assertFalse(any("-merge=1" in command for command in self.commands))
+
     def test_what_was_learned_is_kept_unless_something_broke(self):
         corpus = self.folder / "corpus"
-        self.run_target(77, ("crash-1",), corpus)
+        self.run_target(77, ("crash-1",), corpus, learn=True)
         self.assertFalse(corpus.exists())
-        self.run_target(0, (), corpus)
+        self.run_target(0, (), corpus, learn=True)
         self.assertEqual([path.name for path in (corpus / "dns").iterdir()], ["kept"])
         self.commands.clear()
         self.run_target(0, (), corpus)

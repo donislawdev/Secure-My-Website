@@ -43,6 +43,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+#: The file a server gives for a folder.
+INDEX = "index.html"
 TITLE_LIMIT = 60
 DESCRIPTION_MIN = 70
 DESCRIPTION_LIMIT = 160
@@ -150,10 +152,10 @@ class Site:
 
     def url_of(self, path: Path) -> str:
         relative = path.relative_to(self.root).as_posix()
-        if relative == "index.html":
+        if relative == INDEX:
             return self.base
         if relative.endswith("/index.html"):
-            return self.base + relative[: -len("index.html")]
+            return self.base + relative[: -len(INDEX)]
         return self.base + relative
 
     def file_of(self, address: str, here: Path | None = None) -> Path | None:
@@ -172,7 +174,7 @@ class Site:
             path = "/" + (base + "/" if base not in ("", ".") else "") + path
         target = self.root / path.lstrip("/")
         if path.endswith("/"):
-            target = target / "index.html"
+            target = target / INDEX
         return target
 
     def pages(self) -> list[Path]:

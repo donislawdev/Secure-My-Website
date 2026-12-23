@@ -1,21 +1,36 @@
 name: Build and test
+
+# On a pull request and on main this checks the programs on Linux and Windows. macos.yml
+# calls it for macOS, in a run of its own: GitHub often has no macOS machine free for an
+# hour, and in one run with the others that held up the answer of them all, and the website.
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      systems:
+        description: The systems to check the programs on, as a JSON list, instead of the ones below
+        type: string
+        required: true
 permissions:
   contents: read
 # A newer push to a pull request ends the run of the older one, whose answer nobody needs.
 # On main every commit is checked to the end.
 concurrency:
-  group: build-and-test-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # Without data for a debugger the programs compile and link faster, and the compiled
+  # packages take less room in the cache. A panic still names its file and line.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 jobs:
   application:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.systems || '["ubuntu-24.04", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -30,6 +45,13 @@ jobs:
         with:
           toolchain: 1.100.1
           components: rustfmt, clippy
+      # The packages of others the programs are built from, already compiled. The code of
+      # this repository is never in it. Only a run on main writes it, so a pull request
+      # cannot change what others read, and a release is built without it (release.yml).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: ./.github/actions/linux-libraries
       - run: npm ci --ignore-scripts
       - run: npm run format:check
@@ -37,7 +59,7 @@ jobs:
       - run: npm run build:ui
       - run: npm run test:ui
       - run: cargo fmt --all --check
-      - run: cargo test --locked --workspace --exclude secure-my-website-desktop
+      - run: cargo test --locked --workspace --exclude secure-my-website-desktop --features process-supervisor/test-support
       - run: cargo test --locked -p secure-my-website-desktop
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       # In a test, stopping at once is the point. In a program it closes the window on
@@ -56,6 +78,7 @@ jobs:
   # crates and npm packages, so both are fetched first. A release is refused
   # unless this workflow passed on its commit.
   release-scripts:
+    if: ${{ !inputs.systems }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -89,6 +112,7 @@ jobs:
   # every commit red at once. security.yml asks what a change brings in,
   # weekly.yml asks about everything, and a release asks once more on its tag.
   dependencies:
+    if: ${{ !inputs.systems }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

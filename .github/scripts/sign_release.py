@@ -80,6 +80,7 @@ import time
 import contents
 import release
 from contents import ROOT, Refused
+from sign_macos import INBOX, OUTBOX
 
 PINS = os.path.join(ROOT, ".github", "release", "codesign.toml")
 SIGNER_WORKFLOW = "/.github/workflows/release.yml"
@@ -582,26 +583,26 @@ def sign_macos(directory, tag, pins, host, python, dry_run):
         archive_format, entries, epoch = release.read_archive(os.path.join(directory, name))
         app = release.program_file(archive) + ".app"
         held[name] = (archive_format, entries, epoch, app)
-        with open(os.path.join(directory, name + ".app.tar"), "wb") as handle:
+        with open(os.path.join(directory, name + INBOX), "wb") as handle:
             handle.write(tar_bytes(bundle_entries(entries, app)))
     if dry_run:
         say("  DRY RUN, would sign %d bundle(s) on %s" % (len(held), host))
         return
     quoted = shlex.quote(remote)
     run(["ssh", host, "rm -rf %s && mkdir -p %s" % (quoted, quoted)])
-    run(["scp", MAC_SCRIPT] + [os.path.join(directory, n + ".app.tar") for n in sorted(held)] + ["%s:%s/" % (host, remote)])
+    run(["scp", MAC_SCRIPT] + [os.path.join(directory, n + INBOX) for n in sorted(held)] + ["%s:%s/" % (host, remote)])
     run(["ssh", "-t", host, "%s %s/sign_macos.py %s %s %s" % (
         shlex.quote(python), quoted, quoted, pins.macos.sha256, shlex.quote(pins.notary_profile))])
     for name in sorted(held):
-        run(["scp", "%s:%s/%s.app.signed.tar" % (host, remote, name), directory])
+        run(["scp", "%s:%s/%s%s" % (host, remote, name, OUTBOX), directory])
     run(["ssh", host, "rm -rf %s" % quoted])
     for name, (archive_format, entries, epoch, app) in sorted(held.items()):
-        with open(os.path.join(directory, name + ".app.signed.tar"), "rb") as handle:
+        with open(os.path.join(directory, name + OUTBOX), "rb") as handle:
             after = signed_bundle(bundle_entries(entries, app), entries_of_tar(handle.read()), app)
         rest = [e for e in entries if e not in bundle_entries(entries, app)]
         path = os.path.join(directory, name)
         release.write_archive(path, archive_format, sorted(rest + after, key=lambda e: e.name), epoch)
-        for leftover in (name + ".app.tar", name + ".app.signed.tar"):
+        for leftover in (name + INBOX, name + OUTBOX):
             os.remove(os.path.join(directory, leftover))
         say("  %s: %s signed, notarised and stapled, repacked" % (name, app))
 

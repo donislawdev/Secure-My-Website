@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+CONFIGURATION = "clippy.toml"
 SUFFIX = "-threshold"
 NUMBERED = ["too_many_lines", "cognitive_complexity"]
 NESTING = "excessive_nesting"
@@ -96,7 +97,7 @@ def findings(output: str, lints: list[str]) -> list[Finding]:
 def run_clippy(thresholds: dict[str, int]) -> list[Finding]:
     """Checks the workspace with these thresholds. Ends the program when it does not compile."""
     with tempfile.TemporaryDirectory() as folder:
-        Path(folder, "clippy.toml").write_text(configuration(thresholds), encoding="utf-8")
+        Path(folder, CONFIGURATION).write_text(configuration(thresholds), encoding="utf-8")
         command = ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--message-format=json", "--"]
         for lint in thresholds:
             command += ["-W", f"clippy::{lint}"]
@@ -114,7 +115,7 @@ def with_room(limits: dict[str, int], found: list[Finding]) -> list[str]:
 
 
 def check() -> int:
-    limits = ceilings((ROOT / "clippy.toml").read_text(encoding="utf-8"))
+    limits = ceilings((ROOT / CONFIGURATION).read_text(encoding="utf-8"))
     if not limits:
         print("shape: clippy.toml sets no threshold, so there is nothing to check")
         return 1
@@ -151,7 +152,7 @@ def measure(top: int) -> int:
         for row in rows[:top]:
             print(f"  {row.measured:>4}  {row.file}:{row.line}  {function_name(row)}")
     print(f"\n{NESTING}")
-    today = ceilings((ROOT / "clippy.toml").read_text(encoding="utf-8")).get(NESTING, DEEPEST_NESTING)
+    today = ceilings((ROOT / CONFIGURATION).read_text(encoding="utf-8")).get(NESTING, DEEPEST_NESTING)
     depth, holders = deepest(today, lambda threshold: run_clippy({NESTING: threshold}))
     for holder in holders[:top]:
         print(f"  {depth:>4}  {holder.file}:{holder.line}")
