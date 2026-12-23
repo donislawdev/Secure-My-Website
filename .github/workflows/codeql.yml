@@ -3,9 +3,10 @@ name: CodeQL
 # Reads the code for security mistakes: the programs, the window and these workflows. main
 # takes a change only when this found nothing serious in it (.github/rulesets/main.json).
 #
-# The same languages and the same queries as the setup GitHub offers for it. Only a pull
-# request leaves out the queries that count and describe the code and find nothing in it.
-# For Rust they take minutes, and the runs on main ask them.
+# The same languages and the same queries as the setup GitHub offers for it. A pull request
+# leaves out two things that cannot find anything new in it, and the runs on main do both:
+# the queries that only count and describe the code, and Rust when no Rust changed. Reading
+# the packages the programs are built from takes CodeQL minutes, whatever the change is.
 
 on:
   push:
@@ -40,7 +41,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The merge of a pull request and the commit of main it is merged into.
+          fetch-depth: 2
+      # Anything but a clear "nothing changed" reads the code, an error of git included.
+      - name: Is there anything to read
+        id: code
+        env:
+          EVENT: ${{ github.event_name }}
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$LANGUAGE" = rust ] &&
+             git diff --quiet HEAD^1 HEAD -- '*.rs' '*Cargo.toml' '*Cargo.lock' '*.cargo/*' \
+               rust-toolchain.toml .github/workflows/codeql.yml; then
+            echo "This pull request changes no Rust. The run on main reads it again."
+          else
+            echo "read=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.code.outputs.read
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -53,6 +71,11 @@ jobs:
                   kind: ${{ github.event_name == 'pull_request' && 'diagnostic' || 'nothing' }}
               - exclude:
                   kind: ${{ github.event_name == 'pull_request' && 'metric' || 'nothing' }}
+            # The fuzzer is a project of its own that nobody is given. CodeQL would read
+            # every package the engine uses a second time for it.
+            paths-ignore:
+              - crates/header-audit/fuzz
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.code.outputs.read
         with:
           category: "/language:${{ matrix.language }}"

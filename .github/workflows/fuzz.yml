@@ -74,6 +74,10 @@ jobs:
     timeout-minutes: 120
     env:
       PYTHONDONTWRITEBYTECODE: "1"
+      # cargo-fuzz compiles each crate in one piece, which took the engine 94 seconds. In 16
+      # it takes 47, and the targets try as many inputs (2026-12-23). Said here and not in
+      # fuzz.py, because the name of the cache below follows the flags it sees.
+      RUSTFLAGS: "-C codegen-units=16"
       SECONDS_EACH: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '30' || inputs.seconds || '900' }}
       # Only what a scheduled or a started run learned is kept, so only they put it together.
       LEARN: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--learn' || '' }}
