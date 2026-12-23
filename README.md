@@ -272,6 +272,9 @@ The language menu in the top bar switches the window between English and Polish.
 # One page, the answer in the terminal
 secure-my-website https://example.com/
 
+# One problem as a text to paste into a ticket
+secure-my-website https://example.com/ --bug-report framing
+
 # A report to attach to a ticket: one HTML page with no script in it
 secure-my-website https://example.com/ --html --output report.html
 
@@ -659,6 +662,22 @@ leave out `--output` to print it.
 Reports saved from the window use the language of the window. The command line writes English. A
 file that already exists is never replaced. The report is written to a temporary file in the same
 folder first and gets its name only when it is complete.
+
+### Report one problem
+
+To hand one problem to somebody who can fix it, open its row in the result and choose **Copy bug
+report**. It copies a text to paste into an issue tracker that shows Markdown. In the command line,
+name the check, also with a saved report:
+
+```
+secure-my-website https://example.com/ --bug-report framing
+```
+
+The text says where the problem is, what it means, what to do, what the check saw, how to see it
+without this program, for example with `curl`, and how to check the fix. When several addresses have
+the same problem, it is one bug report that lists them all. Read it before you share it: it names the
+address, without the part after `?` like every report, and shows what the site sent. A token is never
+in it. `--help` lists the names of the checks. The exit code stays the one of the scan.
 
 ### Open and compare saved reports
 

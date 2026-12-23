@@ -5,7 +5,9 @@
 //! It all comes from resources/checks.json, which the desktop window reads too, so
 //! a new check or result is described once and no surface can miss it. A result
 //! stands under the check that gives it, or under `shared` when several checks do.
-//! The table also names the state of the setting, which only the window shows.
+//! The table also names the state of the setting, which only the window shows. Some states
+//! say that the site was not judged, and such a result is no bug to report. For the others
+//! the table says how somebody without the program can see what a check found.
 //!
 //! A weight is the number of points the Mozilla HTTP Observatory deducts for that
 //! problem, or an estimate where it has no test.
@@ -22,6 +24,8 @@ struct Table {
     serious: u16,
     /// At most this many warnings are suggested to start with.
     start_with: usize,
+    /// The states of results that do not judge the site.
+    not_judged: Vec<String>,
     checks: Vec<Check>,
     shared: BTreeMap<String, CheckResult>,
 }
@@ -30,8 +34,35 @@ struct Table {
 #[serde(deny_unknown_fields)]
 struct Check {
     id: String,
+    see: See,
     note: Option<Note>,
     results: BTreeMap<String, CheckResult>,
+}
+
+/// How somebody without the program can see what a check found, for a bug report.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum See {
+    /// In the headers of the page.
+    Headers,
+    /// In the headers of the page or in a meta tag of its HTML.
+    HeadersAndHtml,
+    /// In the headers of an answer to another site.
+    Cors,
+    /// By opening the http:// address.
+    Redirect,
+    SecurityTxt,
+    Dns,
+    /// On hstspreload.org.
+    PreloadList,
+    /// By opening the files.
+    ExposedFiles,
+    /// In the messages of a browser about the page.
+    Console,
+    /// In the HTML of the page.
+    Source,
+    /// Only by another scan, because no one tool shows every result of the check.
+    Scan,
 }
 
 /// What the evidence of a check covers and what it leaves out.
@@ -53,6 +84,7 @@ enum NoteWhen {
 #[derive(Deserialize)]
 struct CheckResult {
     weight: u16,
+    state: String,
     guidance: String,
 }
 
@@ -61,6 +93,7 @@ struct Known {
     check: Option<&'static str>,
     weight: u16,
     guidance: &'static str,
+    judged: bool,
 }
 
 fn table() -> &'static Table {
@@ -87,6 +120,7 @@ fn results() -> &'static HashMap<&'static str, Known> {
                 weight: result.weight,
                 guidance: resource_key(&result.guidance, "guidance.")
                     .expect("bundled checks must name advice that exists"),
+                judged: check.is_some() && !table.not_judged.contains(&result.state),
             };
             assert!(
                 results.insert(detail_key.as_str(), known).is_none(),
@@ -123,6 +157,20 @@ pub(crate) fn guidance_key(id: &str, detail_key: &str) -> &'static str {
 /// How serious a result is. Within a status, heavier results come first.
 pub fn weight(detail_key: &str) -> u16 {
     results().get(detail_key).map_or(0, |result| result.weight)
+}
+
+/// Whether a result says something about the site. The others say that the check could
+/// not judge it, and so do the results that several checks share.
+pub(crate) fn is_judged(detail_key: &str) -> bool {
+    results()
+        .get(detail_key)
+        .is_some_and(|result| result.judged)
+}
+
+/// How somebody without the program can see what a check found.
+pub(crate) fn see(id: &str) -> See {
+    let check = table().checks.iter().find(|check| check.id == id);
+    check.map_or(See::Scan, |check| check.see)
 }
 
 /// Whether a warning of this kind makes the result say protections are missing.
@@ -192,6 +240,36 @@ mod tests {
             if let Some(note) = &check.note {
                 assert!(resource_key(&note.text, "").is_some(), "{}", note.text);
             }
+        }
+    }
+
+    #[test]
+    fn a_result_that_does_not_judge_the_site_is_told_apart() {
+        for judged in [
+            "detail.hstsMissing",
+            "detail.cspInline",
+            "detail.caaMissing",
+        ] {
+            assert!(is_judged(judged), "{judged}");
+        }
+        for other in [
+            "detail.caaNoAnswer",
+            "detail.hstsUncertain",
+            "detail.pagePartial",
+            "detail.redirectStopped",
+            "detail.planted",
+        ] {
+            assert!(!is_judged(other), "{other}");
+        }
+        // A state nothing has would be a typing mistake that lets every result through.
+        let states: Vec<_> = table()
+            .checks
+            .iter()
+            .flat_map(|check| check.results.values())
+            .map(|result| &result.state)
+            .collect();
+        for state in &table().not_judged {
+            assert!(states.contains(&state), "{state}");
         }
     }
 

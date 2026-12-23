@@ -4,6 +4,7 @@ import { EntryResult } from "./EntryResult";
 import { EntryFailurePanel } from "./ResultStates";
 import { ScanDifferences } from "./ScanDifferences";
 import { ScanOverview } from "./ScanOverview";
+import type { WriteBugReport } from "../bugReport.ts";
 import { finalOrigin, type ScanRun } from "../scan.ts";
 import { fill, type Translate } from "../i18n.ts";
 
@@ -17,6 +18,7 @@ export function ScanResult({
   selected,
   imported,
   accepting,
+  writeBugReport,
   actions,
   status,
   onSelect,
@@ -28,6 +30,8 @@ export function ScanResult({
   imported: boolean;
   /** How warnings are accepted, absent for a result that cannot be judged here. */
   accepting: Omit<Acceptance, "page" | "several"> | undefined;
+  /** Absent where there is no engine to write one. */
+  writeBugReport?: WriteBugReport | undefined;
   actions: ReactNode;
   status: ReactNode;
   onSelect: (index: number) => void;
@@ -66,6 +70,7 @@ export function ScanResult({
           header={{ ...header, finalOrigin: finalOrigin(entry), imported, onReplaceAddress }}
           report={entry.report}
           acceptance={accepting && { ...accepting, page: entry.address, several }}
+          bugReports={writeBugReport && { entry: selected, write: writeBugReport }}
           t={t}
         />
       ) : (

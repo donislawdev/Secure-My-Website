@@ -1,7 +1,9 @@
 use header_audit::{
     auth::BearerToken,
     comparison::{ScanComparison, compare_scans},
+    render::bug_report,
     scan::ScanRun,
+    text::Language,
 };
 use std::sync::{
     Arc, Mutex,
@@ -125,6 +127,20 @@ impl ApplicationState {
         })
     }
 
+    /// What a check found at one address of the shown result, as a bug report. It only
+    /// reads the result, so nothing has to wait for it.
+    pub fn bug_report(
+        &self,
+        entry: usize,
+        check: &str,
+        language: Language,
+    ) -> Result<String, &'static str> {
+        let stored = self.0.scan.lock().map_err(|_| "error.worker")?;
+        let shown = stored.as_ref().ok_or("error.bugReport")?;
+        bug_report::for_address(&shown.scan, entry, check, shown.read_only, language)
+            .ok_or("error.bugReport")
+    }
+
     /// The shown result and whether it was opened from a file rather than audited.
     pub fn begin_comparison(&self) -> Result<(OperationGuard, ScanRun, bool), &'static str> {
         let guard = self.begin()?;
@@ -192,6 +208,34 @@ mod tests {
         // Stopping is allowed while the audit holds the window busy.
         state.request_stop();
         assert!(state.stop_flag().load(Ordering::Acquire));
+        drop(audit);
+    }
+
+    #[test]
+    fn a_bug_report_is_written_about_the_shown_result_only() {
+        let state = ApplicationState::default();
+        let write = |entry, check| state.bug_report(entry, check, Language::En);
+        assert_eq!(write(0, "framing"), Err("error.bugReport"), "no result");
+        let mut report = report();
+        report.findings = vec![header_audit::Finding {
+            id: "framing",
+            status: header_audit::Status::Warning,
+            title_key: "check.framing",
+            detail_key: "detail.framingMissing",
+            guidance_key: "guidance.framing",
+        }];
+        state
+            .complete_audit(&scan_of(report.clone()), None)
+            .unwrap();
+        let live = write(0, "framing").unwrap();
+        assert!(live.contains("https://example.test/") && !live.contains("saved report"));
+        assert_eq!(write(1, "framing"), Err("error.bugReport"));
+        assert_eq!(write(0, "csp"), Err("error.bugReport"));
+        // An opened report cannot be saved again, but its problems can be reported.
+        state.complete_import(&scan_of(report)).unwrap();
+        assert!(write(0, "framing").unwrap().contains("from a saved report"));
+        let audit = state.begin_audit().unwrap();
+        assert_eq!(write(0, "framing"), Err("error.bugReport"), "a new scan");
         drop(audit);
     }
 

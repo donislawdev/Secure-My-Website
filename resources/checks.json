@@ -1,9 +1,11 @@
 {
   "serious": 20,
   "startWith": 3,
+  "notJudged": ["skipped", "unknown"],
   "checks": [
     {
       "id": "https",
+      "see": "scan",
       "note": {
         "text": "https.scope",
         "when": "evidence"
@@ -48,6 +50,7 @@
     },
     {
       "id": "hsts",
+      "see": "headers",
       "results": {
         "detail.hstsMissing": {
           "weight": 20,
@@ -123,6 +126,7 @@
     },
     {
       "id": "csp",
+      "see": "headersAndHtml",
       "results": {
         "detail.cspEmpty": {
           "weight": 25,
@@ -198,6 +202,7 @@
     },
     {
       "id": "nosniff",
+      "see": "headers",
       "results": {
         "detail.nosniffMissing": {
           "weight": 5,
@@ -218,6 +223,7 @@
     },
     {
       "id": "referrer",
+      "see": "headersAndHtml",
       "results": {
         "detail.referrerOrigin": {
           "weight": 5,
@@ -288,6 +294,7 @@
     },
     {
       "id": "framing",
+      "see": "headers",
       "results": {
         "detail.framingMissing": {
           "weight": 20,
@@ -333,6 +340,7 @@
     },
     {
       "id": "permissions",
+      "see": "headers",
       "results": {
         "detail.permissionsAnyOrigin": {
           "weight": 5,
@@ -383,6 +391,7 @@
     },
     {
       "id": "cors",
+      "see": "cors",
       "note": {
         "text": "finding.corsDeclarations",
         "when": "evidence"
@@ -487,6 +496,7 @@
     },
     {
       "id": "isolation",
+      "see": "headers",
       "note": {
         "text": "isolation.scope",
         "when": "always"
@@ -536,6 +546,7 @@
     },
     {
       "id": "legacy",
+      "see": "headers",
       "note": {
         "text": "legacy.scope",
         "when": "always"
@@ -565,6 +576,7 @@
     },
     {
       "id": "mixed",
+      "see": "console",
       "note": {
         "text": "mixed.scope",
         "when": "evidence"
@@ -604,6 +616,7 @@
     },
     {
       "id": "integrity",
+      "see": "source",
       "note": {
         "text": "integrity.scope",
         "when": "evidence"
@@ -643,6 +656,7 @@
     },
     {
       "id": "cspload",
+      "see": "console",
       "note": {
         "text": "cspLoad.scope",
         "when": "evidence"
@@ -682,6 +696,7 @@
     },
     {
       "id": "reporting",
+      "see": "headersAndHtml",
       "note": {
         "text": "reporting.scope",
         "when": "evidence"
@@ -731,6 +746,7 @@
     },
     {
       "id": "cookies",
+      "see": "headers",
       "note": {
         "text": "cookie.scope",
         "when": "always"
@@ -775,6 +791,7 @@
     },
     {
       "id": "disclosure",
+      "see": "headersAndHtml",
       "note": {
         "text": "disclosure.scope",
         "when": "always"
@@ -799,6 +816,7 @@
     },
     {
       "id": "cache",
+      "see": "headers",
       "note": {
         "text": "cache.scope",
         "when": "always"
@@ -858,6 +876,7 @@
     },
     {
       "id": "redirect",
+      "see": "redirect",
       "note": {
         "text": "redirect.scope",
         "when": "evidence"
@@ -922,6 +941,7 @@
     },
     {
       "id": "securitytxt",
+      "see": "securityTxt",
       "note": {
         "text": "securityTxt.scope",
         "when": "evidence"
@@ -1001,6 +1021,7 @@
     },
     {
       "id": "caa",
+      "see": "dns",
       "note": {
         "text": "caa.scope",
         "when": "evidence"
@@ -1060,6 +1081,7 @@
     },
     {
       "id": "dnssec",
+      "see": "dns",
       "note": {
         "text": "dnssec.scope",
         "when": "evidence"
@@ -1119,6 +1141,7 @@
     },
     {
       "id": "ipv6",
+      "see": "dns",
       "note": {
         "text": "ipv6.scope",
         "when": "evidence"
@@ -1168,6 +1191,7 @@
     },
     {
       "id": "spf",
+      "see": "dns",
       "note": {
         "text": "spf.scope",
         "when": "evidence"
@@ -1217,6 +1241,7 @@
     },
     {
       "id": "dmarc",
+      "see": "dns",
       "note": {
         "text": "dmarc.scope",
         "when": "evidence"
@@ -1266,6 +1291,7 @@
     },
     {
       "id": "mtasts",
+      "see": "dns",
       "note": {
         "text": "mtaSts.scope",
         "when": "evidence"
@@ -1330,6 +1356,7 @@
     },
     {
       "id": "preloadlist",
+      "see": "preloadList",
       "note": {
         "text": "preloadList.scope",
         "when": "evidence"
@@ -1384,6 +1411,7 @@
     },
     {
       "id": "exposedfiles",
+      "see": "exposedFiles",
       "note": {
         "text": "exposedFiles.scope",
         "when": "evidence"

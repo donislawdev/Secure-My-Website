@@ -11,6 +11,9 @@ lead: "`secure-my-website` gives the same answer as the window, in the terminal 
 # One page, the answer in the terminal
 secure-my-website https://example.com/
 
+# One problem as a text to paste into a ticket
+secure-my-website https://example.com/ --bug-report framing
+
 # A report to attach to a ticket: one HTML page with no script in it
 secure-my-website https://example.com/ --html --output report.html
 

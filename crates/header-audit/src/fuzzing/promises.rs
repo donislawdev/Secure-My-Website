@@ -5,13 +5,17 @@ use crate::{
     Report,
     accepted::AcceptedWarnings,
     auth::{BearerToken, RequestAuthentication},
+    check_ids,
     comparison::compare_scans,
     export::{ReportFormat, render_scan},
     exposed_files::{OwnPaths, own},
     import::parse_scan,
     pages::{FoundPages, MAX_FOUND_PAGES, render_url_list},
     project::{ScanProject, parse_project, render_project},
-    render::terminal::{Style, write_scan},
+    render::{
+        bug_report,
+        terminal::{Style, write_scan},
+    },
     scan::{self, MAX_SCAN_ADDRESSES, ScanPlan, ScanRun},
     text::{Language, is_hidden},
 };
@@ -94,6 +98,14 @@ pub(super) fn a_scan_opens_again(scan: &ScanRun) {
         people_can_read(part);
         a_page_has_only_our_elements(part);
     }
+    for check in check_ids() {
+        for imported in [false, true] {
+            if let Some(report) = bug_report::for_check(scan, check, imported, language) {
+                people_can_read(&report);
+                commands_do_what_they_say(&report);
+            }
+        }
+    }
     let mut printed = Vec::new();
     write_scan(&mut printed, scan, false, None, None, Style::new(false)).expect("a buffer is full");
     people_can_read(std::str::from_utf8(&printed).expect("what is printed is text"));
@@ -105,6 +117,33 @@ pub(super) fn people_can_read(text: &str) {
     assert!(!text.is_empty(), "there is nothing to read");
     let hidden = text.chars().find(|ch| is_hidden(*ch) && *ch != '\n');
     assert!(hidden.is_none(), "{hidden:?} reaches people: {text:?}");
+}
+
+/// Whoever pastes the commands of a bug report runs only the program each line begins
+/// with, whatever address the site gave. Every value stands in double quotes, and nothing
+/// in them ends the quotes or means something to a shell.
+pub(super) fn commands_do_what_they_say(report: &str) {
+    let blocks = report.split("\n```\n").skip(1).step_by(2);
+    for line in blocks.flat_map(str::lines) {
+        let known = ["curl -sS", "dig +short ", "secure-my-website "];
+        let page = "https://hstspreload.org/?domain=";
+        assert!(
+            known.iter().any(|start| line.starts_with(start)) || line.starts_with(page),
+            "an unknown command: {line}"
+        );
+        for (index, part) in line.split('"').enumerate() {
+            let allowed: &[u8] = if index % 2 == 0 && !line.starts_with(page) {
+                b" +-._"
+            } else {
+                b" +-._~:/?#@&'()*,;=%|[]"
+            };
+            let other = part
+                .bytes()
+                .find(|byte| !byte.is_ascii_alphanumeric() && !allowed.contains(byte));
+            assert!(other.is_none(), "{other:?} reaches a shell: {line}");
+        }
+        assert!(line.matches('"').count() % 2 == 0, "open quotes: {line}");
+    }
 }
 
 /// Nothing a site says becomes an element or an attribute of the HTML report, or a link

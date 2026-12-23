@@ -19,6 +19,16 @@ Reports saved from the window use the language of the window. The command line w
 
 A report keeps each address with its path, the address the response came from, the names on the certificate, the hosts a Content-Security-Policy or CORS allows, cookie names and domains, and software names from headers. Together they can name internal hosts. It leaves out the part of an address after `?` or `#`, cookie values and the values of other headers. Look through a report before you share it.
 
+## Report one problem
+
+To hand one problem to somebody who can fix it, open its row in the result and choose **{{< program "bugReport.copy" >}}**. It copies a text to paste into an issue tracker that shows Markdown. In the command line, name the check, also with a saved report:
+
+```
+secure-my-website https://example.com/ --bug-report framing
+```
+
+The text says where the problem is, what it means, what to do, what the check saw, how to see it without this program, for example with `curl`, and how to check the fix. When several addresses have the same problem, it is one bug report that lists them all. Read it before you share it: it names the address, without the part after `?` like every report, and shows what the site sent. A token is never in it. `--help` lists the names of the checks.
+
 ## Open a saved report
 
 **{{< program "import.title" >}}** in the window, or `--report FILE`, shows a saved JSON report without sending anything. It is marked as a saved file: the program shows what was recorded, does not judge it again, and cannot tell whether somebody edited the file.

@@ -31,6 +31,8 @@ export interface CheckResult {
   check: string | undefined;
   weight: number;
   state: ResultState;
+  /** Whether the result says something about the site, not that it could not be judged. */
+  judged: boolean;
 }
 
 function isState(value: string): value is ResultState {
@@ -48,7 +50,8 @@ function describe(check: string | undefined, saved: SavedResults) {
   for (const [detailKey, result] of Object.entries(saved)) {
     if (!result || !isState(result.state) || results.has(detailKey))
       throw new Error(`checks.json must describe ${detailKey} once, with a known state`);
-    results.set(detailKey, { check, weight: result.weight, state: result.state });
+    const judged = check !== undefined && !file.notJudged.includes(result.state);
+    results.set(detailKey, { check, weight: result.weight, state: result.state, judged });
   }
 }
 for (const check of file.checks) describe(check.id, check.results);

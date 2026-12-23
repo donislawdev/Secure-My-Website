@@ -1,8 +1,10 @@
 import { Row, Section, type CatalogProps } from "../Frame";
+import { bugReports, sampleReport } from "../samples/bugReport.ts";
 import { liveReport, verdicts } from "../samples/reports.ts";
 import { securePage } from "../samples/securePage.ts";
 import { longest, longOrigin } from "../samples/texts.ts";
 import { noop } from "../samples/window.ts";
+import { BugReportView } from "../../audit/BugReport";
 import { useOpenRows } from "../../audit/CheckList";
 import { ChecksPanel } from "../../audit/ChecksPanel";
 import { StatusLabel } from "../../audit/StatusGlyph";
@@ -70,11 +72,19 @@ export function ResultParts({ t, language }: Readonly<CatalogProps>) {
         </Disclosure>
       </Section>
 
+      <Section name="Bug report: before copying, copied, to copy by hand, not written">
+        <BugReportView outcome={null} onCopy={noop} t={t} />
+        <BugReportView outcome={{ kind: "copied" }} onCopy={noop} t={t} />
+        <BugReportView outcome={{ kind: "byHand", text: sampleReport }} onCopy={noop} t={t} />
+        <BugReportView outcome={{ kind: "failed" }} onCopy={noop} t={t} />
+      </Section>
+
       <Section name="Checks: counters, bar, groups, the folded group, rows closed and open, every evidence table">
         <ChecksPanel
           findings={liveReport.findings}
           settings={liveReport.settings ?? null}
           rows={rows}
+          bugReports={bugReports}
           t={t}
         />
       </Section>
@@ -84,6 +94,7 @@ export function ResultParts({ t, language }: Readonly<CatalogProps>) {
           findings={securePage.findings}
           settings={securePage.settings ?? null}
           rows={secureRows}
+          bugReports={bugReports}
           t={t}
         />
       </Section>

@@ -11,8 +11,9 @@ use header_audit::{
     exposed_files::{self, OwnPaths},
     pages::{self, FoundPages, LookIn},
     project::{self, SaveMode, ScanProject},
-    render::terminal::{
-        ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
+    render::{
+        bug_report,
+        terminal::{ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan},
     },
     scan::{self, ListedAddress, PlanError, Progress, ScanOptions, ScanPlan, ScanRun, Step},
     text::{Language, english as t},
@@ -131,7 +132,21 @@ fn show_saved(path: &Path, options: &Options) -> Result<u8, &'static str> {
         let baseline = load(baseline)?;
         return print_comparison(&baseline, &report, ComparisonSides::SavedBaseline, None);
     }
+    if let Some(check) = options.bug_report {
+        print_bug_report(&report, check, true)?;
+        return Ok(scan_code(&report, report.warnings() > 0));
+    }
     print_scan(&report, true, options.status_filter, None)
+}
+
+/// The problem of one check on stdout, to paste into a ticket, or a line on stderr that
+/// says why there is none.
+fn print_bug_report(scan: &ScanRun, check: &str, imported: bool) -> Result<(), &'static str> {
+    let Some(report) = bug_report::for_check(scan, check, imported, Language::En) else {
+        let name = t(&format!("check.{check}")).to_owned();
+        return note(&t("cli.bugReportNone").replace("{check}", &name));
+    };
+    write!(io::stdout().lock(), "{report}").map_err(|_| "error.output")
 }
 
 /// Pages found on a site or in a file, which stand in for the address list. The run
@@ -294,6 +309,11 @@ fn finish(
 ) -> Result<u8, &'static str> {
     let compare =
         |baseline| print_comparison(baseline, scan, ComparisonSides::AuditBaseline, Some(judge));
+    if let Some(check) = options.bug_report {
+        print_bug_report(scan, check, false)?;
+        explain_accepted(scan, judge)?;
+        return Ok(scan_code(scan, judge.review(scan).open() > 0));
+    }
     let Some(format) = options.format else {
         return match baseline {
             Some(baseline) => compare(baseline),

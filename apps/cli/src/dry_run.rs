@@ -38,6 +38,7 @@ pub fn explain(options: &Options, job: &Job, own_paths: &OwnPaths, judge: Judge<
                 .replace("{format}", format.extension())
                 .replace("{destination}", &quoted(path)),
         )?,
+        _ if options.bug_report.is_some() => line(t("cli.dryRunBugReport"))?,
         _ => line(t("cli.dryRunText"))?,
     }
     line(t("cli.dryRunLimits"))?;

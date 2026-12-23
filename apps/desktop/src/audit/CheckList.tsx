@@ -6,7 +6,9 @@ import { CookieEvidence } from "./CookieEvidence";
 import { DisclosureEvidence } from "./DisclosureEvidence";
 import { CspEvidence } from "./CspEvidence";
 import { PermissionEvidence } from "./PermissionEvidence";
+import { BugReport } from "./BugReport";
 import { AcceptedSection, judgementOf, type Acceptance } from "./AcceptedSection";
+import type { BugReports } from "../bugReport.ts";
 import { evidenceNote } from "../checks.ts";
 import type { Finding } from "../model.ts";
 import { fill, type Translate } from "../i18n.ts";
@@ -17,7 +19,7 @@ import {
   settingState,
   type ObservedSettings,
 } from "../observedSettings.ts";
-import { asksForAction } from "./status.ts";
+import { asksForAction, isReportable } from "./status.ts";
 import { bringIntoView } from "./useReveal.ts";
 import "./checks.css";
 
@@ -78,7 +80,7 @@ function trailingText(
  * The checks of one group of a response. Each row opens in place to show what the
  * result means, what to do about a problem, and the technical details folded. With
  * `acceptance`, a warning also says whether the project accepts it, and can be
- * accepted.
+ * accepted. With `bugReports`, a problem can be copied for a ticket.
  */
 export function CheckList({
   findings,
@@ -87,6 +89,7 @@ export function CheckList({
   onToggle,
   showStatus,
   acceptance,
+  bugReports,
   label,
   t,
 }: Readonly<{
@@ -97,6 +100,7 @@ export function CheckList({
   /** Whether each row names its status, for a group of several statuses. */
   showStatus: boolean;
   acceptance?: Acceptance | undefined;
+  bugReports?: BugReports | undefined;
   label: string;
   t: Translate;
 }>) {
@@ -116,7 +120,13 @@ export function CheckList({
           open={open.has(finding.id)}
           onToggle={() => onToggle(finding.id)}
         >
-          <CheckDetails finding={finding} settings={settings} acceptance={acceptance} t={t} />
+          <CheckDetails
+            finding={finding}
+            settings={settings}
+            acceptance={acceptance}
+            bugReports={bugReports}
+            t={t}
+          />
         </CheckRow>
       ))}
     </ul>
@@ -127,11 +137,13 @@ function CheckDetails({
   finding,
   settings,
   acceptance,
+  bugReports,
   t,
 }: Readonly<{
   finding: Finding;
   settings: ObservedSettings;
   acceptance: Acceptance | undefined;
+  bugReports: BugReports | undefined;
   t: Translate;
 }>) {
   const permissionPolicies = finding.id === "permissions" ? settings.permissionPolicies : undefined;
@@ -160,6 +172,9 @@ function CheckDetails({
           </section>
         )}
       </div>
+      {bugReports && isReportable(finding) && (
+        <BugReport check={finding.id} reports={bugReports} t={t} />
+      )}
       <Disclosure summary={t("finding.technical")}>
         <Facts facts={facts} />
         {permissionPolicies && <PermissionEvidence settings={permissionPolicies} t={t} />}

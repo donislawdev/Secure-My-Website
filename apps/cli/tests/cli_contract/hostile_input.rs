@@ -121,6 +121,7 @@ fn values() -> Vec<OsString> {
         "--JSON",
         "json",
         "warning",
+        "csp",
         "report.json",
         "project.json",
         "list.txt",
@@ -299,8 +300,12 @@ fn a_damaged_file_is_refused_in_words_or_read_for_what_it_says() {
     };
     let report = seed("saved_report/example");
     // What reads the file, with the file name last, and the file.
-    let cases: [(&[&str], Vec<u8>); 11] = [
+    let cases: [(&[&str], Vec<u8>); 12] = [
         (&["--report", "file.json"], report.clone()),
+        (
+            &["--bug-report", "csp", "--report", "file.json"],
+            report.clone(),
+        ),
         (
             &["--report", "good", "--compare", "file.json"],
             report.clone(),

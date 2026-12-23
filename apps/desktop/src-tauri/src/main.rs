@@ -10,6 +10,7 @@ use header_audit::{
     exposed_files::{self, OwnPaths, OwnPathsError},
     pages::{self, LookIn, PageChoice, PagesError},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
+    render::bug_report::SOURCE_PAGE,
     scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
     text::Language,
 };
@@ -249,6 +250,18 @@ async fn export_report(
     .map_err(|_| "error.worker")?
 }
 
+/// Writes what a check found at one address of the shown result as a bug report. The
+/// window copies it, and nothing is sent or saved.
+#[tauri::command]
+async fn bug_report(
+    entry: usize,
+    check: String,
+    language: Language,
+    state: State<'_, ApplicationState>,
+) -> Result<String, &'static str> {
+    state.bug_report(entry, &check, language)
+}
+
 /// Reads a project chosen in a dialog. Opening only fills the form: nothing is
 /// requested, and the window never takes a token from a file.
 #[tauri::command]
@@ -315,7 +328,6 @@ async fn save_project(
 /// The project's repository and its support page: the only addresses the window
 /// opens in the browser. The window asks for a page by command, never by address,
 /// so nothing it shows or receives can choose another one.
-const SOURCE_PAGE: &str = "https://github.com/donislawdev/Secure-My-Website";
 const SUPPORT_PAGE: &str = "https://donislawdev.com/support/";
 
 /// Opens the repository in the default browser.
@@ -396,6 +408,7 @@ fn main() {
             open_pages_file,
             open_own_paths,
             export_report,
+            bug_report,
             open_report,
             compare_report,
             open_project,

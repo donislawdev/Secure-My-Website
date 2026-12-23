@@ -1,5 +1,5 @@
 import marks from "../../../../resources/status-marks.json" with { type: "json" };
-import { weightOf } from "../checks.ts";
+import { resultOf, weightOf } from "../checks.ts";
 import { statuses, type Finding, type FindingStatus } from "../model.ts";
 
 /**
@@ -47,6 +47,14 @@ export const statusMarks: ReadonlyMap<FindingStatus, StatusMark> = new Map(
 /** Whether results with this status say what to do. */
 export function asksForAction(status: FindingStatus): boolean {
   return statusMarks.get(status)?.asksForAction ?? false;
+}
+
+/**
+ * Whether a result is a problem of the site, so a bug report can be written about it.
+ * The engine decides the same way (crates/header-audit/src/render/bug_report.rs).
+ */
+export function isReportable(finding: Finding): boolean {
+  return asksForAction(finding.status) && (resultOf(finding.detailKey)?.judged ?? false);
 }
 
 /** Statuses in the order a reader acts on them: problems first, no result last. */
