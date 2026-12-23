@@ -19,5 +19,7 @@ export function inBothModes(policies: readonly unknown[]): unknown {
 test("the policies these tests start from are ones a saved report may hold", () => {
   const valid = policyOf({ "script-src": ["value.cspSelf"] });
   assert.ok(isCspInventory(inBothModes([valid])));
-  assert.ok(!isCspInventory(inBothModes([{ ...valid, hostSources: undefined }])));
+  // Neither a policy with a part left out nor one with a part of another kind.
+  assert.ok(!isCspInventory(inBothModes([{ directives: valid.directives }])));
+  assert.ok(!isCspInventory(inBothModes([{ ...valid, hostSources: "none" }])));
 });
