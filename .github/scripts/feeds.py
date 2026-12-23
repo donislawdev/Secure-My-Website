@@ -255,7 +255,9 @@ def packages(product, shortcut, version, digests, archives, installer, download)
     checks = ("HTTPS and HSTS, the Content Security Policy, frame protection, cookies, CORS and the "
               "other headers that tell browsers how to protect your visitors")
     local = ("It runs on your computer, so it reaches a staging server, a site on localhost or one inside "
-             "your company network as easily as a public site, and the addresses you check go nowhere else.")
+             "your company network as easily as a public site. It connects only to the sites you check and asks "
+             "the DNS servers of your computer about them. Only when you turn it on, it also asks hstspreload.org "
+             "about the HSTS preload list.")
     webview = "The window needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes."
     msi_name, window_zip, cli_zip = installer.file_name(version), window.name(version), cli.name(version)
     return [
@@ -263,10 +265,10 @@ def packages(product, shortcut, version, digests, archives, installer, download)
             "TITLE": product,
             "SHORT_DESCRIPTION": shortcut,
             "DESCRIPTION": ("%s checks the security headers of a website and tells you in plain words what to "
-                            "fix first. Type the address of a page. It sends one ordinary request, the kind a "
-                            "browser sends, and reads %s. One sentence says whether the page is in order, and up "
-                            "to three problems come first, each with the header to send and a value to start "
-                            "from.\n\n%s The result can be saved as a report in HTML, Markdown or JSON."
+                            "fix first. Type the address of a page. It sends a few ordinary requests and reads "
+                            "%s. One sentence says whether the page is in order, and up to three problems come "
+                            "first, each with what to change and a value to start from.\n\n%s The result can be "
+                            "saved as a report in HTML, Markdown or JSON."
                             % (product, checks, local)),
             "WINGET_TAGS": "\n".join("- " + t for t in TAGS + ("gui",)),
             "CHOCO_TAGS": " ".join(TAGS + ("gui",)),

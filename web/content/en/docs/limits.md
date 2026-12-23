@@ -5,13 +5,13 @@ description: "What Secure My Website does not see: no JavaScript, no sign-in thr
 lead: "A tool that quietly does less than it seems to is worse than one that says so. This is what Secure My Website does not do."
 ---
 
-## One response per address, headers only
+## One page per address, without a browser
 
-It does not run JavaScript, click through the site or sign in through a browser. A header that appears only after sign-in, or a cookie a script sets, is not seen. For an API, a [Bearer token](/docs/bearer-token) gets the signed-in response.
+It reads the headers and the HTML of the page as they arrive. It does not run JavaScript, click through the site or sign in through a browser. A header that appears only after sign-in, or a cookie a script sets, is not seen. For an API, a [Bearer token](/docs/bearer-token) gets the signed-in response.
 
 ## What the site declares, not what a browser does with it
 
-A policy can be right on paper and still break the page, or be undone by the page's own code. CORS is read from an ordinary request, without an `Origin` header or a preflight. Try a change in a browser before you rely on it.
+A policy can be right on paper and still break the page, or be undone by the page's own code. For CORS it also asks as a few other sites would, but sends no preflight. Try a change in a browser before you rely on it.
 
 ## Not a vulnerability scanner
 

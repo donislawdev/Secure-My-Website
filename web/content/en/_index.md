@@ -58,7 +58,7 @@ promises:
   title: Safe to point at your own sites
   items:
     - title: Ordinary requests only
-      text: "It sends the `GET` requests a browser sends when somebody opens the page, types its address with http:// or looks for its security.txt. No attack payloads, no password guessing, no hunting for hidden pages."
+      text: "It asks for the page, its address with http:// and its security.txt, and asks for the page again as other sites would. No attack payloads and no password guessing. It looks for files that should not be public only when you turn that on."
     - title: Certificates always verified
       text: "There is no switch to turn certificate checks off. A token goes only to the HTTPS addresses you enter and never follows a redirect."
     - title: No account, no telemetry
