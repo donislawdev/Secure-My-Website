@@ -23,6 +23,9 @@ RULESET = os.path.join(os.path.dirname(WORKFLOWS), "rulesets", "main.json")
 # The checks a pull request does not wait for, each with its reason.
 NOT_REQUIRED = {
     "publish the website": "It runs only after a merge.",
+    **{f"codeql ({language})": "The rule about code scanning waits for what it finds, which says more than "
+                               "that the job ended."
+       for language in ("actions", "javascript-typescript", "rust")},
 }
 
 

@@ -1,0 +1,58 @@
+name: CodeQL
+
+# Reads the code for security mistakes: the programs, the window and these workflows. main
+# takes a change only when this found nothing serious in it (.github/rulesets/main.json).
+#
+# The same languages and the same queries as the setup GitHub offers for it. Only a pull
+# request leaves out the queries that count and describe the code and find nothing in it.
+# For Rust they take minutes, and the runs on main ask them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # New queries read old code too.
+  schedule:
+    - cron: "20 5 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  codeql:
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, rust]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      # To file what it finds under Security.
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          # No query is of the kind "nothing", so outside a pull request none is left out.
+          config: |
+            queries:
+              - uses: security-extended
+            query-filters:
+              - exclude:
+                  kind: ${{ github.event_name == 'pull_request' && 'diagnostic' || 'nothing' }}
+              - exclude:
+                  kind: ${{ github.event_name == 'pull_request' && 'metric' || 'nothing' }}
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

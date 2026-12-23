@@ -405,7 +405,8 @@ class RequiredWorkflows(unittest.TestCase):
     def test_every_workflow_a_release_waits_for_runs_on_every_push_to_main(self):
         # A workflow that does not run on a push to main never has a run on the
         # commit a tag points at, and a release would wait for it for good.
-        self.assertEqual(release.REQUIRED_WORKFLOWS, ("ci.yml", "macos.yml", "lint.yml", "security.yml"))
+        self.assertEqual(release.REQUIRED_WORKFLOWS,
+                         ("ci.yml", "macos.yml", "lint.yml", "security.yml", "codeql.yml"))
         for name in release.REQUIRED_WORKFLOWS:
             with self.subTest(workflow=name):
                 on = block(read(os.path.join(WORKFLOWS, name)), "on:", 0)
