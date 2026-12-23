@@ -1,6 +1,7 @@
 use super::{
-    CorsAnswer, CorsProbe, CorsResult, CorsTest, LOOK_ALIKE_SUFFIX, OTHER_SITE, ask_all, read,
-    tests,
+    CorsAnswer, CorsProbe, CorsResult, CorsTest, LOOK_ALIKE_SUFFIX, OTHER_SITE, ask_all,
+    preflight::{ChangeMethod, PreflightResult, judge},
+    read, tests,
 };
 use reqwest::{Url, header::HeaderMap};
 use std::io::{Read, Write};
@@ -145,7 +146,8 @@ fn each_address_gets_the_origins_it_can_be_tested_with() {
     }
 }
 
-/// Answers each connection with what `answer` returns for its Origin header.
+/// Answers each connection with what `answer` returns for its Origin header, and gives
+/// back every request as it came.
 fn server(answer: fn(&str) -> String) -> (Url, std::sync::mpsc::Receiver<String>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -161,7 +163,7 @@ fn server(answer: fn(&str) -> String) -> (Url, std::sync::mpsc::Receiver<String>
                 .find_map(|line| line.strip_prefix("origin: "))
                 .unwrap_or_default()
                 .to_owned();
-            let _ = sent.send(origin.clone());
+            let _ = sent.send(request);
             let _ = stream.write_all(answer(&origin).as_bytes());
         }
     });
@@ -169,6 +171,18 @@ fn server(answer: fn(&str) -> String) -> (Url, std::sync::mpsc::Receiver<String>
         Url::parse(&format!("http://127.0.0.1:{port}/page?q=1")).unwrap(),
         received,
     )
+}
+
+/// The method and the Origin of each request the server got.
+fn asked(requests: &std::sync::mpsc::Receiver<String>) -> Vec<String> {
+    requests
+        .try_iter()
+        .map(|request| {
+            let method = request.split(' ').next().unwrap_or_default();
+            let origin = request.lines().find_map(|l| l.strip_prefix("origin: "));
+            format!("{method} {}", origin.unwrap_or_default())
+        })
+        .collect()
 }
 
 fn client() -> reqwest::blocking::Client {
@@ -182,8 +196,8 @@ fn response(extra: &str) -> String {
 }
 
 #[test]
-fn a_server_that_copies_any_origin_gets_one_request() {
-    let (address, origins) = server(|origin| {
+fn a_server_that_copies_any_origin_gets_one_get() {
+    let (address, requests_of) = server(|origin| {
         response(&format!(
             "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Credentials: true\r\n"
         ))
@@ -202,7 +216,8 @@ fn a_server_that_copies_any_origin_gets_one_request() {
         }]
     );
     assert!(probe.valid());
-    assert_eq!(origins.try_iter().collect::<Vec<_>>(), [OTHER_SITE]);
+    let requests = [format!("GET {OTHER_SITE}"), format!("OPTIONS {OTHER_SITE}")];
+    assert_eq!(asked(&requests_of), requests);
 }
 
 #[test]
@@ -231,7 +246,7 @@ fn a_server_that_allows_only_null_is_asked_every_test() {
         ]
     );
     assert!(probe.valid());
-    assert_eq!(origins.try_iter().count(), 3);
+    assert_eq!(origins.try_iter().count(), 4);
 }
 
 #[test]
@@ -261,13 +276,17 @@ fn a_rate_limit_stops_the_requests_and_proves_nothing() {
     assert_eq!(origins.try_iter().count(), 2, "requests after the 429");
     let rows = probe.display_rows(crate::text::Language::En);
     assert_eq!(rows.last().unwrap().0, "corsProbe.rest");
+    assert_eq!(probe.preflight, None);
     // A 429 that still names the origin lets it read the page.
-    let (address, _) = server(|origin| {
+    let (address, requests) = server(|origin| {
         format!(
             "HTTP/1.1 429 Too Many Requests\r\nAccess-Control-Allow-Origin: {origin}\r\nContent-Length: 0\r\n\r\n"
         )
     });
-    assert!(ask_all(&client(), &address).answers[0].result.allows());
+    let probe = ask_all(&client(), &address);
+    assert!(probe.answers[0].result.allows());
+    assert!(probe.valid());
+    assert_eq!(requests.try_iter().count(), 1, "requests after the 429");
 }
 
 #[test]
@@ -283,7 +302,9 @@ fn redirects_and_closed_connections_are_recorded_not_followed() {
             .iter()
             .all(|a| a.result == CorsResult::Redirect {} && a.status == Some(302))
     );
-    assert_eq!(origins.try_iter().count(), 3, "the redirect was followed");
+    let preflight = probe.preflight.unwrap();
+    assert_eq!(preflight.result, PreflightResult::Redirect {});
+    assert_eq!(origins.try_iter().count(), 4, "the redirect was followed");
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = Url::parse(&format!("http://{}/", closed.local_addr().unwrap())).unwrap();
     drop(closed);
@@ -291,6 +312,105 @@ fn redirects_and_closed_connections_are_recorded_not_followed() {
     assert!(probe.answers.iter().all(|a| a.status.is_none()
         && matches!(&a.result, CorsResult::Failed { key } if key == "error.connection")));
     assert!(probe.valid());
+}
+
+#[test]
+fn the_preflight_asks_as_a_browser_does_and_sends_nothing_else() {
+    let (address, requests) = server(|origin| {
+        response(&format!(
+            "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Headers: Content-Type\r\n"
+        ))
+    });
+    let probe = ask_all(&client(), &address);
+    let sent = requests.try_iter().last().unwrap().to_ascii_lowercase();
+    assert!(sent.starts_with("options /page?q=1 http/1.1\r\n"), "{sent}");
+    for line in [
+        "origin: https://secure-my-website.invalid",
+        "access-control-request-method: post",
+        "access-control-request-headers: content-type",
+    ] {
+        assert!(sent.lines().any(|one| one == line), "{line} in {sent}");
+    }
+    for never in ["authorization", "cookie", "content-length"] {
+        assert!(!sent.contains(never), "{never} in {sent}");
+    }
+    let expected = PreflightResult::Allowed {
+        credentials: false,
+        json: true,
+        methods: vec![],
+    };
+    assert_eq!(probe.preflight.unwrap().result, expected);
+}
+
+#[test]
+fn a_preflight_allows_what_a_browser_would_let_through() {
+    use ChangeMethod::{Delete, Patch, Put};
+    const ORIGIN: (&str, &str) = ("access-control-allow-origin", SENT);
+    const ANY: (&str, &str) = ("access-control-allow-origin", "*");
+    const COOKIES: (&str, &str) = ("access-control-allow-credentials", "true");
+    const EVERY_HEADER: (&str, &str) = ("access-control-allow-headers", "*");
+    const EVERY_METHOD: (&str, &str) = ("access-control-allow-methods", "*");
+    let allowed = |credentials, json, methods: &[ChangeMethod]| PreflightResult::Allowed {
+        credentials,
+        json,
+        methods: methods.to_vec(),
+    };
+    let refused = PreflightResult::NotAllowed {};
+    let headers_of = |value| ("access-control-allow-headers", value);
+    let methods_of = |value| ("access-control-allow-methods", value);
+    for (fields, expected) in [
+        (vec![], refused.clone()),
+        // The site may be read, and nothing more than a form can send.
+        (vec![ORIGIN, COOKIES], refused.clone()),
+        (
+            vec![ORIGIN, COOKIES, methods_of("GET, POST")],
+            refused.clone(),
+        ),
+        (
+            vec![headers_of("content-type"), methods_of("PUT")],
+            refused.clone(),
+        ),
+        (
+            vec![ORIGIN, COOKIES, headers_of("X-Id , Content-Type")],
+            allowed(true, true, &[]),
+        ),
+        (
+            vec![
+                ORIGIN,
+                COOKIES,
+                methods_of("DELETE,PUT"),
+                methods_of("PATCH"),
+            ],
+            allowed(true, false, &[Put, Patch, Delete]),
+        ),
+        // Method names are compared as they are written.
+        (vec![ORIGIN, methods_of("put, Patch")], refused.clone()),
+        // A star is only a name when cookies are sent, so nothing passes with them.
+        (
+            vec![ORIGIN, COOKIES, EVERY_HEADER, EVERY_METHOD],
+            allowed(false, true, &[Put, Patch, Delete]),
+        ),
+        (
+            vec![ORIGIN, COOKIES, EVERY_HEADER, methods_of("PUT")],
+            allowed(true, false, &[Put]),
+        ),
+        (vec![ANY, COOKIES, EVERY_HEADER], allowed(false, true, &[])),
+        // One item that is no name spoils the whole list.
+        (
+            vec![ORIGIN, headers_of("content-type, a b")],
+            refused.clone(),
+        ),
+        (
+            vec![ORIGIN, headers_of("content-type"), methods_of("PUT, \"x\"")],
+            refused.clone(),
+        ),
+        (
+            vec![ORIGIN, headers_of(",, content-type,")],
+            allowed(false, true, &[]),
+        ),
+    ] {
+        assert_eq!(judge(&headers(&fields)), expected, "{fields:?}");
+    }
 }
 
 fn saved(json: serde_json::Value) -> Option<CorsProbe> {

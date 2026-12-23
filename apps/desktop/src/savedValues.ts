@@ -34,6 +34,16 @@ export function isOneOf<Word extends string>(
   return (words as readonly unknown[]).includes(value);
 }
 
+/**
+ * Whether a list holds everything that was found, or as much as it may. Mirrors
+ * all_or_the_most in saved.rs.
+ */
+export const isAllOrTheMost = (value: unknown, found: unknown, most: number): value is unknown[] =>
+  Array.isArray(value) &&
+  isCount(found) &&
+  value.length <= most &&
+  (value.length === found || (value.length === most && value.length < found));
+
 /** Whether nothing but `keys` was saved. */
 export function hasOnly(value: object, keys: readonly string[]) {
   return Object.keys(value).every((key) => keys.includes(key));

@@ -41,11 +41,26 @@ const results: Record<string, Pick<Finding, "status" | "detailKey" | "guidanceKe
     detailKey: "detail.caaUnreadable",
     guidanceKey: "guidance.caaUnreadable",
   },
+  dnssec: {
+    status: "warning",
+    detailKey: "detail.dnssecBroken",
+    guidanceKey: "guidance.dnssecBroken",
+  },
+  ipv6: {
+    status: "review",
+    detailKey: "detail.ipv6NoConnection",
+    guidanceKey: "guidance.ipv6NoConnection",
+  },
   spf: { status: "warning", detailKey: "detail.spfBroken", guidanceKey: "guidance.spfBroken" },
   dmarc: {
     status: "review",
     detailKey: "detail.dmarcTesting",
     guidanceKey: "guidance.dmarcTesting",
+  },
+  mtasts: {
+    status: "warning",
+    detailKey: "detail.mtaStsBlocked",
+    guidanceKey: "guidance.mtaStsBlocked",
   },
   preloadlist: {
     status: "review",
@@ -78,6 +93,10 @@ const report: unknown = {
       answers: [
         { test: "otherSite", origin: OTHER_SITE, status: 200, result: { kind: "anySite" } },
       ],
+      preflight: {
+        status: 204,
+        result: { kind: "allowed", credentials: false, json: true, methods: ["PUT", "DELETE"] },
+      },
     },
     httpEntry: {
       steps: [
@@ -180,6 +199,25 @@ const report: unknown = {
         },
       },
     },
+    dnssec: {
+      domain: "example.test",
+      end: { kind: "asked", parent: [20326], own: [2371, 34505], matches: false },
+    },
+    ipv6: {
+      host: "shop.example.test",
+      end: {
+        kind: "found",
+        addresses: [
+          "2001:db8:85a3:1111:2222:8a2e:370:7331",
+          "2001:db8:85a3:1111:2222:8a2e:370:7332",
+          "2001:db8:85a3:1111:2222:8a2e:370:7333",
+          "2001:db8:85a3:1111:2222:8a2e:370:7334",
+          "2001:db8:85a3:1111:2222:8a2e:370:7335",
+        ],
+        count: 8,
+        connection: "failed",
+      },
+    },
     mail: {
       domain: "example.test",
       end: {
@@ -197,6 +235,19 @@ const report: unknown = {
             testing: true,
             reports: true,
           },
+        },
+      },
+    },
+    mtaSts: {
+      domain: "example.test",
+      reports: true,
+      end: {
+        kind: "policy",
+        policy: {
+          mode: "enforce",
+          maxAgeSeconds: 604800,
+          leftOut: ["backup-mail.example.test"],
+          leftOutCount: 1,
         },
       },
     },

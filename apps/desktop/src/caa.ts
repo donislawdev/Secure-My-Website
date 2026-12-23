@@ -85,7 +85,7 @@ function issuersText(issuers: Issuers | null, t: Translate) {
   if (!issuers) return t("caa.anyone");
   if (issuers.names.length === 0) return t("caa.nobody");
   const more = issuers.count - issuers.names.length;
-  const rest = more > 0 ? ` ${fill(t("caa.andMore"), { count: more })}` : "";
+  const rest = more > 0 ? ` ${fill(t("value.andMore"), { count: more })}` : "";
   return issuers.names.join(", ") + rest;
 }
 

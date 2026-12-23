@@ -52,15 +52,6 @@ pub enum MailEnd {
     NotPublic {},
 }
 
-/// The name the answer of [`probe`] is about, so a scan asks once for each.
-pub(crate) fn domain_of(origin: &Url) -> String {
-    if domain_name::is_public(origin) {
-        domain_name::registered(&domain_name::host(origin)).domain
-    } else {
-        domain_name::host(origin)
-    }
-}
-
 /// Asks for the mail records of the domain of `origin`.
 pub(crate) fn probe(origin: &Url) -> Mail {
     let started = Instant::now();
@@ -134,7 +125,7 @@ impl Mail {
 
 /// Text from a record as a saved report may show it: printable, and not longer than
 /// `limit` bytes.
-fn shown(text: &str, limit: usize) -> String {
+pub(crate) fn shown(text: &str, limit: usize) -> String {
     let mut shown: String = text
         .chars()
         .map(|c| if c.is_ascii_graphic() { c } else { '?' })

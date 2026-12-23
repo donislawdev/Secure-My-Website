@@ -13,12 +13,15 @@ pub(crate) mod cors;
 pub(crate) mod csp;
 pub(crate) mod date;
 pub(crate) mod disclosure;
+pub(crate) mod dnssec;
 pub(crate) mod exposed_files;
 mod framing;
 pub(crate) mod integrity_policy;
+pub(crate) mod ipv6;
 pub(crate) mod isolation;
 pub(crate) mod legacy;
 pub(crate) mod mail;
+pub(crate) mod mta_sts;
 mod permissions;
 pub(crate) mod preload_list;
 pub(crate) mod redirect;
@@ -189,7 +192,10 @@ pub(super) fn evaluate_response(
     results.push(redirect::pending(entry));
     results.push(securitytxt::pending(entry));
     results.push(caa::pending(entry));
+    results.push(dnssec::pending());
+    results.push(ipv6::pending());
     results.extend(mail::pending());
+    results.push(mta_sts::pending());
     // Only when the scan asks for them, which replaces these.
     results.push(preload_list::pending());
     results.push(exposed_files::pending());

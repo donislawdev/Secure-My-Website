@@ -90,6 +90,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "the standard library can only look up addresses, not other records",
     ),
     (
+        "crates/header-audit/src/ipv6.rs",
+        "a socket",
+        "tries whether the site accepts a connection over IPv6, and sends nothing over it",
+    ),
+    (
         "crates/header-audit/src/tls.rs",
         "its own certificate check",
         "keeps the dates of a certificate and leaves the verdict to the system",
@@ -167,16 +172,24 @@ fn every_way_out_is_noticed() {
     assert!(ways_out(&[harmless]).is_empty());
 }
 
-/// The engine names of an address, which open nothing.
+/// The names of an address open nothing. Two files do more with the standard library.
 #[test]
-fn the_standard_library_opens_no_connection() {
+fn the_standard_library_opens_a_connection_only_where_it_is_listed() {
     const ADDRESSES: &[&str] = &["IpAddr", "Ipv4Addr", "Ipv6Addr", "SocketAddr"];
+    const MORE: &[(&str, &[&str])] = &[
+        ("/protocol.rs", &["lookup_host"]),
+        // Tries whether the port of the site accepts a connection, and closes it. The
+        // UDP socket only shows the address of this computer, and sends nothing.
+        ("/ipv6.rs", &["TcpStream", "UdpSocket"]),
+    ];
     for source in shipped_rust() {
         for path in ["std::net::", "tokio::net::"] {
             for (at, name) in names_after(&source.text, path) {
-                let lookup = name == "lookup_host" && source.path.ends_with("/protocol.rs");
+                let listed = MORE.iter().any(|(file, names)| {
+                    source.path.ends_with(file) && names.contains(&name.as_str())
+                });
                 assert!(
-                    ADDRESSES.contains(&name.as_str()) || lookup,
+                    ADDRESSES.contains(&name.as_str()) || listed,
                     "{}:{} uses {path}{name}",
                     source.path,
                     line_of(&source.text, at)
@@ -189,8 +202,8 @@ fn the_standard_library_opens_no_connection() {
 const README: &str = "README.md";
 const PROMISE: &str = "## What it sends and what it keeps";
 
-/// Every place that sends an HTTP request, how many it sends from, and the words of the
-/// README that tell people about it.
+/// Every place that sends a request or opens a connection, how many it does it from, and
+/// the words of the README that tell people about it.
 const REQUESTS: &[(&str, usize, &str)] = &[
     ("lib.rs", 1, "`GET` requests to the addresses you enter"),
     (
@@ -209,6 +222,21 @@ const REQUESTS: &[(&str, usize, &str)] = &[
         "naming another site in the `Origin` header",
     ),
     (
+        "cors_probe/preflight.rs",
+        1,
+        "one `OPTIONS` request, the question a browser asks",
+    ),
+    (
+        "mta_sts.rs",
+        1,
+        "one `GET` of `/.well-known/mta-sts.txt` on the `mta-sts` name of the domain",
+    ),
+    (
+        "ipv6.rs",
+        1,
+        "opens a connection to one of them and closes it without sending anything",
+    ),
+    (
         "exposed_files/ask.rs",
         1,
         "Only when you turn on looking for exposed files",
@@ -222,7 +250,7 @@ const REQUESTS: &[(&str, usize, &str)] = &[
     (
         "dns.rs",
         1,
-        "asks the DNS servers this computer is set to use for the CAA records",
+        "asks the DNS servers this computer is set to use for",
     ),
     (
         "preload_list.rs",
@@ -232,10 +260,16 @@ const REQUESTS: &[(&str, usize, &str)] = &[
 ];
 
 fn requests(code: &str) -> usize {
-    [".send()", ".execute(", ".send_request(", "resolver.lookup("]
-        .iter()
-        .map(|name| places(code, name).len())
-        .sum()
+    [
+        ".send()",
+        ".execute(",
+        ".send_request(",
+        "resolver.lookup(",
+        "TcpStream::connect_timeout",
+    ]
+    .iter()
+    .map(|name| places(code, name).len())
+    .sum()
 }
 
 /// A section of a Markdown file as one line, up to the next heading of its level.

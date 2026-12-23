@@ -1,8 +1,8 @@
-https://www.shop.example/
-www.shop.example CAA 0 issue letsencrypt.org; validationmethods=dns-01
-www.shop.example CAA 0 issuewild ;
-www.shop.example CAA 128 tbs unknown
-www.shop.example TXT v=spf1 ip4:192.0.2.0/24 ip6:2001:db8::/32 a mx:mail.shop.example/24//64 include:_spf.mail.example ~all
-_spf.mail.example TXT v=spf1 exists:%{i}._spf.%{d2}.example ptr redirect=_more.mail.example
-_more.mail.example TXT v=spf1 +all
-_dmarc.www.shop.example TXT v=DMARC1; p=quarantine; sp=none; np=reject; t=y; psd=n; adkim=s; rua=mailto:dmarc@shop.example
+https://www.shop.dev/
+www.shop.dev CAA 0 issue letsencrypt.org; validationmethods=dns-01
+www.shop.dev CAA 0 issuewild ;
+www.shop.dev CAA 128 tbs unknown
+www.shop.dev TXT v=spf1 ip4:192.0.2.0/24 ip6:2001:db8::/32 a mx:mail.shop.dev/24//64 include:_spf.mail.dev ~all
+_spf.mail.dev TXT v=spf1 exists:%{i}._spf.%{d2}.example ptr redirect=_more.mail.dev
+_more.mail.dev TXT v=spf1 +all
+_dmarc.www.shop.dev TXT v=DMARC1; p=quarantine; sp=none; np=reject; t=y; psd=n; adkim=s; rua=mailto:dmarc@shop.dev

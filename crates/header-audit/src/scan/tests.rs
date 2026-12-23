@@ -359,6 +359,8 @@ fn the_window_learns_which_address_failed_and_which_one_is_being_checked() {
     let steps = [
         (Step::Http3, serde_json::json!({"kind": "http3"})),
         (Step::Host, serde_json::json!({"kind": "host"})),
+        (Step::Domain, serde_json::json!({"kind": "domain"})),
+        (Step::Ipv6, serde_json::json!({"kind": "ipv6"})),
         (Step::Cors, serde_json::json!({"kind": "cors"})),
         (
             Step::ExposedFiles {

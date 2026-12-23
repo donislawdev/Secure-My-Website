@@ -6,6 +6,48 @@ Notable changes to Secure My Website, newest first. The format follows
 
 ## [Unreleased]
 
+Three new checks, twenty-seven in all: whether mail to the domain has to be encrypted, whether its
+DNS is signed and whether the site works over IPv6. The CORS check now also asks whether other sites
+may send changes to yours.
+
+### Breaking changes
+
+- Reports saved by 0.4.0 or earlier do not open in this version, in the window or with `--report`,
+  `--compare` and `--baseline`, because they have no results for the new checks. If you use
+  `--baseline` in CI, save a new report with this version first, or the command ends with `2`.
+- The new checks can add warnings to a scan of a site that did not change, so a CI job that ended
+  with `0` may now end with `1`. Fix them, accept them in the project file, or save a new baseline.
+- For an `https://` address, the program now also sends one `OPTIONS` request. For every address it
+  also contacts the `mta-sts` name of the domain, such as `mta-sts.example.com`, when its DNS has an
+  MTA-STS record, and tries a connection over IPv6 when your computer has it. Allow these if a
+  firewall limits what the program may reach.
+
+### Added
+
+- Encrypted mail (MTA-STS), a new check: whether the domain of the site tells other mail servers to
+  deliver mail to it only encrypted. It tells you when the policy leaves out one of your mail
+  servers, which then gets no mail from senders that follow it, when senders cannot use the record or
+  the file, and when the policy is still in test mode.
+- Signed DNS (DNSSEC), a new check: whether forged DNS answers about the domain can be told apart. It
+  tells you when the domain above yours names a key you do not have. Your site then does not open for
+  people whose DNS servers check signatures.
+- Access over IPv6, a new check: whether the site has an IPv6 address and, when your computer has IPv6
+  itself, whether the site accepts connections there. It tells you when the address is one nobody can
+  reach from the internet, which can make the site open slowly.
+- Cross-origin access (CORS) now asks the question a browser asks before a page of another site sends
+  something a form cannot, such as JSON or a `DELETE` request. It tells you when any site may do that,
+  and warns when it may do it with the visitor's cookies.
+
+### Changed
+
+- While it scans, the window and the command line name the new steps, and the notes in the form say how
+  long an address takes when its servers do not answer.
+
+### Fixed
+
+- After a site answers 429 (too many requests), the CORS check sends nothing more, also when that
+  answer lets the asking site in.
+
 ## [0.4.0] - 2026-12-23
 
 Four new checks, twenty-four in all. Three of them ask the DNS servers your computer uses who may

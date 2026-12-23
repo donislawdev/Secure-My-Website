@@ -113,8 +113,11 @@ fn missing_evidence_and_non_html_take_precedence_over_configuration_advice() {
                     | "redirect"
                     | "securitytxt"
                     | "caa"
+                    | "dnssec"
+                    | "ipv6"
                     | "spf"
                     | "dmarc"
+                    | "mtasts"
                     | "preloadlist"
                     | "exposedfiles"
             )

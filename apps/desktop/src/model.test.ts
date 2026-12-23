@@ -43,6 +43,7 @@ import "./isolation.test.ts";
 import "./language.test.ts";
 import "./scan.test.ts";
 import "./progress.test.ts";
+import "./domainChecks.test.ts";
 import "./pages.test.ts";
 import "./audit/summary.test.ts";
 import "./audit/requestNote.test.ts";
@@ -625,7 +626,7 @@ test("CAA records are checked and say who may issue each kind of certificate", (
     };
     assert.deepEqual(rows(found({})), [
       ["caa.domain", "shop.test"],
-      ["caa.issue", `ca.test ${t("caa.andMore").replace("{count}", "3")}`],
+      ["caa.issue", `ca.test ${t("value.andMore").replace("{count}", "3")}`],
       ["caa.wildcard", t("caa.nobody")],
       ["caa.conditions", t("caa.conditionsValue")],
       ["caa.unreadable", "2"],

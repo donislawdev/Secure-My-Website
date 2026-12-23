@@ -28,7 +28,8 @@ test("each step of a scan has its line in both languages", () => {
     { kind: "page" },
     { kind: "http3" },
     { kind: "host" },
-    { kind: "mail" },
+    { kind: "domain" },
+    { kind: "ipv6" },
     { kind: "preloadList" },
     { kind: "cors" },
     { kind: "exposedFiles", place: "https://shop.test/app/", sent: 34, total: 72 },
@@ -44,8 +45,10 @@ test("each step of a scan has its line in both languages", () => {
       assert.doesNotMatch(line, /\{\w+\}/, language);
     }
     assert.equal(new Set(lines).size, steps.length, language);
-    assert.match(lines[6] ?? "", /https:\/\/shop\.test\/app\/.*34.*72/, language);
-    assert.match(lines[7] ?? "", /1.*5/, language);
+    const lineOf = (kind: ScanStep["kind"]) =>
+      lines[steps.findIndex((step) => step.kind === kind)] ?? "";
+    assert.match(lineOf("exposedFiles"), /https:\/\/shop\.test\/app\/.*34.*72/, language);
+    assert.match(lineOf("listings"), /1.*5/, language);
   }
   // A step a newer engine sends says nothing rather than something wrong.
   const unknown = { kind: "dns" } as unknown as ScanStep;

@@ -13,8 +13,10 @@ export function stepText(step: ScanStep, t: Translate): string | null {
       return t("step.http3");
     case "host":
       return t("step.host");
-    case "mail":
-      return t("step.mail");
+    case "domain":
+      return t("step.domain");
+    case "ipv6":
+      return t("step.ipv6");
     case "preloadList":
       return t("step.preloadList");
     case "cors":

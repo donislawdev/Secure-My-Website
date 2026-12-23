@@ -937,7 +937,10 @@
           }
         }
       ],
-      "folder": { "kind": "stopped", "path": "/app/" },
+      "folder": {
+        "kind": "stopped",
+        "path": "/app/"
+      },
       "listings": {
         "kind": "asked",
         "paths": [
@@ -1145,6 +1148,20 @@
       "guidanceKey": "guidance.caaEnteredHttp"
     },
     {
+      "id": "dnssec",
+      "status": "notApplicable",
+      "titleKey": "check.dnssec",
+      "detailKey": "detail.dnssecNotPublic",
+      "guidanceKey": "guidance.dnssecNotPublic"
+    },
+    {
+      "id": "ipv6",
+      "status": "notApplicable",
+      "titleKey": "check.ipv6",
+      "detailKey": "detail.ipv6NoName",
+      "guidanceKey": "guidance.ipv6NoName"
+    },
+    {
       "id": "spf",
       "status": "notApplicable",
       "titleKey": "check.spf",
@@ -1155,6 +1172,13 @@
       "id": "dmarc",
       "status": "notApplicable",
       "titleKey": "check.dmarc",
+      "detailKey": "detail.mailNotPublic",
+      "guidanceKey": "guidance.mailNotPublic"
+    },
+    {
+      "id": "mtasts",
+      "status": "notApplicable",
+      "titleKey": "check.mtasts",
       "detailKey": "detail.mailNotPublic",
       "guidanceKey": "guidance.mailNotPublic"
     },

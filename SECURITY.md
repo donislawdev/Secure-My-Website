@@ -47,8 +47,13 @@ follows up to five redirects within the same site, or from `http://` to `https:/
 It sends one `HEAD` request to `/` over HTTP/3 only when you turn that check on, and reads
 `robots.txt` and the sitemaps of the same site only when you ask it to find pages. For an `https://`
 address it also asks the DNS servers this computer is set to use which certificate authorities may
-issue certificates for the host, and for every address it asks them for the SPF and DMARC records of
-its domain. It asks `https://hstspreload.org` whether a host is on the HSTS preload list only when
+issue certificates for the host, and it asks the site which other sites may read its answers, with
+up to four more `GET` requests and one `OPTIONS` request, none with a token. For every address it
+asks the same DNS servers about the mail servers and mail records of its domain, the DNSSEC keys of
+the domain and the IPv6 addresses of the host. When the domain has an MTA-STS record, it downloads
+the policy from `https://mta-sts.` followed by the domain, and when this computer has IPv6, it opens
+a connection to an IPv6 address of the host and closes it without sending anything. It asks
+`https://hstspreload.org` whether a host is on the HSTS preload list only when
 you turn that on for a scan, and sends it only the name of the host. There is no telemetry, no update check and no account. The GitHub
 and Donate buttons in the window hand your browser one of two fixed addresses,
 `https://github.com/donislawdev/Secure-My-Website` or `https://donislawdev.com/support/`, when you

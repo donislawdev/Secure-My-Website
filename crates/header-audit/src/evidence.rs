@@ -117,8 +117,11 @@ impl ObservedSettings {
             "reporting" => rows_of(self.reporting.as_ref(), |r| r.display_rows(language)),
             "securitytxt" => rows_of(self.security_txt.as_ref(), |s| s.display_rows(language)),
             "caa" => rows_of(self.caa.as_ref(), |c| c.display_rows(language)),
+            "dnssec" => rows_of(self.dnssec.as_ref(), |d| d.display_rows(language)),
+            "ipv6" => rows_of(self.ipv6.as_ref(), |i| i.display_rows(language)),
             "spf" => rows_of(self.mail.as_ref(), |m| m.spf_rows(language)),
             "dmarc" => rows_of(self.mail.as_ref(), |m| m.dmarc_rows(language)),
+            "mtasts" => rows_of(self.mta_sts.as_ref(), |m| m.display_rows(language)),
             "preloadlist" => rows_of(self.preload_list.as_ref(), |l| l.display_rows(language)),
             _ => Vec::new(),
         }

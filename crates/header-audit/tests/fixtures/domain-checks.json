@@ -1,0 +1,1154 @@
+{
+  "mtaSts": [
+    {
+      "name": "every mail server named",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": [],
+            "leftOutCount": 0
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        ["mtaSts.mode", "Mail is not delivered (enforce)"],
+        ["mtaSts.lifetime", "604800 s (7 d)"],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "more mail servers left out than a report names",
+      "value": {
+        "domain": "shop.dev",
+        "reports": false,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "testing",
+            "maxAgeSeconds": 86399,
+            "leftOut": [
+              "mx1.other.dev",
+              "mx2.other.dev",
+              "mx3.other.dev",
+              "mx4.other.dev",
+              "mx5.other.dev"
+            ],
+            "leftOutCount": 7
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        ["mtaSts.mode", "Mail is delivered and the problem reported (testing)"],
+        ["mtaSts.lifetime", "86399 s (0 d)"],
+        [
+          "mtaSts.leftOut",
+          "mx1.other.dev, mx2.other.dev, mx3.other.dev, mx4.other.dev, mx5.other.dev and 2 more"
+        ],
+        ["mtaSts.reports", "The domain does not ask for them"]
+      ]
+    },
+    {
+      "name": "a policy switched off",
+      "value": {
+        "domain": "shop.dev",
+        "reports": null,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "none",
+            "maxAgeSeconds": 604800,
+            "leftOut": [],
+            "leftOutCount": 0
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        ["mtaSts.mode", "Mail is delivered, the policy is switched off (none)"],
+        ["mtaSts.lifetime", "604800 s (7 d)"]
+      ]
+    },
+    {
+      "name": "no answer for the file",
+      "value": {
+        "domain": "shop.dev",
+        "reports": null,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        [
+          "mtaSts.problem",
+          "The request exceeded the 15-second time limit. Check the address and try again."
+        ]
+      ]
+    },
+    {
+      "name": "another status",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "status",
+            "status": 404
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        [
+          "mtaSts.problem",
+          "The server answered HTTP 404. Senders accept only 200 and follow no redirect."
+        ],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "another type",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "notText"
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        ["mtaSts.problem", "The file is not sent as text/plain."],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "a large file",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "tooLarge"
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        ["mtaSts.problem", "The file is larger than 64 KB, so senders may refuse it."],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "a file without a lifetime",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "field",
+            "field": "maxAge"
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.file", "https://mta-sts.shop.dev/.well-known/mta-sts.txt"],
+        ["mtaSts.problem", "The field max_age is missing or has a value senders cannot read."],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "two records",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badRecord",
+          "problem": {
+            "kind": "several",
+            "count": 2
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.problem", "The domain has 2 MTA-STS records. Only one is allowed."],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "a record nobody reads",
+      "value": {
+        "domain": "shop.dev",
+        "reports": false,
+        "end": {
+          "kind": "badRecord",
+          "problem": {
+            "kind": "unreadable"
+          }
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        [
+          "mtaSts.problem",
+          "The record does not start with v=STSv1; or its id is not made of 1 to 32 letters and digits."
+        ],
+        ["mtaSts.reports", "The domain does not ask for them"]
+      ]
+    },
+    {
+      "name": "no policy",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "missing"
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.dev"],
+        ["mtaSts.reports", "The domain asks for them"]
+      ]
+    },
+    {
+      "name": "no mail server",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "noMail"
+        }
+      },
+      "rows": [["mail.domain", "shop.dev"]]
+    },
+    {
+      "name": "no answer",
+      "value": {
+        "domain": "shop.dev",
+        "reports": null,
+        "end": {
+          "kind": "noAnswer"
+        }
+      },
+      "rows": [["mail.domain", "shop.dev"]]
+    },
+    {
+      "name": "a shared name",
+      "value": {
+        "domain": "shop.github.io",
+        "reports": false,
+        "end": {
+          "kind": "shared",
+          "suffix": "github.io"
+        }
+      },
+      "rows": [
+        ["mail.domain", "shop.github.io"],
+        ["mail.suffix", "github.io"]
+      ]
+    },
+    {
+      "name": "a private name",
+      "value": {
+        "domain": "[::1]",
+        "reports": null,
+        "end": {
+          "kind": "notPublic"
+        }
+      },
+      "rows": []
+    },
+    {
+      "name": "a count without a name",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": [],
+            "leftOutCount": 1
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "fewer than the names",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": ["mx1.other.dev", "mx2.other.dev"],
+            "leftOutCount": 1
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "names left away without a need",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": ["mx1.other.dev", "mx2.other.dev"],
+            "leftOutCount": 3
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "too many names",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": [
+              "mx1.other.dev",
+              "mx2.other.dev",
+              "mx3.other.dev",
+              "mx4.other.dev",
+              "mx5.other.dev",
+              "mx6.other.dev"
+            ],
+            "leftOutCount": 6
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a name with a space",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": ["a b"],
+            "leftOutCount": 1
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "servers left out of a policy switched off",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "none",
+            "maxAgeSeconds": 604800,
+            "leftOut": ["mx1.other.dev"],
+            "leftOutCount": 1
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an unknown mode",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "report",
+            "maxAgeSeconds": 604800,
+            "leftOut": [],
+            "leftOutCount": 0
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a lifetime of eleven digits",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 10000000000,
+            "leftOut": [],
+            "leftOutCount": 0
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a negative lifetime",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": -1,
+            "leftOut": [],
+            "leftOutCount": 0
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a policy with an account",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "policy",
+          "policy": {
+            "mode": "enforce",
+            "maxAgeSeconds": 604800,
+            "leftOut": [],
+            "leftOutCount": 0,
+            "account": "1"
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a good status as a problem",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "status",
+            "status": 200
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a status out of range",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "status",
+            "status": 99
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a failure with another key",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "failed",
+            "key": "detail.csp"
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an unknown field name",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "field",
+            "field": "id"
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an unknown problem",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badFile",
+          "problem": {
+            "kind": "redirect"
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "one record as several",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badRecord",
+          "problem": {
+            "kind": "several",
+            "count": 1
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a problem with more in it",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "badRecord",
+          "problem": {
+            "kind": "unreadable",
+            "record": "v=STSv1"
+          }
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a suffix that is not above the name",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "shared",
+          "suffix": "github.io"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "reports of a private name",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "notPublic"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to a missing policy",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "missing",
+          "policy": 1
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "no name",
+      "value": {
+        "domain": "",
+        "reports": true,
+        "end": {
+          "kind": "missing"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to the name",
+      "value": {
+        "domain": "shop.dev",
+        "reports": true,
+        "end": {
+          "kind": "missing"
+        },
+        "id": "1"
+      },
+      "rows": null
+    }
+  ],
+  "dnssec": [
+    {
+      "name": "a confirmed key",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [60485],
+          "own": [257, 60485],
+          "matches": true
+        }
+      },
+      "rows": [
+        ["dnssec.domain", "shop.dev"],
+        ["dnssec.parent", "60485"],
+        ["dnssec.own", "257, 60485"]
+      ]
+    },
+    {
+      "name": "the same number with another algorithm",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "matches": false
+        }
+      },
+      "rows": [
+        ["dnssec.domain", "shop.dev"],
+        ["dnssec.parent", "7"],
+        ["dnssec.own", "7"]
+      ]
+    },
+    {
+      "name": "an unsigned domain",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [],
+          "own": [],
+          "matches": false
+        }
+      },
+      "rows": [
+        ["dnssec.domain", "shop.dev"],
+        ["dnssec.parent", "None"],
+        ["dnssec.own", "None"]
+      ]
+    },
+    {
+      "name": "no answers",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": null,
+          "own": null,
+          "matches": false
+        }
+      },
+      "rows": [
+        ["dnssec.domain", "shop.dev"],
+        ["dnssec.parent", "No answer from the DNS servers"],
+        ["dnssec.own", "No answer from the DNS servers"]
+      ]
+    },
+    {
+      "name": "a shared name",
+      "value": {
+        "domain": "shop.github.io",
+        "end": {
+          "kind": "shared",
+          "suffix": "github.io"
+        }
+      },
+      "rows": [
+        ["dnssec.domain", "shop.github.io"],
+        ["dnssec.suffix", "github.io"]
+      ]
+    },
+    {
+      "name": "an address",
+      "value": {
+        "domain": "192.0.2.7",
+        "end": {
+          "kind": "notPublic"
+        }
+      },
+      "rows": []
+    },
+    {
+      "name": "a match with nothing",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [],
+          "matches": true
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a match without an answer",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": null,
+          "own": [7],
+          "matches": true
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "keys out of order",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [9, 7],
+          "own": [],
+          "matches": false
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a key twice",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7, 7],
+          "own": [],
+          "matches": false
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "too many keys",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "own": [],
+          "matches": false
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a key number over 16 bits",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [65536],
+          "own": [],
+          "matches": false
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a negative key number",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [-1],
+          "own": [],
+          "matches": false
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a match as a word",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "matches": "yes"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to the keys",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "asked",
+          "parent": [7],
+          "own": [7],
+          "matches": true,
+          "digest": "ab"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "a suffix that is not above the name",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "shared",
+          "suffix": "github.io"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to a private name",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "notPublic",
+          "more": 1
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an unknown end",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "found"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "no name",
+      "value": {
+        "domain": "",
+        "end": {
+          "kind": "notPublic"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to the name",
+      "value": {
+        "domain": "shop.dev",
+        "end": {
+          "kind": "notPublic"
+        },
+        "ttl": 1
+      },
+      "rows": null
+    }
+  ],
+  "ipv6": [
+    {
+      "name": "an address that accepts connections",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["2606:4700::1"],
+          "count": 1,
+          "connection": "accepted"
+        }
+      },
+      "rows": [
+        ["ipv6.host", "shop.dev"],
+        ["ipv6.addresses", "2606:4700::1"],
+        ["ipv6.connection", "Accepted"]
+      ]
+    },
+    {
+      "name": "more addresses than a report keeps",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": [
+            "2606:4700::1",
+            "2606:4700::2",
+            "2606:4700::3",
+            "2606:4700::4",
+            "2606:4700::5"
+          ],
+          "count": 8,
+          "connection": "failed"
+        }
+      },
+      "rows": [
+        ["ipv6.host", "shop.dev"],
+        [
+          "ipv6.addresses",
+          "2606:4700::1, 2606:4700::2, 2606:4700::3, 2606:4700::4, 2606:4700::5 and 3 more"
+        ],
+        ["ipv6.connection", "Not accepted within a few seconds"]
+      ]
+    },
+    {
+      "name": "a private address",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["fd00::1"],
+          "count": 1,
+          "connection": "notTried"
+        }
+      },
+      "rows": [
+        ["ipv6.host", "shop.dev"],
+        ["ipv6.addresses", "fd00::1"],
+        ["ipv6.connection", "Not tried"]
+      ]
+    },
+    {
+      "name": "no address",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "missing"
+        }
+      },
+      "rows": [["ipv6.host", "shop.dev"]]
+    },
+    {
+      "name": "no answer",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "noAnswer"
+        }
+      },
+      "rows": [["ipv6.host", "shop.dev"]]
+    },
+    {
+      "name": "a private name",
+      "value": {
+        "host": "intranet",
+        "end": {
+          "kind": "notPublic"
+        }
+      },
+      "rows": []
+    },
+    {
+      "name": "found without an address",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": [],
+          "count": 0,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "fewer than the addresses",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["2606:4700::1", "2606:4700::2"],
+          "count": 1,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "addresses left away without a need",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["2606:4700::1", "2606:4700::2"],
+          "count": 3,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "too many addresses",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": [
+            "2606:4700::1",
+            "2606:4700::2",
+            "2606:4700::3",
+            "2606:4700::4",
+            "2606:4700::5",
+            "2606:4700::6"
+          ],
+          "count": 6,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an IPv4 address",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["192.0.2.1"],
+          "count": 1,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an address in brackets",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["[2606:4700::1]"],
+          "count": 1,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an address with a zone",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["fe80::1%eth0"],
+          "count": 1,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "words for an address",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["shop.dev"],
+          "count": 1,
+          "connection": "accepted"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "an unknown connection",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["2606:4700::1"],
+          "count": 1,
+          "connection": "open"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to the addresses",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "found",
+          "addresses": ["2606:4700::1"],
+          "count": 1,
+          "connection": "accepted",
+          "port": 443
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to no address",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "missing",
+          "addresses": []
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "no name",
+      "value": {
+        "host": "",
+        "end": {
+          "kind": "missing"
+        }
+      },
+      "rows": null
+    },
+    {
+      "name": "more next to the name",
+      "value": {
+        "host": "shop.dev",
+        "end": {
+          "kind": "missing"
+        },
+        "port": 443
+      },
+      "rows": null
+    }
+  ]
+}

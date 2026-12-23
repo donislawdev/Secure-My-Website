@@ -108,8 +108,11 @@ fn foreign_port_redirect_is_not_visited_and_does_not_claim_page_results() {
                         | "redirect"
                         | "securitytxt"
                         | "caa"
+                        | "dnssec"
+                        | "ipv6"
                         | "spf"
                         | "dmarc"
+                        | "mtasts"
                         | "preloadlist"
                         | "exposedfiles"
                 )

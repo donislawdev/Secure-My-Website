@@ -190,7 +190,7 @@ function originRow(key: string, origins: string[], count: number, t: Translate):
   if (origins.length === 0) return [];
   const more = count - origins.length;
   const shown = origins.join(", ");
-  const rest = more > 0 ? ` ${fill(t("cspLoad.andMore"), { count: more })}` : "";
+  const rest = more > 0 ? ` ${fill(t("value.andMore"), { count: more })}` : "";
   return [factRow(key, shown + rest, t)];
 }
 

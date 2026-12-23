@@ -5,12 +5,16 @@
 //! and without following redirects, each with a different Origin. Only
 //! Access-Control-Allow-Origin, Access-Control-Allow-Credentials and Vary are read,
 //! never the body. A server that allows the first, unrelated site allows any site,
-//! so the other requests are not sent, and neither are they after a 429.
+//! so the other requests are not sent, and neither are they after a 429. The question
+//! whether that site may also send changes (`preflight`) comes last.
+
+pub mod preflight;
 
 use crate::{
     ACCEPT, AuditError, DEADLINE, client_builder, rules::cors::supported_origin, text::Language,
     tls, transport_error, validate_headers,
 };
+use preflight::Preflight;
 use reqwest::{Url, blocking::Client, header::HeaderMap};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
@@ -39,6 +43,10 @@ pub enum CorsTest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CorsProbe {
     pub answers: Vec<CorsAnswer>,
+    /// Whether an unrelated site may send changes. None when the site asked to slow
+    /// down before, or no request could be sent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preflight: Option<Preflight>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,8 +107,17 @@ pub(crate) fn probe(target: &Url) -> CorsProbe {
                     },
                 })
                 .collect(),
+            preflight: None,
         },
     }
+}
+
+/// The status of a site that asks for fewer requests, so nothing more is sent.
+const SLOW_DOWN: u16 = 429;
+
+/// A status that sends a browser to another address.
+const fn is_redirect(status: u16) -> bool {
+    matches!(status, 301 | 302 | 303 | 307 | 308)
 }
 
 /// [`probe`] with any client and address, so tests can use a local port.
@@ -117,8 +134,7 @@ fn ask_all(client: &Client, target: &Url) -> CorsProbe {
                 },
             ),
         };
-        let stop = (test == CorsTest::OtherSite && result.allows())
-            || result == CorsResult::RateLimited {};
+        let stop = (test == CorsTest::OtherSite && result.allows()) || status == Some(SLOW_DOWN);
         answers.push(CorsAnswer {
             test,
             origin,
@@ -129,7 +145,13 @@ fn ask_all(client: &Client, target: &Url) -> CorsProbe {
             break;
         }
     }
-    CorsProbe { answers }
+    let slow_down = answers
+        .last()
+        .is_some_and(|answer| answer.status == Some(SLOW_DOWN));
+    CorsProbe {
+        answers,
+        preflight: (!slow_down).then(|| preflight::ask(client, target, started)),
+    }
 }
 
 /// The Origin values for `target`, in order. No look-alike name for an IPv6
@@ -178,12 +200,12 @@ fn ask(
         .map_err(transport_error)?;
     validate_headers(response.headers())?;
     let status = response.status().as_u16();
-    if matches!(status, 301 | 302 | 303 | 307 | 308) {
+    if is_redirect(status) {
         return Ok((status, CorsResult::Redirect {}));
     }
     let result = read(response.headers(), origin);
     // A rate limit page rarely carries CORS headers, so a refusal there means nothing.
-    if status == 429 && !result.allows() {
+    if status == SLOW_DOWN && !result.allows() {
         return Ok((status, CorsResult::RateLimited {}));
     }
     Ok((status, result))
@@ -231,11 +253,10 @@ impl CorsResult {
 }
 
 impl CorsProbe {
-    /// One row for each request, then a row for the requests not sent.
+    /// One row for each request, with a row for the requests not sent.
     pub(crate) fn display_rows(&self, language: Language) -> Vec<(&'static str, String)> {
-        let fill = |key: &str, values: &[(&str, String)]| {
-            crate::text::fill(language.text(key), &values.iter().cloned().collect())
-        };
+        let fill =
+            |key: &str, values: &[(&str, String)]| language.filled(key, values.iter().cloned());
         let mut rows = Vec::new();
         for answer in &self.answers {
             let label = match answer.test {
@@ -294,23 +315,19 @@ impl CorsProbe {
             Some(last) if self.answers.len() == 1 && last.result.allows() => {
                 Some("corsProbe.restNotSent")
             }
-            // The http:// test is always the last one sent.
-            Some(last)
-                if matches!(last.result, CorsResult::RateLimited {})
-                    && last.test != CorsTest::Http =>
-            {
-                Some("corsProbe.restRateLimited")
-            }
+            // The preflight comes after all of them, so something was always left.
+            Some(last) if last.status == Some(SLOW_DOWN) => Some("corsProbe.restRateLimited"),
             _ => None,
         };
         if let Some(key) = rest {
             rows.push(("corsProbe.rest", language.text(key).to_owned()));
         }
+        rows.extend(self.preflight.as_ref().map(|asked| asked.row(language)));
         rows
     }
 
     /// A probe this audit can produce: the tests in order, each with its own kind
-    /// of origin, and nothing after an unrelated site was allowed or after a 429.
+    /// of origin, no other GET after an unrelated site was allowed and nothing after a 429.
     pub(crate) fn valid(&self) -> bool {
         let Some(first) = self.answers.first() else {
             return false;
@@ -323,8 +340,15 @@ impl CorsProbe {
             && (!first.result.allows() || self.answers.len() == 1)
             && self.answers[..self.answers.len() - 1]
                 .iter()
-                .all(|answer| answer.result != CorsResult::RateLimited {})
+                .all(|answer| answer.status != Some(SLOW_DOWN))
             && self.answers.iter().all(CorsAnswer::valid)
+            && self.preflight.as_ref().is_none_or(|asked| {
+                asked.valid()
+                    && self
+                        .answers
+                        .last()
+                        .is_some_and(|last| last.status != Some(SLOW_DOWN))
+            })
     }
 }
 
@@ -345,12 +369,10 @@ impl CorsAnswer {
                 crate::text::resource_key(key, "error.").is_some()
             }
             (CorsResult::Failed { .. }, Some(_)) | (_, None) => false,
-            (CorsResult::Redirect {}, Some(code)) => matches!(code, 301 | 302 | 303 | 307 | 308),
-            (CorsResult::RateLimited {}, Some(code)) => code == 429,
-            (CorsResult::NotAllowed {}, Some(429)) => false,
-            (_, Some(code)) => {
-                (100..=599).contains(&code) && !matches!(code, 301 | 302 | 303 | 307 | 308)
-            }
+            (CorsResult::Redirect {}, Some(code)) => is_redirect(code),
+            (CorsResult::RateLimited {}, Some(code)) => code == SLOW_DOWN,
+            (CorsResult::NotAllowed {}, Some(SLOW_DOWN)) => false,
+            (_, Some(code)) => (100..=599).contains(&code) && !is_redirect(code),
         };
         origin && status
     }

@@ -91,6 +91,16 @@ pub(crate) fn registered(host: &str) -> Registered {
     }
 }
 
+/// The name the checks of a registered domain are about, so a scan asks once for each.
+pub(crate) fn domain_of(origin: &Url) -> String {
+    let host = host(origin);
+    if is_public(origin) {
+        registered(&host).domain
+    } else {
+        host
+    }
+}
+
 pub(crate) fn is_label(text: &str) -> bool {
     !text.is_empty()
         && !text.starts_with('-')

@@ -12,6 +12,7 @@ mod checks;
 pub mod comparison;
 pub mod cors_probe;
 mod dns;
+pub mod dnssec;
 mod domain_name;
 pub mod evidence;
 pub mod export;
@@ -21,7 +22,9 @@ pub mod files;
 pub mod fuzzing;
 pub mod http_entry;
 pub mod import;
+pub mod ipv6;
 pub mod mail;
+pub mod mta_sts;
 pub mod page;
 pub mod pages;
 pub mod preload_list;
@@ -33,6 +36,7 @@ pub mod project;
 pub mod protocol;
 pub mod render;
 mod rules;
+mod saved;
 pub mod scan;
 mod status_marks;
 pub mod text;
@@ -164,9 +168,18 @@ pub struct ObservedSettings {
     /// Who may issue certificates for the host, for an https address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caa: Option<caa::Caa>,
+    /// The keys of the domain, for an address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dnssec: Option<dnssec::Dnssec>,
+    /// The IPv6 addresses of the host, for an address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ipv6: Option<ipv6::Ipv6>,
     /// The SPF and DMARC records of the domain, for an address in a scan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mail: Option<mail::Mail>,
+    /// Whether mail to the domain has to be encrypted, for an address in a scan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mta_sts: Option<mta_sts::MtaSts>,
     /// Whether the host is on the HSTS preload list. Only when the scan was asked to
     /// ask about it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -370,7 +383,8 @@ pub fn inspect(
             http3: probe_http3
                 .then_some(&mut probe as &mut dyn FnMut(&str) -> protocol::Http3Probe),
             host: Some(&mut host_checks),
-            mail: Some(&mut mail::probe),
+            domain: Some(&mut domain_checks),
+            ipv6: Some(&mut ipv6::probe),
             preload_list: None,
             cors: Some(&mut cors_probe::probe),
             exposed_files: None,
@@ -386,8 +400,10 @@ pub(crate) struct Probes<'a> {
     pub(crate) http3: Option<&'a mut dyn FnMut(&str) -> protocol::Http3Probe>,
     /// The checks of an https host.
     pub(crate) host: Option<&'a mut dyn FnMut(&Url) -> HostChecks>,
-    /// The mail records of the domain of an origin.
-    pub(crate) mail: Option<&'a mut dyn FnMut(&Url) -> mail::Mail>,
+    /// The checks of the registered domain of an origin.
+    pub(crate) domain: Option<&'a mut dyn FnMut(&Url) -> DomainChecks>,
+    /// The IPv6 addresses of the host of an origin.
+    pub(crate) ipv6: Option<&'a mut dyn FnMut(&Url) -> ipv6::Ipv6>,
     /// Asks the keeper of the HSTS preload list about the host of an origin.
     pub(crate) preload_list: Option<&'a mut dyn FnMut(&Url) -> preload_list::PreloadList>,
     /// Asks the https address the audit ended on as other sites.
@@ -427,6 +443,53 @@ pub(crate) fn host_checks(origin: &Url) -> HostChecks {
     }
 }
 
+/// The checks about the domain somebody registered, once per domain.
+#[derive(Clone)]
+pub(crate) struct DomainChecks {
+    pub(crate) mail: mail::Mail,
+    pub(crate) mta_sts: mta_sts::MtaSts,
+    pub(crate) dnssec: dnssec::Dnssec,
+}
+
+/// Asks about the domain of `origin`. The checks run side by side, so DNS servers that
+/// stay silent cost the time of one of them.
+pub(crate) fn domain_checks(origin: &Url) -> DomainChecks {
+    std::thread::scope(|scope| {
+        let mail = scope.spawn(|| mail::probe(origin));
+        let mta_sts = scope.spawn(|| mta_sts::probe(origin));
+        let dnssec = dnssec::probe(origin);
+        DomainChecks {
+            mail: mail.join().unwrap_or_else(|e| std::panic::resume_unwind(e)),
+            mta_sts: mta_sts
+                .join()
+                .unwrap_or_else(|e| std::panic::resume_unwind(e)),
+            dnssec,
+        }
+    })
+}
+
+impl HostChecks {
+    fn apply(self, audit: &mut Report) {
+        rules::redirect::apply(&mut audit.findings, &self.http_entry);
+        rules::securitytxt::apply(&mut audit.findings, &self.security_txt);
+        rules::caa::apply(&mut audit.findings, &self.caa);
+        audit.settings.http_entry = Some(self.http_entry);
+        audit.settings.security_txt = Some(self.security_txt);
+        audit.settings.caa = Some(self.caa);
+    }
+}
+
+impl DomainChecks {
+    fn apply(self, audit: &mut Report) {
+        rules::mail::apply(&mut audit.findings, &self.mail);
+        rules::mta_sts::apply(&mut audit.findings, &self.mta_sts);
+        rules::dnssec::apply(&mut audit.findings, &self.dnssec);
+        audit.settings.mail = Some(self.mail);
+        audit.settings.mta_sts = Some(self.mta_sts);
+        audit.settings.dnssec = Some(self.dnssec);
+    }
+}
+
 /// One audit, with the other requests of `probes`.
 pub(crate) fn inspect_with(
     input: &str,
@@ -436,7 +499,8 @@ pub(crate) fn inspect_with(
     let Probes {
         http3: mut probe,
         host: entry_check,
-        mail: mail_check,
+        domain: domain_check,
+        ipv6: ipv6_check,
         preload_list: list_check,
         cors: cors_check,
         exposed_files,
@@ -470,22 +534,22 @@ pub(crate) fn inspect_with(
         && origin.scheme() == "https"
     {
         step(scan::Step::Host);
-        let checks = check(origin);
-        rules::redirect::apply(&mut audit.findings, &checks.http_entry);
-        rules::securitytxt::apply(&mut audit.findings, &checks.security_txt);
-        rules::caa::apply(&mut audit.findings, &checks.caa);
-        audit.settings.http_entry = Some(checks.http_entry);
-        audit.settings.security_txt = Some(checks.security_txt);
-        audit.settings.caa = Some(checks.caa);
+        check(origin).apply(&mut audit);
     }
-    // Mail and the list are about the name, whether or not the page came over https.
-    if let Some(check) = mail_check
+    // These and the list are about the name, whether or not the page came over https.
+    if let Some(check) = domain_check
         && let Some(origin) = &origin
     {
-        step(scan::Step::Mail);
-        let mail = check(origin);
-        rules::mail::apply(&mut audit.findings, &mail);
-        audit.settings.mail = Some(mail);
+        step(scan::Step::Domain);
+        check(origin).apply(&mut audit);
+    }
+    if let Some(check) = ipv6_check
+        && let Some(origin) = &origin
+    {
+        step(scan::Step::Ipv6);
+        let found = check(origin);
+        rules::ipv6::apply(&mut audit.findings, &found);
+        audit.settings.ipv6 = Some(found);
     }
     // After the host checks, which settle the HSTS result this one reads.
     if let Some(check) = list_check

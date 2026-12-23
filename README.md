@@ -45,14 +45,15 @@ wonders whether their site sends HSTS finds out it exists.
 - **Explain every result to someone who sees it for the first time** - what it means for your
   visitors, what could go wrong and what to do. The exact directives, the certificate and the rest
   of the technical details wait one click away.
-- **Twenty-four checks** - HTTPS and the certificate, with a warning before it expires, the redirect
+- **Twenty-seven checks** - HTTPS and the certificate, with a warning before it expires, the redirect
   from http://, HSTS, Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, frame
   protection, Permissions-Policy, CORS, cross-origin isolation, outdated headers, mixed content, the
   integrity of scripts from other hosts, whether the CSP blocks what the page loads, violation
   reporting, cookies, headers that name your server software, response caching, security.txt, who
-  may issue certificates for the site, and who may send mail in the name of its domain (SPF and
-  DMARC). When you turn them on, also whether the site is on the HSTS preload list, and files that
-  should never be public, such as `/.env` and `/.git/HEAD`.
+  may issue certificates for the site, whether the DNS of its domain is signed (DNSSEC), whether the
+  site works over IPv6, who may send mail in the name of its domain (SPF and DMARC), and whether
+  mail to it has to be encrypted (MTA-STS). When you turn them on, also whether the site is on the
+  HSTS preload list, and files that should never be public, such as `/.env` and `/.git/HEAD`.
   [What each one looks at](#what-it-checks).
 - **Find files left in public, when you ask** - `.env` files, Git folders, copies of the WordPress,
   Joomla or Drupal settings, keys, error logs and debug pages, at the site and in the first folder
@@ -78,8 +79,9 @@ wonders whether their site sends HSTS finds out it exists.
 - **Windows, macOS and Linux** - one engine behind the window and the command line, so both give
   the same answer.
 - **Offline help, no account, no telemetry** - every explanation is built in. The program connects
-  only to the sites you check, and asks the DNS servers of your computer about them. Only when you
-  turn it on, it also asks hstspreload.org about the HSTS preload list.
+  only to the sites you check and to the address where their domain keeps its mail encryption
+  policy, and asks the DNS servers of your computer about them. Only when you turn it on, it also
+  asks hstspreload.org about the HSTS preload list.
 
 <p align="center">
   <img src=".github/media/secure-my-website.webp" width="860" alt="The Secure My Website window on Windows: example.com typed and inspected, the answer with the three problems to fix first, the HSTS check opened to show what it means and what to do, the menu that saves the report as HTML, Markdown or JSON, and the same result in Polish.">
@@ -336,8 +338,10 @@ something actually gets worse.
 Every check reads the response of the page you entered, and the redirects on the way to it. A few
 checks make requests of their own: the HTTP to HTTPS redirect check asks `http://` of the same host,
 security.txt asks `/.well-known/security.txt`, and Cross-origin access (CORS) asks each `https://`
-address again as other sites would. Certificate issuers (CAA) and the mail checks (SPF and DMARC) ask
-the DNS servers of your computer, not the site. The HSTS preload list, which you turn on for a scan,
+address again as other sites would. Certificate issuers (CAA), signed DNS (DNSSEC) and the mail
+checks (SPF, DMARC and MTA-STS) ask the DNS servers of your computer, not the site. MTA-STS also
+downloads the policy file of the domain, and Access over IPv6 opens a connection to the IPv6 address
+of the site when your computer has IPv6. The HSTS preload list, which you turn on for a scan,
 asks hstspreload.org. Looking for exposed files, which you turn on for a scan, asks each site and the first
 folder of each address for a page that does not exist and for a fixed list of files, and asks the
 folders the page loads files from whether they list them. Each result says what it means, what could
@@ -353,7 +357,7 @@ go wrong and, for a problem, what to send instead.
 | Referrer-Policy | how much of the page address other sites see, from the header or a `<meta name="referrer">` tag in the page, which replaces it | it sends the full address to other sites (`unsafe-url`, `no-referrer-when-downgrade`) |
 | Frame protection | whether other sites may show the page inside a frame | nothing stops them, or `frame-ancestors` allows any site |
 | Permissions-Policy | which browser features, such as the camera, the page restricts | never, adding one is optional |
-| Cross-origin access (CORS) | which other sites may read the response in a browser, and for an https:// address what it answers when another site, `null`, a look-alike name or `http://` of the same host asks | any site, `null` or a look-alike name may read it together with cookies |
+| Cross-origin access (CORS) | which other sites may read the response in a browser, and for an https:// address what it answers when another site, `null`, a look-alike name or `http://` of the same host asks, and whether another site may send it changes, such as JSON | any site, `null` or a look-alike name may read it together with cookies, or any site may send changes with them |
 | Cross-origin isolation (COOP, COEP, CORP) | whether pages of other sites can reach this window or load this response | never, only the site team knows whether a page needs isolation |
 | Outdated headers | security headers that browsers dropped, such as `X-XSS-Protection` and `Expect-CT` | never, they do nothing in current browsers |
 | Mixed content | addresses in the HTML of an HTTPS page that load scripts, styles, frames, images or media, or send forms, over `http://` | a form sends over `http://`, or scripts, styles or frames load over it |
@@ -365,8 +369,11 @@ go wrong and, for a problem, what to send instead.
 | Response caching | what the browser and shared caches such as a CDN may keep | a response to a request with a token may go to other users |
 | security.txt | for an https:// address, the site's `/.well-known/security.txt` (RFC 9116), once per host: contacts, the expiry date and the canonical address | the file has no contact, or its expiry date has passed |
 | Certificate issuers (CAA) | for an https:// address, the CAA records in the DNS of the host or its nearest parent domain that has any (RFC 8659), once per host: which certificate authorities may issue certificates for the name, and which may issue wildcard ones | a record has a value certificate authorities cannot read, so it allows nobody |
+| Signed DNS (DNSSEC) | the keys of the registered domain, such as example.com for www.example.com, and the ones the domain above it names, once per domain: whether a forged answer of the DNS can be told apart | the domain above names a key the domain does not have, so DNS servers that check signatures refuse every answer about it |
+| Access over IPv6 | the IPv6 addresses in the DNS of the host, once per host and port, and, when your computer has IPv6 itself, whether the site accepts a connection there | the DNS gives an address nobody can reach from the internet |
 | Mail senders (SPF) | the SPF record in the DNS of the registered domain, such as example.com for www.example.com, and the records it includes (RFC 7208), once per domain: what receivers should think of mail from a server the record does not name | any server may send, there are two records, or the record has a mistake or needs more than 10 DNS lookups, so receivers give up on it |
 | Forged mail (DMARC) | the DMARC record of the same domain, or of the ending above it (RFC 9989), once per domain: what receivers should do with mail that only pretends to come from the domain, and whether it asks for reports | there are two records, or receivers cannot read the record or its policy |
+| Encrypted mail (MTA-STS) | the MTA-STS record and policy file of the same domain (RFC 8461), once per domain: whether mail to it has to be encrypted, how long senders remember that, and whether the policy names every mail server | the policy leaves out a mail server, so mail does not reach it, or senders cannot use the record or the file |
 | HSTS preload list | only when you turn it on, whether hstspreload.org says the site is on the list of sites browsers open only over HTTPS, even on the first visit, once per host | never, being on the list is optional |
 | Exposed files | only when you turn it on, whether well-known files that should never be public can be downloaded from each site and the first folder of each address, such as `/.env`, `/.git/HEAD`, copies of the WordPress, Joomla or Drupal settings, database dumps, backup archives, error logs, debug pages and API descriptions, whether the error page shows debug mode or the server version, whether the folders the page loads files from show a list of their files, and whether the source maps of its scripts can be downloaded, without keeping what is in them | a file with passwords or keys, a database or a backup of the site, a code repository, an error log, a page with server details or a debug page can be downloaded |
 
@@ -392,8 +399,9 @@ that says so.
   sign in through a browser. A header that appears only after sign-in, or a cookie a script sets, is
   not seen. For an API, a Bearer token gets the signed-in response.
 - **It reads what the site declares, not what a browser does with it.** A policy can be right on
-  paper and still break the page, or be undone by the page's own code. For CORS it also asks as a few
-  other sites, but sends no preflight. Try a change in a browser before you rely on it.
+  paper and still break the page, or be undone by the page's own code. For CORS it asks as a few
+  made-up sites, so it does not find a rule that lets in some other name. Try a change in a browser
+  before you rely on it.
 - **Not a vulnerability scanner.** In order means the checked headers are set the way the guidance
   recommends. It says nothing about the code, the server or the data behind them. Looking for
   exposed files asks for a fixed list of well-known names and the paths you add, so it cannot tell
@@ -408,9 +416,14 @@ that says so.
   project file, and its notes will say how.
 - **The window was tried by hand on Windows.** On macOS and Linux it is built and tested
   automatically on every change.
-- **SPF and DMARC of one domain.** The mail checks look at the registered domain of the site. When
+- **Mail and DNSSEC of one domain.** These checks look at the registered domain of the site. When
   your mail uses another domain, check a site under that one. DKIM is not checked, because its
-  signatures are in the messages.
+  signatures are in the messages. The program does not connect to mail servers, so it does not say
+  whether they encrypt mail, only what the domain asks senders to do.
+- **DNSSEC keys, not signatures.** It compares the keys the domain has with the ones the domain
+  above it names. It does not find a signature that has expired.
+- **IPv6 only from a computer that has it.** Without IPv6 on your computer, the check says whether
+  the site has an IPv6 address, not whether it works.
 
 ---
 
@@ -511,10 +524,9 @@ twice or more than 20 addresses stop the scan with `2`, and the message names th
 of the file. Two addresses that differ only after `?` or `#` count as one, because the report does
 not keep that part. An address without `http://` or `https://` gets `https://`.
 
-Each address has its own time. The page with its redirects, `http://` and security.txt of the site,
-the requests as other sites and the DNS questions about mail each stop after 15 seconds, and the DNS
-question about certificates after 8, so an address can take about a minute, and several minutes more
-with exposed files. When one fails, the scan goes on, the report says why that address has no result,
+An address usually takes a few seconds. Each part of its check has its own limit, at most 15 seconds,
+so an address whose servers do not answer can take almost two minutes, and several minutes more with
+exposed files. When one fails, the scan goes on, the report says why that address has no result,
 and the command line ends with `3`.
 
 When at least two addresses have a result, the list of addresses is followed by **Differences
@@ -713,12 +725,30 @@ token, and the token is never decoded, checked or refreshed.
   a scan. Nothing is asked about an IP address or a name that only works inside a network. The
   report keeps what the records say about mail from other servers and the part that is broken, not
   the servers and the report addresses they name.
+- It asks the DNS servers this computer is set to use for the mail servers of the same domain, for
+  its MTA-STS record at `_mta-sts.example.com` and for the TXT record at `_smtp._tls.example.com`,
+  once per domain in a scan. When the domain has an MTA-STS record, it sends one `GET` of
+  `/.well-known/mta-sts.txt` on the `mta-sts` name of the domain, such as `mta-sts.example.com`, the
+  address every mail server gets the policy from. It carries no token, follows no redirects and reads
+  at most 64 KB. The report keeps the mode, the lifetime and up to five mail servers the policy leaves
+  out. The program never connects to a mail server.
+- It asks the DNS servers this computer is set to use for the DNSSEC keys of the same domain and for
+  the ones the domain above it names, once per domain in a scan. The report keeps the numbers of the
+  keys.
+- It asks the DNS servers this computer is set to use for the IPv6 addresses of each host, once per
+  host and port in a scan. If this computer has a public IPv6 address itself, it opens a connection to
+  one of them and closes it without sending anything, and tries a second one when the first does not
+  accept it. The report keeps up to five addresses.
 - For an `https://` address, up to four more `GET` requests of the address the check ended on, each
   naming another site in the `Origin` header: `https://secure-my-website.invalid`, `null`, the host
   name followed by `.secure-my-website.invalid`, and `http://` of the same host. They carry no token
   or cookies and follow no redirects, and only the CORS headers of the answers are read. When the
   first one may read the response, or the site answers 429 (too many requests), the others are not
   sent.
+- After those, one `OPTIONS` request, the question a browser asks before it lets a page of another
+  site send something a form cannot, such as JSON. It asks as `https://secure-my-website.invalid`,
+  carries no token, cookies or data, follows no redirects and changes nothing on the site. It is not
+  sent after a 429 answer.
 - No cookies, no JavaScript, no retries and no proxy. Certificates are always verified, and there is
   no switch to turn that off.
 - One `HEAD` request to `/` over HTTP/3, without a token, only when you turn on the HTTP/3 check.

@@ -105,9 +105,8 @@ impl Reporting {
         &self,
         language: crate::text::Language,
     ) -> Vec<(&'static str, String)> {
-        let fill = |key: &str, values: &[(&str, String)]| {
-            crate::text::fill(language.text(key), &values.iter().cloned().collect())
-        };
+        let fill =
+            |key: &str, values: &[(&str, String)]| language.filled(key, values.iter().cloned());
         let mut rows = Vec::new();
         if !self.endpoints.is_empty() {
             rows.push(("reporting.endpoints", self.endpoints.join(", ")));

@@ -19,6 +19,31 @@ test("the desktop reads back exactly the CORS probes the Rust import accepts", (
   for (const c of cases) assert.equal(isObservedSettings(wrap(c.probe)), c.valid, c.name);
 });
 
+test("the row of the preflight names what another site may send", () => {
+  const t = (key: string) => (en as Record<string, string>)[key] ?? key;
+  const shown = (name: string) => {
+    const settings: unknown = wrap(cases.find((c) => c.name === name)!.probe);
+    assert.ok(isObservedSettings(settings), name);
+    const row = settingRows("cors", settings, t).at(-1)!;
+    assert.equal(row.key, "corsProbe.preflight");
+    return row.value;
+  };
+  for (const [name, text] of [
+    [
+      "a preflight that lets a site send JSON",
+      "may send with the visitor's cookies: POST with JSON (HTTP 204)",
+    ],
+    [
+      "a preflight that lets a site send only other methods",
+      "may send without the visitor's cookies: PUT, PATCH, DELETE (HTTP 200)",
+    ],
+    ["a preflight answered with an error", "may not send JSON, PUT, PATCH or DELETE (HTTP 405)"],
+    ["a preflight without an answer", `no answer. ${t("error.timeout")}`],
+  ] as const) {
+    assert.equal(shown(name), `${OTHER_SITE} - ${text}`);
+  }
+});
+
 test("CORS probe rows name every request and the requests not sent in both languages", () => {
   for (const dictionary of [en, pl]) {
     const t = (key: string) => {

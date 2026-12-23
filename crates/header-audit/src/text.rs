@@ -28,6 +28,15 @@ impl Language {
             .map(String::as_str)
             .unwrap_or(key)
     }
+
+    /// A text with its `{name}` placeholders filled in.
+    pub(crate) fn filled<'a>(
+        self,
+        key: &str,
+        values: impl IntoIterator<Item = (&'a str, String)>,
+    ) -> String {
+        fill(self.text(key), &values.into_iter().collect())
+    }
 }
 
 /// Resolves only bundled keys. Untrusted input is never interned or retained.

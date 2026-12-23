@@ -94,7 +94,7 @@ export function isSecurityTxt(value: unknown): value is SecurityTxt {
 function contactsText({ contacts, contactCount }: SecurityFile, t: Translate) {
   if (contacts.length === 0) return t("securityTxt.noContact");
   const more = contactCount - contacts.length;
-  const rest = more > 0 ? ` ${fill(t("securityTxt.andMore"), { count: more })}` : "";
+  const rest = more > 0 ? ` ${fill(t("value.andMore"), { count: more })}` : "";
   return contacts.join(", ") + rest;
 }
 

@@ -1,10 +1,10 @@
 use super::{
     Mail, MailEnd,
     dmarc::{DmarcEnd, DmarcRecord, Policy},
-    domain_of, look_up,
+    look_up,
     spf::{Others, SpfEnd, SpfProblem, SpfRecord},
 };
-use crate::dns::Answer;
+use crate::{dns::Answer, domain_name::domain_of};
 use reqwest::Url;
 
 /// The TXT records of a name. A name that is not listed has none, and one listed

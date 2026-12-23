@@ -242,9 +242,11 @@ fn prose_has_flat_hyphens_and_no_semicolons() {
 const QUOTED: &[&str] = &[
     "guidance.dmarcMissing",
     "guidance.dmarcUnreadable",
+    "guidance.mtaStsRecord",
     "guidance.preloadListAtRisk",
     "guidance.redirectMissing",
     "legacy.xss.block",
+    "mtaSts.unreadable",
 ];
 
 #[test]

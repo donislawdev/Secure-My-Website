@@ -386,6 +386,7 @@ fn longest_name() -> String {
 fn largest_cors_probe() -> header_audit::cors_probe::CorsProbe {
     use header_audit::cors_probe::{
         CorsAnswer, CorsProbe, CorsResult, CorsTest, LOOK_ALIKE_SUFFIX, OTHER_SITE,
+        preflight::{ChangeMethod, Preflight, PreflightResult},
     };
     let name = longest_name();
     let answers = [
@@ -407,6 +408,14 @@ fn largest_cors_probe() -> header_audit::cors_probe::CorsProbe {
     });
     CorsProbe {
         answers: answers.into(),
+        preflight: Some(Preflight {
+            status: Some(200),
+            result: PreflightResult::Allowed {
+                credentials: false,
+                json: false,
+                methods: vec![ChangeMethod::Put, ChangeMethod::Patch, ChangeMethod::Delete],
+            },
+        }),
     }
 }
 

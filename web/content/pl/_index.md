@@ -1,15 +1,15 @@
 ---
-translatedFrom: 9b0c55c54fe04bf1c1161f18aabfe8301dd55650
+translatedFrom: 3ea0fa93ada0d48e7746c7b83a643c145ad2d391
 title: Secure My Website
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa strony, z poprawkami"
-description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 20 innych. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
+description: "Sprawdź nagłówki bezpieczeństwa swojej strony: HSTS, CSP, CORS, ciasteczka i 23 inne. Zobacz, co poprawić najpierw, zapisz raport, uruchom w CI. Za darmo."
 hero:
   eyebrow: Sprawdzanie nagłówków bezpieczeństwa
   lead: "**Secure My Website** sprawdza nagłówki bezpieczeństwa Twojej strony i mówi prostymi słowami, co poprawić najpierw. Wysyła kilka zwykłych żądań, czyta nagłówki i HTML, które mówią przeglądarce, jak chronić odwiedzających, i przy każdym problemie podaje nagłówek i wartość do wysłania."
 checks:
-  eyebrow: Dwadzieścia cztery kontrole
+  eyebrow: Dwadzieścia siedem kontroli
   title: Wszystko, co jedna odpowiedź mówi o bezpieczeństwie odwiedzających
-  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i to, komu jej DNS pozwala wystawiać certyfikaty i wysyłać pocztę domeny, a po włączeniu także to, czy strona jest na liście HSTS preload i czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
+  text: "Kontrole czytają odpowiedź strony, którą wpiszesz, przekierowania po drodze do niej i HTML strony, a potem to, co odpowiada http:// Twojej strony, jej security.txt i to, komu jej DNS pozwala wystawiać certyfikaty i wysyłać pocztę domeny, czy ten DNS jest podpisany, a poczta do domeny szyfrowana, czy strona działa przez IPv6, a po włączeniu także to, czy strona jest na liście HSTS preload i czy da się pobrać pliki, które nigdy nie powinny być publiczne. Każdy wynik mówi, co oznacza dla odwiedzających, a przy problemie, co wysłać zamiast tego."
   link:
     text: Co sprawdza każda kontrola
     page: /checks
@@ -59,11 +59,11 @@ promises:
   title: Bezpieczny dla Twoich własnych stron
   items:
     - title: Tylko zwykłe żądania
-      text: "Pyta o stronę, o jej adres z http:// i o jej security.txt, a potem jeszcze raz o stronę tak, jak zapytałyby inne witryny. Bez ładunków ataku i bez zgadywania haseł. Plików, które nie powinny być publiczne, szuka tylko wtedy, gdy to włączysz."
+      text: "Pyta o stronę, o jej adres z http:// i o jej security.txt, a potem jeszcze raz o stronę tak, jak zapytałyby inne witryny, i pobiera zasadę szyfrowania poczty jej domeny. Bez ładunków ataku i bez zgadywania haseł. Plików, które nie powinny być publiczne, szuka tylko wtedy, gdy to włączysz."
     - title: Certyfikaty zawsze sprawdzane
       text: "Nie ma przełącznika, który wyłącza sprawdzanie certyfikatów. Token trafia tylko do wpisanych adresów HTTPS i nigdy nie idzie za przekierowaniem."
     - title: Bez konta i telemetrii
-      text: "Łączy się tylko ze sprawdzanymi stronami, pyta o nie serwery DNS Twojego komputera, a hstspreload.org tylko wtedy, gdy to włączysz. Bez sprawdzania aktualizacji, bez historii badań i bez konta."
+      text: "Łączy się tylko ze sprawdzanymi stronami i z adresem zasady szyfrowania poczty ich domeny, pyta o nie serwery DNS Twojego komputera, a hstspreload.org tylko wtedy, gdy to włączysz. Bez sprawdzania aktualizacji, bez historii badań i bez konta."
     - title: Raporty, które nic nie uruchamiają
       text: "Raport HTML nie uruchamia skryptów i nic nie wczytuje po otwarciu. Jego własny Content-Security-Policy blokuje każde żądanie."
     - title: Twoje pliki zostają Twoje

@@ -1578,5 +1578,1043 @@
         }
       ]
     }
+  },
+  {
+    "name": "a preflight that lets a site send JSON",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight that lets a site send only other methods",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 200,
+        "result": {
+          "kind": "allowed",
+          "credentials": false,
+          "json": false,
+          "methods": ["PUT", "PATCH", "DELETE"]
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight refused with 200",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 200,
+        "result": {
+          "kind": "notAllowed"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight answered with an error",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 405,
+        "result": {
+          "kind": "notAllowed"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight answered with a redirect",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 301,
+        "result": {
+          "kind": "redirect"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight answered with 429",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 429,
+        "result": {
+          "kind": "rateLimited"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight without an answer",
+    "valid": true,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": null,
+        "result": {
+          "kind": "failed",
+          "key": "error.timeout"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight after the site asked to slow down",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 429,
+          "result": {
+            "kind": "rateLimited"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight that allows nothing",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": false,
+          "methods": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight allowed with an error status",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 404,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": []
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight with methods out of order",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": ["DELETE", "PUT"]
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight with a method twice",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": ["PUT", "PUT"]
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight with an unknown method",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": ["POST"]
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight with an unknown field",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 204,
+        "result": {
+          "kind": "allowed",
+          "credentials": true,
+          "json": true,
+          "methods": []
+        },
+        "more": 1
+      }
+    }
+  },
+  {
+    "name": "a preflight with an unknown result field",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 200,
+        "result": {
+          "kind": "notAllowed",
+          "more": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight refused with a redirect status",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 302,
+        "result": {
+          "kind": "notAllowed"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight refused with 429",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 429,
+        "result": {
+          "kind": "notAllowed"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight failed with a status",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": 200,
+        "result": {
+          "kind": "failed",
+          "key": "error.timeout"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight failed with another key",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": null,
+        "result": {
+          "kind": "failed",
+          "key": "detail.csp"
+        }
+      }
+    }
+  },
+  {
+    "name": "a preflight without a status",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 403,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ],
+      "preflight": {
+        "status": null,
+        "result": {
+          "kind": "notAllowed"
+        }
+      }
+    }
+  },
+  {
+    "name": "more after a 429 that lets a site in",
+    "valid": false,
+    "probe": {
+      "answers": [
+        {
+          "test": "otherSite",
+          "origin": "https://secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "notAllowed"
+          }
+        },
+        {
+          "test": "null",
+          "origin": "null",
+          "status": 429,
+          "result": {
+            "kind": "allowed",
+            "credentials": false,
+            "varyOrigin": true
+          }
+        },
+        {
+          "test": "prefix",
+          "origin": "https://shop.test.secure-my-website.invalid",
+          "status": 200,
+          "result": {
+            "kind": "allowed",
+            "credentials": true,
+            "varyOrigin": false
+          }
+        },
+        {
+          "test": "http",
+          "origin": "http://shop.test",
+          "status": null,
+          "result": {
+            "kind": "failed",
+            "key": "error.timeout"
+          }
+        }
+      ]
+    }
   }
 ]

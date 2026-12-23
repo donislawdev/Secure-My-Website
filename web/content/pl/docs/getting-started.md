@@ -1,5 +1,5 @@
 ---
-translatedFrom: 83fdc36a76778fdf46f4e5324e78a76f5ecfd8c5
+translatedFrom: 9c05a74f37aafe9d113a98388968b95772e60d09
 title: Pierwsze sprawdzenie
 seoTitle: "Sprawdź nagłówki bezpieczeństwa strony w dwie minuty"
 description: "Sprawdź nagłówki bezpieczeństwa jednej strony w oknie albo w wierszu poleceń i przeczytaj odpowiedź: co poprawić najpierw i co znalazła każda kontrola."
@@ -10,7 +10,7 @@ lead: "Wybierz stronę swojej witryny, sprawdź ją i przeczytaj, co poprawić n
 
 Każdy adres się nada: publiczna strona, serwer testowy, strona na `localhost` albo w sieci firmy. Secure My Website działa na Twoim komputerze, więc sięga tam, gdzie Twój komputer. Adres bez `http://` ani `https://` dostaje `https://`.
 
-Sprawdzaj tylko swoje strony albo te, do których sprawdzania masz zgodę. Program wysyła to samo żądanie `GET`, które wysyła przeglądarka, gdy ktoś otwiera stronę, i nic więcej.
+Sprawdzaj tylko swoje strony albo te, do których sprawdzania masz zgodę. Program wysyła to samo żądanie `GET`, które wysyła przeglądarka, gdy ktoś otwiera stronę, i kilka dodatkowych pytań do strony i do DNS. Każde z nich wymienia [Co wysyła](/security).
 
 ## W oknie
 

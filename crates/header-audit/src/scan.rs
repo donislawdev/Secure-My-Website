@@ -177,8 +177,10 @@ pub enum Step {
     Http3,
     /// http://, security.txt and CAA records of the host.
     Host,
-    /// SPF and DMARC records of the domain.
-    Mail,
+    /// The DNS of the domain: its mail records, its mail encryption policy and its keys.
+    Domain,
+    /// The host over IPv6.
+    Ipv6,
     /// The host asked about at the keeper of the HSTS preload list.
     PreloadList,
     /// The address asked as other sites would ask it.
@@ -415,9 +417,10 @@ pub(crate) fn run_with(
         |origin| origin.host_str().unwrap_or_default().to_owned(),
         crate::host_checks,
     );
-    // One question about the mail records per domain, and one about the preload list per
-    // host. Later addresses reuse the answers.
-    let mut mail_check = once_for_each(crate::mail::domain_of, crate::mail::probe);
+    // One set of questions per domain, one question about IPv6 per host and port, and one
+    // about the preload list per host. Later addresses reuse the answers.
+    let mut domain_check = once_for_each(crate::domain_name::domain_of, crate::domain_checks);
+    let mut ipv6_check = once_for_each(crate::ipv6::asked_about, crate::ipv6::probe);
     let mut list_check = ask_list.map(|ask| once_for_each(crate::domain_name::host, ask));
     // One request per file, origin and folder. A later address of the same origin
     // or folder reuses the answers.
@@ -446,7 +449,8 @@ pub(crate) fn run_with(
                 crate::Probes {
                     http3: probe,
                     host: Some(&mut entry_check),
-                    mail: Some(&mut mail_check),
+                    domain: Some(&mut domain_check),
+                    ipv6: Some(&mut ipv6_check),
                     preload_list: list_check
                         .as_mut()
                         .map(|check| check as &mut dyn FnMut(&reqwest::Url) -> _),

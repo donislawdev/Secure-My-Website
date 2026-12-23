@@ -18,7 +18,10 @@ import { isDeclaredContentType, contentTypeText, type DeclaredContentType } from
 import { cookieRows, isCookieInventory, type CookieInventory } from "./cookies.ts";
 import { disclosureRows, isDisclosureInventory, type DisclosureInventory } from "./disclosure.ts";
 import { caaRows, isCaa, type Caa } from "./caa.ts";
+import { dnssecRows, isDnssec, type Dnssec } from "./dnssec.ts";
+import { ipv6Rows, isIpv6, type Ipv6 } from "./ipv6.ts";
 import { dmarcRows, isMail, spfRows, type Mail } from "./mail.ts";
+import { isMtaSts, mtaStsRows, type MtaSts } from "./mtaSts.ts";
 import { isPreloadList, preloadListRows, type PreloadList } from "./preloadList.ts";
 import { cacheRows, isCachePolicy, type CachePolicy } from "./cache.ts";
 import { isLegacyHeaders, legacyRows, type LegacyHeaders } from "./legacy.ts";
@@ -61,7 +64,13 @@ export interface ObservedSettings {
   /** Recorded for an https address in a scan. */
   caa?: Caa | null;
   /** Recorded for every address in a scan. */
+  dnssec?: Dnssec | null;
+  /** Recorded for every address in a scan. */
+  ipv6?: Ipv6 | null;
+  /** Recorded for every address in a scan. */
   mail?: Mail | null;
+  /** Recorded for every address in a scan. */
+  mtaSts?: MtaSts | null;
   /** Recorded only when the scan was asked to ask about the list. */
   preloadList?: PreloadList | null;
   corsOrigin?: string | null;
@@ -184,7 +193,10 @@ const nullable: Checks = {
   integrityPolicy: isIntegrityPolicies,
   securityTxt: isSecurityTxt,
   caa: isCaa,
+  dnssec: isDnssec,
+  ipv6: isIpv6,
   mail: isMail,
+  mtaSts: isMtaSts,
   preloadList: isPreloadList,
 };
 
@@ -233,8 +245,11 @@ const findings = new Map<string, RowsOf>([
   ["reporting", (s, t) => rowsOf(s.reporting, reportingRows, t)],
   ["securitytxt", (s, t) => rowsOf(s.securityTxt, securityTxtRows, t)],
   ["caa", (s, t) => rowsOf(s.caa, caaRows, t)],
+  ["dnssec", (s, t) => rowsOf(s.dnssec, dnssecRows, t)],
+  ["ipv6", (s, t) => rowsOf(s.ipv6, ipv6Rows, t)],
   ["spf", (s, t) => rowsOf(s.mail, spfRows, t)],
   ["dmarc", (s, t) => rowsOf(s.mail, dmarcRows, t)],
+  ["mtasts", (s, t) => rowsOf(s.mtaSts, mtaStsRows, t)],
   ["preloadlist", (s, t) => rowsOf(s.preloadList, preloadListRows, t)],
 ]);
 
