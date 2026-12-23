@@ -310,14 +310,10 @@ struct InputFinding {
 pub fn load_scan(path: &Path) -> Result<ScanRun, ImportError> {
     // The file may contain an explicitly exported token. Discard it during
     // deserialization and clear the owned input buffer when viewing finishes.
-    // The buffer never grows, so no earlier copy is left behind.
-    let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(MAX_IMPORT_BYTES + 1));
-    crate::files::read_limited(path, MAX_IMPORT_BYTES, &mut bytes).map_err(
-        |error| match error {
-            crate::files::ReadError::Read => ImportError::Read,
-            crate::files::ReadError::TooLarge => ImportError::TooLarge,
-        },
-    )?;
+    let bytes = crate::files::read_secret(path, MAX_IMPORT_BYTES).map_err(|error| match error {
+        crate::files::ReadError::Read => ImportError::Read,
+        crate::files::ReadError::TooLarge => ImportError::TooLarge,
+    })?;
     parse_scan(&bytes)
 }
 

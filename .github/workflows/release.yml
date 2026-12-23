@@ -287,11 +287,16 @@ jobs:
           OS: ${{ matrix.os }}
           EVENT: ${{ github.event_name }}
         # A pull request asks whether the machinery works, and nobody gets what it
-        # builds, so it does not wait for the optimizer. For a release the variable is
-        # not there at all: any value would win over Cargo.toml, and Cargo refuses an
-        # empty one.
+        # builds, so it does not wait for what makes a release small and quick. For a
+        # release the variables are not there at all: any value would win over
+        # Cargo.toml, and Cargo refuses an empty one.
         run: |
-          if [ "$EVENT" = pull_request ]; then export CARGO_PROFILE_RELEASE_OPT_LEVEL=0; fi
+          if [ "$EVENT" = pull_request ]
+          then
+            export CARGO_PROFILE_RELEASE_OPT_LEVEL=0
+            export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+            export CARGO_PROFILE_RELEASE_LTO=off
+          fi
           npm ci --ignore-scripts
           python .github/scripts/release.py build --os "$OS"
 

@@ -137,7 +137,7 @@
         },
         {
           "title": "Up to 20 pages",
-          "detail": "typed, pasted or found in a sitemap"
+          "detail": "typed, pasted or found on your site"
         },
         {
           "title": "Ready for CI",
@@ -145,7 +145,7 @@
         },
         {
           "title": "Reports",
-          "detail": "HTML, Markdown and JSON"
+          "detail": "HTML, Markdown, JSON and bug reports"
         }
       ],
       "footer": [
@@ -268,7 +268,7 @@
         },
         {
           "title": "Do 20 stron",
-          "detail": "wpisanych, wklejonych albo z mapy witryny"
+          "detail": "wpisanych, wklejonych albo znalezionych w witrynie"
         },
         {
           "title": "Gotowe do CI",
@@ -276,7 +276,7 @@
         },
         {
           "title": "Raporty",
-          "detail": "HTML, Markdown i JSON"
+          "detail": "HTML, Markdown, JSON i zgłoszenia błędów"
         }
       ],
       "footer": [

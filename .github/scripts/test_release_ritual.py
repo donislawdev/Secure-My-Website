@@ -161,9 +161,12 @@ class Commands(unittest.TestCase):
             self.assertIn("package-manager-cache: false", step)
 
     def test_only_a_pull_request_builds_without_optimization(self):
-        self.assertEqual(re.findall(r"(?m)^.*CARGO_PROFILE_.*$", self.text),
-                         ['          if [ "$EVENT" = pull_request ]; then '
-                          "export CARGO_PROFILE_RELEASE_OPT_LEVEL=0; fi"])
+        guarded = re.findall(r'(?ms)^ +if \[ "\$EVENT" = pull_request \]\n +then\n(.*?)^ +fi$', self.text)
+        self.assertEqual([line.strip() for block in guarded for line in block.splitlines()],
+                         ["export CARGO_PROFILE_RELEASE_OPT_LEVEL=0",
+                          "export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16",
+                          "export CARGO_PROFILE_RELEASE_LTO=off"])
+        self.assertEqual(self.text.count("CARGO_PROFILE_"), 3)
 
     def test_the_platforms_come_from_archives_toml_and_not_from_this_file(self):
         build = self.jobs["build"]

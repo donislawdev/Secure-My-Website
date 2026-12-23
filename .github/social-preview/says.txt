@@ -12,11 +12,11 @@ HSTS, CSP, cookies, CORS and 23 more
 Exposed files
 .env, .git, backups and debug pages
 Up to 20 pages
-typed, pasted or found in a sitemap
+typed, pasted or found on your site
 Ready for CI
 exit codes and a baseline
 Reports
-HTML, Markdown and JSON
+HTML, Markdown, JSON and bug reports
 Free, GPL-3.0 · no account, no telemetry · Windows, macOS, Linux
 https://shop.example/
 3 To fix

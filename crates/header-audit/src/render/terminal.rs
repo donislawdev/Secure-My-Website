@@ -39,9 +39,7 @@ impl Style {
         if self.color {
             write!(out, "\x1b[{code}m")?;
         }
-        for ch in super::visible(text) {
-            write!(out, "{ch}")?;
-        }
+        plain(out, text)?;
         if self.color {
             write!(out, "\x1b[0m")?;
         }
@@ -76,10 +74,7 @@ fn width(text: &str) -> usize {
 }
 
 fn plain(out: &mut impl Write, text: &str) -> io::Result<()> {
-    for ch in super::visible(text) {
-        write!(out, "{ch}")?;
-    }
-    Ok(())
+    out.write_all(super::visible_text(text).as_bytes())
 }
 
 /// A value that may span lines: the first line where the cursor is, the rest

@@ -53,7 +53,7 @@ To bring the picture up to date, from the root of the repository:
 | The number of checks, and how many more there are after the four named ones | the list of checks, `checks` in `resources/checks.json` |
 | Exposed files | the name of the check, `check.exposedfiles` in `resources/en.json` |
 | Up to 20 pages | the address limit of a scan, `maxScanAddresses` in `apps/desktop/src/scan.ts` |
-| HTML, Markdown and JSON | the formats a report can be saved in, `reportFormats` in `apps/desktop/src/exportFormats.ts` |
+| HTML, Markdown, JSON | the formats a report can be saved in, `reportFormats` in `apps/desktop/src/exportFormats.ts` |
 | Windows, macOS, Linux | `social.platforms` in `resources/en.json`. It has to name exactly the systems of the current release. |
 | The counters, the bar and the four checks | `example-report.json`, counted and sorted the way the window does it: problems first, the most serious first (the weights in `resources/checks.json`), then in the order of the checks. Each line under a check is the line the window shows under it. |
 | The colours, sizes and status marks | `resources/palette.css`, `resources/social-tokens.css`, `resources/tokens.css` and `resources/status-marks.json` |

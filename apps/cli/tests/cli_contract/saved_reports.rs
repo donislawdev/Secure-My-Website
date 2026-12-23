@@ -1,7 +1,9 @@
 //! Reports opened from a file, without any request.
 
-use crate::support::{audited_response, complete_with_open_stdin, report_of, scan_bytes};
-use std::process::Command;
+use crate::support::{
+    SCAN_PAGE, audited_response, complete_with_open_stdin, report_of, scan_bytes,
+};
+use std::process::{Command, Stdio};
 
 #[test]
 fn saved_settings_match_the_live_response_and_token_export_requires_a_named_file() {
@@ -225,4 +227,42 @@ fn non_success_context_survives_filtering_and_offline_viewing() {
     assert_eq!(saved.status.code(), Some(1));
     let text = String::from_utf8(saved.stdout).unwrap();
     assert!(text.contains(&notice("503")));
+}
+
+/// The text waits in a buffer until it is long enough, so a short one fails only when the
+/// program hands over the rest at the end.
+#[test]
+fn a_result_that_nobody_can_read_ends_with_an_error() {
+    let live = audited_response(&["--json"], None, SCAN_PAGE);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("report.json");
+    std::fs::write(&path, live.stdout).unwrap();
+    let path = path.to_str().unwrap();
+    for (args, readable) in [
+        (vec!["--report", path], 1),
+        (vec!["--report", path, "--bug-report", "framing"], 1),
+        (vec!["--report", path, "--compare", path], 0),
+    ] {
+        let run = |stdout: Stdio| {
+            Command::new(env!("CARGO_BIN_EXE_secure-my-website"))
+                .args(&args)
+                .stdout(stdout)
+                .output()
+                .unwrap()
+        };
+        assert_eq!(
+            run(Stdio::piped()).status.code(),
+            Some(readable),
+            "{args:?}"
+        );
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let closed = run(writer.into());
+        assert_eq!(closed.status.code(), Some(2), "{args:?}");
+        let error = String::from_utf8(closed.stderr).unwrap();
+        assert_eq!(
+            error.trim_end(),
+            header_audit::text::english("error.output")
+        );
+    }
 }

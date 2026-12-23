@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from "react";
+import { useCallback, useRef, useState, type SubmitEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Language } from "./i18n.ts";
 import type { Audit } from "./useAudit";
@@ -114,9 +114,11 @@ export function usePageSearch(audit: Audit, language: Language) {
     void invoke("stop_scan");
   }
 
-  function update(change: (choice: PageChoice, selection: Selection) => Selection) {
-    if (status.kind === "found") setSelection(change(status.choice, selection));
-  }
+  /** Always the same function, so a key pressed elsewhere does not draw the list again. */
+  const toggle = useCallback(
+    (index: number, on: boolean) => setSelection((now) => toggled(now, index, on)),
+    [],
+  );
 
   /** Puts the chosen pages in the address fields in place of the addresses there. */
   function use() {
@@ -142,9 +144,11 @@ export function usePageSearch(audit: Audit, language: Language) {
     filter,
     setFilter,
     selection,
-    toggle: (index: number, on: boolean) => update((_, current) => toggled(current, index, on)),
-    selectSuggested: () => update((choice) => suggestedSelection(choice)),
-    clearSelection: () => update(() => noSelection),
+    toggle,
+    selectSuggested: () => {
+      if (status.kind === "found") setSelection(suggestedSelection(status.choice));
+    },
+    clearSelection: () => setSelection(noSelection),
     use,
   };
 }

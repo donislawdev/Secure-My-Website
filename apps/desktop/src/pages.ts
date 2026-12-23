@@ -146,15 +146,28 @@ export function summaryText(choice: PageChoice, t: Translate): string {
 }
 
 /** The positions of the pages of each section, sections in the order of their first page. */
-function sectionsOf(choice: PageChoice, keep?: (page: FoundPage) => boolean) {
+function sectionsOf(choice: PageChoice, keep?: (index: number) => boolean) {
   const sections = new Map<string, number[]>();
   choice.pages.forEach((page, index) => {
-    if (keep && !keep(page)) return;
+    if (keep && !keep(index)) return;
     const pages = sections.get(page.section);
     if (pages) pages.push(index);
     else sections.set(page.section, [index]);
   });
   return sections;
+}
+
+/** What the filter looks at for each page, made at the first filter of a result. Decoding
+ * thousands of addresses again at every key takes longer than drawing the list. */
+const searchTexts = new WeakMap<PageChoice, string[]>();
+
+function searchTextsOf(choice: PageChoice): string[] {
+  let texts = searchTexts.get(choice);
+  if (!texts) {
+    texts = choice.pages.map((page) => searchable(page.address));
+    searchTexts.set(choice, texts);
+  }
+  return texts;
 }
 
 /** The address as a person reads it too, so a filter with "é" finds "%C3%A9". */
@@ -198,11 +211,9 @@ export interface PageView {
 
 export function pageView(choice: PageChoice, filter: string): PageView {
   const needle = filter.trim().toLowerCase();
-  const groups = sectionsOf(
-    choice,
-    needle === "" ? undefined : (page) => searchable(page.address).includes(needle),
-  );
-  const totals = needle === "" ? groups : sectionsOf(choice);
+  const texts = needle === "" ? null : searchTextsOf(choice);
+  const groups = sectionsOf(choice, texts ? (index) => texts[index]!.includes(needle) : undefined);
+  const totals = texts ? sectionsOf(choice) : groups;
   const suggested = new Set(choice.suggested);
   const sections: PageSection[] = [];
   let matches = 0;

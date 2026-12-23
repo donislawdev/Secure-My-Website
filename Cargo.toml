@@ -72,6 +72,15 @@ undocumented_unsafe_blocks = "warn"
 # unwrap, panic! and exit are allowed in tests and refused in the programs, by a step of
 # its own in .github/workflows/ci.yml.
 
+# What people download. On macOS the program with the window went from 27.4 MB in 0.4.0 to
+# 16.8 MB on 2026-12-23, and the one for the command line from 15.5 to 10.4 MB, for a build
+# that takes twice as long. A panic still names its file and line. `panic` has to stay at
+# its default: a scan catches the panic of one address and goes on with the next.
+[profile.release]
+codegen-units = 1
+lto = true
+strip = "symbols"
+
 [package]
 name = "audit-core"
 edition = "2024"

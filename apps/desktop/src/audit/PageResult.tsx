@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { PageList } from "./PageList";
 import { Help } from "./Help";
 import { ActionBar } from "../ui/ActionBar";
@@ -48,7 +48,9 @@ export function PageResult({
   onUse: () => void;
   t: Translate;
 }>) {
-  const view = useMemo(() => pageView(choice, filter), [choice, filter]);
+  // The field shows each key at once, and the list follows when there is time.
+  const listFilter = useDeferredValue(filter);
+  const view = useMemo(() => pageView(choice, listFilter), [choice, listFilter]);
   const found = choice.pages.length > 0;
   return (
     <>

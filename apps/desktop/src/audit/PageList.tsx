@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Checkbox } from "../ui/Form";
 import { Tag } from "../ui/Tag";
 import { sectionCountText, type PageView } from "../pages.ts";
@@ -6,9 +7,10 @@ import "./pages.css";
 
 /**
  * Found pages by section, each with a box to choose it. The suggested pages are
- * marked. Once a scan is full, only chosen pages can be changed.
+ * marked. Once a scan is full, only chosen pages can be changed. It can draw hundreds of
+ * rows, so it is drawn again only when something in it changed.
  */
-export function PageList({
+export const PageList = memo(function PageList({
   view,
   selected,
   full,
@@ -61,4 +63,4 @@ export function PageList({
       )}
     </div>
   );
-}
+});
