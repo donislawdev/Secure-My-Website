@@ -11,8 +11,8 @@ import { fill, type Translate } from "../i18n.ts";
 import "./pages.css";
 
 /**
- * Finds pages to check, in the sitemaps of a site or in a file, and puts the chosen
- * ones in the address fields. Nothing found is checked until the scan starts.
+ * Finds pages to check, in the links and sitemaps of a site or in a file, and puts the
+ * chosen ones in the address fields. Nothing found is checked until the scan starts.
  */
 export function PageFinder({
   pages,

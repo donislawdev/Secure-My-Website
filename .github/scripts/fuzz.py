@@ -84,7 +84,7 @@ WORDS = {
                  "cors_probe/preflight.rs", "headers.rs", "hsts.rs", "hsts/*.rs"),
     "saved_report": ("import.rs", "comparison.rs", "evidence.rs", "rules/*.rs", "exposed_files/*.rs"),
     "security_txt": ("security_txt.rs", "rules/date.rs"),
-    "sitemaps": ("pages/*.rs", "pages.rs"),
+    "sitemaps": ("pages/*.rs", "pages.rs", "page/links.rs"),
     "typed": ("lib.rs", "auth.rs", "accepted.rs"),
 }
 # What somebody would write into any of them: characters that a terminal obeys or that turn

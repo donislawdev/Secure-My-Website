@@ -244,7 +244,7 @@ const REQUESTS: &[(&str, usize, &str)] = &[
     (
         "pages/site.rs",
         1,
-        "`robots.txt` and sitemaps of the same site",
+        "One page, `robots.txt` and the sitemaps of the same site",
     ),
     ("protocol.rs", 1, "One `HEAD` request to `/` over HTTP/3"),
     (

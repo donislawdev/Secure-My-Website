@@ -8,7 +8,7 @@ use header_audit::{
     accepted::{AcceptedWarningInput, AcceptedWarnings},
     export::{ReportFormat, save_scan, save_scan_with_token},
     exposed_files::{self, OwnPaths, OwnPathsError},
-    pages::{self, PageChoice, PagesError},
+    pages::{self, LookIn, PageChoice, PagesError},
     project::{self, OpenedProject, ProjectError, SaveMode, ScanProject},
     scan::{self, Progress, ScanFailure, ScanPlan, ScanRun},
     text::Language,
@@ -68,8 +68,8 @@ fn stop_scan(state: State<'_, ApplicationState>) {
     state.request_stop();
 }
 
-/// Finds the pages of a site in its sitemaps, always without a token. `input` is the
-/// site or the address of a sitemap.
+/// Finds the pages of a site in the links of the page at `input` and in the sitemaps of
+/// the site, always without a token. `input` may also be the address of a sitemap.
 #[tauri::command]
 async fn find_pages(
     input: String,
@@ -79,7 +79,8 @@ async fn find_pages(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
-        pages::find_on_site(&input, state.stop_flag()).map(|found| found.into_choice(None))
+        pages::find_on_site(&input, LookIn::LinksAndSitemaps, state.stop_flag())
+            .map(|found| found.into_choice(None))
     })
     .await
     .map_err(|_| PagesError::from("error.worker"))?

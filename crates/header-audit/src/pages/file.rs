@@ -81,8 +81,8 @@ fn read_sitemap(bytes: &[u8]) -> Result<FoundPages, PagesError> {
     .map_err(|error| PagesError::from(error.key()))?;
     if kind == Kind::Index {
         return Err(PagesError {
-            key: "pages.fileIndex",
             count: Some(sitemaps),
+            ..PagesError::from("pages.fileIndex")
         });
     }
     Ok(collector.finish(PageSource::File {

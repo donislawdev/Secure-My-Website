@@ -5,7 +5,7 @@
 //! per list, without query, fragment or user name, so a page with a million
 //! images costs a few counters. Nothing is requested.
 
-use super::{folders::Folders, source_maps::SourceMaps};
+use super::{base::Base, folders::Folders, source_maps::SourceMaps};
 use crate::http_entry::{MAX_ADDRESS_BYTES, saved_address, shown};
 use html5ever::tokenizer::Tag;
 use reqwest::Url;
@@ -210,9 +210,7 @@ impl ExternalCode {
 
 /// Collects resources from the start tags of the page, outside template contents.
 pub(crate) struct Collector {
-    page: Url,
-    base: Option<Url>,
-    base_seen: bool,
+    base: Base,
     /// Only for an https page.
     insecure: Option<InsecureContent>,
     external: ExternalCode,
@@ -281,9 +279,7 @@ pub(crate) struct Collected {
 impl Collector {
     pub(crate) fn new(page: &Url) -> Self {
         Self {
-            page: page.clone(),
-            base: None,
-            base_seen: false,
+            base: Base::new(page),
             insecure: (page.scheme() == "https").then(InsecureContent::default),
             external: ExternalCode::default(),
             code: Vec::new(),
@@ -359,7 +355,7 @@ impl Collector {
         let attribute = |name: &str| attribute(tag, name);
         match &*tag.name {
             "meta" => self.meta(tag),
-            "base" => self.set_base(attribute("href")),
+            "base" => self.base.set(attribute("href")),
             "script" => self.script(tag, meta_before),
             "style" => self.style(tag, meta_before),
             "link" => self.link(tag, meta_before),
@@ -403,16 +399,6 @@ impl Collector {
                 }
                 self.generator = Some(content[..end].to_owned());
             }
-        }
-    }
-
-    /// Only the first base element with an address counts.
-    fn set_base(&mut self, href: Option<&str>) {
-        if !self.base_seen
-            && let Some(href) = href
-        {
-            self.base_seen = true;
-            self.base = self.page.join(href.trim_ascii()).ok();
         }
     }
 
@@ -468,7 +454,7 @@ impl Collector {
         if value.is_empty() {
             return None;
         }
-        let url = self.base.as_ref().unwrap_or(&self.page).join(value).ok()?;
+        let url = self.base.join(value)?;
         matches!(url.scheme(), "http" | "https").then_some(url)
     }
 
@@ -506,12 +492,12 @@ impl Collector {
     /// A file the page loads, or a form it sends.
     fn used(&mut self, kind: ResourceKind, url: &Url) {
         self.insecure_use(kind, url);
-        self.folders.record(kind, url, &self.page);
-        self.source_maps.record(kind, url, &self.page);
+        self.folders.record(kind, url, self.base.page());
+        self.source_maps.record(kind, url, self.base.page());
     }
 
     fn insecure_use(&mut self, kind: ResourceKind, url: &Url) {
-        let other_host = url.host_str() != self.page.host_str();
+        let other_host = url.host_str() != self.base.page().host_str();
         let Some(insecure) = self.insecure.as_mut() else {
             return;
         };
@@ -543,7 +529,7 @@ impl Collector {
     ) -> Option<Url> {
         let url = self.resolve(value)?;
         self.used(kind, &url);
-        if url.origin() == self.page.origin() {
+        if url.origin() == self.base.page().origin() {
             return Some(url);
         }
         let external = &mut self.external;

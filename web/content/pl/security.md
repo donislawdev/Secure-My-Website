@@ -1,5 +1,5 @@
 ---
-translatedFrom: 0c3eb7d3d5dfe54f90469a39e7c79ccad37d9972
+translatedFrom: 5c09d1d23a83a5c59f9c3d1ae955913e4710c974
 title: Co wysyła i co zachowuje
 seoTitle: "Czy Secure My Website jest bezpieczny? Co wysyła i zachowuje"
 description: "Co dokładnie Secure My Website wysyła do sprawdzanych witryn, co zapisuje na twoim komputerze, co ujawnia raport i jak zgłosić problem bezpieczeństwa."
@@ -22,7 +22,7 @@ lead: "Secure My Website działa na twoim komputerze, łączy się tylko z witry
 - Jedno żądanie `HEAD` do `/` przez HTTP/3, bez tokenu, tylko gdy włączysz kontrolę HTTP/3.
 - Tylko gdy włączysz [listę HSTS preload](/checks/hsts-preload-list), jedno żądanie `GET` do `https://hstspreload.org` na każdy publiczny host badania, bez tokenu. Podaje nazwę hosta, nigdy resztę adresu, więc usługa poznaje, które witryny sprawdzasz. Plik projektu nigdy tego nie włącza.
 - Tylko gdy włączysz [szukanie odsłoniętych plików](/checks/exposed-files), jedno żądanie `GET` o stronę, której nie ma, żeby sprawdzić, czy strona błędu pokazuje szczegóły debugowania, i jedno o każdy z {{< fact "exposedFiles" >}} plików, które nigdy nie powinny być publiczne, na przykład `/.env` i `/.git/HEAD`, raz na każdą witrynę badania, a potem tak samo w pierwszym folderze każdego adresu, na przykład `/app/`, najwyżej w {{< fact "exposedFilesMaxFolders" >}} folderach witryny, a potem po jednym o każdy z najwyżej {{< fact "exposedFilesMaxListingFolders" >}} folderów, z których każda strona ładuje pliki, na przykład `/assets/js/`, żeby sprawdzić, czy pokazuje listę swoich plików, a potem po jednym o mapę źródeł każdego z najwyżej {{< fact "exposedFilesMaxSourceMaps" >}} skryptów, które ładuje każda strona, na przykład `/assets/app.js.map`. W Spring Boot pyta o listę punktów końcowych, nigdy o sam zrzut pamięci. Nigdy z tokenem ani ciasteczkami, bez przekierowań, a z każdej odpowiedzi czyta najwyżej 8 KB i od razu je odrzuca. Raport zachowuje tylko to, które pliki i mapy dało się pobrać i które foldery pokazują listę, nigdy ich treść. Po odpowiedzi 429 albo żądaniu bez odpowiedzi o pozostałe nie pyta. Plik projektu nigdy tego nie włącza.
-- `robots.txt` i mapy witryny tej samej witryny, bez tokenu, tylko gdy poprosisz o znalezienie stron.
+- Jedna strona, `robots.txt` i mapy tej samej witryny, bez tokenu, tylko gdy poprosisz o [znalezienie stron](/docs/several-pages). Linki z tej strony są wypisywane, nie otwierane.
 - [Token Bearer](/docs/bearer-token) tylko do wpisanych adresów HTTPS, nigdy po przekierowaniu.
 
 Nie próbuje haseł i nie wysyła ładunków ataku, a pliki, które nie powinny być publiczne, szuka tylko po włączeniu i tylko pod {{< fact "exposedFiles" >}} dobrze znanymi nazwami. Atakujący szukają tych samych plików, więc narzędzia ochronne witryny mogą na jakiś czas zablokować Twój adres. Mimo to sprawdzaj własne witryny albo witryny, na których sprawdzenie masz zgodę, a token wysyłaj tylko do API, do którego należy.

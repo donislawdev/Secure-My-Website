@@ -1,8 +1,8 @@
 ---
-translatedFrom: 8f499909aeb136bea30148d371201e8fae979768
+translatedFrom: e52a0210abffa2322fcaaddd40ba70000d065f3c
 title: Sprawdź kilka stron
 seoTitle: "Nagłówki bezpieczeństwa wielu stron albo z mapy witryny"
-description: "Sprawdź do 20 stron witryny w jednym badaniu, z listy albo z pliku, albo pozwól programowi znaleźć próbkę stron w mapach witryny."
+description: "Sprawdź do 20 stron witryny w jednym badaniu, z listy albo z pliku, albo pozwól programowi znaleźć próbkę w linkach i mapach witryny."
 lead: "Każda strona witryny może wysyłać inne nagłówki. Jedno badanie sprawdza do 20 adresów i zapisuje jeden raport."
 ---
 
@@ -28,12 +28,18 @@ Adres trwa zwykle kilka sekund. Każda część jego sprawdzenia ma własny limi
 
 ## Znajdź strony do sprawdzenia
 
-**{{< program "pages.find" >}}** w oknie albo `--sitemap` w wierszu poleceń czyta mapy witryny: wiersze `Sitemap:` z jej `robots.txt`, a gdy ich nie ma, `/sitemap.xml`, oraz pliki indeksu map, do których prowadzą. Pyta tylko tę samą witrynę, nigdy nie wysyła tokenu i kończy po 50 mapach albo 60 sekundach.
+**{{< program "pages.find" >}}** w oknie albo `--find-pages` w wierszu poleceń szuka ich w dwóch miejscach:
+
+- **W linkach na stronie, którą podasz**, na przykład na stronie głównej. Mapa witryny powstaje dla wyszukiwarek, więc często brakuje w niej strony logowania, koszyka i konta, a menu strony do nich prowadzi. Program czyta tylko tę jedną stronę i nie widzi linków, które dodaje JavaScript w przeglądarce. Aby znaleźć więcej, szukaj jeszcze raz z adresem innej strony.
+- **W mapach jej witryny**: w wierszach `Sitemap:` z `robots.txt`, a gdy ich nie ma, w `/sitemap.xml`, oraz w plikach indeksu map, do których prowadzą.
+
+Pyta tylko tę samą witrynę, nigdy nie wysyła tokenu i kończy po 50 mapach albo 60 sekundach. Dla adresu mapy witryny pokazuje tylko strony z tej mapy, a `--sitemap` w wierszu poleceń przeszukuje mapy witryny bez linków ze strony.
 
 Nada się też plik: mapa witryny (`.xml` albo `.xml.gz`), plik CSV albo lista tekstowa, do 50 MiB, a odczyt pliku niczego nie wysyła. W pliku CSV adresy pochodzą z kolumny `url` albo `address`, a jeśli takiej nie ma, z pierwszej kolumny pełnych adresów. Zapisz go w UTF-8. Program zachowuje do 10 000 stron.
 
 ```
-secure-my-website --sitemap https://example.com/ --html --output pages.html
+secure-my-website --find-pages https://example.com/ --html --output pages.html
+secure-my-website --sitemap https://example.com/ --json --output pages.json
 secure-my-website --pages-from pages.csv --save-url-list pages.txt
 secure-my-website --url-list pages.txt
 ```
@@ -42,6 +48,8 @@ secure-my-website --url-list pages.txt
 
 Próbka to strona główna, potem po jednej stronie z każdej sekcji witryny i każdego poziomu pod nią, do {{< fact "maxScanAddresses" >}}. To punkt wyjścia, a nie każdy rodzaj strony w witrynie.
 
+Link zostaje na liście, ale poza próbką, gdy jego otwarcie może coś zrobić albo dać plik: ma `?` w adresie, na przykład `/shop/?add-to-cart=12`, kończy się jak plik, na przykład `.pdf`, albo wygląda na wylogowanie, wypisanie się lub usunięcie czegoś.
+
 Okno pokazuje znalezione strony według sekcji, z zaznaczoną próbką. Przefiltruj listę, zmień zaznaczenie i wybierz **{{< program "pages.use" >}}**. Nic nie jest sprawdzane, dopóki nie wybierzesz **{{< program "inspect.start" >}}**. W wierszu poleceń `--save-url-list FILE` zapisuje zamiast tego wszystkie znalezione strony, z podpowiedzianymi aktywnymi i pozostałymi wyłączonymi znakiem `#`, gotowe do edycji i sprawdzenia opcją `--url-list`.
 
-To próbka, nie pełzanie po witrynie: program nie chodzi po linkach między stronami.
+To próbka, nie pełzanie po witrynie: program nie przechodzi do linków ze stron, które znalazł.

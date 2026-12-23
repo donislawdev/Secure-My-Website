@@ -1,8 +1,8 @@
 ---
-translatedFrom: bb1667ed508c4c96be11673f64cf91a82f0b627d
+translatedFrom: eba60ad9f5959288e3cc4aa5683a9c098e984063
 title: Okno programu
 seoTitle: "Program z oknem: sprawdzanie nagłówków bezpieczeństwa"
-description: "Sprawdzaj nagłówki bezpieczeństwa w oknie Secure My Website: dodawaj adresy, szukaj stron w mapie witryny, czytaj odpowiedź, zapisuj i porównuj raporty."
+description: "Sprawdzaj nagłówki bezpieczeństwa w oknie Secure My Website: dodawaj adresy, szukaj stron witryny, czytaj odpowiedź, zapisuj i porównuj raporty."
 lead: "Okno robi wszystko to, co wiersz poleceń, z odpowiedzią ułożoną do przeczytania jednym spojrzeniem. Mówi po angielsku i po polsku."
 ---
 
@@ -18,7 +18,7 @@ Dalej są kontrole w grupach: **{{< program "status.warning" >}}**, **{{< progra
 
 **{{< program "scan.add" >}}** pod polem adresu dodaje do badania kolejną stronę, do {{< fact "maxScanAddresses" >}}. Wklejenie listy z jednym adresem w wierszu wypełnia pola od razu. W trakcie badania okno pokazuje, który adres sprawdza, a **{{< program "scan.stop" >}}** zapisuje resztę jako niesprawdzoną.
 
-**{{< program "pages.find" >}}** szuka stron w mapach witryny albo w pliku i podpowiada, które sprawdzić. [Kilka stron](/docs/several-pages) wyjaśnia, jak wybierana jest próbka.
+**{{< program "pages.find" >}}** szuka stron w linkach na jednej ze stron i w mapach witryny albo w pliku i podpowiada, które sprawdzić. [Kilka stron](/docs/several-pages) wyjaśnia, jak wybierana jest próbka.
 
 ## Zapisz i porównaj
 

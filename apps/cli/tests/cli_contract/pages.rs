@@ -1,4 +1,4 @@
-//! Finding the pages to scan in a sitemap or a file.
+//! Finding the pages to scan on a site or in a file.
 
 use crate::support::{cli, http_ok, serve_site};
 
@@ -51,6 +51,40 @@ fn a_sitemap_search_checks_the_suggested_pages_of_the_site() {
         addresses,
         [format!("{address}/"), format!("{address}/blog")]
     );
+}
+
+#[test]
+fn a_page_search_checks_the_pages_it_links_to_and_leaves_out_links_that_do_something() {
+    let t = header_audit::text::english;
+    let (address, worker) = serve_site(|address| {
+        let page = r#"<a href="/login">Log in</a><a href="/logout">Log out</a><a href="/shop/?add-to-cart=1">Buy</a><a href="https://elsewhere.test/">Other</a>"#;
+        let sitemap = format!("<urlset><url><loc>{address}/blog</loc></url></urlset>");
+        vec![
+            http_ok("text/html", page),
+            http_ok("text/plain", "Sitemap: /sitemap.xml\n"),
+            http_ok("application/xml", &sitemap),
+            http_ok("text/html", ""),
+            http_ok("text/html", ""),
+            http_ok("text/html", ""),
+        ]
+    });
+    let (code, _, stderr) = cli(&["--find-pages", &address, "--status", "warning"]);
+    assert_eq!(
+        worker.join().unwrap(),
+        [
+            "GET / HTTP/1.1",
+            "GET /robots.txt HTTP/1.1",
+            "GET /sitemap.xml HTTP/1.1",
+            "GET / HTTP/1.1",
+            "GET /login HTTP/1.1",
+            "GET /blog HTTP/1.1",
+        ],
+        "the page itself, its links that open a page, then the sitemap"
+    );
+    assert_eq!(code, Some(1), "{stderr}");
+    assert!(stderr.contains("Pages found: 5. Sections: 5. Suggested for the scan: 3."));
+    assert!(stderr.contains(&t("pages.noteLinks").replace("{count}", "4")));
+    assert!(stderr.contains(&t("pages.noteNotSuggested").replace("{count}", "2")));
 }
 
 #[test]
@@ -107,17 +141,19 @@ fn pages_from_a_file_are_suggested_saved_and_read_back_without_requests() {
 }
 
 #[test]
-fn a_sitemap_dry_run_sends_nothing_and_page_options_combine_only_as_documented() {
+fn a_search_dry_run_sends_nothing_and_page_options_combine_only_as_documented() {
     let t = header_audit::text::english;
     let trap = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     trap.set_nonblocking(true).unwrap();
     let site = format!("http://{}/", trap.local_addr().unwrap());
-    let (code, stdout, _) = cli(&["--sitemap", &site, "--dry-run"]);
-    assert_eq!(code, Some(0));
-    assert_eq!(
-        stdout.trim_end(),
-        t("cli.dryRunSitemap").replace("{address}", &site)
-    );
+    for (option, plan) in [
+        ("--sitemap", "cli.dryRunSitemap"),
+        ("--find-pages", "cli.dryRunFindPages"),
+    ] {
+        let (code, stdout, _) = cli(&[option, &site, "--dry-run"]);
+        assert_eq!(code, Some(0));
+        assert_eq!(stdout.trim_end(), t(plan).replace("{address}", &site));
+    }
     assert_eq!(
         trap.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
@@ -131,6 +167,11 @@ fn a_sitemap_dry_run_sends_nothing_and_page_options_combine_only_as_documented()
     for args in [
         vec!["--sitemap", &site, "--pages-from", file_arg],
         vec!["--sitemap", &site, "https://shop.test/"],
+        vec!["--sitemap", &site, "--find-pages", &site],
+        vec!["--find-pages", &site, "--find-pages", &site],
+        vec!["--find-pages", &site, "--url-list", file_arg],
+        vec!["--report", file_arg, "--find-pages", &site],
+        vec!["--find-pages"],
         vec!["--pages-from", file_arg, "--url-list", file_arg],
         vec!["--pages-from", file_arg, "--project", file_arg],
         vec!["--report", file_arg, "--pages-from", file_arg],

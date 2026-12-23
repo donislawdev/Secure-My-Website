@@ -233,9 +233,11 @@ fn whatever_the_arguments_are_the_program_answers_in_words() {
 fn an_address_is_checked_before_it_is_shown() {
     let folder = tempfile::tempdir().unwrap();
     for address in ["\u{1b}[31mshop.example", "https://\u{202e}/", "a\u{7}"] {
-        let output = run(folder.path(), &["--sitemap".into(), address.into()]);
-        assert_eq!(output.status.code(), Some(2), "{address:?}");
-        assert_eq!(fault(&output, &[2]), None, "{address:?}");
+        for option in ["--sitemap", "--find-pages"] {
+            let output = run(folder.path(), &[option.into(), address.into()]);
+            assert_eq!(output.status.code(), Some(2), "{option} {address:?}");
+            assert_eq!(fault(&output, &[2]), None, "{option} {address:?}");
+        }
     }
 }
 

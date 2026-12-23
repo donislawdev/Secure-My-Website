@@ -14,7 +14,7 @@ const maxAddressLength = 4096;
 /** A section is an origin and one segment of a path, so at most two addresses long. */
 const maxSectionLength = 2 * maxAddressLength;
 /** Every note of the result at once is fewer than this. */
-const maxNotes = 16;
+const maxNotes = 24;
 /** A file name in any file system is shorter. */
 const maxFileNameLength = 1024;
 
@@ -45,10 +45,12 @@ export interface PageChoice {
   fileName?: string;
 }
 
-/** Why no pages could be found. `count` fills a {count} in the message. */
+/** Why no pages could be found. The values fill the places of the same name in the message. */
 export interface PagesError {
   key: string;
   count?: number;
+  /** Where the address entered redirects to. */
+  address?: string;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -109,11 +111,18 @@ export function pagesError(value: unknown, fallback: string): PagesError {
   const known = knownKey(raw.key, "pages.") || knownKey(raw.key, "error.");
   const error: PagesError = { key: known ? (raw.key as string) : fallback };
   if (known && isCount(raw.count)) error.count = raw.count;
+  if (known && typeof raw.address === "string" && raw.address.length <= maxAddressLength) {
+    error.address = raw.address;
+  }
   return error;
 }
 
 export function pagesErrorText(error: PagesError, t: Translate): string {
-  return error.count === undefined ? t(error.key) : fill(t(error.key), { count: error.count });
+  const { key, count, address } = error;
+  return fill(t(key), {
+    ...(count === undefined ? {} : { count }),
+    ...(address === undefined ? {} : { address }),
+  });
 }
 
 export function noteText(note: PageNote, t: Translate): string {

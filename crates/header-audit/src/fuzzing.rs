@@ -27,7 +27,7 @@ use crate::{
         PageProbe, PathAnswer, PathResult, recognize,
     },
     follow, import, ipv6, mail, mta_sts,
-    pages::{self, site},
+    pages::{self, LookIn, site},
     preload_list::{self, PreloadList, PreloadListEnd},
     project, rules, scan,
     security_txt::{self, SecurityTxt},
@@ -371,20 +371,23 @@ pub fn certificate(data: &[u8]) {
 }
 
 /// An address, and the documents of its site in the order they are asked for. Each one
-/// starts with a line such as `%% 200`, or `%% 301 /map.xml` for a redirect.
+/// starts with a line such as `%% 200`, or `%% 301 /map.xml` for a redirect. The site is
+/// searched for its sitemaps, and then for the links of the page as well.
 pub fn sitemaps(data: &[u8]) {
     let Some((address, _, rest)) = asked(data) else {
         return;
     };
-    let mut documents = Documents { rest };
-    let deadline = Instant::now() + SEARCH;
-    let found = site::search(&address, &mut documents, deadline, &AtomicBool::new(false));
-    match found {
-        Ok(found) => {
-            let on_site = |page: &Url| crate::redirect_allowed(&address, page);
-            promises::found_pages_can_be_scanned(&found, on_site);
+    for look_in in [LookIn::Sitemaps, LookIn::LinksAndSitemaps] {
+        let mut documents = Documents { rest };
+        let deadline = Instant::now() + SEARCH;
+        let stop = AtomicBool::new(false);
+        match site::search(&address, look_in, &mut documents, deadline, &stop) {
+            Ok(found) => {
+                let on_site = |page: &Url| crate::redirect_allowed(&address, page);
+                promises::found_pages_can_be_scanned(&found, on_site);
+            }
+            Err(error) => promises::people_can_read(&error.message()),
         }
-        Err(error) => promises::people_can_read(&error.message()),
     }
 }
 
@@ -393,7 +396,12 @@ struct Documents<'a> {
 }
 
 impl site::Fetch for Documents<'_> {
-    fn get(&mut self, url: &Url, _timeout: Duration) -> Result<site::Response, AuditError> {
+    fn get(
+        &mut self,
+        url: &Url,
+        _wanted: site::Wanted,
+        _timeout: Duration,
+    ) -> Result<site::Response, AuditError> {
         let (head, after) = first_line(self.rest);
         let next = after.windows(4).position(|bytes| bytes == b"\n%% ");
         let (body, rest) = match next {
@@ -417,6 +425,7 @@ impl site::Fetch for Documents<'_> {
         Ok(site::Response {
             status,
             location,
+            encoded: false,
             body: Box::new(std::io::Cursor::new(body.to_vec())),
         })
     }

@@ -158,12 +158,7 @@ fn walk(mut target: Url, status: &mut Option<u16>) -> Result<SecurityTxtEnd, Aud
 
 /// text/plain with no charset or charset utf-8, and no content encoding.
 fn plain_text(headers: &http::HeaderMap) -> bool {
-    let encoded = headers.get_all("content-encoding").iter().any(|value| {
-        !value
-            .as_bytes()
-            .trim_ascii()
-            .eq_ignore_ascii_case(b"identity")
-    });
+    let encoded = crate::encoded(headers);
     let Some(value) = headers
         .get("content-type")
         .and_then(|value| value.to_str().ok())

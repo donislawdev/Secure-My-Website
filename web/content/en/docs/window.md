@@ -1,7 +1,7 @@
 ---
 title: The window
 seoTitle: "The desktop app: check security headers in a window"
-description: "Check security headers in the Secure My Website window: add addresses, find pages in a sitemap, read the answer, save reports and compare results."
+description: "Check security headers in the Secure My Website window: add addresses, find the pages of a site, read the answer, save reports and compare results."
 lead: "The window does everything the command line does, with the answer laid out to read at a glance. It speaks English and Polish."
 ---
 
@@ -17,7 +17,7 @@ The checks follow in groups: **{{< program "status.warning" >}}**, **{{< program
 
 **{{< program "scan.add" >}}** under the address field adds another page to the scan, up to {{< fact "maxScanAddresses" >}}. Pasting a list with one address per line fills the fields at once. While the scan runs, the window shows which address it is checking, and **{{< program "scan.stop" >}}** records the rest as not checked.
 
-**{{< program "pages.find" >}}** looks for pages in the sitemaps of a site, or in a file, and suggests which to check. [Several pages](/docs/several-pages) explains how the sample is chosen.
+**{{< program "pages.find" >}}** looks for pages in the links of a page and the sitemaps of its site, or in a file, and suggests which to check. [Several pages](/docs/several-pages) explains how the sample is chosen.
 
 ## Save and compare
 
