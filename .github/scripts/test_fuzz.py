@@ -94,10 +94,13 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.run_target(0).broken, ())
 
     def test_a_run_that_does_not_learn_reads_the_corpus_and_leaves_it_alone(self):
-        corpus = self.folder / "corpus"
-        self.run_target(0, (), corpus)
-        self.assertFalse(corpus.exists())
-        self.assertFalse(any("-merge=1" in command for command in self.commands))
+        learned = self.folder / "corpus" / "dns"
+        learned.mkdir(parents=True)
+        (learned / "earlier").write_bytes(b"x")
+        self.run_target(0, (), self.folder / "corpus")
+        self.assertEqual(len(self.commands), 1)
+        self.assertIn(str(learned), self.commands[0])
+        self.assertEqual([path.name for path in learned.iterdir()], ["earlier"])
 
     def test_what_was_learned_is_kept_unless_something_broke(self):
         corpus = self.folder / "corpus"
