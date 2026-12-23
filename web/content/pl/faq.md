@@ -1,5 +1,5 @@
 ---
-translatedFrom: b9639e83f35736b8207d1e06cccc20e91cfc6eca
+translatedFrom: d031038065da7f2a6f2c2063032ed12340ee32b7
 title: Pytania i odpowiedzi
 linkTitle: FAQ
 layout: faq
@@ -18,7 +18,7 @@ faq:
   - question: Czy sprawdzi witrynę na localhost albo w sieci firmowej?
     answer: "Tak, wpisz jej adres. Witryna na zwykłym HTTP też zadziała, a transport HTTPS będzie wtedy Do poprawy. Token nadal wymaga HTTPS z certyfikatem, któremu ufa system. Program nie używa proxy, więc w sieci, która sięga internetu tylko przez proxy, sprawdzi witryny wewnętrzne, ale nie zewnętrzne."
   - question: Czy zmienia coś na mojej witrynie?
-    answer: "Nie. Wysyła żądania `GET`, jedno żądanie `HEAD`, gdy włączysz kontrolę HTTP/3, i czyta `robots.txt` oraz mapy witryny, gdy poprosisz o znalezienie stron. [Co wysyła i co zachowuje](/security) wymienia wszystko."
+    answer: "Nie. Wysyła żądania `GET`, jedno żądanie `HEAD`, gdy włączysz kontrolę HTTP/3, i czyta jedną stronę, `robots.txt` oraz mapy witryny, gdy poprosisz o znalezienie stron. [Co wysyła i co zachowuje](/security) wymienia wszystko."
   - question: Czy potrzebuje internetu?
     answer: "Tylko po to, żeby dotrzeć do sprawdzanych witryn i zapytać o nie Twoje serwery DNS, a także hstspreload.org, gdy włączysz listę HSTS preload. Objaśnienia są wbudowane, po angielsku i po polsku. Nie ma telemetrii, sprawdzania aktualizacji ani konta."
   - question: Czy sprawdza strony za logowaniem?

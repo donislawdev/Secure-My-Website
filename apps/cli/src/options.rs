@@ -13,7 +13,9 @@ pub struct Options {
     pub list_path: Option<PathBuf>,
     pub project_path: Option<PathBuf>,
     pub save_project_path: Option<PathBuf>,
-    /// A site or sitemap address whose pages are searched before the scan.
+    /// An address whose links and sitemaps are searched for pages before the scan.
+    pub find_pages: Option<String>,
+    /// The same with the sitemaps alone.
     pub sitemap: Option<String>,
     /// A sitemap, CSV or text file of pages.
     pub pages_path: Option<PathBuf>,
@@ -120,6 +122,7 @@ impl Options {
             "--bearer-stdin" => turn_on(&mut self.bearer_stdin),
             "--status" => once(&mut self.status_filter, || status(rest.next())),
             "--output" => once(&mut self.output_path, || output(rest.next())),
+            "--find-pages" => once(&mut self.find_pages, || address(rest.next())),
             "--sitemap" => once(&mut self.sitemap, || address(rest.next())),
             "--report" => once(&mut self.report_path, || file(rest.next())),
             "--compare" => once(&mut self.comparison_path, || file(rest.next())),
@@ -136,6 +139,11 @@ impl Options {
                 Ok(())
             }
         }
+    }
+
+    /// The pages of the scan are to be found first, on a site or in a file.
+    const fn looks_for_pages(&self) -> bool {
+        self.find_pages.is_some() || self.sitemap.is_some() || self.pages_path.is_some()
     }
 
     /// Options that cannot work together are refused before any file is read.
@@ -169,8 +177,7 @@ impl Options {
                 !self.targets.is_empty()
                     || self.list_path.is_some()
                     || self.project_path.is_some()
-                    || self.sitemap.is_some()
-                    || self.pages_path.is_some()
+                    || self.looks_for_pages()
                     || self.save_list_path.is_some()
                     || self.save_project_path.is_some()
                     || self.bearer_stdin
@@ -186,13 +193,14 @@ impl Options {
         let sources = usize::from(!self.targets.is_empty())
             + usize::from(self.list_path.is_some())
             + usize::from(self.project_path.is_some())
+            + usize::from(self.find_pages.is_some())
             + usize::from(self.sitemap.is_some())
             + usize::from(self.pages_path.is_some());
         fail(sources != 1)?;
         if self.save_list_path.is_some() {
             // Saving the found pages as a list replaces the scan and writes nothing else.
             return fail(
-                (self.sitemap.is_none() && self.pages_path.is_none())
+                !self.looks_for_pages()
                     || self.save_project_path.is_some()
                     || self.format.is_some()
                     || self.output_path.is_some()
@@ -210,7 +218,7 @@ impl Options {
         fail(self.project_path.is_some() && self.probe_http3)?;
         if self.save_project_path.is_some() {
             // Saving a project audits nothing and writes no report. Found pages are
-            // searched first, which may send requests for sitemaps. A project never
+            // searched first, which may send requests for them. A project never
             // turns on requests for exposed files or the question about the preload
             // list, so these options would do nothing.
             return fail(

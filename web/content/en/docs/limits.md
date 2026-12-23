@@ -27,7 +27,7 @@ An error page, a login page or a page behind another CDN rule may differ from th
 
 ## A sample, not a crawl
 
-One scan checks up to {{< fact "maxScanAddresses" >}} addresses. The program does not follow links between pages.
+One scan checks up to {{< fact "maxScanAddresses" >}} addresses. **{{< program "pages.find" >}}** reads the links of the one page you give it, not of the pages behind them.
 
 ## No proxy
 

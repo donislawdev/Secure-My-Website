@@ -1,5 +1,5 @@
 ---
-translatedFrom: 841643592ba801361e281ce9e710d48676a889ef
+translatedFrom: 20809b0a2f04f01085fe191a7b2092a6701f5656
 title: Wiersz poleceń
 seoTitle: "Sprawdzanie nagłówków bezpieczeństwa z wiersza poleceń"
 description: "Sprawdzaj nagłówki bezpieczeństwa z terminala poleceniem secure-my-website: opcje, formaty raportów, kody wyjścia od 0 do 3 i pełny tekst --help."
@@ -19,8 +19,8 @@ secure-my-website https://example.com/ --html --output report.html
 secure-my-website https://example.com/ https://example.com/login
 secure-my-website --url-list pages.txt
 
-# The sitemaps of a site, and a suggested sample of up to 20 of its pages
-secure-my-website --sitemap https://example.com/
+# Find the pages of a site by its links and sitemaps, and check a sample of up to 20
+secure-my-website --find-pages https://example.com/
 
 # A saved report again, offline, or two saved reports side by side
 secure-my-website --report report.json

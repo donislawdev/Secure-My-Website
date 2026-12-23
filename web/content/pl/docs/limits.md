@@ -1,5 +1,5 @@
 ---
-translatedFrom: 1b47dcbc657748519344970c0ea052226978a979
+translatedFrom: d5a4e5ff789ea6f904c4be89ceaff3f837b0255c
 title: Uczciwe granice
 seoTitle: "Czego Secure My Website nie sprawdza"
 description: "Czego Secure My Website nie widzi: bez JavaScriptu, bez logowania przez przeglądarkę, bez proxy, do 20 stron i nie jest skanerem podatności."
@@ -28,7 +28,7 @@ Strona błędu, strona logowania albo strona za inną regułą CDN mogą różni
 
 ## Próbka, nie pełzanie po witrynie
 
-Jedno badanie sprawdza do {{< fact "maxScanAddresses" >}} adresów. Program nie chodzi po linkach między stronami.
+Jedno badanie sprawdza do {{< fact "maxScanAddresses" >}} adresów. **{{< program "pages.find" >}}** czyta linki z jednej strony, którą podasz, a nie ze stron, do których prowadzą.
 
 ## Bez proxy
 

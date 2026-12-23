@@ -17,7 +17,7 @@ faq:
   - question: Can it check a site on localhost or in my company network?
     answer: "Yes, type its address. A site on plain HTTP works too, and HTTPS transport is then To fix. A token still needs HTTPS with a certificate the system trusts. The program does not use a proxy, so on a network that reaches the web only through one, it can check internal sites but not outside ones."
   - question: Does it change anything on my site?
-    answer: "No. It sends `GET` requests, one `HEAD` request when you turn on the HTTP/3 check, and reads `robots.txt` and the sitemaps when you ask it to find pages. [What it sends and what it keeps](/security) lists everything."
+    answer: "No. It sends `GET` requests, one `HEAD` request when you turn on the HTTP/3 check, and reads one page, `robots.txt` and the sitemaps when you ask it to find pages. [What it sends and what it keeps](/security) lists everything."
   - question: Does it need the internet?
     answer: "Only to reach the sites you check and to ask your DNS servers about them, and hstspreload.org when you turn on the HSTS preload list. The explanations are built in, in English and Polish. There is no telemetry, no update check and no account."
   - question: Does it check pages behind a login?

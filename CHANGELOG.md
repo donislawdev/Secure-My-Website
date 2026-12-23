@@ -34,6 +34,10 @@ may send changes to yours.
 - Access over IPv6, a new check: whether the site has an IPv6 address and, when your computer has IPv6
   itself, whether the site accepts connections there. It tells you when the address is one nobody can
   reach from the internet, which can make the site open slowly.
+- **Find pages** also lists the pages that the page you enter links to, such as the login page, which
+  sitemaps often leave out. A site without a sitemap can be searched now too. Links that may do
+  something when opened, such as logging out or adding to a basket, are listed and not suggested. In
+  the command line, use `--find-pages ADDRESS`. `--sitemap` still searches the sitemaps alone.
 - Cross-origin access (CORS) now asks the question a browser asks before a page of another site sends
   something a form cannot, such as JSON or a `DELETE` request. It tells you when any site may do that,
   and warns when it may do it with the visitor's cookies.
@@ -47,6 +51,8 @@ may send changes to yours.
 
 - After a site answers 429 (too many requests), the CORS check sends nothing more, also when that
   answer lets the asking site in.
+- When a sitemap breaks off in the middle, the search keeps the pages it read and says that the rest are
+  missing. Before, it either said nothing or threw those pages away.
 
 ## [0.4.0] - 2026-12-23
 

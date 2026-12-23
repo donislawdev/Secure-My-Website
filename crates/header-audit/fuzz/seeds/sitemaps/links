@@ -1,0 +1,11 @@
+http://shop.example/en/
+%% 301 https://shop.example/en/
+%% 200
+<!doctype html><title>Shop</title><base href="/en/"><a href="login">Log in</a>
+<a href="/shop/?add-to-cart=12">Buy</a><a href="/shop/">Shop</a><a href="/list.pdf" download>List</a>
+<a href="mailto:a@shop.example">Mail</a><a href="//other.example/">Other</a><a href="https://">Broken</a>
+<template><a href="/template"></template><script>"<a href='/script'>"</script><area href="/logout">
+%% 200
+Sitemap: /map.xml
+%% 200
+<urlset><url><loc>https://shop.example/en/login</loc></url><url><loc>https://shop.example/blog/a</loc></url></urlset>

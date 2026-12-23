@@ -18,8 +18,8 @@ secure-my-website https://example.com/ --html --output report.html
 secure-my-website https://example.com/ https://example.com/login
 secure-my-website --url-list pages.txt
 
-# The sitemaps of a site, and a suggested sample of up to 20 of its pages
-secure-my-website --sitemap https://example.com/
+# Find the pages of a site by its links and sitemaps, and check a sample of up to 20
+secure-my-website --find-pages https://example.com/
 
 # A saved report again, offline, or two saved reports side by side
 secure-my-website --report report.json

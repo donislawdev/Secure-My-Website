@@ -130,6 +130,14 @@ const RESULTS = {
   rateLimited: "corsProbe.rateLimited",
 } as const;
 
+/** Why the requests after the last answer were not sent, or nothing when all of them were. */
+function whyNotTheRest(answers: readonly CorsAnswer[]): string | undefined {
+  const last = answers.at(-1);
+  if (answers.length === 1 && last && allows(last.result)) return "corsProbe.restNotSent";
+  // The preflight comes after all of them, so something was always left.
+  return last?.status === SLOW_DOWN ? "corsProbe.restRateLimited" : undefined;
+}
+
 /** One row for each request, with a row for the requests not sent. Mirrors display_rows in Rust. */
 export function corsProbeRows(probe: CorsProbe, t: (key: string) => string) {
   const rows = probe.answers.map((answer) => {
@@ -156,14 +164,7 @@ export function corsProbeRows(probe: CorsProbe, t: (key: string) => string) {
     if (result.kind === "allowed" && !result.varyOrigin) value += ` ${t("corsProbe.noVary")}`;
     return { key, label: t(key), value };
   });
-  const last = probe.answers.at(-1);
-  // The preflight comes after all of them, so something was always left.
-  const rest =
-    probe.answers.length === 1 && last && allows(last.result)
-      ? "corsProbe.restNotSent"
-      : last?.status === SLOW_DOWN
-        ? "corsProbe.restRateLimited"
-        : undefined;
+  const rest = whyNotTheRest(probe.answers);
   if (rest) rows.push({ key: "corsProbe.rest", label: t("corsProbe.rest"), value: t(rest) });
   if (probe.preflight) {
     const key = "corsProbe.preflight";

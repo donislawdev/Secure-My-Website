@@ -24,7 +24,7 @@ export type PageSearchStatus =
 const noSelection: Selection = new Set();
 
 /**
- * Finds pages in the sitemaps of a site or in a file, and puts the chosen ones in the
+ * Finds pages in the links and sitemaps of a site or in a file, and puts the chosen ones in the
  * address fields. The backend searches and reads. Nothing found is checked until the
  * user starts a scan.
  */

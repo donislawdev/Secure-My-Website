@@ -1,11 +1,12 @@
-//! Pages found in a sitemap, a CSV file or a list of addresses, to choose from before
-//! a scan. Finding a page does not check it: nothing found here is audited until it
-//! is put in the address list of a scan. A search of a site reads robots.txt and
-//! sitemaps, always without a token, within the limits below.
+//! Pages found in the links of a page, a sitemap, a CSV file or a list of addresses, to
+//! choose from before a scan. Finding a page does not check it: nothing found here is
+//! audited until it is put in the address list of a scan. A search of a site reads one
+//! page, robots.txt and sitemaps, always without a token, within the limits below.
 
 mod file;
 mod list;
 mod robots;
+mod sample;
 pub(crate) mod site;
 mod sitemap;
 #[cfg(test)]
@@ -13,7 +14,8 @@ mod tests;
 
 pub use file::{parse_pages_file, read_pages_file};
 pub use list::{render_url_list, save_url_list};
-pub use site::{SEARCH_DEADLINE, find_on_site};
+pub use sample::suggest;
+pub use site::{LookIn, SEARCH_DEADLINE, find_on_site};
 
 use crate::{
     MAX_TARGET_BYTES, scan,
@@ -21,7 +23,7 @@ use crate::{
 };
 use reqwest::Url;
 use serde::Serialize;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, hash_map::Entry};
 
 /// Pages kept from one source. Later addresses are counted, not kept.
 pub const MAX_FOUND_PAGES: usize = 10_000;
@@ -40,6 +42,14 @@ pub const MAX_PAGES_FILE_BYTES: usize = 50 * 1024 * 1024;
 pub enum PageSource {
     /// The sitemaps of a site, listed in its robots.txt or at /sitemap.xml.
     Site { origin: String },
+    /// The page at this address, without its query, and the pages it links to. Then
+    /// the sitemaps of this origin, when it has any.
+    #[serde(rename_all = "camelCase")]
+    Links {
+        address: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sitemaps_of: Option<String>,
+    },
     /// The sitemap at this address, without its query, and the sitemaps it lists.
     Sitemap { address: String },
     /// A local file. Reading it sends nothing.
@@ -80,6 +90,9 @@ pub struct FoundPage {
     pub section: String,
     /// The number of path segments. 0 is the home page.
     pub level: usize,
+    /// A link that waits for a person to choose it, never part of the sample.
+    #[serde(skip)]
+    pub(crate) only_listed: bool,
 }
 
 /// What the source listed but the result does not keep, and how the search went.
@@ -89,6 +102,8 @@ pub struct FoundPage {
 pub struct PageNotes {
     /// Every address the source listed, kept or not.
     pub listed: usize,
+    /// Of those, links on the page.
+    pub links: usize,
     /// Listed again, possibly with another query or fragment. The first is kept.
     pub repeated: usize,
     /// Not a usable http or https address.
@@ -111,6 +126,19 @@ pub struct PageNotes {
     pub not_sitemap: bool,
     /// The search ran out of time. The pages found until then are kept.
     pub out_of_time: bool,
+    /// Links kept in the list and out of the sample.
+    pub not_suggested: usize,
+    /// The page has no links in its HTML.
+    pub no_links: bool,
+    /// Only the start of the page was read, so later links are missing.
+    pub page_in_part: bool,
+    /// The page gave no links: another status than 200, a redirect to another site or a
+    /// form this program does not read.
+    pub page_unread: bool,
+    /// The site has no sitemap, so only the links of the page were found.
+    pub no_sitemap: bool,
+    /// The site answered with its page and then stopped answering.
+    pub site_silent: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -152,7 +180,9 @@ impl FoundPages {
                 shown.push(Note::new(key).with("count", value));
             }
         };
+        count("pages.noteLinks", notes.links);
         count("pages.noteSitemapsRead", notes.sitemaps_read);
+        count("pages.noteNotSuggested", notes.not_suggested);
         count("pages.noteRepeated", notes.repeated);
         count("pages.noteInvalid", notes.invalid);
         count("pages.noteNotText", notes.not_text);
@@ -160,11 +190,18 @@ impl FoundPages {
         count("pages.noteOverLimit", notes.over_limit);
         count("pages.noteSitemapsFailed", notes.sitemaps_failed);
         count("pages.noteSitemapsSkipped", notes.sitemaps_skipped);
-        if notes.not_sitemap {
-            shown.push(Note::new("pages.noteNotSitemap"));
-        }
-        if notes.out_of_time {
-            shown.push(Note::new("pages.noteOutOfTime"));
+        for (key, applies) in [
+            ("pages.noteNoLinks", notes.no_links),
+            ("pages.notePageInPart", notes.page_in_part),
+            ("pages.notePageUnread", notes.page_unread),
+            ("pages.noteNoSitemap", notes.no_sitemap),
+            ("pages.noteNotSitemap", notes.not_sitemap),
+            ("pages.noteSiteSilent", notes.site_silent),
+            ("pages.noteOutOfTime", notes.out_of_time),
+        ] {
+            if applies {
+                shown.push(Note::new(key));
+            }
         }
         if let PageSource::File {
             column: Some(column),
@@ -187,13 +224,19 @@ impl FoundPages {
         self.shown_notes().iter().map(Note::english).collect()
     }
 
-    /// Some pages of the source may be missing: a sitemap failed or was not
-    /// requested, the page limit was reached or the time ran out.
+    /// Some pages of the source may be missing: a page or sitemap failed or was not
+    /// requested, only one of them was there to read, a limit was reached or the time
+    /// ran out.
     pub const fn may_miss_pages(&self) -> bool {
         let notes = &self.notes;
         notes.sitemaps_failed > 0
             || notes.sitemaps_skipped > 0
             || notes.over_limit > 0
+            || notes.no_links
+            || notes.page_in_part
+            || notes.page_unread
+            || notes.no_sitemap
+            || notes.site_silent
             || notes.out_of_time
     }
 
@@ -201,6 +244,16 @@ impl FoundPages {
     pub fn source_note(&self) -> Note {
         match &self.source {
             PageSource::Site { origin } => Note::new("pages.sourceSite").with("origin", origin),
+            PageSource::Links {
+                address,
+                sitemaps_of: None,
+            } => Note::new("pages.sourceLinks").with("address", address),
+            PageSource::Links {
+                address,
+                sitemaps_of: Some(origin),
+            } => Note::new("pages.sourceLinksAndSite")
+                .with("address", address)
+                .with("origin", origin),
             PageSource::Sitemap { address } => {
                 Note::new("pages.sourceSitemap").with("address", address)
             }
@@ -281,29 +334,40 @@ impl Note {
     }
 }
 
-/// Why nothing could be found. `count` fills a `{count}` in the message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+/// Why nothing could be found. `count` fills a `{count}` in the message and `address` an
+/// `{address}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PagesError {
     pub key: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub count: Option<usize>,
+    /// Where the address entered redirects to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 impl From<&'static str> for PagesError {
     fn from(key: &'static str) -> Self {
-        Self { key, count: None }
+        Self {
+            key,
+            count: None,
+            address: None,
+        }
     }
 }
 
 impl PagesError {
     /// The message in English.
     pub fn message(&self) -> String {
-        let text = t(self.key);
-        match self.count {
-            Some(count) => text.replace("{count}", &count.to_string()),
-            None => text.to_owned(),
+        let mut text = t(self.key).to_owned();
+        if let Some(count) = self.count {
+            text = text.replace("{count}", &count.to_string());
         }
+        if let Some(address) = &self.address {
+            text = text.replace("{address}", address);
+        }
+        text
     }
 }
 
@@ -334,7 +398,8 @@ pub(crate) struct Collector {
     /// For a search of a site: the addresses must be on it.
     site: Option<Url>,
     pages: Vec<FoundPage>,
-    seen: HashSet<String>,
+    /// The kept addresses as a report names them, and their positions in `pages`.
+    seen: HashMap<String, usize>,
     bytes: usize,
     limit_reached: bool,
     pub(crate) notes: PageNotes,
@@ -345,7 +410,7 @@ impl Collector {
         Self {
             site,
             pages: Vec::new(),
-            seen: HashSet::new(),
+            seen: HashMap::new(),
             bytes: 0,
             limit_reached: false,
             notes: PageNotes::default(),
@@ -354,6 +419,11 @@ impl Collector {
 
     /// Records one listed address. `None` is an entry without a usable address.
     pub(crate) fn offer(&mut self, url: Option<Url>) {
+        self.offer_link(url, false);
+    }
+
+    /// The same for a link. With `only_list` it stays out of the sample.
+    pub(crate) fn offer_link(&mut self, url: Option<Url>, only_list: bool) {
         self.notes.listed += 1;
         let Some(url) = url else {
             self.notes.invalid += 1;
@@ -367,12 +437,23 @@ impl Collector {
         }
         // A scan names an address without its query, and refuses two addresses that
         // differ only there, so only the first is kept.
-        let key = scan::address(&url);
-        if self.seen.contains(&key) {
-            self.notes.repeated += 1;
-            return;
-        }
         let address = url.as_str();
+        let vacant = match self.seen.entry(scan::address(&url)) {
+            Entry::Vacant(vacant) => vacant,
+            Entry::Occupied(occupied) => {
+                self.notes.repeated += 1;
+                let kept = &mut self.pages[*occupied.get()];
+                let bytes = self.bytes - kept.address.len() + address.len();
+                // The page itself is worth more than a link that does something with it,
+                // such as /shop/?add-to-cart=12.
+                if kept.only_listed && !only_list && bytes <= MAX_FOUND_BYTES {
+                    self.bytes = bytes;
+                    kept.address = address.to_owned();
+                    kept.only_listed = false;
+                }
+                return;
+            }
+        };
         if self.pages.len() == MAX_FOUND_PAGES || self.bytes + address.len() > MAX_FOUND_BYTES {
             self.limit_reached = true;
             self.notes.over_limit += 1;
@@ -380,11 +461,12 @@ impl Collector {
         }
         let (section, level) = section_of(&url);
         self.bytes += address.len();
-        self.seen.insert(key);
+        vacant.insert(self.pages.len());
         self.pages.push(FoundPage {
             address: address.to_owned(),
             section,
             level,
+            only_listed: only_list,
         });
     }
 
@@ -399,7 +481,8 @@ impl Collector {
         self.limit_reached
     }
 
-    pub(crate) fn finish(self, source: PageSource) -> FoundPages {
+    pub(crate) fn finish(mut self, source: PageSource) -> FoundPages {
+        self.notes.not_suggested = self.pages.iter().filter(|page| page.only_listed).count();
         FoundPages {
             source,
             suggested: suggest(&self.pages),
@@ -420,48 +503,4 @@ fn section_of(url: &Url) -> (String, usize) {
         Some(first) => (format!("{origin}/{first}"), 1 + segments.count()),
         None => (format!("{origin}/"), 0),
     }
-}
-
-/// The suggested sample: the home page first, then for each section its first page
-/// of each level, a level per round, until a scan is full. It is a starting point for
-/// the user, not a claim about the templates of the site.
-pub fn suggest(pages: &[FoundPage]) -> Vec<usize> {
-    struct Section {
-        /// (level, position of its first page), one entry per level.
-        levels: Vec<(usize, usize)>,
-    }
-    let mut sections: Vec<Section> = Vec::new();
-    let mut positions: HashMap<&str, usize> = HashMap::new();
-    for (index, page) in pages.iter().enumerate() {
-        let at = *positions.entry(page.section.as_str()).or_insert_with(|| {
-            sections.push(Section { levels: Vec::new() });
-            sections.len() - 1
-        });
-        let levels = &mut sections[at].levels;
-        if !levels.iter().any(|(level, _)| *level == page.level) {
-            levels.push((page.level, index));
-        }
-    }
-    for section in &mut sections {
-        section.levels.sort_unstable();
-    }
-    // A stable sort keeps the source order, with home pages first.
-    sections.sort_by_key(|section| section.levels.first().is_none_or(|(level, _)| *level != 0));
-    let mut picked = Vec::new();
-    for round in 0.. {
-        let mut any = false;
-        for section in &sections {
-            if let Some(&(_, index)) = section.levels.get(round) {
-                any = true;
-                picked.push(index);
-                if picked.len() == scan::MAX_SCAN_ADDRESSES {
-                    return picked;
-                }
-            }
-        }
-        if !any {
-            break;
-        }
-    }
-    picked
 }

@@ -255,6 +255,7 @@ fn everything_but_a_scan_sends_nothing() {
         &[&address, "--exposed-files", "--dry-run"],
         &["https://example.com/", "--preload-list", "--dry-run"],
         &["--sitemap", &address, "--dry-run"],
+        &["--find-pages", &address, "--dry-run"],
         &["--report", &report],
         &["--report", &report, "--compare", &report],
         &["--report", &report, "--baseline", &report],

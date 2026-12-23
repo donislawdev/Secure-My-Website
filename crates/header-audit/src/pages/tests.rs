@@ -1,7 +1,7 @@
 use super::{
-    Collector, FileFormat, FoundPage, MAX_FOUND_PAGES, MAX_SITEMAP_FILES, PageSource,
+    Collector, FileFormat, FoundPage, LookIn, MAX_FOUND_PAGES, MAX_SITEMAP_FILES, PageSource,
     parse_pages_file, render_url_list, robots,
-    site::{Fetch, Response, search},
+    site::{Fetch, Response, Wanted, search},
     sitemap::{self, Kind, SitemapError},
     suggest,
 };
@@ -97,6 +97,14 @@ fn a_document_that_is_not_a_readable_sitemap_within_the_limit_is_refused() {
     );
     assert_eq!(
         entries(b"<urlset><url></urlset>", 1 << 20),
+        Err(SitemapError::Xml)
+    );
+    // Cut off after a whole entry, which nothing but the missing end gives away.
+    assert_eq!(
+        entries(
+            b"<urlset><url><loc>https://shop.test/a</loc></url>",
+            1 << 20
+        ),
         Err(SitemapError::Xml)
     );
     assert_eq!(entries(b"", 1 << 20), Err(SitemapError::NotSitemap));
@@ -373,7 +381,7 @@ impl Fake {
 }
 
 impl Fetch for Fake {
-    fn get(&mut self, url: &Url, _: Duration) -> Result<Response, AuditError> {
+    fn get(&mut self, url: &Url, _: Wanted, _: Duration) -> Result<Response, AuditError> {
         self.requested.push(url.as_str().to_owned());
         let (status, location, body) = self
             .responses
@@ -383,14 +391,24 @@ impl Fetch for Fake {
         Ok(Response {
             status,
             location: location.map(|to| url.join(to).unwrap()),
+            encoded: false,
             body: Box::new(std::io::Cursor::new(body)),
         })
     }
 }
 
 fn run(fake: &mut Fake, input: &str) -> Result<super::FoundPages, super::PagesError> {
+    run_in(fake, input, LookIn::Sitemaps)
+}
+
+fn run_in(
+    fake: &mut Fake,
+    input: &str,
+    look_in: LookIn,
+) -> Result<super::FoundPages, super::PagesError> {
     search(
         &crate::parse_target(input).unwrap(),
+        look_in,
         fake,
         Instant::now() + Duration::from_secs(60),
         &AtomicBool::new(false),
@@ -425,10 +443,11 @@ impl Read for Endless {
 }
 
 impl Fetch for EndlessSite {
-    fn get(&mut self, _: &Url, _: Duration) -> Result<Response, AuditError> {
+    fn get(&mut self, _: &Url, _: Wanted, _: Duration) -> Result<Response, AuditError> {
         Ok(Response {
             status: 200,
             location: None,
+            encoded: false,
             body: Box::new(Endless {
                 stop: Arc::clone(&self.stop),
                 given: Arc::clone(&self.given),
@@ -447,6 +466,7 @@ fn a_stop_ends_the_search_while_a_long_sitemap_is_read() {
     };
     let result = search(
         &crate::parse_target("https://shop.test/sitemap.xml").unwrap(),
+        LookIn::Sitemaps,
         &mut site,
         Instant::now() + Duration::from_secs(60),
         &stop,
@@ -589,6 +609,27 @@ fn an_address_with_a_path_is_read_as_a_sitemap_first() {
     assert_eq!(addresses(&found), ["https://shop.test/q"]);
 }
 
+/// What was read before a sitemap broke off is a result, and the note says it is not all.
+#[test]
+fn a_sitemap_that_breaks_off_keeps_the_pages_before_the_break() {
+    const CUT: &str = "<urlset><url><loc>https://shop.test/a</loc></url><url><loc>https://sh";
+    for (input, look_in) in [
+        ("https://shop.test/", LookIn::Sitemaps),
+        ("https://shop.test/sitemap.xml", LookIn::Sitemaps),
+        ("https://shop.test/sitemap.xml", LookIn::LinksAndSitemaps),
+    ] {
+        let mut fake = Fake::default().with("https://shop.test/sitemap.xml", 200, CUT);
+        let found = run_in(&mut fake, input, look_in).unwrap();
+        assert_eq!(addresses(&found), ["https://shop.test/a"], "{input}");
+        assert_eq!(found.notes.sitemaps_failed, 1);
+        assert!(!found.notes.not_sitemap && !found.notes.no_sitemap);
+        assert!(found.may_miss_pages());
+    }
+    // Nothing before the break is no result.
+    let mut fake = Fake::default().with("https://shop.test/sitemap.xml", 200, "<urlset><url>");
+    assert_eq!(run(&mut fake, "shop.test").unwrap_err().key, "pages.xml");
+}
+
 #[test]
 fn a_site_search_stops_at_its_limits_and_says_so() {
     let children: Vec<String> = (0..MAX_SITEMAP_FILES + 5)
@@ -617,6 +658,7 @@ fn a_site_search_stops_at_its_limits_and_says_so() {
     let mut late = Fake::default();
     let error = search(
         &Url::parse("https://shop.test/").unwrap(),
+        LookIn::Sitemaps,
         &mut late,
         Instant::now(),
         &AtomicBool::new(false),
@@ -626,6 +668,7 @@ fn a_site_search_stops_at_its_limits_and_says_so() {
     assert!(late.requested.is_empty());
     let stopped = search(
         &Url::parse("https://shop.test/").unwrap(),
+        LookIn::Sitemaps,
         &mut Fake::default(),
         Instant::now() + Duration::from_secs(60),
         &AtomicBool::new(true),
@@ -647,6 +690,190 @@ fn a_redirect_off_the_site_is_not_followed() {
         );
     assert_eq!(run(&mut fake, "shop.test").unwrap_err().key, "pages.status");
     assert!(!fake.requested.iter().any(|url| url.contains("cdn.test")));
+}
+
+const ALL: LookIn = LookIn::LinksAndSitemaps;
+
+const HOME: &str = r##"<!doctype html><title>Shop</title>
+    <a href="/">Home</a> <a href="/login">Log in</a> <a href="#main">Skip</a>
+    <a href="/shop/?add-to-cart=12">Buy</a> <a href="/shop/">Shop</a> <a href="/shop/a">A</a>
+    <a href="/logout">Log out</a> <a href="/prices.pdf">Prices</a> <a href="/map" download>Map</a>
+    <a href="https://other.test/">Other</a> <a href="mailto:a@shop.test">Mail</a>"##;
+
+fn suggested(found: &super::FoundPages) -> Vec<&str> {
+    found.suggested_addresses()
+}
+
+#[test]
+fn a_page_gives_its_links_before_the_sitemaps_of_its_site() {
+    let mut fake = Fake::default().with("https://shop.test/", 200, HOME).with(
+        "https://shop.test/sitemap.xml",
+        200,
+        &urlset(&["https://shop.test/login", "https://shop.test/blog/first"]),
+    );
+    let found = run_in(&mut fake, "shop.test", ALL).unwrap();
+    assert_eq!(
+        found.source,
+        PageSource::Links {
+            address: "https://shop.test/".into(),
+            sitemaps_of: Some("https://shop.test".into()),
+        }
+    );
+    assert_eq!(
+        addresses(&found),
+        [
+            "https://shop.test/",
+            "https://shop.test/login",
+            "https://shop.test/shop/",
+            "https://shop.test/shop/a",
+            "https://shop.test/logout",
+            "https://shop.test/prices.pdf",
+            "https://shop.test/map",
+            "https://shop.test/blog/first",
+        ],
+        "the shop replaces the link that buys something"
+    );
+    assert_eq!(
+        suggested(&found),
+        [
+            "https://shop.test/",
+            "https://shop.test/login",
+            "https://shop.test/shop/",
+            "https://shop.test/blog/first",
+            "https://shop.test/shop/a",
+        ]
+    );
+    let notes = &found.notes;
+    assert_eq!(
+        (
+            notes.links,
+            notes.not_suggested,
+            notes.other_site,
+            notes.sitemaps_read
+        ),
+        (9, 3, 1, 1)
+    );
+    assert!(!found.may_miss_pages(), "{:?}", found.note_lines());
+    // The link that only a person may choose is in the saved list, commented out.
+    let list = render_url_list(&found).unwrap();
+    assert!(list.contains("\n# https://shop.test/logout\n"));
+}
+
+#[test]
+fn a_page_of_a_site_without_a_sitemap_is_enough() {
+    let mut fake = Fake::default().redirect("https://shop.test/", "/en/").with(
+        "https://shop.test/en/",
+        200,
+        r#"<a href="about">About</a>"#,
+    );
+    let found = run_in(&mut fake, "shop.test", ALL).unwrap();
+    assert_eq!(
+        found.source,
+        PageSource::Links {
+            address: "https://shop.test/en/".into(),
+            sitemaps_of: None,
+        }
+    );
+    // The address after the redirect is the page, and relative links start from it.
+    assert_eq!(
+        addresses(&found),
+        ["https://shop.test/en/", "https://shop.test/en/about"]
+    );
+    assert_eq!(
+        fake.requested,
+        [
+            "https://shop.test/",
+            "https://shop.test/en/",
+            "https://shop.test/robots.txt",
+            "https://shop.test/sitemap.xml",
+        ]
+    );
+    assert!(found.notes.no_sitemap && found.may_miss_pages());
+    assert_eq!(
+        found.notes.sitemaps_failed, 0,
+        "the usual address was a guess"
+    );
+    // A page that a script fills in has nothing to read, and the result says why.
+    let mut empty = Fake::default().with("https://shop.test/", 200, "<div id=root></div>");
+    let found = run_in(&mut empty, "shop.test", ALL).unwrap();
+    assert_eq!(addresses(&found), ["https://shop.test/"]);
+    assert!(found.notes.no_links && found.may_miss_pages());
+}
+
+#[test]
+fn a_page_that_cannot_be_read_leaves_the_sitemaps() {
+    let sitemap = urlset(&["https://shop.test/a"]);
+    let site = || Fake::default().with("https://shop.test/sitemap.xml", 200, &sitemap);
+    for mut fake in [
+        site().with("https://shop.test/", 403, HOME),
+        site().redirect("https://shop.test/", "https://www.shop.test/"),
+    ] {
+        let found = run_in(&mut fake, "shop.test", ALL).unwrap();
+        assert_eq!(addresses(&found).last(), Some(&"https://shop.test/a"));
+        assert!(found.notes.page_unread);
+        assert!(!found.notes.no_links);
+        assert!(fake.requested.iter().all(|url| !url.contains("www.")));
+    }
+    let key = |mut fake: Fake| run_in(&mut fake, "shop.test", ALL).unwrap_err().key;
+    assert_eq!(key(Fake::default()), "pages.nothingFound");
+    // The usual reason, and the message has the address to search instead.
+    let mut away = Fake::default().redirect("https://shop.test/", "https://www.shop.test/?from=1");
+    let error = run_in(&mut away, "shop.test", ALL).unwrap_err();
+    assert_eq!(error.key, "pages.redirectsAway");
+    assert!(
+        error.message().contains(" https://www.shop.test/, "),
+        "{error:?}"
+    );
+    let mut down = Fake::default();
+    down.responses
+        .insert("https://shop.test/".into(), Err(AuditError::Connection));
+    assert_eq!(key(down), "error.connection");
+}
+
+#[test]
+fn a_site_that_goes_silent_after_its_page_keeps_the_links() {
+    for (error, silent) in [(AuditError::Connection, true), (AuditError::Timeout, false)] {
+        let mut fake = Fake::default().with("https://shop.test/", 200, HOME);
+        fake.responses
+            .insert("https://shop.test/robots.txt".into(), Err(error));
+        let found = run_in(&mut fake, "shop.test", ALL).unwrap();
+        assert_eq!(found.notes.links, 9);
+        assert_eq!(
+            (found.notes.site_silent, found.notes.out_of_time),
+            (silent, !silent)
+        );
+        assert!(!found.notes.no_sitemap, "nobody could tell");
+        assert_eq!(fake.requested.len(), 2);
+    }
+}
+
+#[test]
+fn the_address_of_a_sitemap_gives_only_its_pages() {
+    let mut fake = Fake::default().with(
+        "https://shop.test/pages.xml",
+        200,
+        &urlset(&["https://shop.test/p"]),
+    );
+    let found = run_in(&mut fake, "https://shop.test/pages.xml", ALL).unwrap();
+    assert_eq!(addresses(&found), ["https://shop.test/p"]);
+    assert_eq!(fake.requested.len(), 1);
+    assert_eq!(found.shown_notes().len(), 1, "{:?}", found.note_lines());
+}
+
+/// A base address of 4 KB and as many links as a page may hold: each link is short in the
+/// page and long once resolved.
+#[test]
+fn a_page_of_long_links_stays_within_the_limits_of_a_list() {
+    let mut html = format!(r#"<base href="/{}/">"#, "a".repeat(3000));
+    for n in 0..20_000 {
+        html.push_str(&format!("<a href={n}>"));
+    }
+    let mut fake = Fake::default().with("https://shop.test/", 200, &html);
+    let found = run_in(&mut fake, "shop.test", ALL).unwrap();
+    let bytes: usize = found.pages.iter().map(|page| page.address.len()).sum();
+    assert!(bytes <= super::MAX_FOUND_BYTES);
+    assert!(found.notes.over_limit > 0 || found.notes.page_in_part);
+    render_url_list(&found).unwrap();
 }
 
 #[test]

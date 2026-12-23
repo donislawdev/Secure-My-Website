@@ -19,7 +19,7 @@ cat token.txt | secure-my-website https://api.example.com/account --bearer-stdin
 - In one `GET` request to each address you entered, over HTTPS with a verified certificate.
 - Never after a redirect, even within the same site.
 - Several addresses can share it only when they use the same scheme, host and port.
-- Never to `robots.txt`, a sitemap or the HTTP/3 check.
+- Never while finding pages, so not to the page it reads links from, `robots.txt` or a sitemap, and never to the HTTP/3 check.
 
 There is no token argument or environment variable, so the token stays out of shell history, and the command line refuses to read it from a terminal. The window clears the field when the scan starts and keeps the token only in memory, for that scan.
 

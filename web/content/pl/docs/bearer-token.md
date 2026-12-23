@@ -1,5 +1,5 @@
 ---
-translatedFrom: 7524b074580509b82ca4da3c826e77557b802749
+translatedFrom: c9030cf4cfd206bf244a0d0eb85a007183a4e96e
 title: Sprawdź API z tokenem Bearer
 linkTitle: Token Bearer
 seoTitle: "Nagłówki bezpieczeństwa API z tokenem Bearer"
@@ -20,7 +20,7 @@ cat token.txt | secure-my-website https://api.example.com/account --bearer-stdin
 - W jednym żądaniu `GET` do każdego wpisanego adresu, przez HTTPS ze sprawdzonym certyfikatem.
 - Nigdy za przekierowaniem, nawet w obrębie tej samej witryny.
 - Kilka adresów może go dzielić tylko wtedy, gdy mają ten sam schemat, host i port.
-- Nigdy do `robots.txt`, mapy witryny ani kontroli HTTP/3.
+- Nigdy przy szukaniu stron, więc ani do strony, z której program czyta linki, ani do `robots.txt` i mapy witryny, i nigdy przy kontroli HTTP/3.
 
 Nie ma argumentu ani zmiennej środowiskowej z tokenem, więc token nie trafia do historii powłoki, a wiersz poleceń odmawia czytania go z terminala. Okno czyści pole na początku badania i trzyma token tylko w pamięci, na czas tego badania.
 

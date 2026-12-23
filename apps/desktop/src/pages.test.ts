@@ -72,7 +72,7 @@ test("texts of the result fill their values once and name the file", () => {
   assert.equal(summaryText(choice, t), "Pages found: 4. Sections: 3. Suggested for the scan: 3.");
 });
 
-test("only known error keys from the backend are shown, with their count", () => {
+test("only known error keys from the backend are shown, with their values", () => {
   assert.deepEqual(pagesError({ key: "pages.fileIndex", count: 3 }, "pages.fileRead"), {
     key: "pages.fileIndex",
     count: 3,
@@ -85,6 +85,16 @@ test("only known error keys from the backend are shown, with their count", () =>
     key: "error.worker",
   });
   assert.match(pagesErrorText({ key: "pages.fileIndex", count: 3 }, t), /index of 3 sitemaps/);
+  const away = pagesError(
+    { key: "pages.redirectsAway", address: "https://www.shop.test/" },
+    "error.worker",
+  );
+  assert.match(pagesErrorText(away, t), /redirects to https:\/\/www\.shop\.test\//);
+  const long = pagesError(
+    { key: "pages.redirectsAway", address: "a".repeat(5000) },
+    "error.worker",
+  );
+  assert.equal(long.address, undefined);
 });
 
 test("the list groups pages by section and the filter also reads decoded addresses", () => {

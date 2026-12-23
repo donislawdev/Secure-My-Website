@@ -304,6 +304,7 @@ const ASKED: &[(&str, &[&str], &str)] = &[
             "lib.rs",
             "mail.rs",
             "page.rs",
+            "page/links.rs",
             "pages/site.rs",
             "security_txt.rs",
         ],

@@ -330,6 +330,16 @@ pub(crate) fn transport_error(error: reqwest::Error) -> AuditError {
     }
 }
 
+/// Whether the body is compressed, which no request of this program asks for.
+pub(crate) fn encoded(headers: &HeaderMap) -> bool {
+    headers.get_all("content-encoding").iter().any(|value| {
+        !value
+            .as_bytes()
+            .trim_ascii()
+            .eq_ignore_ascii_case(b"identity")
+    })
+}
+
 pub fn validate_headers(headers: &HeaderMap) -> Result<(), AuditError> {
     let mut remaining = MAX_HEADER_BYTES;
     let mut count = 0;
@@ -731,13 +741,7 @@ fn follow(
             certificate::observe(tls.as_ref(), &mut settings);
         }
         if !redirects && rules::reads_page(status, &headers) {
-            let compressed = headers.get_all("content-encoding").iter().any(|value| {
-                !value
-                    .as_bytes()
-                    .trim_ascii()
-                    .eq_ignore_ascii_case(b"identity")
-            });
-            settings.page = Some(page::read(body, compressed, &target));
+            settings.page = Some(page::read(body, encoded(&headers), &target));
         }
         let findings = rules::evaluate_response(
             entry,

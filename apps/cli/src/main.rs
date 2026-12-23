@@ -9,7 +9,7 @@ use header_audit::{
     auth::{BearerToken, RequestAuthentication},
     export::{render_scan, save_scan, save_scan_with_token},
     exposed_files::{self, OwnPaths},
-    pages::{self, FoundPages},
+    pages::{self, FoundPages, LookIn},
     project::{self, SaveMode, ScanProject},
     render::terminal::{
         ComparisonSides, Style, write_accepted_summary, write_comparison, write_scan,
@@ -134,20 +134,29 @@ fn show_saved(path: &Path, options: &Options) -> Result<u8, &'static str> {
     print_scan(&report, true, options.status_filter, None)
 }
 
-/// Pages found in a sitemap or a file, which stand in for the address list. The run
+/// Pages found on a site or in a file, which stand in for the address list. The run
 /// ends here when nothing was found or the pages were only to be saved as a list.
 fn find_pages(options: &Options) -> Next<Option<FoundPages>> {
-    let result = if let Some(address) = &options.sitemap {
+    let on_a_site = match (&options.find_pages, &options.sitemap) {
+        (Some(address), _) => Some((address, LookIn::LinksAndSitemaps)),
+        (None, Some(address)) => Some((address, LookIn::Sitemaps)),
+        (None, None) => None,
+    };
+    let result = if let Some((address, look_in)) = on_a_site {
+        let (plan, searching) = match look_in {
+            LookIn::LinksAndSitemaps => ("cli.dryRunFindPages", "pages.statusSearching"),
+            LookIn::Sitemaps => ("cli.dryRunSitemap", "cli.pagesSearching"),
+        };
         // Checked before it is shown, so only an address reaches the terminal.
         let shown = header_audit::parse_target(address).map_err(|error| error.key())?;
         let shown = scan::address(&shown);
         if options.dry_run {
-            let line = t("cli.dryRunSitemap").replace("{address}", &shown);
+            let line = t(plan).replace("{address}", &shown);
             writeln!(io::stdout().lock(), "{line}").map_err(|_| "error.output")?;
             return Ok(Break(0));
         }
-        note(&t("cli.pagesSearching").replace("{address}", &shown))?;
-        pages::find_on_site(address, &AtomicBool::new(false))
+        note(&t(searching).replace("{address}", &shown))?;
+        pages::find_on_site(address, look_in, &AtomicBool::new(false))
     } else if let Some(path) = &options.pages_path {
         pages::read_pages_file(path)
     } else {

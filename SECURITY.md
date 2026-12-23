@@ -44,7 +44,7 @@ These are the promises the project makes.
 
 **It connects only where you point it.** It sends a `GET` request to each address you enter and
 follows up to five redirects within the same site, or from `http://` to `https://` on the same host.
-It sends one `HEAD` request to `/` over HTTP/3 only when you turn that check on, and reads
+It sends one `HEAD` request to `/` over HTTP/3 only when you turn that check on, and reads one page,
 `robots.txt` and the sitemaps of the same site only when you ask it to find pages. For an `https://`
 address it also asks the DNS servers this computer is set to use which certificate authorities may
 issue certificates for the host, and it asks the site which other sites may read its answers, with
@@ -100,7 +100,7 @@ not raise its own privileges.
 ### In scope
 
 - A way to make the tool send a request to a host you did not enter, beyond the redirects, the
-  HTTP/3 check and the sitemaps described above.
+  HTTP/3 check and the search for pages described above.
 - A way to make a token reach anything other than the addresses you entered, or a saved report
   without your choice.
 - A way to make it skip certificate verification.

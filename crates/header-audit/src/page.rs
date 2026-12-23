@@ -10,7 +10,9 @@
 //! saved. Of the resources the page loads, `resources` keeps counts and a few
 //! addresses without query strings.
 
+mod base;
 pub(crate) mod folders;
+pub(crate) mod links;
 mod resources;
 pub(crate) mod source_maps;
 
@@ -37,7 +39,8 @@ pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 /// More CSP meta elements than this are not assessed.
 pub(crate) const MAX_META_POLICIES: usize = 16;
 const PIECE_BYTES: usize = 4096;
-const PARSE_BUDGET: Duration = Duration::from_secs(2);
+/// The time reading the tags of a page may take.
+pub(crate) const PARSE_BUDGET: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -321,43 +324,38 @@ pub(crate) fn read(body: impl Read, compressed: bool, page: &Url) -> PageContent
     if compressed {
         return PageContent::unreadable();
     }
+    let (mut bytes, end) = first_bytes(body);
+    bytes.truncate(MAX_PAGE_BYTES);
+    check(&bytes, end, Instant::now() + PARSE_BUDGET, page)
+}
+
+/// The first bytes of a page and how reading them ended. One byte more than
+/// `MAX_PAGE_BYTES` when the page is larger.
+pub(crate) fn first_bytes(body: impl Read) -> (Vec<u8>, PageEnd) {
     let mut bytes = Vec::new();
     let end = match body.take(MAX_PAGE_BYTES as u64 + 1).read_to_end(&mut bytes) {
         Ok(_) if bytes.len() > MAX_PAGE_BYTES => PageEnd::Limit,
         Ok(_) => PageEnd::Complete,
         Err(_) => PageEnd::Interrupted,
     };
-    bytes.truncate(MAX_PAGE_BYTES);
-    check(&bytes, end, Instant::now() + PARSE_BUDGET, page)
+    (bytes, end)
+}
+
+/// UTF-16, which neither reader of a page reads.
+fn not_utf8_text(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xFE, 0xFF]) || bytes.starts_with(&[0xFF, 0xFE])
 }
 
 fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageContent {
-    if bytes.starts_with(&[0xFE, 0xFF]) || bytes.starts_with(&[0xFF, 0xFE]) {
+    if not_utf8_text(bytes) {
         return PageContent::unreadable();
     }
-    let tokenizer = Tokenizer::new(HeadSink::new(page), TokenizerOpts::default());
-    let queue = BufferQueue::default();
-    let mut offset = 0;
-    let mut stopped = false;
-    while offset < bytes.len() {
-        if Instant::now() >= deadline {
-            stopped = true;
-            break;
-        }
-        let piece_end = piece_end(bytes, offset);
-        // Tags and attribute names are ASCII in every ASCII-compatible encoding, so
-        // a lossy UTF-8 reading finds them even on a page in another encoding.
-        let text = String::from_utf8_lossy(&bytes[offset..piece_end]);
-        queue.push_back(StrTendril::from_slice(&text));
-        let _ = tokenizer.feed(&queue);
-        offset = piece_end;
-    }
-    tokenizer.end();
-    let sink = tokenizer.sink;
+    let (sink, read) = tokenize(bytes, deadline, HeadSink::new(page));
+    let stopped = read < bytes.len();
     let meta_values = sink.found.into_inner();
     let collected = sink.resources.into_inner().finish();
     PageContent {
-        bytes: offset as u64,
+        bytes: read as u64,
         end: if stopped { PageEnd::Limit } else { end },
         meta_policies: u8::try_from(sink.count.get()).unwrap_or(u8::MAX),
         insecure: collected.insecure,
@@ -372,6 +370,36 @@ fn check(bytes: &[u8], end: PageEnd, deadline: Instant, page: &Url) -> PageConte
         folders: collected.folders,
         source_maps: collected.source_maps,
     }
+}
+
+/// Hands the tags and text of a page to `sink` until `deadline`. Returns the sink and how
+/// many bytes it has seen.
+fn tokenize<S: TokenSink>(bytes: &[u8], deadline: Instant, sink: S) -> (S, usize) {
+    let tokenizer = Tokenizer::new(sink, TokenizerOpts::default());
+    let queue = BufferQueue::default();
+    let mut offset = 0;
+    while offset < bytes.len() && Instant::now() < deadline {
+        let piece_end = piece_end(bytes, offset);
+        // Tags and attribute names are ASCII in every ASCII-compatible encoding, so
+        // a lossy UTF-8 reading finds them even on a page in another encoding.
+        let text = String::from_utf8_lossy(&bytes[offset..piece_end]);
+        queue.push_back(StrTendril::from_slice(&text));
+        let _ = tokenizer.feed(&queue);
+        offset = piece_end;
+    }
+    tokenizer.end();
+    (tokenizer.sink, offset)
+}
+
+/// How the text after a start tag is read, as in the parser of a browser with scripting.
+fn text_mode(name: &str) -> TokenSinkResult<()> {
+    TokenSinkResult::RawData(match name {
+        "script" => RawKind::ScriptData,
+        "style" | "xmp" | "iframe" | "noembed" | "noframes" | "noscript" => RawKind::Rawtext,
+        "title" | "textarea" => RawKind::Rcdata,
+        "plaintext" => return TokenSinkResult::Plaintext,
+        _ => return TokenSinkResult::Continue,
+    })
 }
 
 /// The end of the piece that starts at `offset`, moved back so that it does not
@@ -437,19 +465,11 @@ impl HeadSink {
                 self.body.set(true);
             }
         }
-        // The same switches the parser of a browser with scripting makes.
-        let kind = match name {
-            "script" => RawKind::ScriptData,
-            "style" | "xmp" | "iframe" | "noembed" | "noframes" | "noscript" => RawKind::Rawtext,
-            "title" | "textarea" => RawKind::Rcdata,
-            "plaintext" => {
-                self.raw.set(true);
-                return TokenSinkResult::Plaintext;
-            }
-            _ => return TokenSinkResult::Continue,
-        };
-        self.raw.set(true);
-        TokenSinkResult::RawData(kind)
+        let mode = text_mode(name);
+        if !matches!(mode, TokenSinkResult::Continue) {
+            self.raw.set(true);
+        }
+        mode
     }
 
     fn end(&self, tag: &Tag) {

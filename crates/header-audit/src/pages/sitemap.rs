@@ -131,6 +131,8 @@ fn parse<R: BufRead>(
                     entry(kind, address.filter(|address| !address.is_empty()));
                 }
             }
+            // Cut off in the middle, so the pages after it are missing.
+            Event::Eof if place.depth > 0 => return Err(SitemapError::Xml),
             Event::Eof => break,
             _ => {}
         }

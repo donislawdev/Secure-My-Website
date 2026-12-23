@@ -61,8 +61,8 @@ wonders whether their site sends HSTS finds out it exists.
   never what is in it.
 - **Check up to 20 pages in one scan** - one report, with every page counted in the same groups:
   To fix, Worth a look and In order.
-- **Find the pages worth checking** - it reads the sitemaps of a site, or a sitemap, CSV or text
-  file, and suggests a sample: the home page and one page from each section of the site.
+- **Find the pages worth checking** - it reads the links of a page and the sitemaps of its site, or a
+  sitemap, CSV or text file, and suggests a sample: the home page and one page from each section.
 - **Fail a CI job only on new problems** - compare a scan with a report saved earlier, and the
   command line exits with `1` only when a warning is new. Known problems stay in the report without
   breaking the build.
@@ -258,10 +258,10 @@ do** and **Technical details**, or select **Open all**.
 saved report** puts it next to an earlier report and marks every new warning.
 
 **Add address** under the address field adds another page to the scan, up to 20, and pasting a list
-with one address per line fills the fields at once. **Find pages** looks for pages in the sitemaps
-of a site, or in a file, and suggests which to check. **Save project** and **Open project** in the
-top bar keep the addresses and options of a scan for next time, and **Open report** shows a saved
-JSON report without sending anything.
+with one address per line fills the fields at once. **Find pages** looks for pages in the links of a
+page and the sitemaps of its site, or in a file, and suggests which to check. **Save project** and
+**Open project** in the top bar keep the addresses and options of a scan for next time, and **Open
+report** shows a saved JSON report without sending anything.
 
 The language menu in the top bar switches the window between English and Polish.
 
@@ -278,8 +278,8 @@ secure-my-website https://example.com/ --html --output report.html
 secure-my-website https://example.com/ https://example.com/login
 secure-my-website --url-list pages.txt
 
-# The sitemaps of a site, and a suggested sample of up to 20 of its pages
-secure-my-website --sitemap https://example.com/
+# Find the pages of a site by its links and sitemaps, and check a sample of up to 20
+secure-my-website --find-pages https://example.com/
 
 # A saved report again, offline, or two saved reports side by side
 secure-my-website --report report.json
@@ -408,7 +408,8 @@ that says so.
   you that nothing else is exposed. There is no overall score, on purpose.
 - **Each page can send different headers.** An error page, a login page or a page behind another CDN
   rule may differ from the home page. Check the pages that matter, or let **Find pages** suggest them.
-- **Up to 20 addresses in one scan.** It is a sample, not a crawl.
+- **Up to 20 addresses in one scan.** It is a sample, not a crawl: **Find pages** reads the links of
+  the one page you give it, not of the pages behind them.
 - **No proxy.** It connects straight to the site and does not use the system proxy or `HTTPS_PROXY`.
   On a network that reaches the web only through a proxy, it can check internal sites but not
   outside ones.
@@ -463,10 +464,10 @@ in the top bar open a page in your browser only when you select them.
 
 ### Does it change anything on my site?
 
-No. It sends `GET` requests, one `HEAD` request when you turn on the HTTP/3 check, and reads
-`robots.txt` and the sitemaps when you ask it to find pages. Looking for exposed files sends `GET`
-requests too, and never asks for anything that makes the server do heavy work, such as a memory
-dump.
+No. It sends `GET` requests, one `HEAD` request when you turn on the HTTP/3 check, and reads one
+page, `robots.txt` and the sitemaps when you ask it to find pages. Looking for exposed files sends
+`GET` requests too, and never asks for anything that makes the server do heavy work, such as a
+memory dump.
 
 ### Can it check a site on localhost or in my company network?
 
@@ -537,24 +538,38 @@ purpose. If nothing differs, one sentence says so.
 
 ## Find the pages to check
 
-A site often has more pages than one scan checks. **Find pages** in the window, or `--sitemap` in the
-command line, reads the sitemaps of a site: the `Sitemap:` lines of its `robots.txt`, or
-`/sitemap.xml` when there are none, and the sitemap index files they lead to. It asks only the same
-site, never sends a token, and stops after 50 sitemaps or 60 seconds. A file works too: a sitemap
-(`.xml` or `.xml.gz`), a CSV file or a text list, up to 50 MiB, and reading it sends nothing.
+A site often has more pages than one scan checks. **Find pages** in the window, or `--find-pages` in
+the command line, looks for them in two places:
+
+- **The links of the page you enter**, such as the home page. A sitemap is written for search engines,
+  so the login page, the basket and the account are often missing from it, and the menu of the page
+  links to them. Only that one page is read, not the pages behind its links, and links that JavaScript
+  adds in the browser are not seen. To find more, search again with the address of another page.
+- **The sitemaps of its site**: the `Sitemap:` lines of its `robots.txt`, or `/sitemap.xml` when there
+  are none, and the sitemap index files they lead to.
+
+It asks only the same site, never sends a token, and stops after 50 sitemaps or 60 seconds. With the
+address of a sitemap it lists only the pages of that sitemap, and `--sitemap` in the command line
+searches the sitemaps of a site without the links of a page. A file works too: a sitemap (`.xml` or
+`.xml.gz`), a CSV file or a text list, up to 50 MiB, and reading it sends nothing.
 
 ```
-secure-my-website --sitemap https://example.com/ --html --output pages.html
+secure-my-website --find-pages https://example.com/ --html --output pages.html
+secure-my-website --sitemap https://example.com/ --json --output pages.json
 secure-my-website --pages-from pages.csv --save-url-list pages.txt
 secure-my-website --url-list pages.txt
 ```
 
 The suggested sample is the home page, then one page from each section of the site and each level
-under it, up to 20. It is a starting point, not every kind of page the site has. The window lists the
-pages it found by section with the sample selected. Filter the list, change the selection and select
-**Use selected pages**. Nothing is checked until you select **Inspect**. In the command line,
-`--save-url-list FILE` saves every page found instead, with the suggested pages active and the others
-commented out with `#`, ready to edit and check with `--url-list`.
+under it, up to 20. It is a starting point, not every kind of page the site has. A link stays in the
+list but out of the sample when opening it may do something or give a file: it has a `?` in the
+address, such as `/shop/?add-to-cart=12`, ends like a file, such as `.pdf`, or looks like it logs
+out, unsubscribes or deletes something.
+
+The window lists the pages it found by section with the sample selected. Filter the list, change the
+selection and select **Use selected pages**. Nothing is checked until you select **Inspect**. In the
+command line, `--save-url-list FILE` saves every page found instead, with the suggested pages active
+and the others commented out with `#`, ready to edit and check with `--url-list`.
 
 In a CSV file the addresses come from a column named `url` or `address`, or else from the first
 column of full addresses. Save it as UTF-8: entries that are not are skipped and counted, and a
@@ -772,7 +787,8 @@ token, and the token is never decoded, checked or refreshed.
   source map of each of at most 5 scripts the page loads from its site, such as
   `/assets/app.js.map` for `/assets/app.js`. The report keeps the path of the map and whether it
   could be downloaded, never what is in it.
-- `robots.txt` and sitemaps of the same site, without a token, only when you ask it to find pages.
+- One page, `robots.txt` and the sitemaps of the same site, without a token, only when you ask it to
+  find pages. The links of that page are listed, not opened.
 - No telemetry, no update check, no account and no scan history.
 - Files only when you save a report, a project or a list of addresses, plus a small `settings.json`
   with the language you chose in the window. It lives in the settings folder of the app:

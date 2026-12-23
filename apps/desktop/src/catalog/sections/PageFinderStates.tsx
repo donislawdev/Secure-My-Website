@@ -100,7 +100,13 @@ export function PageFinderStates({ t }: CatalogProps) {
             open: true,
             site: shop,
             canSearch: true,
-            status: { kind: "error", error: { key: "pages.sitemapOtherHost" } },
+            status: {
+              kind: "error",
+              error: {
+                key: "pages.redirectsAway",
+                address: `https://www.shop.example.test/${"long-path-without-a-break-".repeat(9)}`,
+              },
+            },
           })}
           disabled
           t={t}
