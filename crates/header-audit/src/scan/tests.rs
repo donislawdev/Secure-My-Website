@@ -1,5 +1,10 @@
 use super::*;
-use crate::auth::BearerToken;
+use crate::{
+    auth::BearerToken,
+    export::{ReportFormat, render_scan},
+    import::parse_scan,
+    text::Language,
+};
 use std::{cell::Cell, net::TcpListener};
 
 fn plan(inputs: &[&str]) -> Result<ScanPlan, PlanError> {
@@ -203,6 +208,17 @@ fn a_token_the_plan_did_not_check_is_never_sent() {
     }
 }
 
+type AskList = fn(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List;
+type AskPaths = fn(
+    crate::exposed_files::PageProbe,
+    &str,
+    &[String],
+    &mut dyn FnMut(),
+) -> Vec<crate::exposed_files::PathAnswer>;
+
+/// A scan that does not ask for exposed files.
+const NO_FILES: Option<crate::exposed_files::Lists<AskList, AskPaths>> = None;
+
 /// An HTTPS address on a local port that refuses connections.
 fn refused_origin() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -232,17 +248,7 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
             Http3Probe::Unconfirmed
         }),
         None::<fn(&reqwest::Url) -> crate::preload_list::PreloadList>,
-        None::<
-            crate::exposed_files::Lists<
-                fn(&str, &[String], &mut dyn FnMut()) -> crate::exposed_files::List,
-                fn(
-                    crate::exposed_files::PageProbe,
-                    &str,
-                    &[String],
-                    &mut dyn FnMut(),
-                ) -> Vec<crate::exposed_files::PathAnswer>,
-            >,
-        >,
+        NO_FILES,
         &AtomicBool::new(false),
         |progress: Progress| {
             assert_eq!(progress.total, 3);
@@ -270,6 +276,33 @@ fn a_failed_address_does_not_stop_the_scan_and_one_origin_is_probed_once() {
         assert_eq!(failure.initial_origin_probe, Some(Http3Probe::Unconfirmed));
     }
     assert_eq!(scan.entries[1].address, format!("{origin}/b"));
+}
+
+#[test]
+fn an_address_that_breaks_the_program_does_not_take_the_others_with_it() {
+    let (broken, other) = (refused_origin(), refused_origin());
+    let plan = plan(&[&format!("{broken}/"), &format!("{other}/")]).unwrap();
+    let scan = run_with(
+        &plan,
+        None,
+        Some(|probed: &str| {
+            assert!(probed != broken, "a planted mistake");
+            Http3Probe::Unconfirmed
+        }),
+        None::<fn(&reqwest::Url) -> crate::preload_list::PreloadList>,
+        NO_FILES,
+        &AtomicBool::new(false),
+        |_| {},
+    );
+    let keys: Vec<_> = scan
+        .entries
+        .iter()
+        .map(|entry| entry.failure().unwrap().key)
+        .collect();
+    assert_eq!(keys, ["error.addressBroke", "error.connection"]);
+    // The reason is a text the program has, so the scan saves and opens again.
+    let saved = render_scan(&scan, ReportFormat::Json, Language::En).unwrap();
+    assert_eq!(parse_scan(&saved).unwrap().failures(), 2);
 }
 
 fn report(origin: &str, statuses: &[Status]) -> Report {

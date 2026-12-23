@@ -1,6 +1,6 @@
 {
   "identifier": "main-window",
-  "description": "Local window with backend-controlled report saving and no frontend filesystem, shell or HTTP permissions",
+  "description": "The window calls the commands of this program, which need no permission, and nothing of Tauri itself",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": []
 }

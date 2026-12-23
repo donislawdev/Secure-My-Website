@@ -165,9 +165,16 @@ fn each_map_is_asked_once_in_order_and_only_a_map_counts() {
     .map(str::to_owned)
     .to_vec();
     let mut sent = 0;
-    let answers = ask_paths(&client(), PageProbe::SourceMap, &origin, &maps, &mut || {
-        sent += 1;
-    });
+    let answers = ask_paths(
+        &client(),
+        PageProbe::SourceMap,
+        &origin,
+        &maps,
+        super::ONE_BY_ONE,
+        &mut || {
+            sent += 1;
+        },
+    );
     assert_eq!(asked.try_iter().collect::<Vec<_>>(), maps);
     assert_eq!(sent, maps.len());
     let answer = |path: &str, status, result| PathAnswer {

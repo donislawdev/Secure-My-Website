@@ -429,10 +429,9 @@ fn the_window_may_only_call_its_own_backend() {
     let files = files(|path| path.starts_with("apps/desktop/src-tauri/capabilities/"));
     let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(paths, ["apps/desktop/src-tauri/capabilities/main.json"]);
-    assert_eq!(
-        json(paths[0])["permissions"],
-        serde_json::json!(["core:default"])
-    );
+    // The commands of the program itself need none. Each one here would be a command of
+    // Tauri that a page in the window could call.
+    assert_eq!(json(paths[0])["permissions"], serde_json::json!([]));
 
     let config = json("apps/desktop/src-tauri/tauri.conf.json");
     assert_eq!(config.get("plugins"), None, "a plugin is configured");

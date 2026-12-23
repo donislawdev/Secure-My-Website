@@ -17,7 +17,6 @@ from pathlib import Path
 import osv_gate as gate
 
 SEMGREP = gate.ROOT / ".github" / "semgrep"
-SECURITY = gate.ROOT / ".github" / "workflows" / "security.yml"
 
 
 def found(names: str, package: str = "smallvec", version: str = "1.0.0") -> gate.Finding:
@@ -122,14 +121,25 @@ class Scanner(unittest.TestCase):
 
 
 class Exceptions(unittest.TestCase):
-    def test_both_gates_live_with_the_same_advisories(self):
-        listed = tomllib.loads((SEMGREP / "osv-scanner.toml").read_text(encoding="utf-8"))["IgnoredVulns"]
-        for entry in listed:
-            with self.subTest(advisory=entry["id"]):
-                self.assertTrue(entry["reason"].strip())
-                self.assertIn("ignoreUntil", entry)
-        allowed = re.search(r"(?m)^\s+allow-ghsas: (.+)$", SECURITY.read_text(encoding="utf-8")).group(1)
-        self.assertEqual(sorted(allowed.split(", ")), sorted(entry["id"] for entry in listed))
+    """Vulnerabilities are left out for Semgrep, which no user gets, and for nothing else."""
+
+    def test_only_the_folder_of_semgrep_is_left_out(self):
+        listed = subprocess.run(["git", "ls-files", "*osv-scanner.toml"], cwd=gate.ROOT, capture_output=True,
+                                text=True, check=True).stdout.split()
+        self.assertEqual(listed, [".github/semgrep/osv-scanner.toml"])
+        self.assertNotIn("--config", gate.ARGUMENTS)
+
+    def test_the_packages_left_out_are_still_read(self):
+        settings = tomllib.loads((SEMGREP / "osv-scanner.toml").read_text(encoding="utf-8"))
+        self.assertEqual(list(settings), ["PackageOverrides"])
+        [override] = settings["PackageOverrides"]
+        self.assertTrue(override.pop("reason").strip())
+        self.assertEqual(override, {"vulnerability": {"ignore": True}})
+
+    def test_the_folder_holds_semgrep_and_nothing_else(self):
+        wanted = (SEMGREP / "requirements.in").read_text(encoding="utf-8").splitlines()
+        [only] = [line for line in wanted if line and not line.startswith("#")]
+        self.assertRegex(only, r"^semgrep==[\d.]+$")
 
 
 if __name__ == "__main__":

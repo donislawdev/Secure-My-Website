@@ -1,5 +1,5 @@
 ---
-translatedFrom: e52a0210abffa2322fcaaddd40ba70000d065f3c
+translatedFrom: 59ddd7e97d86cee7e442136b7fcb2a64573368a0
 title: Sprawdź kilka stron
 seoTitle: "Nagłówki bezpieczeństwa wielu stron albo z mapy witryny"
 description: "Sprawdź do 20 stron witryny w jednym badaniu, z listy albo z pliku, albo pozwól programowi znaleźć próbkę w linkach i mapach witryny."
@@ -24,7 +24,7 @@ secure-my-website --url-list pages.txt
 
 Cała lista jest sprawdzana przed pierwszym żądaniem. Błędny adres, adres powtórzony na liście albo więcej niż {{< fact "maxScanAddresses" >}} adresów zatrzymują badanie kodem `2`, a komunikat wskazuje adres albo wiersz pliku. Dwa adresy różniące się tylko częścią po `?` albo `#` liczą się jako jeden, bo raport tej części nie zachowuje.
 
-Adres trwa zwykle kilka sekund. Każda część jego sprawdzenia ma własny limit, najwyżej 15 sekund, więc adres, którego serwery nie odpowiadają, może trwać prawie dwie minuty, a z odsłoniętymi plikami kilka minut dłużej. Okno pokazuje, który adres sprawdza, na co ten adres czeka i jak długo trwa badanie. Gdy jeden się nie uda, badanie trwa dalej, raport mówi, dlaczego ten adres nie ma wyniku, a wiersz poleceń kończy się kodem `3`.
+Adres trwa zwykle kilka sekund. Każda część jego sprawdzenia ma własny limit, najwyżej 15 sekund, więc adres, którego serwery nie odpowiadają, może trwać około minuty, a z odsłoniętymi plikami kilka minut dłużej. Okno pokazuje, który adres sprawdza, na co ten adres czeka i jak długo trwa badanie. Gdy jeden się nie uda, badanie trwa dalej, raport mówi, dlaczego ten adres nie ma wyniku, a wiersz poleceń kończy się kodem `3`.
 
 ## Znajdź strony do sprawdzenia
 

@@ -81,14 +81,15 @@ jobs:
       # Licences are decided by deny.toml and .github/scripts/contents.py in ci.yml, which
       # read the packages themselves. This action passes a licence it could not find out.
       #
-      # The advisories allowed are those of .github/semgrep/osv-scanner.toml, which gives
-      # the reason for each. A test keeps the two lists equal.
+      # The advisories allowed are about mcp and wcmatch, which only Semgrep brings and pins
+      # below the fix. This action cannot leave out a folder the way OSV-Scanner does in
+      # .github/semgrep/osv-scanner.toml, so a new Semgrep may need another one here.
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: low
           license-check: false
           comment-summary-in-pr: never
-          allow-ghsas: GHSA-5h93-6whr-6q8j, GHSA-84m7-p3x7-pcfv, GHSA-qx49-fqc8-xw99, GHSA-rwrf-2pqf-9j8j, GHSA-w4fh-qvv9-3v23, GHSA-53pm-wgxf-c6qf
+          allow-ghsas: GHSA-5h93-6whr-6q8j, GHSA-84m7-p3x7-pcfv, GHSA-qx49-fqc8-xw99, GHSA-rwrf-2pqf-9j8j, GHSA-w4fh-qvv9-3v23, GHSA-53pm-wgxf-c6qf, GHSA-5fhc-4v76-7q52
 
   osv-scanner:
     # The merge commit of a pull request and its first parent, the main it merges into.

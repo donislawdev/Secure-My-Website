@@ -20,7 +20,7 @@ struct Authority {
 /// database, for example a private authority.
 pub(super) fn domains(organization: &str) -> Option<&'static [String]> {
     static TABLE: OnceLock<Vec<Authority>> = OnceLock::new();
-    static NAMES: OnceLock<HashMap<&'static str, &'static [String]>> = OnceLock::new();
+    static NAMES: OnceLock<HashMap<&str, &[String]>> = OnceLock::new();
     let names = NAMES.get_or_init(|| {
         let table = TABLE.get_or_init(|| {
             let table: Table =

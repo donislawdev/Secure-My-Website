@@ -1,7 +1,7 @@
 use super::{
     Collector, FileFormat, FoundPage, LookIn, MAX_FOUND_PAGES, MAX_SITEMAP_FILES, PageSource,
     parse_pages_file, render_url_list, robots,
-    site::{Fetch, Response, Wanted, search},
+    site::{Fetch, Response, Wanted, search, unless_stopped},
     sitemap::{self, Kind, SitemapError},
     suggest,
 };
@@ -13,6 +13,7 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc,
     },
     time::{Duration, Instant},
 };
@@ -364,6 +365,8 @@ type Answer = Result<(u16, Option<&'static str>, Vec<u8>), AuditError>;
 struct Fake {
     responses: HashMap<String, Answer>,
     requested: Vec<String>,
+    /// How long each request may take.
+    times: Vec<Duration>,
 }
 
 impl Fake {
@@ -381,8 +384,9 @@ impl Fake {
 }
 
 impl Fetch for Fake {
-    fn get(&mut self, url: &Url, _: Wanted, _: Duration) -> Result<Response, AuditError> {
+    fn get(&mut self, url: &Url, _: Wanted, time: Duration) -> Result<Response, AuditError> {
         self.requested.push(url.as_str().to_owned());
+        self.times.push(time);
         let (status, location, body) = self
             .responses
             .get(url.as_str())
@@ -832,19 +836,41 @@ fn a_page_that_cannot_be_read_leaves_the_sitemaps() {
 
 #[test]
 fn a_site_that_goes_silent_after_its_page_keeps_the_links() {
-    for (error, silent) in [(AuditError::Connection, true), (AuditError::Timeout, false)] {
+    // The search has time left, so it was the site that stopped, however it did.
+    for error in [AuditError::Connection, AuditError::Timeout] {
         let mut fake = Fake::default().with("https://shop.test/", 200, HOME);
         fake.responses
             .insert("https://shop.test/robots.txt".into(), Err(error));
         let found = run_in(&mut fake, "shop.test", ALL).unwrap();
         assert_eq!(found.notes.links, 9);
-        assert_eq!(
-            (found.notes.site_silent, found.notes.out_of_time),
-            (silent, !silent)
-        );
+        assert!(found.notes.site_silent && !found.notes.out_of_time);
         assert!(!found.notes.no_sitemap, "nobody could tell");
         assert_eq!(fake.requested.len(), 2);
     }
+}
+
+#[test]
+fn only_a_sitemap_may_take_all_the_time_that_is_left() {
+    let mut fake = Fake::default().with("https://shop.test/", 200, HOME).with(
+        "https://shop.test/sitemap.xml",
+        200,
+        &urlset(&["https://shop.test/a"]),
+    );
+    run_in(&mut fake, "shop.test", ALL).unwrap();
+    let asked: Vec<_> = fake
+        .requested
+        .iter()
+        .zip(&fake.times)
+        .map(|(address, time)| (address.as_str(), *time > crate::DEADLINE))
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            ("https://shop.test/", false),
+            ("https://shop.test/robots.txt", false),
+            ("https://shop.test/sitemap.xml", true),
+        ]
+    );
 }
 
 #[test]
@@ -906,4 +932,29 @@ fn a_saved_list_checks_exactly_the_suggested_pages_when_read_back() {
             "https://shop.test/blog/a"
         ]
     );
+}
+
+#[test]
+fn a_stopped_search_does_not_wait_for_a_silent_site() {
+    // The search never answers, as when a site takes a request and stays silent.
+    let (silent, told) = mpsc::channel();
+    let ended = AtomicBool::new(false);
+    let started = Instant::now();
+    let found = unless_stopped(&told, &AtomicBool::new(true), &ended);
+    assert_eq!(found.unwrap_err().key, "pages.stopped");
+    assert!(started.elapsed() < Duration::from_secs(5));
+    // The search is told, so it sends nothing after the request it waits for.
+    assert!(ended.load(Ordering::Acquire));
+
+    // An answer that came counts, also when the stop came with it.
+    silent.send(Err("pages.noSitemap".into())).unwrap();
+    let ended = AtomicBool::new(false);
+    let found = unless_stopped(&told, &AtomicBool::new(true), &ended);
+    assert_eq!(found.unwrap_err().key, "pages.noSitemap");
+    assert!(!ended.load(Ordering::Acquire));
+
+    // A search that broke is not waited for.
+    drop(silent);
+    let found = unless_stopped(&told, &AtomicBool::new(false), &ended);
+    assert_eq!(found.unwrap_err().key, "error.worker");
 }

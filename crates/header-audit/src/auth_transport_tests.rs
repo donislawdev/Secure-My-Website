@@ -13,7 +13,10 @@ use rustls::{
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     thread,
 };
 
@@ -83,6 +86,81 @@ fn https_audit_reports_http2_selected_by_alpn() {
             .contains(&("fact.https.tls", "TLS 1.2".into()))
     );
     assert_eq!(imported.http_version, report.http_version);
+}
+
+/// The connections a client opened for three requests, over HTTP/2 or HTTP/1.1 without
+/// TLS, to a server that never says it will close one.
+fn connections_of(client: reqwest::blocking::ClientBuilder, http2: bool) -> usize {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}/", listener.local_addr().unwrap());
+    let opened = Arc::new(AtomicUsize::new(0));
+    let count = opened.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            count.fetch_add(1, Ordering::SeqCst);
+            let stream = stream.unwrap();
+            thread::spawn(move || {
+                if http2 {
+                    serve_http2(stream)
+                } else {
+                    serve_http1(stream)
+                }
+            });
+        }
+    });
+    let client = if http2 {
+        client.http2_prior_knowledge()
+    } else {
+        client
+    };
+    let client = client.build().unwrap();
+    for _ in 0..3 {
+        let answer = client.get(&address).send().unwrap();
+        assert_eq!(answer.text().unwrap(), "body");
+    }
+    opened.load(Ordering::SeqCst)
+}
+
+fn serve_http1(mut stream: TcpStream) {
+    let mut request = Vec::new();
+    let mut byte = [0];
+    while matches!(stream.read(&mut byte), Ok(1)) {
+        request.push(byte[0]);
+        if request.ends_with(b"\r\n\r\n") {
+            request.clear();
+            let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody";
+            stream.write_all(answer).unwrap();
+        }
+    }
+}
+
+fn serve_http2(stream: TcpStream) {
+    stream.set_nonblocking(true).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let stream = tokio::net::TcpStream::from_std(stream).unwrap();
+        let mut server = h2::server::handshake(stream).await.unwrap();
+        while let Some(Ok((request, mut reply))) = server.accept().await {
+            // The header that ends a connection of HTTP/1.1 is an error in HTTP/2.
+            assert!(request.headers().get("connection").is_none());
+            let answer = http::Response::new(());
+            let mut body = reply.send_response(answer, false).unwrap();
+            body.send_data("body".into(), true).unwrap();
+        }
+    });
+}
+
+#[test]
+fn many_requests_share_a_connection_only_over_http2() {
+    let one_each = || client_builder(tls::config().unwrap());
+    let many = || client_for_many(tls::config().unwrap());
+    assert_eq!(connections_of(many(), true), 1);
+    assert_eq!(connections_of(many(), false), 3);
+    // The servers can see the difference: a client that shares nothing opens three.
+    assert_eq!(connections_of(one_each(), true), 3);
 }
 
 fn fixture_client(root: Option<CertificateDer<'static>>) -> reqwest::blocking::ClientBuilder {

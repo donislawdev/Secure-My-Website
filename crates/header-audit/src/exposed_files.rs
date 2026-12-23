@@ -20,6 +20,7 @@ mod body;
 mod kinds;
 mod missing_page;
 pub mod own;
+mod pace;
 mod page_paths;
 mod places;
 mod rows;

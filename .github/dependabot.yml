@@ -73,8 +73,8 @@ updates:
       actions:
         patterns: ["*"]
 
-  # The tools of lint.yml and security.yml. A new Semgrep may no longer pin the packages
-  # .github/semgrep/osv-scanner.toml makes an exception for, and then the exception goes.
+  # The tools of lint.yml and security.yml. Nobody is told about vulnerabilities of Semgrep,
+  # see .github/semgrep/osv-scanner.toml, so its updates are what keeps it current.
   - package-ecosystem: pip
     directories: ["/.github/lint", "/.github/semgrep"]
     schedule: { interval: weekly, day: monday }

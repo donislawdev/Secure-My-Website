@@ -9,7 +9,7 @@ use super::{
     sitemap::{self, Kind, SitemapError},
 };
 use crate::{
-    ACCEPT, AuditError, MAX_REDIRECTS,
+    ACCEPT, AuditError, DEADLINE, MAX_REDIRECTS,
     page::{self, PARSE_BUDGET, PageEnd, links},
     scan,
 };
@@ -17,12 +17,20 @@ use reqwest::{Url, blocking::Client};
 use std::{
     collections::{HashSet, VecDeque},
     io::{self, Cursor, Read},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError},
+    },
+    thread,
     time::{Duration, Instant},
 };
 
-/// The whole search. Each request gets the time that is left.
+/// The whole search. A sitemap can be long, so it gets the time that is left. A page and
+/// robots.txt get the time of any other request, so a silent site does not take all of it.
 pub const SEARCH_DEADLINE: Duration = Duration::from_secs(60);
+/// How often a waiting search looks whether it was stopped.
+const LOOK_FOR_STOP: Duration = Duration::from_millis(100);
 
 /// Where to look for the pages of a site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,16 +50,45 @@ pub fn find_on_site(
 ) -> Result<FoundPages, PagesError> {
     let target = crate::parse_target(input).map_err(|error| PagesError::from(error.key()))?;
     let client =
-        crate::client_builder(crate::tls::config().map_err(|e| PagesError::from(e.key()))?)
+        crate::client_for_many(crate::tls::config().map_err(|e| PagesError::from(e.key()))?)
             .build()
             .map_err(|error| PagesError::from(crate::transport_error(error).key()))?;
-    search(
-        &target,
-        look_in,
-        &mut Http { client },
-        Instant::now() + SEARCH_DEADLINE,
-        stop,
-    )
+    let ended = Arc::new(AtomicBool::new(false));
+    let (tell, told) = mpsc::channel();
+    let flag = ended.clone();
+    thread::spawn(move || {
+        let found = search(
+            &target,
+            look_in,
+            &mut Http { client },
+            Instant::now() + SEARCH_DEADLINE,
+            &flag,
+        );
+        // Nobody listens any more after a stop.
+        let _ = tell.send(found);
+    });
+    unless_stopped(&told, stop, &ended)
+}
+
+/// What a search found, or that it was stopped. A silent site holds a request until its
+/// time is up. A stop does not wait for that: it sets `ended`, after which the search sends
+/// nothing more.
+pub(crate) fn unless_stopped(
+    told: &Receiver<Result<FoundPages, PagesError>>,
+    stop: &AtomicBool,
+    ended: &AtomicBool,
+) -> Result<FoundPages, PagesError> {
+    loop {
+        match told.recv_timeout(LOOK_FOR_STOP) {
+            Ok(found) => return found,
+            Err(RecvTimeoutError::Timeout) if stop.load(Ordering::Acquire) => {
+                ended.store(true, Ordering::Release);
+                return Err(DocumentError::Stopped.key().into());
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return Err("error.worker".into()),
+        }
+    }
 }
 
 /// What a request hopes to get.
@@ -59,8 +96,8 @@ pub fn find_on_site(
 pub(crate) enum Wanted {
     /// A page as a browser asks for it. Some servers answer 404 to anybody else.
     Page,
-    /// robots.txt or a sitemap.
-    List,
+    Robots,
+    Sitemap,
 }
 
 /// One response, before its body is read.
@@ -92,7 +129,9 @@ impl Fetch for Http {
     ) -> Result<Response, AuditError> {
         let accept = match wanted {
             Wanted::Page => ACCEPT,
-            Wanted::List => "application/xml,text/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5",
+            Wanted::Robots | Wanted::Sitemap => {
+                "application/xml,text/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5"
+            }
         };
         let response = self
             .client
@@ -309,7 +348,7 @@ impl<'a> Search<'a> {
             return Ok(Entered::Nothing(None));
         }
         self.known.insert(target.as_str().to_owned());
-        let wanted = if links { Wanted::Page } else { Wanted::List };
+        let wanted = if links { Wanted::Page } else { Wanted::Sitemap };
         let mut opened = match self.open(target, wanted) {
             Ok(opened) => opened,
             Err(error) if error.ends_search() => return Err(error),
@@ -388,7 +427,7 @@ impl<'a> Search<'a> {
     /// usual address instead and says so.
     fn look_for_sitemaps(&mut self) -> Result<bool, DocumentError> {
         let robots_url = self.site.join("robots.txt").expect("a fixed relative path");
-        let listed = match self.open(&robots_url, Wanted::List) {
+        let listed = match self.open(&robots_url, Wanted::Robots) {
             Ok(opened) => read_robots(opened.body, &robots_url),
             Err(error) if error.ends_search() => return Err(error),
             Err(_) => Vec::new(),
@@ -408,7 +447,7 @@ impl<'a> Search<'a> {
     /// The site answered with its page and then no more.
     fn note_silence(&mut self, error: DocumentError) {
         let notes = &mut self.collector.notes;
-        if error == DocumentError::Request(AuditError::Timeout) {
+        if error == DocumentError::Request(AuditError::Timeout) && Instant::now() >= self.deadline {
             notes.out_of_time = true;
         } else {
             notes.site_silent = true;
@@ -430,7 +469,7 @@ impl<'a> Search<'a> {
                 notes.sitemaps_skipped += 1 + self.queue.len();
                 break;
             }
-            let read = self.open(&url, Wanted::List).and_then(|opened| {
+            let read = self.open(&url, Wanted::Sitemap).and_then(|opened| {
                 self.read_sitemap(opened.body)
                     .map_err(DocumentError::Sitemap)
             });
@@ -511,9 +550,13 @@ impl<'a> Search<'a> {
                 .checked_duration_since(Instant::now())
                 .filter(|left| !left.is_zero())
                 .ok_or(DocumentError::Request(AuditError::Timeout))?;
+            let time = match wanted {
+                Wanted::Page | Wanted::Robots => remaining.min(DEADLINE),
+                Wanted::Sitemap => remaining,
+            };
             let response = self
                 .fetch
-                .get(&target, wanted, remaining)
+                .get(&target, wanted, time)
                 .map_err(DocumentError::Request)?;
             if let Some(next) = response.location {
                 if !crate::redirect_allowed(&target, &next) {

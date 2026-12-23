@@ -300,6 +300,7 @@ const ASKED: &[(&str, &[&str], &str)] = &[
             "cors_probe.rs",
             "cors_probe/preflight.rs",
             "exposed_files/ask.rs",
+            "exposed_files/pace.rs",
             "http_entry.rs",
             "lib.rs",
             "mail.rs",
@@ -328,8 +329,8 @@ const ASKED: &[(&str, &[&str], &str)] = &[
     ),
     (
         "threads",
-        &["lib.rs"],
-        "the checks of a domain run side by side, so a silent DNS costs the time of one",
+        &["exposed_files/pace.rs", "lib.rs", "pages/site.rs"],
+        "checks run side by side, so a silent or slow server costs less time, and a search is stopped while it waits",
     ),
 ];
 
@@ -498,6 +499,11 @@ const DISCARDS: &[(&str, usize, &str)] = &[
         2,
         "an answer cut at its limit ends in an error, after what was read",
     ),
+    (
+        "exposed_files/pace.rs",
+        1,
+        "the receiver outlives every request, so it always hears the answer",
+    ),
     ("files.rs", 1, "a name that only one system looks at"),
     (
         "http_entry.rs",
@@ -508,6 +514,11 @@ const DISCARDS: &[(&str, usize, &str)] = &[
         "page.rs",
         1,
         "the tokenizer only says that it wants more text",
+    ),
+    (
+        "pages/site.rs",
+        1,
+        "nobody waits for a search that was stopped",
     ),
     (
         "rules/csp/fit.rs",

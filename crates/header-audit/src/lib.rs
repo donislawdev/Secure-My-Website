@@ -52,7 +52,13 @@ mod social_preview;
 mod test_support;
 
 use auth::{BearerToken, RequestAuthentication};
-use reqwest::{Url, blocking::Client, header::HeaderMap, redirect::Policy, retry};
+use reqwest::{
+    Url,
+    blocking::Client,
+    header::{CONNECTION, HeaderMap, HeaderValue},
+    redirect::Policy,
+    retry,
+};
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
@@ -419,16 +425,17 @@ pub(crate) struct Probes<'a> {
     /// The checks of an https host.
     pub(crate) host: Option<&'a mut dyn FnMut(&Url) -> HostChecks>,
     /// The checks of the registered domain of an origin.
-    pub(crate) domain: Option<&'a mut dyn FnMut(&Url) -> DomainChecks>,
+    pub(crate) domain: Option<&'a mut (dyn FnMut(&Url) -> DomainChecks + Send)>,
     /// The IPv6 addresses of the host of an origin.
-    pub(crate) ipv6: Option<&'a mut dyn FnMut(&Url) -> ipv6::Ipv6>,
+    pub(crate) ipv6: Option<&'a mut (dyn FnMut(&Url) -> ipv6::Ipv6 + Send)>,
     /// Asks the keeper of the HSTS preload list about the host of an origin.
     pub(crate) preload_list: Option<&'a mut dyn FnMut(&Url) -> preload_list::PreloadList>,
     /// Asks the https address the audit ended on as other sites.
     pub(crate) cors: Option<&'a mut dyn FnMut(&Url) -> cors_probe::Asked>,
     /// Asks the origin the audit ended on for files that should not be public.
     pub(crate) exposed_files: Option<&'a mut ExposedFilesProbe<'a>>,
-    /// Told before each of the requests above, and after each request for
+    /// Told what the audit waits for: before each of the requests above, about the
+    /// domain and IPv6 only when their answers are late, and after each request for
     /// exposed files.
     pub(crate) step: &'a mut dyn FnMut(scan::Step),
 }
@@ -453,14 +460,16 @@ pub(crate) struct HostChecks {
 }
 
 /// Checks http://<host>/, the security.txt, the CAA records and the old TLS versions of
-/// `origin`, an https origin. The two that are not requests for a page run beside them.
+/// `origin`, an https origin. They run side by side, fewer connections than a browser
+/// opens to load a page.
 pub(crate) fn host_checks(origin: &Url) -> HostChecks {
     std::thread::scope(|scope| {
+        let security_txt = scope.spawn(|| security_txt::probe(origin));
         let caa = scope.spawn(|| caa::probe(origin));
         let old_tls = scope.spawn(|| old_tls::probe(origin));
         HostChecks {
             http_entry: http_entry::probe(origin),
-            security_txt: security_txt::probe(origin),
+            security_txt: finished(security_txt),
             caa: finished(caa),
             old_tls: finished(old_tls),
         }
@@ -526,25 +535,11 @@ impl DomainChecks {
 pub(crate) fn inspect_with(
     input: &str,
     token: Option<&BearerToken>,
-    probes: Probes<'_>,
+    mut probes: Probes<'_>,
 ) -> Result<Report, InspectionFailure> {
-    let Probes {
-        http3: mut probe,
-        host: entry_check,
-        domain: domain_check,
-        ipv6: ipv6_check,
-        preload_list: list_check,
-        cors: cors_check,
-        exposed_files,
-        step,
-    } = probes;
-    let Observed {
-        report: mut audit,
-        target,
-        mut nonces,
-    } = inspect_response(input, token).map_err(|error| {
+    let mut observed = inspect_response(input, token).map_err(|error| {
         let mut failure = InspectionFailure::from(error.key());
-        if let Some(probe) = probe.as_mut()
+        if let Some(probe) = probes.http3.as_mut()
             && matches!(
                 error,
                 AuditError::Connection
@@ -555,64 +550,28 @@ pub(crate) fn inspect_with(
             && let Ok(url) = parse_target(input)
             && url.scheme() == "https"
         {
-            step(scan::Step::Http3);
+            (probes.step)(scan::Step::Http3);
             failure.initial_origin_probe = Some(probe(&url.origin().ascii_serialization()));
         }
         failure
     })?;
-    if let Some(probe) = probe {
-        step(scan::Step::Http3);
-        audit.http3_probe = probe(&audit.origin);
+    if let Some(probe) = probes.http3.take() {
+        (probes.step)(scan::Step::Http3);
+        observed.report.http3_probe = probe(&observed.report.origin);
     }
-    let origin = Url::parse(&audit.origin).ok();
-    if let Some(check) = entry_check
-        && let Some(origin) = &origin
-        && origin.scheme() == "https"
-    {
-        step(scan::Step::Host);
-        check(origin).apply(&mut audit);
+    if let Ok(origin) = Url::parse(&observed.report.origin) {
+        look_around(&mut observed, &origin, &mut probes);
     }
-    // These and the list are about the name, whether or not the page came over https.
-    if let Some(check) = domain_check
-        && let Some(origin) = &origin
-    {
-        step(scan::Step::Domain);
-        check(origin).apply(&mut audit);
-    }
-    if let Some(check) = ipv6_check
-        && let Some(origin) = &origin
-    {
-        step(scan::Step::Ipv6);
-        let found = check(origin);
-        rules::ipv6::apply(&mut audit.findings, &found);
-        audit.settings.ipv6 = Some(found);
-    }
-    // After the host checks, which settle the HSTS result this one reads.
-    if let Some(check) = list_check
-        && let Some(origin) = &origin
-    {
-        step(scan::Step::PreloadList);
-        let found = check(origin);
-        rules::preload_list::apply(&mut audit.findings, &found);
-        audit.settings.preload_list = Some(found);
-    }
-    // Not after a redirect the audit did not follow: that address is not the page.
-    if let Some(check) = cors_check
-        && target.scheme() == "https"
-        && !audit.redirect_stopped
-    {
-        step(scan::Step::Cors);
-        let cors_probe::Asked {
-            probe,
-            nonces: more,
-        } = check(&target);
-        rules::cors::apply_probe(&mut audit.findings, &probe);
-        nonces.extend(more);
-        if has_a_repeat(&mut nonces) {
-            rules::csp::apply_repeated_nonce(&mut audit.findings);
-        }
-        audit.settings.cors_probe = Some(probe);
-    }
+    let Observed {
+        report: mut audit,
+        target,
+        ..
+    } = observed;
+    let Probes {
+        exposed_files,
+        step,
+        ..
+    } = probes;
     // Also over http:// and after a redirect the audit did not follow: the files
     // belong to the origin that answered, not to the page.
     if let Some(check) = exposed_files {
@@ -634,6 +593,68 @@ pub(crate) fn inspect_with(
         audit.settings.exposed_files = Some(files);
     }
     Ok(audit)
+}
+
+/// The checks about the site of a page that answered. Other servers answer the questions
+/// about its domain and its IPv6 addresses, so those run beside the requests to the site.
+fn look_around(observed: &mut Observed, origin: &Url, probes: &mut Probes<'_>) {
+    let Observed {
+        report: audit,
+        target,
+        nonces,
+    } = observed;
+    let step = &mut *probes.step;
+    std::thread::scope(|scope| {
+        // These and the list are about the name, whether or not the page came over https.
+        let domain = probes.domain.take();
+        let domain = domain.map(|check| scope.spawn(move || check(origin)));
+        let ipv6 = probes.ipv6.take();
+        let ipv6 = ipv6.map(|check| scope.spawn(move || check(origin)));
+        if let Some(check) = probes.host.take()
+            && origin.scheme() == "https"
+        {
+            step(scan::Step::Host);
+            check(origin).apply(audit);
+        }
+        // After the host checks, which settle the HSTS result this one reads.
+        if let Some(check) = probes.preload_list.take() {
+            step(scan::Step::PreloadList);
+            let found = check(origin);
+            rules::preload_list::apply(&mut audit.findings, &found);
+            audit.settings.preload_list = Some(found);
+        }
+        // Not after a redirect the audit did not follow: that address is not the page.
+        if let Some(check) = probes.cors.take()
+            && target.scheme() == "https"
+            && !audit.redirect_stopped
+        {
+            step(scan::Step::Cors);
+            let cors_probe::Asked {
+                probe,
+                nonces: more,
+            } = check(target);
+            rules::cors::apply_probe(&mut audit.findings, &probe);
+            nonces.extend(more);
+            if has_a_repeat(nonces) {
+                rules::csp::apply_repeated_nonce(&mut audit.findings);
+            }
+            audit.settings.cors_probe = Some(probe);
+        }
+        if let Some(domain) = domain {
+            if !domain.is_finished() {
+                step(scan::Step::Domain);
+            }
+            finished(domain).apply(audit);
+        }
+        if let Some(ipv6) = ipv6 {
+            if !ipv6.is_finished() {
+                step(scan::Step::Ipv6);
+            }
+            let found = finished(ipv6);
+            rules::ipv6::apply(&mut audit.findings, &found);
+            audit.settings.ipv6 = Some(found);
+        }
+    });
 }
 
 /// Whether a nonce came back in more than one answer. Each answer lists its own once.
@@ -664,17 +685,35 @@ fn inspect_response(input: &str, token: Option<&BearerToken>) -> Result<Observed
     observe(target, token, client, chains, start)
 }
 
+/// A client that opens a connection for every request, so what comes with a response is
+/// about its own connection.
 pub(crate) fn client_builder(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
+    client_base(tls)
+        .retry(retry::never())
+        .pool_max_idle_per_host(0)
+}
+
+/// A client for many requests to one site. Over HTTP/2 they share a connection, as those
+/// of a browser do, which spares a handshake for each. A server that ends the connection
+/// says which requests it did not answer, and only those are sent again. Over HTTP/1.1 it
+/// ends one without a word, so there every request still has its own.
+pub(crate) fn client_for_many(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
+    // HTTP/2 has no such header, so it never leaves the program there.
+    let close = [(CONNECTION, HeaderValue::from_static("close"))];
+    client_base(tls)
+        .default_headers(close.into_iter().collect())
+        .pool_max_idle_per_host(1)
+}
+
+fn client_base(tls: rustls::ClientConfig) -> reqwest::blocking::ClientBuilder {
     Client::builder()
         .tls_backend_preconfigured(tls)
         .tls_info(true)
         .redirect(Policy::none())
-        .retry(retry::never())
         .no_proxy()
         .referer(false)
         .http2_max_header_list_size(u32::try_from(MAX_HEADER_BYTES).unwrap_or(u32::MAX))
         .http1_max_headers(MAX_FIELDS)
-        .pool_max_idle_per_host(0)
         .connect_timeout(Duration::from_secs(5))
         .timeout(DEADLINE)
         // The release that sent the request, so a server log can tell which one it was.
