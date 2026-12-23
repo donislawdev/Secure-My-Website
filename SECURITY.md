@@ -187,8 +187,9 @@ against it.
 `main` takes changes only from a pull request, the owner's included. It is not merged while a test
 fails on Windows or Linux, while Semgrep or CodeQL reports dangerous code, or while it adds a
 dependency with a known vulnerability. The dependencies already in use are asked about every week,
-in the OSV database and in the RustSec one. A new version of a dependency is proposed once it has
-been out for a week, and a fix for a known vulnerability at once.
+in the OSV database and in the RustSec one, except the packages of Semgrep, which runs only in CI
+and is no part of the programs. A new version of a dependency is proposed once it has been out for a
+week, and a fix for a known vulnerability at once.
 
 ## Code of conduct
 

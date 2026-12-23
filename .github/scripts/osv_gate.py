@@ -21,8 +21,8 @@ the packages it read of each kind against FLOORS.
 
 The scanner runs with --no-resolve, which keeps it to what the lock files say.
 Without it, it guesses what would be installed and reports packages nobody uses.
-Advisories this project lives with are in an osv-scanner.toml beside the lock
-file they are about, each with a reason and a date.
+What it leaves out is in an osv-scanner.toml beside the lock file it is about,
+with the reason. There is one, for Semgrep, and a test keeps it the only one.
 
 Exit codes: 0 passes, 1 blocks, 2 the scan did not happen.
 """
