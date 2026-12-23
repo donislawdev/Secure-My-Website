@@ -22,14 +22,14 @@ struct Inner {
 }
 
 struct StoredScan {
-    scan: ScanRun,
+    scan: Arc<ScanRun>,
     token: Option<Arc<BearerToken>>,
     read_only: bool,
 }
 
 pub struct ExportSnapshot {
     pub guard: OperationGuard,
-    pub scan: ScanRun,
+    pub scan: Arc<ScanRun>,
     pub token: Option<Arc<BearerToken>>,
 }
 
@@ -99,7 +99,7 @@ impl ApplicationState {
         token: Option<BearerToken>,
     ) -> Result<(), &'static str> {
         *self.0.scan.lock().map_err(|_| "error.worker")? = Some(StoredScan {
-            scan: scan.clone(),
+            scan: Arc::new(scan.clone()),
             token: token.map(Arc::new),
             read_only,
         });
@@ -122,7 +122,7 @@ impl ApplicationState {
         };
         Ok(ExportSnapshot {
             guard,
-            scan: stored.scan.clone(),
+            scan: Arc::clone(&stored.scan),
             token,
         })
     }
@@ -142,11 +142,11 @@ impl ApplicationState {
     }
 
     /// The shown result and whether it was opened from a file rather than audited.
-    pub fn begin_comparison(&self) -> Result<(OperationGuard, ScanRun, bool), &'static str> {
+    pub fn begin_comparison(&self) -> Result<(OperationGuard, Arc<ScanRun>, bool), &'static str> {
         let guard = self.begin()?;
         let stored = self.0.scan.lock().map_err(|_| "error.worker")?;
         let current = stored.as_ref().ok_or("error.compareSource")?;
-        Ok((guard, current.scan.clone(), current.read_only))
+        Ok((guard, Arc::clone(&current.scan), current.read_only))
     }
 }
 

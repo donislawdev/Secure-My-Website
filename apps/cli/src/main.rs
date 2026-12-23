@@ -21,7 +21,7 @@ use header_audit::{
 use options::Options;
 use std::{
     ffi::OsString,
-    io::{self, IsTerminal, Write},
+    io::{self, BufWriter, IsTerminal, StdoutLock, Write},
     ops::ControlFlow::{self, Break, Continue},
     path::Path,
     process::ExitCode,
@@ -30,6 +30,8 @@ use std::{
 
 /// Exit code of a scan in which at least one address has no report.
 const INCOMPLETE: u8 = 3;
+/// How much of a long text is gathered before it goes to stdout.
+const OUTPUT_BUFFER_BYTES: usize = 64 * 1024;
 
 /// What a step hands to the next one, or the exit code of a run that ends with it.
 type Next<T> = Result<ControlFlow<u8, T>, &'static str>;
@@ -146,7 +148,7 @@ fn print_bug_report(scan: &ScanRun, check: &str, imported: bool) -> Result<(), &
         let name = t(&format!("check.{check}")).to_owned();
         return note(&t("cli.bugReportNone").replace("{check}", &name));
     };
-    write!(io::stdout().lock(), "{report}").map_err(|_| "error.output")
+    to_stdout(|out| write!(out, "{report}"))
 }
 
 /// Pages found on a site or in a file, which stand in for the address list. The run
@@ -327,10 +329,7 @@ fn finish(
         .filter(|p| p.as_os_str() != "-");
     let Some(path) = file else {
         let bytes = render_scan(scan, format, Language::En).map_err(|e| e.key())?;
-        io::stdout()
-            .lock()
-            .write_all(&bytes)
-            .map_err(|_| "error.output")?;
+        to_stdout(|out| out.write_all(&bytes))?;
         explain_accepted(scan, judge)?;
         return Ok(code);
     };
@@ -346,6 +345,18 @@ fn finish(
         Some(baseline) => compare(baseline),
         None => explain_accepted(scan, judge).map(|()| code),
     }
+}
+
+/// Writes a result to stdout. On its own, stdout hands each line to the system as soon as
+/// it ends, and the text of twenty addresses can have tens of thousands of them.
+fn to_stdout(
+    write: impl FnOnce(&mut BufWriter<StdoutLock<'_>>) -> io::Result<()>,
+) -> Result<(), &'static str> {
+    let mut out = BufWriter::with_capacity(OUTPUT_BUFFER_BYTES, io::stdout().lock());
+    // Dropping the buffer would write the rest too, and say nothing when that fails.
+    write(&mut out)
+        .and_then(|()| out.flush())
+        .map_err(|_| "error.output")
 }
 
 /// One line on stderr, beside a result that goes to stdout or a file.
@@ -421,14 +432,8 @@ fn print_comparison(
     accepted: Option<Judge>,
 ) -> Result<u8, &'static str> {
     let result = header_audit::comparison::compare_scans(first, second).map_err(|e| e.key())?;
-    write_comparison(
-        &mut io::stdout().lock(),
-        &result,
-        sides,
-        accepted,
-        Style::new(color_output()),
-    )
-    .map_err(|_| "error.output")?;
+    let style = Style::new(color_output());
+    to_stdout(|out| write_comparison(out, &result, sides, accepted, style))?;
     let open = accepted.map_or(result.new_warnings, |judge| {
         judge.open_new_warnings(&result)
     });
@@ -445,15 +450,8 @@ fn print_scan(
     status_filter: Option<Status>,
     accepted: Option<Judge>,
 ) -> Result<u8, &'static str> {
-    write_scan(
-        &mut io::stdout().lock(),
-        scan,
-        imported,
-        status_filter,
-        accepted,
-        Style::new(color_output()),
-    )
-    .map_err(|_| "error.output")?;
+    let style = Style::new(color_output());
+    to_stdout(|out| write_scan(out, scan, imported, status_filter, accepted, style))?;
     let open = accepted.map_or(scan.warnings(), |judge| judge.review(scan).open());
     Ok(scan_code(scan, open > 0))
 }

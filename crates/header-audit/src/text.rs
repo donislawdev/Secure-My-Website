@@ -1,6 +1,6 @@
 //! Central resources shared by reports, the CLI and the desktop frontend.
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::{borrow::Cow, collections::BTreeMap, sync::OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -9,10 +9,18 @@ pub enum Language {
     Pl,
 }
 
+/// The texts of one language by their keys. They point into the bundled file, because
+/// every start of the CLI reads all of them to show a few.
+type Dictionary = BTreeMap<&'static str, Text>;
+
+/// A text, copied only when the file writes some of its characters as escapes.
+#[derive(Deserialize)]
+struct Text(#[serde(borrow)] Cow<'static, str>);
+
 impl Language {
-    fn dictionary(self) -> &'static BTreeMap<String, String> {
-        static EN: OnceLock<BTreeMap<String, String>> = OnceLock::new();
-        static PL: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    fn dictionary(self) -> &'static Dictionary {
+        static EN: OnceLock<Dictionary> = OnceLock::new();
+        static PL: OnceLock<Dictionary> = OnceLock::new();
         let (cache, source) = match self {
             Self::En => (&EN, include_str!("../../../resources/en.json")),
             Self::Pl => (&PL, include_str!("../../../resources/pl.json")),
@@ -25,8 +33,7 @@ impl Language {
     pub fn text(self, key: &str) -> &str {
         self.dictionary()
             .get(key)
-            .map(String::as_str)
-            .unwrap_or(key)
+            .map_or(key, |text| text.0.as_ref())
     }
 
     /// A text with its `{name}` placeholders filled in.
@@ -44,7 +51,7 @@ pub(crate) fn resource_key(key: &str, prefix: &str) -> Option<&'static str> {
     key.starts_with(prefix)
         .then(|| Language::En.dictionary().get_key_value(key))
         .flatten()
-        .map(|(key, _)| key.as_str())
+        .map(|(key, _)| *key)
 }
 
 pub fn english(key: &str) -> &str {

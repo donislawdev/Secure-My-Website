@@ -6,6 +6,7 @@ use std::{
     io::{self, Read, Write},
     path::Path,
 };
+use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadError {
@@ -42,6 +43,24 @@ pub fn read_limited(path: &Path, limit: usize, bytes: &mut Vec<u8>) -> Result<()
         return Err(ReadError::TooLarge);
     }
     Ok(())
+}
+
+/// [`read_limited`] for a file that may hold a secret. The buffer is cleared when it is
+/// dropped, and it never grows, because growing would leave an uncleared copy behind.
+pub(crate) fn read_secret(path: &Path, limit: usize) -> Result<Zeroizing<Vec<u8>>, ReadError> {
+    let size = std::fs::metadata(path).map_err(|_| ReadError::Read)?.len();
+    let size = usize::try_from(size).unwrap_or(limit).min(limit);
+    // One byte more than expected shows that there is more to read.
+    let mut bytes = Zeroizing::new(Vec::with_capacity(size + 1));
+    match read_limited(path, size, &mut bytes) {
+        // The file grew after its size was read.
+        Err(ReadError::TooLarge) if size < limit => {
+            bytes = Zeroizing::new(Vec::with_capacity(limit + 1));
+            read_limited(path, limit, &mut bytes)?;
+        }
+        read => read?,
+    }
+    Ok(bytes)
 }
 
 /// The lines of a list file that hold a value, numbered from one: a UTF-8 BOM is
@@ -208,5 +227,36 @@ mod tests {
             read_limited(&directory.path().join("missing"), 8, &mut bytes),
             Err(ReadError::Read)
         );
+    }
+
+    #[test]
+    fn a_secret_is_read_into_a_buffer_of_its_size_that_never_grows() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("file");
+        // Around the size below which the standard library reads in small pieces.
+        for size in [0, 1, 31, 32, 33, 5000] {
+            let text = vec![b'x'; size];
+            std::fs::write(&path, &text).unwrap();
+            let bytes = read_secret(&path, 5000).unwrap();
+            assert_eq!(*bytes, text);
+            assert_eq!(bytes.capacity(), size + 1);
+        }
+        assert_eq!(read_secret(&path, 4999), Err(ReadError::TooLarge));
+        assert_eq!(read_secret(directory.path(), 8), Err(ReadError::Read));
+        let missing = directory.path().join("missing");
+        assert_eq!(read_secret(&missing, 8), Err(ReadError::Read));
+    }
+
+    /// The system gives the files of /proc a size of 0, like a file that grows right
+    /// after its size was read.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_secret_file_larger_than_its_size_said_is_read_whole() {
+        let path = Path::new("/proc/self/status");
+        assert_eq!(std::fs::metadata(path).unwrap().len(), 0);
+        let bytes = read_secret(path, 64 * 1024).unwrap();
+        assert!(bytes.starts_with(b"Name:") && bytes.ends_with(b"\n"));
+        assert_eq!(bytes.capacity(), 64 * 1024 + 1);
+        assert_eq!(read_secret(path, 10), Err(ReadError::TooLarge));
     }
 }

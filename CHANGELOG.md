@@ -76,7 +76,6 @@ intermediate certificate, session cookies that scripts can read and a CSP nonce 
   wrong and what to turn on.
 - While it scans, the window and the command line name the new steps, and the notes in the form say
   how long an address takes when its servers do not answer.
-
 - A scan takes less time. The questions about the domain and its IPv6 address run while the program
   asks the site, and the requests for exposed files share one connection when the site has HTTP/2. A
   site that answers slowly is asked for up to four files at once, so a scan of it no longer runs out

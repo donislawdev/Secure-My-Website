@@ -119,6 +119,10 @@ test("the list groups pages by section and the filter also reads decoded address
   assert.equal(sectionCountText(blog, t), "Matching: 1 of 2");
   assert.equal(sectionCountText(all.sections[0]!, t), "Pages: 2");
   assert.equal(pageView(choice, "nothing").sections.length, 0);
+  // The next result is filtered by its own addresses.
+  const next = { ...choice, pages: [page("shop/caf%C3%A9"), page("blog/b")], suggested: [] };
+  assert.deepEqual(pageView(next, "café").sections.map(indices), [[0]]);
+  assert.deepEqual(pageView(next, "blog/b").sections.map(indices), [[1]]);
 });
 
 test("the list draws a bounded number of pages and counts the rest", () => {

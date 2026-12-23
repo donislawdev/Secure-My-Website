@@ -25,6 +25,7 @@ use crate::{
     scan::ScanRun,
     text::{Language, is_hidden},
 };
+use std::borrow::Cow;
 
 fn priority(status: Status) -> usize {
     status_marks()
@@ -300,13 +301,22 @@ pub fn evidence_note(finding: &Finding, rows: &[(String, String)]) -> Option<&'s
 /// terminal, turn the text around it or break the structure of a file. Line breaks are
 /// kept.
 pub(crate) fn visible(text: &str) -> impl Iterator<Item = char> + '_ {
-    text.chars().map(|ch| {
-        if is_hidden(ch) && ch != '\n' {
-            '\u{fffd}'
-        } else {
-            ch
-        }
-    })
+    text.chars()
+        .map(|ch| if is_replaced(ch) { '\u{fffd}' } else { ch })
+}
+
+/// The text of [`visible`] in one piece. Nearly every text has nothing to replace, and is
+/// returned as it is.
+pub(crate) fn visible_text(text: &str) -> Cow<'_, str> {
+    if text.contains(is_replaced) {
+        Cow::Owned(visible(text).collect())
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+fn is_replaced(ch: char) -> bool {
+    is_hidden(ch) && ch != '\n'
 }
 
 #[cfg(test)]
