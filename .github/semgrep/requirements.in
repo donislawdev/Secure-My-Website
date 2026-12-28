@@ -10,4 +10,4 @@
 #   pip-compile --generate-hashes --strip-extras --no-emit-index-url --output-file=requirements.txt requirements.in
 #
 # Dependabot runs the same command when it proposes a new version.
-semgrep==1.189.0
+semgrep==1.190.0
